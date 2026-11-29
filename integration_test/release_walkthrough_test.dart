@@ -673,7 +673,7 @@ void main() {
         // _longPress 内部已确认 _menuUp（Checkbox 选中态）成立再返回，这里再断 AppBar 标题
         await _settle(tester, seconds: 1);
         expect(
-          find.textContaining('已选 1 条'),
+          find.textContaining('已选择 1 条'),
           findsOneWidget,
           reason: '长按没有进入选项态（顶栏那句"已选 N 条"没出现）',
         );
@@ -686,7 +686,7 @@ void main() {
         await _tap(tester, find.byTooltip('取消'), '选项态→取消');
         await _settle(tester, seconds: 1);
         expect(
-          find.textContaining('已选 1 条'),
+          find.textContaining('已选择 1 条'),
           findsNothing,
           reason: '取消之后还停在选项态',
         );
@@ -1302,7 +1302,7 @@ void main() {
         await _settle(tester);
         await _tap(
           tester,
-          _in(CupertinoAlertDialog, find.text('断网时')),
+          _in(CupertinoAlertDialog, find.text('网络断开时')),
           '网络规则类型 chip',
         );
         // 标题留空 → 列表按类型名显示，就找不回这一条了 ⇒ 给它一个可定位的标题
@@ -1844,11 +1844,11 @@ void main() {
       // 已交给通道推送…"，而记录其实已经进了库 —— 红的是闸门的等待次序，不是产品。
       await _waitUntil(
         tester,
-        find.text('已交给通道推送，结果见推送历史'),
+        find.text('已交由通道推送，结果见推送历史'),
         '设备状态→已交给通道推送提示',
         seconds: 2,
       );
-      expect(find.text('已交给通道推送，结果见推送历史'), findsOneWidget);
+      expect(find.text('已交由通道推送，结果见推送历史'), findsOneWidget);
       await _settle(tester, seconds: 3);
       expect(
         GetIt.instance<NotificationService>().records.any(
@@ -2194,7 +2194,7 @@ void main() {
         // 导入：FilePicker 返回刚才那个文件 ⇒ 页面真实 readAsString + 解密 + 恢复
         _mark('7.3 本机已篡改、两族已擦净：开始选文件恢复（第二次派生 + 冲突三选）');
         pickedPathForNextCall = backupPath;
-        await _tap(tester, find.text('选择备份文件恢复'), '备份→选择备份文件恢复');
+        await _tap(tester, find.text('选择备份文件以恢复'), '备份→选择备份文件以恢复');
         await _settle(tester, seconds: 2);
         // T90 片8：恢复口令走的也是那枚共享输入弹层。
         await _type(
