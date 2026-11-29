@@ -556,18 +556,21 @@ router.post(
       if (lastTaken.length === 0 && lastReceipts.length === 0) return;
       try {
         const messages = loadMessages();
+        // T219：两半共用同一份证据位（窗口与豁免判据只在 `wroteThenClosedEarly` 里写一次）。
+        const closeAt = Date.now();
+        const evidence = {
+          respondedAt,
+          // 客户端自己声明 `Connection: close` ⇒ 之后的断开是干净收场，不能当"字节丢了"。
+          connectionClose: String(req.headers.connection || '').toLowerCase() === 'close',
+        };
         const requeued = requeueOnAbortedResponse(
           contract,
           messages,
           auth.sender,
           lastTaken,
           res,
-          Date.now(),
-          {
-            respondedAt,
-            // 客户端自己声明 `Connection: close` ⇒ 之后的断开是干净收场，不能当"字节丢了"。
-            connectionClose: String(req.headers.connection || '').toLowerCase() === 'close',
-          },
+          closeAt,
+          evidence,
         );
         // P1-4：回执也退回「没报过」那一态。两件事共用同一个 close 边界，
         // 但各判各的（消息退回看状态机、回执退回只看 receiptSentAt）。
@@ -577,6 +580,8 @@ router.post(
           auth.sender,
           lastReceipts,
           res,
+          closeAt,
+          evidence,
         );
         if (requeued.length > 0 || reverted.length > 0) saveMessages(messages);
       } catch (e) {
@@ -640,6 +645,8 @@ router.post(
   asyncHandler(async (req, res) => {
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const now = Date.now();
+    // T219：与 /poll 同构 —— `finish` 才是"字节全部交给内核"的时刻，close 处理器拿它算窗口。
+    let respondedAt = null;
     const state = freshState();
 
     const auth = authorizeClientEvent(contract, state, eventInput(body, now), 'receipts');
@@ -661,19 +668,33 @@ router.post(
 
     // P1-4：这一发同样把 `receiptSentAt` 在**写出之前**落了盘。响应中途断掉时
     // 发送端一条都没收到，而服务端认为"报过了" ⇒ 那条回执再也不会出现。
-    // 与 /poll 那处同一个判据（`res.writableFinished` 之后不退回）。
+    // T219：判据与 /poll 共用 `wroteThenClosedEarly`（没写完就退；写完 ≤2s 就断也退）。
     const mine = receipts.map((r) => r.messageId);
     res.on('close', () => {
       if (mine.length === 0) return;
       try {
         const latest = loadMessages();
-        const reverted = unmarkReceiptsOnAbortedResponse(contract, latest, auth.sender, mine, res);
+        const reverted = unmarkReceiptsOnAbortedResponse(
+          contract,
+          latest,
+          auth.sender,
+          mine,
+          res,
+          Date.now(),
+          {
+            respondedAt,
+            connectionClose: String(req.headers.connection || '').toLowerCase() === 'close',
+          },
+        );
         if (reverted.length > 0) saveMessages(latest);
       } catch (e) {
         console.error(
           `[fnthink:receipts] 响应未写完，退回本轮交出去的回执失败 device=${auth.sender}: ${e.message}`,
         );
       }
+    });
+    res.on('finish', () => {
+      respondedAt = Date.now();
     });
     res.status(200).json({ receipts, serverTime: Date.now() });
   }),

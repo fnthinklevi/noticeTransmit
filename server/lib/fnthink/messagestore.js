@@ -510,17 +510,24 @@ const FAST_RETURN_WINDOW_MS = 2000;
 /// 退回走的是同一条咽喉 `advanceMessage(no_ack)`：仍停在 `delivering` 的才会动，
 /// 已经 ack 成 `delivered`、或已被别的路径退回 `queued` 的都会被 `ignored` 跳过。
 /// 重复投递的代价是有界的：客户端按 messageId 去重（`duplicate` 分支）并补一次 ack。
-function requeueOnAbortedResponse(contract, messages, device, messageIds, res, now, opts) {
-  if (!res) return [];
-  if (!res.writableFinished) {
-    return requeueDispatched(contract, messages, device, messageIds, now);
-  }
+/// 「这一批字节可能没落地」的唯一判据（T219）：消息那一半与回执那一半共用这一份。
+///
+/// 两半都在**响应写出之前**就把账落了盘（消息进 `delivering`、回执置 `receiptSentAt`），
+/// 所以判断"客户端到底有没有收到"只能靠响应对象与路由侧给的证据位；写成两份实现的话，
+/// 日后只改一处就会出现"消息退了、回执没退"的半截状态。
+function wroteThenClosedEarly(res, now, opts) {
+  if (!res) return false;
+  if (!res.writableFinished) return true;
   const evidence = opts || {};
-  if (evidence.connectionClose === true) return [];
+  if (evidence.connectionClose === true) return false;
   const respondedAt = evidence.respondedAt;
-  if (typeof respondedAt !== 'number') return [];
+  if (typeof respondedAt !== 'number') return false;
   const since = now - respondedAt;
-  if (!(since >= 0) || since > FAST_RETURN_WINDOW_MS) return [];
+  return since >= 0 && since <= FAST_RETURN_WINDOW_MS;
+}
+
+function requeueOnAbortedResponse(contract, messages, device, messageIds, res, now, opts) {
+  if (!wroteThenClosedEarly(res, now, opts)) return [];
   return requeueDispatched(contract, messages, device, messageIds, now);
 }
 
@@ -548,8 +555,12 @@ function unmarkReceiptsSent(contract, messages, sender, messageIds) {
 }
 
 /// 响应已经完整写出时不退回回执（与 [requeueOnAbortedResponse] 同一道边界）。
-function unmarkReceiptsOnAbortedResponse(contract, messages, sender, messageIds, res) {
-  if (!res || res.writableFinished) return [];
+///
+/// T219：写完之后 ≤2s 就断的那一档同样要退。回执与消息是**同一发响应里的两半**，
+/// 字节没落地时发送端一条回执也收不到，而 `receiptSentAt` 早在写出之前就落了盘 —
+/// 只修消息那一半，用户看得见的那一行仍是「待目标设备上线」。
+function unmarkReceiptsOnAbortedResponse(contract, messages, sender, messageIds, res, now, opts) {
+  if (!wroteThenClosedEarly(res, now, opts)) return [];
   return unmarkReceiptsSent(contract, messages, sender, messageIds);
 }
 

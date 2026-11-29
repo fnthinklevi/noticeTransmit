@@ -762,6 +762,81 @@ describe('回执账（T35）', () => {
     expect(messages[other.message.messageId].receiptSentAt).toBeUndefined();
   });
 
+  test('T219：回执那一半同样按「写完 ≤2s 就断」退回；超窗 / 声明 Connection: close / 没给证据都不退', () => {
+    const messages = {};
+    const { message } = putFrom(messages, SENDER, 'DEV-1', 26);
+    store.advanceMessage(contract, messages, message.messageId, 'dispatch', { now: T0 + 10 });
+    store.advanceMessage(contract, messages, message.messageId, 'ack_ok', { now: T0 + 20 });
+    store.receiptsForSender(contract, messages, SENDER, T0 + 30, 50);
+
+    // finish 在 T0+500、close 在 T0+600（100ms 后）⇒ 发送端很可能没收到这条回执，退回。
+    const reverted = store.unmarkReceiptsOnAbortedResponse(
+      contract,
+      messages,
+      SENDER,
+      [message.messageId],
+      { writableFinished: true },
+      T0 + 600,
+      { respondedAt: T0 + 500 },
+    );
+    expect(reverted).toEqual([message.messageId]);
+    expect(message.receiptSentAt).toBeUndefined();
+
+    // 退回只清"报没报过"：重取时 at 仍是「对面收下那一刻」，不是重报的时刻。
+    const again = store.receiptsForSender(contract, messages, SENDER, T0 + 700, 50);
+    expect(again.map((r) => r.messageId)).toEqual([message.messageId]);
+    expect(again[0].at).toBe(T0 + 20);
+
+    // close 在 finish 10 秒（10000ms）之后 ⇒ 照历史行为不退（那段时间足够发送端 ack 上来）。
+    expect(
+      store.unmarkReceiptsOnAbortedResponse(
+        contract,
+        messages,
+        SENDER,
+        [message.messageId],
+        { writableFinished: true },
+        T0 + 10700,
+        { respondedAt: T0 + 700 },
+      ),
+    ).toEqual([]);
+    expect(message.receiptSentAt).toBe(T0 + 700);
+
+    // 客户端自己声明了 `Connection: close` ⇒ 干净收场，窗口内也不退。
+    expect(
+      store.unmarkReceiptsOnAbortedResponse(
+        contract,
+        messages,
+        SENDER,
+        [message.messageId],
+        { writableFinished: true },
+        T0 + 10800,
+        { respondedAt: T0 + 10700, connectionClose: true },
+      ),
+    ).toEqual([]);
+    expect(message.receiptSentAt).toBe(T0 + 700);
+
+    // 响应没写完 ⇒ 老语义照旧：立刻退。
+    expect(
+      store.unmarkReceiptsOnAbortedResponse(
+        contract,
+        messages,
+        SENDER,
+        [message.messageId],
+        { writableFinished: false },
+        T0 + 10900,
+      ),
+    ).toEqual([message.messageId]);
+
+    // 老调用点（5 个参数、不给证据）⇒ 写完就断的那一档不退，与 T219 之前完全一致。
+    store.receiptsForSender(contract, messages, SENDER, T0 + 11000, 50);
+    expect(
+      store.unmarkReceiptsOnAbortedResponse(contract, messages, SENDER, [message.messageId], {
+        writableFinished: true,
+      }),
+    ).toEqual([]);
+    expect(message.receiptSentAt).toBe(T0 + 11000);
+  });
+
   test('P1-4 非终态的条不在退回范围内（它本来就没有回执账）', () => {
     const messages = {};
     const { message } = putFrom(messages, SENDER, 'DEV-1', 25);

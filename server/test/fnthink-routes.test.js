@@ -377,6 +377,22 @@ describe('POST /api/fnthink/poll 长轮询（T185）', () => {
     expect(poll.indexOf("res.on('close'")).toBeLessThan(poll.indexOf('if (waitMs > 0)'));
   });
 
+  test('T219：/receipts 的 close 处理器同样带证据位（finish 时刻 + Connection 豁免）', () => {
+    const src = fs.readFileSync(path.join(__dirname, '../lib/fnthink/routes.js'), 'utf8');
+    const start = src.indexOf("router.post(\n  '/receipts'");
+    const end = src.indexOf('// ── GET /stream', start);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
+    const receipts = src.slice(start, end);
+    expect(receipts).toContain('unmarkReceiptsOnAbortedResponse');
+    expect(receipts).toContain("res.on('close'");
+    expect(receipts).toContain("res.on('finish'");
+    // finish 监听必须在 json() 之前：写在 json() 之后等于永远拿不到时刻。
+    expect(receipts.indexOf("res.on('finish'")).toBeLessThan(receipts.indexOf('.json({ receipts'));
+    expect(receipts).toContain('respondedAt');
+    expect(receipts).toContain('connectionClose');
+  });
+
   test('hold 期间来一条消息 ⇒ 立刻醒来并把它交回去（不等到超时）', async () => {
     const pending = (async () =>
       await request(app)
