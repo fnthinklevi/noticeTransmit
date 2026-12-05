@@ -638,6 +638,20 @@
   "keepAliveStepAssoc": "Allow associated start (required on Honor/Huawei)",
   "keepAliveStep3": "Keep running in background (task lock)",
   "keepAliveStep4": "Confirm notification access is enabled",
+  "keepAliveXiaomiTitle": "Xiaomi / Redmi / POCO: these system switches still matter",
+  "keepAliveXiaomiSteps": "Battery saver → No restrictions (App info → Battery saver)\nBattery optimization → Not optimized (Settings → Apps → Special access)\nAutostart, related startup → Allow (Security app → App management → Permissions)\nLock the app → pull down on its card in Recents\nDisconnect data when locked → Never (Battery & performance → gear)\nSleep mode / overnight saver → Off\nWLAN assistant → Sleep WLAN when locked → Off\nNotification management → Lock screen notifications and banners → Allow",
+  "keepAliveXiaomiNote": "Names come from Xiaomi's official documentation; HyperOS and MIUI builds may word them differently and the paths may differ - use the parent menu in brackets. The app cannot read these switches, so only you can check them.",
+  "fnthinkSelfCheck": "Self-check",
+  "fnthinkSelfCheckDesc": "Runs one receive round and turns this screen's readings into copyable text (no message bodies, device codes or signatures).",
+  "fnthinkSelfCheckAt": "Collected at: {at}",
+  "@fnthinkSelfCheckAt": {
+    "placeholders": {
+      "at": {
+        "type": "String"
+      }
+    }
+  },
+  "fnthinkSelfCheckCopied": "Self-check result copied to the clipboard",
   "notes": "Notes",
   "allow": "Allow",
   "reject": "Reject",
@@ -2276,7 +2290,6 @@
   "fnthinkPeerPresenceLoading": "Reading peer presence…",
   "fnthinkPeerPresenceFailed": "Could not read peer presence ({reason})",
   "fnthinkPeerPresenceMissingRoute": "The server has no peer-presence route (older server build); deploy the new server/ and contract.",
-  "fnthinkSelfCheck": "Self-check",
   "fnthinkSelfChecking": "Checking…",
   "fnthinkSelfCheckPresenceOk": "Peer status read endpoint is healthy",
   "fnthinkSelfCheckHealth": "Server reachable; contract version: {verdict}",
@@ -2864,6 +2877,17 @@
   },
   "fnthinkReply": "Reply",
   "fnthinkResend": "Resend",
+  "fnthinkReplySource": "Reply to source notification",
+  "fnthinkReplySourceHint": "This text goes back to {peer} as one L3 command; its notification shade types it into that notification's quick-reply box. If the notification was dismissed, or never had a reply box, the other side answers with a failure.",
+  "@fnthinkReplySourceHint": {
+    "placeholders": {
+      "peer": {
+        "type": "String"
+      }
+    }
+  },
+  "fnthinkReplySourceText": "Reply text",
+  "fnthinkReplySourceNeedsText": "Write the reply text first",
   "fnthinkReplyTitle": "Reply: {title}",
   "@fnthinkReplyTitle": {
     "placeholders": {

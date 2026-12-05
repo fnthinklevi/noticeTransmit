@@ -133,8 +133,10 @@ void main() {
   });
 
   test('T221 期间词条数不变，中英键集仍相等', () {
-    expect(keys(zh).length, 1776, reason: '本任务只改值，不新增/删除词条');
-    expect(keys(en).length, 1776);
+    // 基线随新增任务上移：T189（源通知 4 条）与 T198（厂商专组 3 条 + 自检 3 条）各带了新词条。
+    // 这条守的仍是「T221 自己只改值、不偷偷加 key」：跨任务加词条时在这里同步基线。
+    expect(keys(zh).length, 1786, reason: '本任务只改值，不新增/删除词条');
+    expect(keys(en).length, 1786);
     expect(keys(zh).difference(keys(en)), isEmpty);
     expect(keys(en).difference(keys(zh)), isEmpty);
   });

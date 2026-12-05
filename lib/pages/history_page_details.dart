@@ -561,7 +561,10 @@ extension _HistoryPageDetails on _HistoryPageState {
                   ],
                   if (peer != null) ...[
                     const SizedBox(height: 4),
-                    Row(
+                    Wrap(
+                      spacing: 16,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         // T148 差异⑧：这两枚走幻念那一族共用的行内动作件 ——
                         // 「这一条上可做的一件事」在收件箱页、端点页、名单页已经是同一个形状与
@@ -590,6 +593,19 @@ extension _HistoryPageDetails on _HistoryPageState {
                             text: message.body,
                           ),
                         ),
+                        // T189：回复**源通知**（与上面那枚「回复」不是一回事：那一枚是再发一条
+                        // 幻念消息，这一枚是让对面把文字填进它通知栏里那条通知的快捷回复框）。
+                        // 只在消息带着 sbnKey 时给入口 —— 空串时给按钮，点下去必然是一句
+                        // `no_active_notification`，那是把「这条没有源通知」说成「对面没接住」。
+                        if (!outgoing && message.sbnKey.isNotEmpty)
+                          FnthinkInlineAction(
+                            key: const ValueKey('fnthink-inbox-reply-source'),
+                            label: l10n.fnthinkReplySource,
+                            onPressed: () => _showReplySourceSheet(
+                              peer: peer,
+                              message: message,
+                            ),
+                          ),
                       ],
                     ),
                   ],
@@ -978,6 +994,275 @@ extension _HistoryPageDetails on _HistoryPageState {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
+    );
+  }
+
+  /// T189：回复**源通知**。
+  ///
+  /// 只在这一条收件带着 `sbnKey` 时才有入口（判据在调用处）：回复目标**就是**这条消息背后
+  /// 那条仍驻留在对端通知栏里的通知 —— 不做「远程拉一个列表再挑」（T189 边界明写不做，
+  /// 隐私与带宽都不支持）。真机上限也说清：没有 RemoteInput 的通知，对面回执是
+  /// `failed(no_reply_action)`，这里不降级成「打开应用」。
+  Future<void> _showReplySourceSheet({
+    required FnthinkPeer peer,
+    required FnthinkInboxMessage message,
+  }) async {
+    final l10n = AppLocalizations.of(context);
+    final outcome = await showModalBottomSheet<_ReplySourceOutcome>(
+      context: context,
+      backgroundColor: AppColors.cardBg(context),
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheetContext) => _ReplySourceSheet(
+        peer: peer,
+        message: message,
+        send: widget.inboxSendTo ?? _sendViaCoordinator,
+      ),
+    );
+    if (outcome == null || !mounted) return;
+    // 弹层已经关掉：结论挂在**这一页**上（与发送页/收件页同一个结果件，不另造一句话）。
+    await showFnthinkOutcome(
+      context,
+      ok: outcome.accepted,
+      detail: outcome.accepted
+          ? l10n.remoteSendStartedNote
+          : l10n.remoteSendFailed(outcome.code),
+      reason: outcome.code,
+    );
+  }
+}
+
+/// 「回复源通知」那一发的结果：弹层回 null = 用户取消（什么都没发）。
+class _ReplySourceOutcome {
+  const _ReplySourceOutcome({required this.accepted, required this.code});
+
+  final bool accepted;
+
+  /// 没交出去时那枚机器词（`network` / `signing-unavailable` …）；交出去时为空串。
+  final String code;
+}
+
+/// T189「回复源通知」弹层：一段文字 + 一份 L3 凭据。
+///
+/// 为什么不复用指令页：那一页的动作是**用户挑**的，而这里的目标是**这一条消息**带来的
+/// （`sbnKey`）—— 让它出现在“动作下拉”里就等于给了「挑一条通知去回复」的入口，
+/// 那正是 T189 边界不做的那件事。发送前的门（同意门、二次确认、本机先落 out 行、
+/// 回执按 `exec` 关联键认领）与指令页**同一套函数**，这里不另写一份判据。
+class _ReplySourceSheet extends StatefulWidget {
+  const _ReplySourceSheet({
+    required this.peer,
+    required this.message,
+    required this.send,
+  });
+
+  final FnthinkPeer peer;
+  final FnthinkInboxMessage message;
+  final Future<FnthinkSendResult> Function({
+    required String peer,
+    required String title,
+    required String text,
+  })
+  send;
+
+  @override
+  State<_ReplySourceSheet> createState() => _ReplySourceSheetState();
+}
+
+class _ReplySourceSheetState extends State<_ReplySourceSheet> {
+  final TextEditingController _text = TextEditingController();
+  final TextEditingController _key = TextEditingController();
+  final TextEditingController _totp = TextEditingController();
+  bool _busy = false;
+
+  /// 本地校验没过的原因（空正文 / 两项凭据都空）。写在这一格而不是弹 snackbar：
+  /// 轻提示那一族是只许变薄的台账，而这类话本来就该贴着输入框说。
+  String? _error;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _key.dispose();
+    _totp.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submitReply() async {
+    final l10n = AppLocalizations.of(context);
+    // 上一次那句校验话先撤掉：再按一次就是"重新判一遍"，不能让它挂在屏上像结论。
+    if (_error != null) setState(() => _error = null);
+    final text = _text.text.trim();
+    if (text.isEmpty) {
+      setState(() => _error = l10n.fnthinkReplySourceNeedsText);
+      return;
+    }
+    final key = _key.text.trim();
+    final totp = _totp.text.trim();
+    if (key.isEmpty && totp.isEmpty) {
+      setState(() => _error = l10n.remoteSendNeedsCredential);
+      return;
+    }
+    // 与指令页同一道门、同一句确认：这一发同样走中转机，也同样是不可撤的动作。
+    if (!await requireFnthinkRelayConsent(
+      context,
+      action: l10n.fnthinkSendTierCommand,
+    )) {
+      return;
+    }
+    if (!mounted) return;
+    final ok = await IosDialogActions.askConfirm(
+      context,
+      title: l10n.remoteSendSubmit,
+      message: l10n.remoteSendCancelNote,
+      confirmText: l10n.remoteSendSubmit,
+    );
+    if (!ok || !mounted) return;
+    setState(() => _busy = true);
+    // 参数写在 `argument` 里（execute 形态的唯一入口）：`parseL3Item` 只认这一格，
+    // 拼进 item 的斜杠后面会被判成 `unknown-setting`（那是 L2 的 `<family>:<verb>/参数` 的事）。
+    final argument = jsonEncode({
+      'sbnKey': widget.message.sbnKey,
+      'text': text,
+    });
+    final openedAt = DateTime.now();
+    final execId = newRemoteExecutionId(
+      'out|${widget.peer.peerAddress}|L3|notification:reply|$argument|'
+      '${openedAt.millisecondsSinceEpoch}',
+    );
+    final wire = RemoteCommandEnvelope.encode(
+      level: 'L3',
+      item: 'notification:reply',
+      argument: argument,
+      key: key,
+      totpCode: totp,
+      exec: execId,
+    );
+    final row = remoteOutRow(
+      execId: execId,
+      peer: widget.peer.peerAddress,
+      level: 'L3',
+      item: 'notification:reply',
+      argument: argument,
+      at: openedAt,
+    );
+    // 先落 out 行再发（与指令页同一次序）：这一行要回答“我什么时候按的”，
+    // 而那一发可能在路上停几秒 —— 期间进程被杀，留下的是一条“按下过、结果不明”的账。
+    await saveRemoteExecutionRow(row);
+    final result = await widget.send(
+      peer: widget.peer.peerAddress,
+      title: '',
+      text: wire,
+    );
+    final accepted = result.status == FnthinkSendStatus.accepted;
+    final code = accepted ? '' : (result.reason ?? result.status.name);
+    await saveRemoteExecutionRow(
+      remoteOutRowAfterSend(row, accepted: accepted, reason: code),
+    );
+    if (!mounted) return;
+    // 发成之后立刻清凭据（与指令页同一条纪律）。
+    if (accepted) {
+      _key.clear();
+      _totp.clear();
+    }
+    Navigator.of(context)
+        .pop(_ReplySourceOutcome(accepted: accepted, code: code));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final insets = MediaQuery.of(context).viewInsets.bottom;
+    final labelStyle = TextStyle(
+      fontSize: 12,
+      color: AppColors.secondaryLabel(context),
+    );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 12, 16, 20 + insets),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l10n.fnthinkReplySource,
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
+              color: AppColors.primaryLabel(context),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            l10n.fnthinkReplySourceHint(widget.peer.whoLabel),
+            style: TextStyle(
+              fontSize: 12,
+              height: 1.4,
+              color: AppColors.secondaryLabel(context),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(l10n.fnthinkReplySourceText, style: labelStyle),
+          const SizedBox(height: 6),
+          CupertinoTextField(
+            key: const ValueKey('fnthink-reply-source-text'),
+            controller: _text,
+            minLines: 2,
+            maxLines: 4,
+            autocorrect: false,
+            decoration: appCupertinoInputDecoration(context),
+          ),
+          const SizedBox(height: 10),
+          Text(l10n.remoteSendKeyRequired, style: labelStyle),
+          const SizedBox(height: 6),
+          CupertinoTextField(
+            key: const ValueKey('fnthink-reply-source-key'),
+            controller: _key,
+            obscureText: true,
+            autocorrect: false,
+            decoration: appCupertinoInputDecoration(context),
+          ),
+          const SizedBox(height: 8),
+          Text(l10n.remoteSendTotpRequired, style: labelStyle),
+          const SizedBox(height: 6),
+          CupertinoTextField(
+            key: const ValueKey('fnthink-reply-source-totp'),
+            controller: _totp,
+            keyboardType: TextInputType.number,
+            autocorrect: false,
+            decoration: appCupertinoInputDecoration(context),
+          ),
+          const SizedBox(height: 12),
+          if (_error case final String error) ...[
+            const SizedBox(height: 8),
+            Text(
+              error,
+              key: const ValueKey('fnthink-reply-source-error'),
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.systemRed(context),
+              ),
+            ),
+          ],
+          // 动作只用两枚公共件：主操作走 `PrimaryActionButton`、取消走 `FnthinkInlineAction`
+          // —— 两张历史页里裸 `TextButton(` 的台账已经是 0（`ui_style_guards_test`），
+          // 在这一页新写一枚就把那本账顶起来。
+          PrimaryActionButton(
+            key: const ValueKey('fnthink-reply-source-send'),
+            label: l10n.remoteSendSubmit,
+            onPressed: _busy ? null : _submitReply,
+          ),
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.center,
+            child: FnthinkInlineAction(
+              key: const ValueKey('fnthink-reply-source-cancel'),
+              label: l10n.cancel,
+              tone: FnthinkActionTone.neutral,
+              onPressed: _busy ? null : () => Navigator.of(context).pop(),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

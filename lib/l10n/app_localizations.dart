@@ -2383,6 +2383,42 @@ abstract class AppLocalizations {
   /// **'确认已开启通知使用权'**
   String get keepAliveStep4;
 
+  /// No description provided for @keepAliveXiaomiTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'小米 / 红米 / POCO：系统侧还有这几项'**
+  String get keepAliveXiaomiTitle;
+
+  /// No description provided for @keepAliveXiaomiSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'省电策略 → 无限制（应用信息 → 省电策略）\n电池优化 → 不优化（设置 → 应用 → 特殊权限）\n自启动、关联启动 → 允许（手机管家 → 应用管理 → 权限）\n任务锁定 → 在最近任务里下拉这张卡片\n锁屏后断开数据 → 从不（省电与电池 → 齿轮）\n睡眠模式、夜间省电 → 关闭\nWLAN 助理 → 锁屏后休眠 WLAN → 关闭\n通知管理 → 锁屏通知与横幅 → 允许'**
+  String get keepAliveXiaomiSteps;
+
+  /// No description provided for @keepAliveXiaomiNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'名称取自小米官方说明；HyperOS 与 MIUI 各版本叫法可能不同、路径可能不一样，按括号里的上一级菜单找。这几项本机读不到，只能你自己看一眼。'**
+  String get keepAliveXiaomiNote;
+
+  /// No description provided for @fnthinkSelfCheckDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'跑一轮收取，把这一屏的读数拼成一段可复制文本（不含消息正文、地址码与签名）。'**
+  String get fnthinkSelfCheckDesc;
+
+  /// No description provided for @fnthinkSelfCheckAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'采集时间：{at}'**
+  String fnthinkSelfCheckAt(String at);
+
+  /// No description provided for @fnthinkSelfCheckCopied.
+  ///
+  /// In zh, this message translates to:
+  /// **'自检结果已复制到剪贴板'**
+  String get fnthinkSelfCheckCopied;
+
   /// No description provided for @notes.
   ///
   /// In zh, this message translates to:
@@ -8662,6 +8698,30 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'重发'**
   String get fnthinkResend;
+
+  /// No description provided for @fnthinkReplySource.
+  ///
+  /// In zh, this message translates to:
+  /// **'回复源通知'**
+  String get fnthinkReplySource;
+
+  /// No description provided for @fnthinkReplySourceHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'这段文字会作为一条 L3 指令发回 {peer}，由它的通知栏填进那条通知的快捷回复框。通知已被划掉、或它本来就没有回复框时，对面会回一句失败。'**
+  String fnthinkReplySourceHint(String peer);
+
+  /// No description provided for @fnthinkReplySourceText.
+  ///
+  /// In zh, this message translates to:
+  /// **'回复内容'**
+  String get fnthinkReplySourceText;
+
+  /// No description provided for @fnthinkReplySourceNeedsText.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先写回复内容'**
+  String get fnthinkReplySourceNeedsText;
 
   /// No description provided for @fnthinkReplyTitle.
   ///

@@ -55,6 +55,8 @@ import '../services/history_channel_chips.dart';
 import '../services/history_group_store.dart';
 import '../services/history_paging.dart';
 import 'fnthink_send_page.dart';
+import 'fnthink_consent_gate.dart';
+import '../widgets/fnthink_outcome.dart';
 
 part 'history_page_actions.dart';
 part 'history_page_filters.dart';

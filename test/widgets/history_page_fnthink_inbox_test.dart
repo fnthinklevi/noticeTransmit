@@ -64,6 +64,7 @@ void main() {
     String? ackResult,
     String? title,
     String? body,
+    String sbnKey = '',
   }) => FnthinkInboxMessage(
     messageId: id,
     sender: sender,
@@ -78,6 +79,7 @@ void main() {
         ackResult ?? (direction == kFnthinkDirectionOut ? '' : 'displayed'),
     ackedAt: ackedAt,
     direction: direction,
+    sbnKey: sbnKey,
   );
 
   /// 一张替身"表"：loader 每次被调用都返回当下的状态，标已读就地改它 ——
@@ -442,6 +444,74 @@ void main() {
         findsOneWidget,
         reason: '结论行留在**发出去的那一页**上：用户刚按了发送，回头就能看见自己那一发的结果',
       );
+    });
+
+    testWidgets('T189 回复源通知：只在收件带着 sbnKey 时出现，空串时连按钮都不给', (tester) async {
+      const key = '0|com.dewu|10086|null|10251';
+      table = [row('m_with_key', sender: peerAddress, sbnKey: key)];
+      await pump(tester, rosterPeer: peer);
+      await openDetail(tester, 'm_with_key');
+      expect(
+        find.byKey(const ValueKey('fnthink-inbox-reply-source')),
+        findsOneWidget,
+        reason: '这条带着源通知的 sbnKey：不给入口等于"能回而不让回"',
+      );
+      expect(
+        tester
+            .widget<FnthinkInlineAction>(
+              find.byKey(const ValueKey('fnthink-inbox-reply-source')),
+            )
+            .label,
+        l10n(tester).fnthinkReplySource,
+      );
+
+      // 点开是那一张弹层：三个输入格都在（回复内容 / 高级密钥 / 二步验证码）。
+      await tester.tap(
+        find.byKey(const ValueKey('fnthink-inbox-reply-source')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('fnthink-reply-source-text')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('fnthink-reply-source-key')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('fnthink-reply-source-totp')),
+        findsOneWidget,
+      );
+      expect(
+        find.text(l10n(tester).fnthinkReplySourceHint(peer.whoLabel)),
+        findsOneWidget,
+        reason: '提示里要说清这一发去哪台设备：不写名字，用户分不清是回给谁',
+      );
+
+      // 只写正文、不填凭据 ⇒ 本地就拦下（一个字节都不发）。
+      await tester.enterText(
+        find.byKey(const ValueKey('fnthink-reply-source-text')),
+        '收到，谢谢',
+      );
+      await tester.tap(find.byKey(const ValueKey('fnthink-reply-source-send')));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n(tester).remoteSendNeedsCredential), findsOneWidget);
+      expect(sent, isEmpty, reason: '缺凭据还发出去了 ⇒ 这一道门写在了别处');
+    });
+
+    testWidgets('T189 回复源通知：空 sbnKey 时连按钮都不给', (tester) async {
+      table = [row('m_no_key', sender: peerAddress)];
+      await pump(tester, rosterPeer: peer);
+      await openDetail(tester, 'm_no_key');
+      expect(
+        find.byKey(const ValueKey('fnthink-inbox-reply-source')),
+        findsNothing,
+        reason:
+            '空串 = 这一条背后没有驻留通知：给按钮点下去必然是一句 no_active_notification，'
+            '那是把"这条没有源通知"说成"对面没接住"',
+      );
+      // 另外两枚仍在：不给这一枚，不等于把这一条的回复能力一起收走。
+      expect(find.byKey(const ValueKey('fnthink-inbox-reply')), findsOneWidget);
     });
 
     testWidgets('发送方为空（收件行没有来源）⇒ 根本不查名单，也不给入口', (tester) async {

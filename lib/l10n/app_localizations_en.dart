@@ -1309,6 +1309,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get keepAliveStep4 => 'Confirm notification access is enabled';
 
   @override
+  String get keepAliveXiaomiTitle =>
+      'Xiaomi / Redmi / POCO: these system switches still matter';
+
+  @override
+  String get keepAliveXiaomiSteps =>
+      'Battery saver → No restrictions (App info → Battery saver)\nBattery optimization → Not optimized (Settings → Apps → Special access)\nAutostart, related startup → Allow (Security app → App management → Permissions)\nLock the app → pull down on its card in Recents\nDisconnect data when locked → Never (Battery & performance → gear)\nSleep mode / overnight saver → Off\nWLAN assistant → Sleep WLAN when locked → Off\nNotification management → Lock screen notifications and banners → Allow';
+
+  @override
+  String get keepAliveXiaomiNote =>
+      'Names come from Xiaomi\'s official documentation; HyperOS and MIUI builds may word them differently and the paths may differ - use the parent menu in brackets. The app cannot read these switches, so only you can check them.';
+
+  @override
+  String get fnthinkSelfCheckDesc =>
+      'Runs one receive round and turns this screen\'s readings into copyable text (no message bodies, device codes or signatures).';
+
+  @override
+  String fnthinkSelfCheckAt(String at) {
+    return 'Collected at: $at';
+  }
+
+  @override
+  String get fnthinkSelfCheckCopied =>
+      'Self-check result copied to the clipboard';
+
+  @override
   String get notes => 'Notes';
 
   @override
@@ -5084,6 +5109,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fnthinkResend => 'Resend';
+
+  @override
+  String get fnthinkReplySource => 'Reply to source notification';
+
+  @override
+  String fnthinkReplySourceHint(String peer) {
+    return 'This text goes back to $peer as one L3 command; its notification shade types it into that notification\'s quick-reply box. If the notification was dismissed, or never had a reply box, the other side answers with a failure.';
+  }
+
+  @override
+  String get fnthinkReplySourceText => 'Reply text';
+
+  @override
+  String get fnthinkReplySourceNeedsText => 'Write the reply text first';
 
   @override
   String fnthinkReplyTitle(String title) {
