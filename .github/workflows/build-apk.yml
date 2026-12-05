@@ -67,6 +67,19 @@ jobs:
       - name: Ensure gradlew is executable
         run: chmod +x android/gradlew
 
+      # 与 PR 门禁（analyze.yml）同口径的两个仓库级兜底，缺了这一步只在打 tag 时红：
+      # · kotlin-compiler-embeddable：Maven Central 302 到 GitHub release，后者 CDN
+      #   持续 504（2026-11-08）；
+      # · robolectric nativeruntime-dist-compat：Maven Central 直答 429（2026-11-28）。
+      # 两条都是单个模块的仓库级故障，机制与证据见对应 .init.gradle 头注释。
+      # ⚠ 放 init.d 而不是改 settings：引擎插件 includeBuild 的解析本仓库 settings 管不到。
+      - name: Install Gradle dependency mirror init scripts
+        run: |
+          GRADLE_HOME_DIR="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$GRADLE_HOME_DIR/init.d"
+          cp .github/scripts/kotlin_embeddable_mirror.init.gradle "$GRADLE_HOME_DIR/init.d/"
+          cp .github/scripts/robolectric_nativeruntime_mirror.init.gradle "$GRADLE_HOME_DIR/init.d/"
+
       - name: Run Android unit tests
         run: |
           cd android
