@@ -2,6 +2,58 @@
 
 > 每个版本条目均为中英双版：先完整中文版，分隔线后为逐条对应的英文翻译。
 
+### v1.6.9+171 - 2026-12-05
+
+**充电误推送修复、收件回复与保活引导（1.6.9）**
+
+🔔 通知开关
+- 修复通知监听关着时，插上、拔下充电器各来一条推送：电池轮询不再被设置写入复活，
+  设备告警出口在监听关闭时直接返回（回到 1.6.8 之前的行为）
+
+📥 幻念收件
+- 收件详情新增「回复源通知」：带来源通知标识（sbnKey）的收件可直接在应用内回一条，
+  不必切回原应用；发送前仍走同一道同意门与凭据校验
+
+🛡 后台保活
+- 设置页新增小米／红米／POCO 保活专组：省电策略、电池优化、自启动、任务锁定等 8 项
+- 接收页新增「一键自检」：把这一屏的收取、闹钟、后台与协议面读数一次复制出来
+
+⚡ 收货即时性
+- 门铃唤醒不再叫停在途长轮询；进程被杀时兜底闹钟保持 60 秒（原先最长等 5 分钟）
+- 服务端首次投递的回收窗由 180 秒缩到 60 秒：连接被边缘掐断时不再稳定等三分钟
+
+📝 文案
+- 48 个页面的提示文案统一为书面表述（中英同批，键名不动）
+
+---
+
+**Charging false-push fix, reply-to-source and keep-alive guide (1.6.9)**
+
+🔔 Notification switch
+- Fixed one push per charger plug/unplug while notification monitoring was off: battery polling
+  can no longer be revived by a settings write, and the device-alert exit returns early when
+  monitoring is off (restores the pre-1.6.8 behaviour)
+
+📥 Fnthink inbox
+- Inbox detail gains "Reply to source notification": messages carrying a source notification
+  key (sbnKey) can be answered inside the app; the same consent gate and credential check apply
+
+🛡 Background keep-alive
+- Settings adds a Xiaomi/Redmi/POCO keep-alive group (power policy, battery optimisation,
+  autostart, task lock, 8 items in total)
+- The receive page gains a one-tap self-check that copies this screen's readings in one go
+
+⚡ Receive timeliness
+- Stream wake no longer aborts an in-flight long poll; the safety alarm stays at 60 seconds
+  when the process is killed (previously up to 5 minutes)
+- The server-side first-delivery recovery window is shortened from 180s to 60s, so an
+  edge-truncated connection no longer waits a steady three minutes
+
+📝 Copy
+- Prompt copy across 48 pages rewritten in formal register (zh/en in the same batch, keys unchanged)
+
+---
+
 ### v1.6.8+168 - 2026-11-21
 
 **幻念收件应用名与连发延迟修复（1.6.8）**

@@ -1,28 +1,19 @@
 {
-  "latestVersion": "1.6.8",
-  "latestBuild": 168,
+  "latestVersion": "1.6.9",
+  "latestBuild": 171,
   "forceUpdate": true,
   "forceUpdateVersion": "1.5.75",
   "forceUpdateBuild": 115,
-  "changelog": "幻念收件应用名与连发延迟修复（1.6.8）\n\n📥 幻念收件\n- 修复通过幻念 webhook／端点收到的消息不显示来源应用名：poll 投影补上 `appName`，\n  历史行、详情与通知栏都能看到（此前只剩标题与正文）\n- 签名面与端点面共用同一份显示口径；不带应用名的消息仍不画空标签\n\n⚡ 收货即时性\n- 修复连发两条消息时第二条最长要等 5 分钟：门铃叫醒的那一轮现在会接管轮询定时器，\n  丢一次唤醒也最多 20 秒补取（实测第二条曾晚 6 分 37 秒）\n\n🎛 默认规则\n- 夜间免打扰默认关闭（22:00–07:00 静默改为用户主动开启）\n- 通知聚合默认窗口改为 5 秒（同应用通知 5 秒内合并为一条）",
-  "changelogEn": "Fnthink inbox app name & rapid-message delay fixes (1.6.8)\n\n📥 Fnthink inbox\n- Fixed the source app name missing on messages received through the Fnthink webhook/endpoint:\n  the poll projection now carries `appName`, so history rows, details and the notification title show it\n  (previously only title and body)\n- Signed and endpoint messages share the same display rule; messages without an app name still show no empty label\n\n⚡ Receive timeliness\n- Fixed the second of two rapid messages waiting up to 5 minutes: the stream-wake round now takes over\n  the poll timer, so a missed wake is recovered within 20 seconds (a measured second message was once 6m37s late)\n\n🎛 Default rules\n- Night quiet hours are now off by default (22:00–07:00 silence is opt-in)\n- The default notification aggregation window is now 5 seconds (same-app notifications merge within 5s)\n\n---",
+  "changelog": "充电误推送修复、收件回复与保活引导（1.6.9）\n\n🔔 通知开关\n- 修复通知监听关着时，插上、拔下充电器各来一条推送：电池轮询不再被设置写入复活，\n  设备告警出口在监听关闭时直接返回（回到 1.6.8 之前的行为）\n\n📥 幻念收件\n- 收件详情新增「回复源通知」：带来源通知标识（sbnKey）的收件可直接在应用内回一条，\n  不必切回原应用；发送前仍走同一道同意门与凭据校验\n\n🛡 后台保活\n- 设置页新增小米／红米／POCO 保活专组：省电策略、电池优化、自启动、任务锁定等 8 项\n- 接收页新增「一键自检」：把这一屏的收取、闹钟、后台与协议面读数一次复制出来\n\n⚡ 收货即时性\n- 门铃唤醒不再叫停在途长轮询；进程被杀时兜底闹钟保持 60 秒（原先最长等 5 分钟）\n- 服务端首次投递的回收窗由 180 秒缩到 60 秒：连接被边缘掐断时不再稳定等三分钟\n\n📝 文案\n- 48 个页面的提示文案统一为书面表述（中英同批，键名不动）",
+  "changelogEn": "Charging false-push fix, reply-to-source and keep-alive guide (1.6.9)\n\n🔔 Notification switch\n- Fixed one push per charger plug/unplug while notification monitoring was off: battery polling\n  can no longer be revived by a settings write, and the device-alert exit returns early when\n  monitoring is off (restores the pre-1.6.8 behaviour)\n\n📥 Fnthink inbox\n- Inbox detail gains \"Reply to source notification\": messages carrying a source notification\n  key (sbnKey) can be answered inside the app; the same consent gate and credential check apply\n\n🛡 Background keep-alive\n- Settings adds a Xiaomi/Redmi/POCO keep-alive group (power policy, battery optimisation,\n  autostart, task lock, 8 items in total)\n- The receive page gains a one-tap self-check that copies this screen's readings in one go\n\n⚡ Receive timeliness\n- Stream wake no longer aborts an in-flight long poll; the safety alarm stays at 60 seconds\n  when the process is killed (previously up to 5 minutes)\n- The server-side first-delivery recovery window is shortened from 180s to 60s, so an\n  edge-truncated connection no longer waits a steady three minutes\n\n📝 Copy\n- Prompt copy across 48 pages rewritten in formal register (zh/en in the same batch, keys unchanged)\n\n---",
   "downloads": {
-    "all": "https://cdn2.fnthink.top/app/notice/update/1.6.8/notice_all_1.6.8+168.apk",
-    "arm32": "https://cdn2.fnthink.top/app/notice/update/1.6.8/notice_arm32_1.6.8+168.apk",
-    "arm64": "https://cdn2.fnthink.top/app/notice/update/1.6.8/notice_arm64_1.6.8+168.apk",
-    "x86_64": "https://cdn2.fnthink.top/app/notice/update/1.6.8/notice_x86_1.6.8+168.apk"
+    "arm64": "https://cdn2.fnthink.top/app/notice/update/1.6.9/notice_arm64_1.6.9.apk"
   },
   "fileSizes": {
-    "all": 83689790,
-    "arm32": 26580135,
-    "arm64": 30323788,
-    "x86_64": 32438708
+    "arm64": 30407487
   },
   "sha256": {
-    "all": "17c65e7ab49ce70b1faab81287a7e4dad3f8de963e21b38e6afa5887a9e89070",
-    "arm32": "d6483a53791acef2cc473f3ff00effd9cdbaae4259b579407b29315195d895e1",
-    "arm64": "9184262b200b4dfcff519414bac3cb9491a8e32ed959fc511cbaee5fb221239d",
-    "x86_64": "4bc1f1e74a04e2d48a3180058279bf0f29962e25ef5c1f37abffe4a0f2c39596"
+    "arm64": "87073b56e48c5f8f60c41a9f5ff0a3375429ed5a0d9121a90583a725e1412035"
   },
   "minSupportedVersion": "1.0.0"
 }

@@ -58,8 +58,8 @@ class AppUpdateManager {
 
   /// 回退版本号：仅当 native getAppVersion 调用失败时使用。
   /// 发版时同步更新为当前版本号。
-  static const String _fallbackVersion = '1.6.8';
-  static const int _fallbackBuild = 168;
+  static const String _fallbackVersion = '1.6.9';
+  static const int _fallbackBuild = 171;
 
   static const String _defaultDownloadDir =
       '/storage/emulated/0/Download/FnthinkNotice';
@@ -645,8 +645,9 @@ class AppUpdateManager {
 
     add(downloadUrl);
     // 镜像上的那一份与 CDN 主地址是**同一个文件**，所以沿用主地址的文件名 ——
-    // 不再按 `abiKey` 猜一个 `notice_<平台>_<版本>.apk`（T66 给归档名加了构件号，
-    // 猜出来的那个名字从那一刻起就是 404，而这条只在 CDN 挂掉时才走到）。
+    // 不再按 `abiKey` 猜一个 `notice_<平台>_<版本>.apk`：归档名的规则改过一次
+    // （T66 加构件号，2026-12-05 又回到只有版本号），猜出来的名字每次都在改口径的
+    // 那一天变成 404，而这条只在 CDN 挂掉时才走到。
     for (final mirror in buildMirrorApkUrls(
       downloadUrl: downloadUrl,
       version: version,
