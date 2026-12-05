@@ -9,6 +9,7 @@ class FnthinkTitleContent {
     required this.body,
     required this.split,
     this.appName = '',
+    this.sbnKey = '',
   });
 
   final String title;
@@ -16,6 +17,10 @@ class FnthinkTitleContent {
 
   /// 转发通知的来源应用名（T172）。空串 = 这条没有应用名（手动发送、旧发送端）。
   final String appName;
+
+  /// 这条消息背后那条系统通知的 sbnKey（T189）。空串 = 没法回复源通知
+  /// （手动发送、旧发送端、端点来源）—— 界面上那一枚不出现，不是猜一个键。
+  final String sbnKey;
 
   /// 这一次**真的**拆开了吗。false = 整段就是正文（没有前缀，或前缀后面不是合法信封）。
   ///
@@ -45,13 +50,16 @@ class FnthinkTitleEnvelope {
     required String title,
     required String body,
     String appName = '',
+    String sbnKey = '',
   }) {
-    if (title.isEmpty && appName.isEmpty) return body;
+    if (title.isEmpty && appName.isEmpty && sbnKey.isEmpty) return body;
     final payload = <String, String>{
       contract.deviceTitleKey: title,
       contract.deviceBodyKey: body,
       // T172：应用名放进同一个已签信封；空串不写键（旧收件端也不会读到空值）。
       if (appName.isNotEmpty) contract.deviceAppNameKey: appName,
+      // T189：源通知的 sbnKey 同一格。空串不写键 —— 手动发送与端点来源本来就没有它。
+      if (sbnKey.isNotEmpty) contract.deviceSbnKeyKey: sbnKey,
     };
     return contract.deviceTitlePrefix + jsonEncode(payload);
   }
@@ -69,6 +77,7 @@ class FnthinkTitleEnvelope {
     final titleKey = contract.deviceTitleKey;
     final bodyKey = contract.deviceBodyKey;
     final appNameKey = contract.deviceAppNameKey;
+    final sbnKeyKey = contract.deviceSbnKeyKey;
     final Object? parsed;
     try {
       parsed = jsonDecode(wire.substring(prefix.length));
@@ -86,11 +95,14 @@ class FnthinkTitleEnvelope {
     // 应用名是**可选**的：缺失或类型不对只让它空着，不让整条信封判为拆不出来 ——
     // 那会把一条正常的标题/正文降级成"整段当正文"。
     final appName = parsed[appNameKey];
+    // 与 a 同一条容错：缺 k 或类型不对只让它空着，不让整条信封判为拆不出来。
+    final sbnKey = parsed[sbnKeyKey];
     return FnthinkTitleContent(
       title: title,
       body: body,
       split: true,
       appName: appName is String ? appName : '',
+      sbnKey: sbnKey is String ? sbnKey : '',
     );
   }
 

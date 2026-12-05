@@ -182,6 +182,66 @@ void main() {
     expect(plain.body, 'NAS：磁盘 91%');
   });
 
+  test('T189 源通知 sbnKey 进同一信封：空串不写键，缺 k 的旧信封照常拆', () {
+    // 写：非空才写键（手动发送、端点来源本来没有它，写一个空 k 就是把"没有"写成"有"）。
+    final wire = FnthinkTitleEnvelope.encode(
+      contract,
+      title: '到货提醒',
+      body: '得物商品已到货',
+      appName: '得物',
+      sbnKey: '0|com.dewu|10086|null|10251',
+    );
+    expect(wire, contains('"k":"0|com.dewu|10086|null|10251"'));
+    final decoded = FnthinkTitleEnvelope.decode(contract, wire);
+    expect(decoded.split, isTrue);
+    expect(decoded.appName, '得物');
+    expect(decoded.sbnKey, '0|com.dewu|10086|null|10251');
+
+    // 不写：空 sbnKey 时信封里没有 k 这个键（而不是 "k":""）。
+    final noKey = FnthinkTitleEnvelope.encode(
+      contract,
+      title: '手动发的',
+      body: '正文',
+    );
+    expect(noKey, isNot(contains('"k":')));
+    expect(FnthinkTitleEnvelope.decode(contract, noKey).sbnKey, '');
+
+    // 拆：旧发送端的信封没有 k ⇒ sbnKey 空，标题正文照常。
+    final legacy = '${contract.deviceTitlePrefix}{"t":"旧标题","b":"旧正文"}';
+    final old = FnthinkTitleEnvelope.decode(contract, legacy);
+    expect(old.split, isTrue);
+    expect(old.title, '旧标题');
+    expect(old.sbnKey, '');
+
+    // k 类型不对只让它空着，不把整条降级成"整段当正文"（与 a 同一条容错）。
+    final badKey =
+        '${contract.deviceTitlePrefix}{"t":"标题","b":"正文","a":"微信","k":7}';
+    final broken = FnthinkTitleEnvelope.decode(contract, badKey);
+    expect(broken.split, isTrue);
+    expect(broken.title, '标题');
+    expect(broken.sbnKey, '');
+  });
+
+  test('T189 收件内核：sbnKey 真的进了 FnthinkDelivered（不是只拆出来又丢掉）', () {
+    final wire = FnthinkTitleEnvelope.encode(
+      contract,
+      title: '到货提醒',
+      body: '得物商品已到货',
+      appName: '得物',
+      sbnKey: '0|com.dewu|10086|null|10251',
+    );
+    final delivered = FnthinkDelivered.tryFrom(contract, {
+      'messageId': 'm_k',
+      'type': 'notice',
+      'title': '',
+      'body': wire,
+      'sender': '7YD4RKQPBM8XZ3VHNT',
+    });
+    expect(delivered, isNotNull);
+    expect(delivered!.sbnKey, '0|com.dewu|10086|null|10251');
+    expect(delivered.appName, '得物');
+  });
+
   test('前缀、键名都从契约读：换一把契约就换一串字节（不是在代码里写死）', () {
     final moved = Map<String, Object?>.from(
       jsonDecode(File(fnthinkContractFile()).readAsStringSync())
@@ -259,12 +319,17 @@ void main() {
     // ② 键名同名 ⇒ 写得进去拆不出来，标题/正文/应用名互相覆盖。
     expect(
       FnthinkContract(withEnvelope((e) => e['bodyKey'] = 't')).validate(),
-      contains(contains('三个键名必须互不相同')),
+      contains(contains('四个键名必须互不相同')),
     );
     // ②b T172：应用名那一格与标题同名，同样是静默覆盖。
     expect(
       FnthinkContract(withEnvelope((e) => e['appNameKey'] = 't')).validate(),
-      contains(contains('三个键名必须互不相同')),
+      contains(contains('四个键名必须互不相同')),
+    );
+    // ②c T189：sbnKey 那一格与标题同名，同样是静默覆盖（不回执、不报错，只是回复不再指向那条通知）。
+    expect(
+      FnthinkContract(withEnvelope((e) => e['sbnKeyKey'] = 't')).validate(),
+      contains(contains('四个键名必须互不相同')),
     );
     // ③ 声明成"服务端拆" ⇒ 与本包实现不符（两份实现各拆一半）。
     expect(

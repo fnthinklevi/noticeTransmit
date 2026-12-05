@@ -159,6 +159,7 @@ class FnthinkSendKernel {
     required String title,
     required String text,
     String appName = '',
+    String sbnKey = '',
   }) async {
     if (!contract.messageTypeLevels.containsKey(type)) {
       throw ArgumentError(
@@ -171,6 +172,7 @@ class FnthinkSendKernel {
       'title': title,
       'text': text,
       'appName': appName,
+      'sbnKey': sbnKey,
     }.entries) {
       if (entry.value.contains(separator)) {
         throw ArgumentError(
@@ -189,6 +191,7 @@ class FnthinkSendKernel {
       title: title,
       body: text,
       appName: appName,
+      sbnKey: sbnKey,
     );
     final fields = messageFields(
       type: type,

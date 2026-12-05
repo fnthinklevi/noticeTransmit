@@ -1808,6 +1808,18 @@ class FnthinkContract {
     return value;
   }
 
+  /// 信封里"源通知 sbnKey"那个键的名字（`sbnKeyKey`，T189）。
+  ///
+  /// 与标题/正文/应用名同一个已签信封：回复源通知要拿它对上对端那条驻留通知，
+  /// 落在未签字段上的话服务端会丢（canonicalOrder 里没有它）、被改了也没人发现。
+  String get deviceSbnKeyKey {
+    final value = str(const ['deviceSend', 'titleEnvelope', 'sbnKeyKey']);
+    if (value == null || value.isEmpty) {
+      throw StateError('契约缺 deviceSend.titleEnvelope.sbnKeyKey（不补默认值）');
+    }
+    return value;
+  }
+
   /// 这一路要发到的路径（设备面投递面，`transport.apiPaths.message`）。
   String get deviceSendMessagePath => apiPath('message');
 
@@ -1957,18 +1969,24 @@ class FnthinkContract {
         str(const ['deviceSend', 'titleEnvelope', 'bodyKey']) ?? '';
     final appNameKeyValue =
         str(const ['deviceSend', 'titleEnvelope', 'appNameKey']) ?? '';
+    final sbnKeyValue =
+        str(const ['deviceSend', 'titleEnvelope', 'sbnKeyKey']) ?? '';
     need(
       titleKey.isNotEmpty &&
           bodyKeyValue.isNotEmpty &&
-          appNameKeyValue.isNotEmpty,
-      'deviceSend.titleEnvelope 的 titleKey / bodyKey / appNameKey 都必须非空',
+          appNameKeyValue.isNotEmpty &&
+          sbnKeyValue.isNotEmpty,
+      'deviceSend.titleEnvelope 的 titleKey / bodyKey / appNameKey / sbnKeyKey 都必须非空',
     );
     need(
       titleKey != bodyKeyValue &&
           titleKey != appNameKeyValue &&
-          bodyKeyValue != appNameKeyValue,
-      'deviceSend.titleEnvelope 的三个键名必须互不相同：同名时编码写得进去、拆不出来，'
-      '标题/正文/应用名会互相覆盖',
+          titleKey != sbnKeyValue &&
+          bodyKeyValue != appNameKeyValue &&
+          bodyKeyValue != sbnKeyValue &&
+          appNameKeyValue != sbnKeyValue,
+      'deviceSend.titleEnvelope 的四个键名必须互不相同：同名时编码写得进去、拆不出来，'
+      '标题/正文/应用名/sbnKey 会互相覆盖',
     );
     // 交叉检查：信封挂在**已签的 body** 上。哪天 body 不在签名字节里，这一路发的标题
     // 就悄悄变成了未签内容 —— 而那条正是本协议反复拒的事，必须在这里红，不许靠人记得。

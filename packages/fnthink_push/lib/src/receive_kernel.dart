@@ -1918,6 +1918,8 @@ class FnthinkDelivered {
     this.sentAt = 0,
     // T172：来源应用名（已签信封里的可选键）。空串 = 旧发送端/手动发送。
     this.appName = '',
+    // T189：源通知的 sbnKey（同一信封里的可选键）。空串 = 没法回复源通知。
+    this.sbnKey = '',
   });
 
   final String messageId;
@@ -1928,6 +1930,9 @@ class FnthinkDelivered {
 
   /// 转发通知的来源应用名（T172）。空串 = 这条没有应用名。
   final String appName;
+
+  /// 转发通知背后那条系统通知的 sbnKey（T189）。空串 = 不能回复源通知。
+  final String sbnKey;
 
   /// 谁发的（配对设备是它的地址码，端点是 `endpoint:<id>`）。
   /// 收件表那一行要有归属，界面要显示「是谁发的」，都只读这一列。
@@ -1969,6 +1974,8 @@ class FnthinkDelivered {
       title: content.title,
       body: content.body,
       appName: content.appName.isNotEmpty ? content.appName : topLevelAppName,
+      // T189：只在已签信封里出现；端点形态没有这一格（端点不是通知栏来的）。
+      sbnKey: content.sbnKey,
       sender: raw['sender'] is String ? raw['sender'] as String : '',
       // 容错到底：不是整数/缺失都当 0（不知道），不因它丢这一条。
       sentAt: raw['sentAt'] is int ? raw['sentAt'] as int : 0,
