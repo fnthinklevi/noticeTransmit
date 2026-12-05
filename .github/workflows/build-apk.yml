@@ -140,13 +140,18 @@ jobs:
           VERSION=$(grep 'version:' pubspec.yaml | head -1 | awk '{print $2}' | cut -d'+' -f1)
           BUILD=$(grep 'version:' pubspec.yaml | head -1 | awk '{print $2}' | cut -d'+' -f2)
 
+          # ⚠ 公开链接里只留版本号（维护者 2026-12-05）：归档名不再带 `+构建号`。
+          #   构建号仍写进 APK 的 versionCode（下面的双闸照旧校验），只是不进资产名。
+          #   `lib/services/update_download_urls.dart` 的兜底源规则是"沿用主地址里的文件名"，
+          #   所以 `server/data/version*.json` 的 downloads 与这里的资产名必须逐字一致 ——
+          #   一处改了另一处没改，兜底那条路只会在 CDN 挂掉的那天才 404。
           build_arch() {
             local plat=$1
             local tag=$2
             local out="build/app/outputs/flutter-apk/app-release.apk"
             flutter build apk --release --target-platform "$plat" || exit 1
-            mv "$out" "build/app/outputs/flutter-apk/notice_${tag}_${VERSION}+${BUILD}.apk"
-            echo "✅ built notice_${tag}_${VERSION}+${BUILD}.apk"
+            mv "$out" "build/app/outputs/flutter-apk/notice_${tag}_${VERSION}.apk"
+            echo "✅ built notice_${tag}_${VERSION}.apk"
           }
 
           build_arch android-arm64 arm64
@@ -155,11 +160,11 @@ jobs:
 
           # 融合包（all ABIs）：不传 --target-platform 即默认全架构
           flutter build apk --release || exit 1
-          mv build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/notice_all_${VERSION}+${BUILD}.apk"
-          echo "✅ built notice_all_${VERSION}+${BUILD}.apk"
+          mv build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/notice_all_${VERSION}.apk"
+          echo "✅ built notice_all_${VERSION}.apk"
 
           echo "APK_DIR=build/app/outputs/flutter-apk" >> $GITHUB_OUTPUT
-          echo "APK_ALL=notice_all_${VERSION}+${BUILD}.apk" >> $GITHUB_OUTPUT
+          echo "APK_ALL=notice_all_${VERSION}.apk" >> $GITHUB_OUTPUT
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
@@ -195,11 +200,11 @@ jobs:
             echo "$badging" | grep -q "versionName='$VERSION'" || { echo "❌ versionName 与 pubspec 不符"; exit 1; }
           }
 
-          check_apk "build/app/outputs/flutter-apk/notice_arm64_${VERSION}+${BUILD}.apk" arm64
-          check_apk "build/app/outputs/flutter-apk/notice_arm32_${VERSION}+${BUILD}.apk" arm32
-          check_apk "build/app/outputs/flutter-apk/notice_x86_64_${VERSION}+${BUILD}.apk" x86_64
+          check_apk "build/app/outputs/flutter-apk/notice_arm64_${VERSION}.apk" arm64
+          check_apk "build/app/outputs/flutter-apk/notice_arm32_${VERSION}.apk" arm32
+          check_apk "build/app/outputs/flutter-apk/notice_x86_64_${VERSION}.apk" x86_64
           # all 包不校验纯净度（融合包本身就含多 ABI），只校验版本号
-          all_badging="$("$AAPT" dump badging "build/app/outputs/flutter-apk/notice_all_${VERSION}+${BUILD}.apk" | head -2)"
+          all_badging="$("$AAPT" dump badging "build/app/outputs/flutter-apk/notice_all_${VERSION}.apk" | head -2)"
           echo "$all_badging"
           echo "$all_badging" | grep -q "versionCode='$BUILD'" || { echo "❌ all 包 versionCode 不符"; exit 1; }
           echo "$all_badging" | grep -q "versionName='$VERSION'" || { echo "❌ all 包 versionName 不符"; exit 1; }
@@ -214,22 +219,22 @@ jobs:
           V="${{ steps.version.outputs.version }}"
           B="${{ steps.version.outputs.build }}"
           sha256sum \
-            "notice_arm64_${V}+${B}.apk" \
-            "notice_arm32_${V}+${B}.apk" \
-            "notice_x86_64_${V}+${B}.apk" \
-            "notice_all_${V}+${B}.apk" > sha256sums.txt
+            "notice_arm64_${V}.apk" \
+            "notice_arm32_${V}.apk" \
+            "notice_x86_64_${V}.apk" \
+            "notice_all_${V}.apk" > sha256sums.txt
           echo "--- sha256sums.txt ---"
           cat sha256sums.txt
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: release-apks-${{ steps.version.outputs.version }}+${{ steps.version.outputs.build }}
+          name: release-apks-${{ steps.version.outputs.version }}
           path: |
-            build/app/outputs/flutter-apk/notice_arm64_${{ steps.version.outputs.version }}+${{ steps.version.outputs.build }}.apk
-            build/app/outputs/flutter-apk/notice_arm32_${{ steps.version.outputs.version }}+${{ steps.version.outputs.build }}.apk
-            build/app/outputs/flutter-apk/notice_x86_64_${{ steps.version.outputs.version }}+${{ steps.version.outputs.build }}.apk
-            build/app/outputs/flutter-apk/notice_all_${{ steps.version.outputs.version }}+${{ steps.version.outputs.build }}.apk
+            build/app/outputs/flutter-apk/notice_arm64_${{ steps.version.outputs.version }}.apk
+            build/app/outputs/flutter-apk/notice_arm32_${{ steps.version.outputs.version }}.apk
+            build/app/outputs/flutter-apk/notice_x86_64_${{ steps.version.outputs.version }}.apk
+            build/app/outputs/flutter-apk/notice_all_${{ steps.version.outputs.version }}.apk
             build/app/outputs/flutter-apk/sha256sums.txt
 
       # 从 update.md 提取当前版本的 changelog 传给 Release body
@@ -250,10 +255,10 @@ jobs:
           name: v${{ steps.version.outputs.version }}
           body_path: ${{ steps.release_notes.outputs.notes_path }}
           files: |
-            build/app/outputs/flutter-apk/notice_arm64_${{ steps.version.outputs.version }}+${{ steps.version.outputs.build }}.apk
-            build/app/outputs/flutter-apk/notice_arm32_${{ steps.version.outputs.version }}+${{ steps.version.outputs.build }}.apk
-            build/app/outputs/flutter-apk/notice_x86_64_${{ steps.version.outputs.version }}+${{ steps.version.outputs.build }}.apk
-            build/app/outputs/flutter-apk/notice_all_${{ steps.version.outputs.version }}+${{ steps.version.outputs.build }}.apk
+            build/app/outputs/flutter-apk/notice_arm64_${{ steps.version.outputs.version }}.apk
+            build/app/outputs/flutter-apk/notice_arm32_${{ steps.version.outputs.version }}.apk
+            build/app/outputs/flutter-apk/notice_x86_64_${{ steps.version.outputs.version }}.apk
+            build/app/outputs/flutter-apk/notice_all_${{ steps.version.outputs.version }}.apk
             build/app/outputs/flutter-apk/sha256sums.txt
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

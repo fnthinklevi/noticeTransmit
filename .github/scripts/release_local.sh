@@ -174,6 +174,9 @@ fi
 # ── 阶段 2：构建 4 个 Release APK（步骤 6，逐构建前停 daemon 防环境残留）──
 hr; echo "── 阶段 2：构建 4 个 Release APK ──"
 mkdir -p "$APKDIR/v$VER"
+# ⚠ 归档名只带版本号（维护者 2026-12-05）：构建号在 APK 的 versionCode 里，不进资产名，
+#   也不进任何公开链接。version.json 的 downloads 直接取 build_one 的 $3（文件名），
+#   改一处即两处同步 —— 只在一边改，兜底源那条路会在 CDN 挂掉的那天才 404。
 build_one() { # $1=flutter target  $2=env 值  $3=归档名
     (cd android && ./gradlew --stop --console=plain > /dev/null 2>&1) || true
     if [ -n "$2" ]; then
@@ -186,11 +189,11 @@ build_one() { # $1=flutter target  $2=env 值  $3=归档名
     cp "$APKDIR/app-release.apk" "$APKDIR/v$VER/$3"
     ok "$3 构建完成"
 }
-build_one "android-arm64" "android-arm64" "notice_arm64_$VER_FULL.apk"  || exit 1
-build_one "android-arm"   "android-arm"   "notice_arm32_$VER_FULL.apk"  || exit 1
-build_one "android-x64"   "android-x64"   "notice_x86_$VER_FULL.apk"    || exit 1
+build_one "android-arm64" "android-arm64" "notice_arm64_$VER.apk"  || exit 1
+build_one "android-arm"   "android-arm"   "notice_arm32_$VER.apk"  || exit 1
+build_one "android-x64"   "android-x64"   "notice_x86_$VER.apk"    || exit 1
 unset FLUTTER_TARGET_PLATFORM
-build_one "android-arm,android-arm64,android-x64" "" "notice_all_$VER_FULL.apk" || exit 1
+build_one "android-arm,android-arm64,android-x64" "" "notice_all_$VER.apk" || exit 1
 
 # 纯净度 + versionName 验证（步骤 6.5；Git Bash 无 zip 格式 tar，用 python zipfile）
 PY=""; for c in python python3; do p=$(command -v "$c" 2>/dev/null) || p=""; case "$p" in *WindowsApps*) p="" ;; esac; [ -z "$PY" ] && [ -n "$p" ] && PY="$p"; done
