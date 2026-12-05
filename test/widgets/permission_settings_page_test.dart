@@ -43,6 +43,8 @@ void main() {
     bool exactAlarmGranted = false,
     // 回前台后"按新授权重排一次"的那个出口（T140）。null = 这一页没接那条链路。
     Future<void> Function()? onAuthorizationChanged,
+    // T198 ①：厂商专组只在小米那一族画，用例要能换厂商。
+    String manufacturer = 'meizu',
   }) async {
     channelCalls = <String>[];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -84,7 +86,7 @@ void main() {
                     {for (final k in contract.l3Settings.keys) k: false},
                 notes: l3Notes ?? const {},
               ),
-          manufacturer: 'meizu',
+          manufacturer: manufacturer,
           onRefresh: () async {},
           onAuthorizationChanged: onAuthorizationChanged,
           onRequestNotificationListenerPermission: () => notifListenerTaps++,
@@ -108,6 +110,38 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
     GetIt.instance.reset();
+  });
+
+  testWidgets('T198 ① 厂商专组：小米那一族多一段系统侧清单，魅族不画', (tester) async {
+    // 通用那 5 步说的是"该开什么"，而小米上真正卡住送达的几项在系统里另有名字
+    // （省电策略 ≠ 电池优化、任务锁定不是一个开关页）。这一段只给小米：
+    // 其余厂商的路径没有一条在真机上核过，宁可不说。
+    await pumpPage(tester, appListState: 'granted');
+    expect(
+      find.byKey(const ValueKey('keep-alive-xiaomi-steps')),
+      findsNothing,
+      reason: '魅族也画了小米那一组 ⇒ 给的是一张抄来的菜单（文案纪律 §6 ④）',
+    );
+
+    await pumpPage(tester, appListState: 'granted', manufacturer: 'Xiaomi');
+    expect(
+      find.byKey(const ValueKey('keep-alive-xiaomi-steps')),
+      findsOneWidget,
+      reason: '小米上没有这一段 ⇒ 用户照着通用 5 步开完，仍会被系统挡住',
+    );
+    final steps = tester
+        .widget<Text>(find.byKey(const ValueKey('keep-alive-xiaomi-steps')))
+        .data!;
+    for (final must in ['省电策略', '电池优化', '自启动', '任务锁定', '睡眠模式', 'WLAN']) {
+      expect(steps, contains(must), reason: '厂商清单里少了「$must」这一项');
+    }
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('keep-alive-xiaomi-note')))
+          .data,
+      contains('可能不同'),
+      reason: '这段话必须写清"各版本叫法可能不同"，否则它就是一份会过期的操作手册',
+    );
   });
 
   testWidgets('五张组标题都由公共件画出来（key 逐字在册，T146 片4）', (tester) async {

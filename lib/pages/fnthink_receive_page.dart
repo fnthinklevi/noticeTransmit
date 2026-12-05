@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:fnthink_push/fnthink_push.dart';
 import 'package:get_it/get_it.dart';
 
@@ -167,6 +168,14 @@ class _FnthinkReceivePageState extends State<FnthinkReceivePage>
   int _backoffNow = 0;
 
   bool _busy = false;
+
+  /// T198 ③：一键自检拼出来的那段文本（null = 这一页还没跑过自检）。
+  /// 与上面那些「一行一份读数」的字段分开：它是一次性拼出来的快照，
+  /// 不随 `_readPresence` 刷新 —— 刷新它等于让用户以为那是实时值。
+  String? _selfCheckText;
+
+  /// 这一段文本**这一次**是不是真的写进剪贴板了（按钮重跑要能翻回 false）。
+  bool _selfCheckCopied = false;
 
   @override
   void initState() {
@@ -704,6 +713,88 @@ class _FnthinkReceivePageState extends State<FnthinkReceivePage>
     await _readPresence();
   }
 
+  /// T198 ③：一键自检 —— 跑一轮收取，再把这一屏已有的读数拼成一段**可复制**的文本。
+  ///
+  /// 三个边界，都是这一页反复守过的那几条：
+  ///  - **不新造读数**：这段字里的每一行都来自屏幕上已经显示的那几处（同一份 `diag`、
+  ///    同一个 `_lastRoundAt`、同一处授权读数）。自检不是第二个真值源，它只是把它们抄一遍。
+  ///  - **不含正文/地址码/签名**：拼进来的是时刻、计数、状态词与布尔；那些字段一个都不进
+  ///    —— 这段字要能被贴到任何地方（反馈、工单、群里）。
+  ///  - **退避中不硬跑**：那一发必然吃一次 429，只会把"限流"写进自检结论里，盖住真话。
+  ///    这一档如实写"退避中，这一轮没跑"。
+  Future<void> _runSelfCheck() async {
+    final l10n = AppLocalizations.of(context);
+    if (_busy) return;
+    setState(() => _selfCheckCopied = false);
+    final backoff = _backoffActive;
+    if (!backoff) {
+      await _receiveNow();
+      if (!mounted) return;
+    }
+    final text = _composeSelfCheck(l10n, skippedByBackoff: backoff);
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    // 结论落在**这一页**上，不弹 snackbar：轻提示那一族是只许变薄的台账
+    // （`ui_style_guards_test`），而"复制到了"这件事本来就该贴着那段字说。
+    setState(() {
+      _selfCheckText = text;
+      _selfCheckCopied = true;
+    });
+  }
+
+  /// 自检那一段字。逐行都复用屏幕上的那句 l10n（同一句话不许在两处各写一遍）。
+  ///
+  /// `presence.diag` 缺失（旧原生没有这一格）时那几行**整段不写**：写"暂无记录"会把
+  /// "这个版本根本读不到"说成"读到了但没有"。
+  String _composeSelfCheck(
+    AppLocalizations l10n, {
+    required bool skippedByBackoff,
+  }) {
+    final now = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    final stamp =
+        '${now.year}-${two(now.month)}-${two(now.day)} '
+        '${two(now.hour)}:${two(now.minute)}:${two(now.second)}';
+    final lines = <String>[
+      l10n.fnthinkSelfCheckAt(stamp),
+      if (skippedByBackoff)
+        _backoffText(l10n)
+      else
+        (_lastRound ?? _roundNote ?? l10n.fnthinkReceiveSkipped),
+      _lastRoundAt > 0
+          ? l10n.fnthinkLastRoundAt(_presenceClock(_lastRoundAt))
+          : l10n.fnthinkLastRoundNever,
+      if (_presence?.diag case final FnthinkDiagSnapshot diag) ...[
+        diag.lastAlarmFiredAt > 0
+            ? l10n.fnthinkDiagAlarmAt(_presenceClock(diag.lastAlarmFiredAt))
+            : l10n.fnthinkDiagAlarmNever,
+        _diagWorkerText(l10n, diag),
+        diag.lastPollAt > 0
+            ? l10n.fnthinkDiagPollAt(
+                _presenceClock(diag.lastPollAt),
+                diag.lastPollStatus.isEmpty
+                    ? '—'
+                    : fnthinkPollStatusText(l10n, diag.lastPollStatus),
+              )
+            : l10n.fnthinkDiagPollNever,
+        l10n.fnthinkDiagSystem(
+          _diagBool(l10n, diag.deviceIdle),
+          _diagBool(l10n, diag.batteryOptimizationIgnored),
+          _diagBool(l10n, diag.powerSaveMode),
+          _diagBool(l10n, diag.exactAlarmAllowed),
+        ),
+      ],
+      if (_presence case final FnthinkPresenceStatus status)
+        l10n.fnthinkWorkChain(
+          status.presenceWork.isEmpty ? '—' : status.presenceWork,
+          status.fanoutWork.isEmpty ? '—' : status.fanoutWork,
+          status.fanoutQueue,
+        ),
+      _serverHealthText(l10n),
+    ];
+    return lines.join('\n');
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -1088,6 +1179,38 @@ class _FnthinkReceivePageState extends State<FnthinkReceivePage>
           // 禁用而不是藏掉，旁边的退避行已经说清为什么。
           onPressed: _enabled && !_busy && !_backoffActive ? _receiveNow : null,
         ),
+        // T198 ③：一键自检。放在主操作**下面**：它是"出问题了要一份能贴出去的读数"，
+        // 不是每天要走的那条路（主操作仍是「立即收取」）。
+        FnthinkNote(
+          keyName: 'fnthink-selfcheck-desc',
+          text: l10n.fnthinkSelfCheckDesc,
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FnthinkInlineAction(
+            key: const ValueKey('fnthink-selfcheck-run'),
+            label: l10n.fnthinkSelfCheck,
+            tone: FnthinkActionTone.neutral,
+            onPressed: _busy ? null : _runSelfCheck,
+          ),
+        ),
+        // 拼出来的那段字同时也在屏幕上：不让"复制成功"成为唯一的证据
+        // （剪贴板读不到时，用户至少还能看见它写了什么）。
+        if (_selfCheckCopied)
+          FnthinkNote(
+            keyName: 'fnthink-selfcheck-copied',
+            text: l10n.fnthinkSelfCheckCopied,
+          ),
+        if (_selfCheckText case final String text)
+          SelectableText(
+            text,
+            key: const ValueKey('fnthink-selfcheck-text'),
+            style: TextStyle(
+              fontSize: 12,
+              height: 1.6,
+              color: AppColors.secondaryLabel(context),
+            ),
+          ),
       ],
     );
   }

@@ -668,6 +668,52 @@ class _PermissionSettingsPageState extends State<PermissionSettingsPage>
             ),
             if (i < steps.length - 1) _buildDivider(context),
           ],
+          // T198 ①：厂商专组。上面那 5 步是各系统通用的"该开什么"，而小米/红米/POCO
+          // 上真正卡住送达的常是下面这几项 —— 它们的名字在系统里与通用那 5 步对不上
+          // （"省电策略"不是"电池优化"、"任务锁定"不是一个开关页），只说通用那 5 步，
+          // 用户会以为自己已经开完了。
+          //
+          // ⚠ 只写小米一家：其余厂商的路径没有一条在真机上核过，宁可不说，也不给一张
+          //   抄来的菜单（文案纪律见 T198 §6 ④）。这几项**读不到**（都是厂商私有开关），
+          //   所以这一段是"请你自己看一眼"，不是自检结论。
+          if (_isXiaomi) ...[
+            _buildDivider(context),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: Text(
+                l10n.keepAliveXiaomiTitle,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.primaryLabel(context),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+              child: Text(
+                l10n.keepAliveXiaomiSteps,
+                key: const ValueKey('keep-alive-xiaomi-steps'),
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.7,
+                  color: AppColors.secondaryLabel(context),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+              child: Text(
+                l10n.keepAliveXiaomiNote,
+                key: const ValueKey('keep-alive-xiaomi-note'),
+                style: TextStyle(
+                  fontSize: 11,
+                  height: 1.5,
+                  color: AppColors.tertiaryLabel(context),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
