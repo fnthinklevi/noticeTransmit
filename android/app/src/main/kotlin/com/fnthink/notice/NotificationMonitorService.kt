@@ -1412,12 +1412,15 @@ class NotificationMonitorService : NotificationListenerService() {
             if (batteryChangedReceiver == null) {
                 startBatteryMonitoring()
             }
-            batteryMonitor.syncPolling()
+            // ⚠ 必须是 setMonitoringActive 而不是 syncPolling：后者只看"规则/族开关"，
+            //   `loadConfig()` 那批 update/set 会把它在监听关掉之后重新拉起来（见
+            //   BatteryMonitor.syncPolling 的注释）。这一枚是轮询的第四个准入条件。
+            batteryMonitor.setMonitoringActive(true)
             writeLiveness(running = true, sync = true)
             refreshWidgetsQuietly()
             Log.i(TAG, "Monitoring enabled")
         } else {
-            batteryMonitor.stopPolling()
+            batteryMonitor.setMonitoringActive(false)
             cancelBatteryAlarm()
             batteryChangedReceiver?.let {
                 try {
@@ -1944,6 +1947,11 @@ class NotificationMonitorService : NotificationListenerService() {
      * 否则用户只会看到"今天没响"，分不清是没触发还是被约束拦了。
      */
     private fun dispatchDeviceAlert(info: NotificationInfo) {
+        // 监听关着就一律不出站。三条上游（轮询 / 电量广播 / 亮度网络）里前两条各判过一次
+        // （广播靠"监听关就 unregister"，亮度网络在 onDeviceStateChanged 里判），
+        // 只有轮询那条回调（onCreate 的 setNotificationCallback）没地方判 ——
+        // 闸门放在唯一出口上，将来谁再拉起轮询也出不去。
+        if (!monitoringEnabled) return
         val config = cachedConfig ?: ConfigSnapshot()
         if (config.deviceAlertConstraint) {
             val result = notificationProcessor.filter(

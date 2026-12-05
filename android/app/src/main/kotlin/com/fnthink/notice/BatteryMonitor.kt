@@ -15,6 +15,16 @@ import java.util.*
 class BatteryMonitor(private val context: Context) {
     private var batteryRules = emptyList<BatteryRule>()
     @Volatile private var _enabled = true
+
+    /**
+     * 监听开关此刻在不在位。**唯一写入点是服务**（`applyMonitoringState()`）。
+     *
+     * 轮询的准入必须带它：服务在监听关掉时只 `stopPolling()` 一次，而此后任何一次配置
+     * 重载（`loadConfig()` → 各个 update/set）都会再调 [syncPolling]。少了这一枚，
+     * "监听关了"只活到下一次改设置 —— 之后电量/温度/设备态告警照旧按 60 秒节拍推出去，
+     * 用户看到的是"推送开关关着，插一下充电器却各推一条"。
+     */
+    @Volatile private var monitoringActive = false
     @Volatile private var deviceName: String = ""
     private var notificationCallback: ((NotificationInfo) -> Unit)? = null
 
@@ -93,6 +103,17 @@ class BatteryMonitor(private val context: Context) {
         syncPolling()
     }
 
+    /**
+     * 监听开关的在位状态（服务在 `applyMonitoringState()` 的两个分支各写一次）。
+     *
+     * 与 [_enabled]（电量告警族总开关）是两件事：前者是"这一台还要不要转发"，
+     * 后者是"这一族规则判不判"。监听关着时后者怎么写都不该让轮询跑起来。
+     */
+    fun setMonitoringActive(active: Boolean) {
+        monitoringActive = active
+        syncPolling()
+    }
+
     fun setNotificationCallback(callback: (NotificationInfo) -> Unit) {
         notificationCallback = callback
     }
@@ -110,14 +131,18 @@ class BatteryMonitor(private val context: Context) {
     }
 
     /**
-     * 规则 / 总开关每变一次就重算一次"要不要轮询"。
+     * 规则 / 总开关 / 监听开关每变一次就重算一次"要不要轮询"。
      *
      * 温度没有系统广播，只能靠轮询；但**一条规则都没有**时轮询没有意义：
      * 旧实现即使零规则也每 60 秒醒一次、进一次 `hasRules()` 再排下一次。这里把
      * "有没有活干"变成轮询的准入条件，规则恢复时由各个 update/set 入口重新拉起。
+     *
+     * ⚠ 三个条件缺一不可：`monitoringActive`（监听在位）· `_enabled`（告警族总开关）
+     * · `hasRules()`（真有规则）。少了第一枚，用户在监听关掉之后改一次设置就会把轮询
+     * 重新拉起来 —— 插拔充电各推一条，而界面上那颗圈还写着"未启动"。
      */
     fun syncPolling() {
-        if (_enabled && hasRules()) startPolling() else stopPolling()
+        if (monitoringActive && _enabled && hasRules()) startPolling() else stopPolling()
     }
 
     fun startPolling() {
