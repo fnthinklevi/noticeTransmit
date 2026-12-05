@@ -121,6 +121,9 @@ class FnthinkFanoutQueue(private val context: Context) {
                 put("title", info.title)
                 put("content", info.content)
                 put("appName", info.appName)
+                // T189：源通知的 sbnKey 跟着这一项走 —— 收件端靠它回「回复源通知」。
+                // 空串照写：读盘那一侧按缺键=空串处理，这里写不写都一样，写出来更好排查。
+                put("sbnKey", info.sbnKey)
                 put("time", info.time)
                 put("deviceName", info.deviceName)
                 put("viaBackup", viaBackup)

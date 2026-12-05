@@ -568,6 +568,8 @@ class FnthinkReceiveLoop {
         title: message.title,
         body: message.body,
         appName: message.appName,
+        // T189：源通知的 sbnKey（已签信封里带过来的）。空串＝不能回复源通知。
+        sbnKey: message.sbnKey,
         receivedAt: at,
         // 服务端给了才有；不给就是 0（界面上不出现那一句）。
         sentAt: message.sentAt,

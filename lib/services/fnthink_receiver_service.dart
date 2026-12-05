@@ -731,6 +731,7 @@ class FnthinkReceiverService {
     required String title,
     required String text,
     String appName = '',
+    String sbnKey = '',
   }) async {
     if (!await _canSign()) {
       return FnthinkSendResult(
@@ -753,6 +754,7 @@ class FnthinkReceiverService {
         title: title,
         text: text,
         appName: appName,
+        sbnKey: sbnKey,
       );
     } on ArgumentError catch (e) {
       return FnthinkSendResult(

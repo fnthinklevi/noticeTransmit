@@ -31,6 +31,7 @@ class FnthinkInboxMessage {
     this.ackedAt = 0,
     this.direction = kFnthinkDirectionIn,
     this.viaBackup = false,
+    this.sbnKey = '',
   });
 
   /// 服务端给的消息主键（`m_` 前缀那串）。它同时是表主键：投递是 at-least-once
@@ -97,6 +98,16 @@ class FnthinkInboxMessage {
   /// 只对 `direction == kFnthinkDirectionOut` 有意义（收件那一侧不存在主备路由）。
   final bool viaBackup;
 
+  /// 转发这条消息的那台设备上、**源通知**的系统级标识（T189，`StatusBarNotification.key`）。
+  ///
+  /// 空串＝没有可回复的源通知：手动发送、旧发送端、端点来源，或那一类通知本来就不在栏里
+  /// （电量/温度告警）。详情里「回复源通知」那一枚只在非空时出现 —— 空串时给按钮，
+  /// 点下去必然是对面一句 `no_active_notification`。
+  ///
+  /// 只有 `direction == kFnthinkDirectionIn` 有意义：发出档那一行是我们自己发出去的，
+  /// 源通知在本机，与对端无关。
+  final String sbnKey;
+
   /// 表名（SQL 与测试共用这一处字面量）。
   static const table = 'fnthink_messages';
 
@@ -115,6 +126,7 @@ class FnthinkInboxMessage {
     'acked_at',
     'direction',
     'via_backup',
+    'sbn_key',
   ];
 
   Map<String, Object?> toDbRow() => {
@@ -134,6 +146,7 @@ class FnthinkInboxMessage {
     'acked_at': ackedAt,
     'direction': direction,
     'via_backup': viaBackup ? 1 : 0,
+    'sbn_key': sbnKey,
   };
 
   /// 读一行。**不做兜底猜测**：`read` 只认 0/1 两个整数（其它形状说明库里存的不是本表
@@ -177,6 +190,8 @@ class FnthinkInboxMessage {
       // 而迁移给它们补的正是 DEFAULT 0 —— 所以"缺"与"0"是同一件事的两种写法，
       // 把缺当 false 才与迁移一致。反过来对非整数仍然抛：那是形状不对，不是缺失。
       viaBackup: _viaBackupOf(row['via_backup']),
+      // 缺列（v30 之前的旧行）当空串：那是"这一条没有源通知"，不是"键读坏了"。
+      sbnKey: '${row['sbn_key'] ?? ''}',
     );
   }
 

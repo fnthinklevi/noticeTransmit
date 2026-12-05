@@ -1162,6 +1162,9 @@ class NotificationMonitorService : NotificationListenerService() {
             time = formatNotificationTime(sbn.postTime),
             type = "notification",
             deviceName = PrefsHelper.deviceName,
+            // T189：降级占位的正文是提示语，但**那条通知本身仍驻留在栏里** ——
+            // 用户看到「内容已隐藏」也可能想回一句，键照带。
+            sbnKey = sbn.key,
         )
     }
 
@@ -2190,7 +2193,13 @@ data class NotificationInfo(
     val networkType: String = "",
     // T186 片1：模板变量 %battery% 的读数（0-100；null = 读不到 ⇒ 渲染空串）。
     // 与上面两枚同一条纪律：不进 toJson／fromJson，延迟推送不拿陈旧电量冒充"此刻"。
-    val batteryPercent: Int? = null
+    val batteryPercent: Int? = null,
+    // T189：这条通知的系统级标识（`StatusBarNotification.key` = pkg:id），回复源通知时对端拿它
+    // 定位仍驻留的那一条。空串 = 不是通知栏来的（电量/温度告警、合并推送、失败占位）⇒ 收件端
+    // 不出现「回复源通知」，不拿包名或自增 id 拼一个假的。
+    // ⚠ 与设备态那两枚**相反**，它要进 toJson／fromJson：延迟队列恢复出来时这条通知若还在栏里，
+    //   键仍然是同一个（它是系统给的稳定标识，不是"那一刻的读数"）。
+    val sbnKey: String = ""
 ) {
     /** 序列化为 JSON（与 WebhookSender.sendBroadcast 字段保持一致，用于延迟推送队列持久化） */
     fun toJson(): org.json.JSONObject = org.json.JSONObject().apply {
@@ -2207,6 +2216,8 @@ data class NotificationInfo(
         put("priority", priority)
         if (mergeCount > 0) put("mergeCount", mergeCount)
         if (mergeTitles.isNotEmpty()) put("mergeTitles", mergeTitles)
+        // T189：空串不写键 —— 旧队列项与新写盘项在解析那一侧都读成空串（同 appName 那条口径）。
+        if (sbnKey.isNotEmpty()) put("sbnKey", sbnKey)
     }
 
     companion object {
@@ -2224,7 +2235,8 @@ data class NotificationInfo(
             deviceName = json.optString("deviceName", ""),
             priority = json.optInt("priority", 1),
             mergeCount = json.optInt("mergeCount", 0),
-            mergeTitles = json.optString("mergeTitles", "")
+            mergeTitles = json.optString("mergeTitles", ""),
+            sbnKey = json.optString("sbnKey", "")
         )
     }
 }

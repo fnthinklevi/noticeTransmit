@@ -111,7 +111,7 @@ class DatabaseHelper
   /// 否则库会被贴上旧版本号（历史缺陷：迁移期用 version:3 建库，而 _onCreate 已是全量
   /// schema）→ 下次启动触发 onUpgrade(3→N)，对已存在的列重复 ALTER 抛 duplicate column，
   /// 打开失败即备份重建空库，用户历史与库内通道配置全丢。
-  static const int dbVersion = 29;
+  static const int dbVersion = 30;
 
   /// 开库后给每条连接的锁等待上界（毫秒）。机制说明见 [_tuneOpen]。
   ///
@@ -1006,7 +1006,10 @@ class DatabaseHelper
         -- T105 片②：服务端受理这一刻（0＝不知道：旧行与旧服务端都是这个值）
         sent_at INTEGER NOT NULL DEFAULT 0,
         -- T172：来源应用名（转发通知才有）。旧行/手动发送一律空串。
-        app_name TEXT NOT NULL DEFAULT ''
+        app_name TEXT NOT NULL DEFAULT '',
+        -- T189：转发通知背后那条系统通知的 sbnKey（回复源通知时对端拿它定位）。
+        -- 旧行/手动发送/端点来源一律空串 —— 空串＝这一条没有可回复的源通知。
+        sbn_key TEXT NOT NULL DEFAULT ''
       )
     ''');
     // 收件列表按时间倒序翻页；未读数是首页那张入口卡每次都要算的。
@@ -1354,6 +1357,17 @@ class DatabaseHelper
         db,
         FnthinkPeer.table,
         'peer_name',
+        "TEXT NOT NULL DEFAULT ''",
+      );
+    }
+
+    if (oldVersion < 30) {
+      // v30 / T189：转发通知带来源 sbnKey（回复源通知用）。只加列、DEFAULT '' ——
+      // 存量行本来就不知道源通知是谁，补一个非空值等于替用户编一条可回复的路。
+      await _addColumnIfMissing(
+        db,
+        FnthinkInboxMessage.table,
+        'sbn_key',
         "TEXT NOT NULL DEFAULT ''",
       );
     }

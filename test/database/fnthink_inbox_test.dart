@@ -728,4 +728,156 @@ void main() {
       }
     });
   });
+  group('v30 升级路径（T189：老库补 sbn_key 列）', () {
+    test('v29 的老库升上来：列补上、既有行空串、之后照常写 sbnKey', () async {
+      SharedPreferences.setMockInitialValues({});
+      if (await databaseFactory.databaseExists(dbPath)) {
+        await databaseFactory.deleteDatabase(dbPath);
+      }
+      final old = await databaseFactory.openDatabase(
+        dbPath,
+        options: OpenDatabaseOptions(
+          version: 29,
+          onCreate: (db, version) async {
+            await db.execute('''
+              CREATE TABLE ${FnthinkInboxMessage.table} (
+                message_id TEXT PRIMARY KEY,
+                sender TEXT NOT NULL DEFAULT '',
+                type TEXT NOT NULL DEFAULT '',
+                item TEXT NOT NULL DEFAULT '',
+                title TEXT NOT NULL DEFAULT '',
+                body TEXT NOT NULL DEFAULT '',
+                received_at INTEGER NOT NULL,
+                read INTEGER NOT NULL DEFAULT 0,
+                ack_result TEXT NOT NULL DEFAULT '',
+                acked_at INTEGER NOT NULL DEFAULT 0,
+                direction TEXT NOT NULL DEFAULT 'in',
+                via_backup INTEGER NOT NULL DEFAULT 0,
+                sent_at INTEGER NOT NULL DEFAULT 0,
+                app_name TEXT NOT NULL DEFAULT ''
+              )
+            ''');
+          },
+        ),
+      );
+      await old.insert(FnthinkInboxMessage.table, {
+        'message_id': 'm_pre30',
+        'sender': 'endpoint:ep_9',
+        'type': 'notice',
+        'item': '',
+        'title': '升级前那条',
+        'body': '正文',
+        'received_at': 1780000000000,
+        'read': 0,
+        'ack_result': '',
+        'acked_at': 0,
+        'direction': 'in',
+        'via_backup': 0,
+        'sent_at': 0,
+        'app_name': '微信',
+      });
+      await old.close();
+
+      final upgraded = await databaseFactory.openDatabase(
+        dbPath,
+        options: OpenDatabaseOptions(
+          version: DatabaseHelper.dbVersion,
+          onUpgrade: (db, oldV, newV) =>
+              helper.upgradeSchemaForTest(db, oldV, newV),
+        ),
+      );
+      helper.debugDatabase = upgraded;
+      addTearDown(() async {
+        helper.debugDatabase = null;
+        await upgraded.close();
+      });
+
+      expect(
+        await columnsOf(upgraded),
+        contains('sbn_key'),
+        reason:
+            '升级之后这一列不在：写一条带 sbnKey 的收件会以 no such column 炸，'
+            '而读口按缺失当空串 ⇒ 症状是"回复源通知永远不出现"而不是"报错"',
+      );
+      expect(
+        (await allRows(upgraded)).single['sbn_key'],
+        '',
+        reason:
+            '既有行由 DEFAULT 补成空串：补成任何非空值都等于替用户伪造'
+            '一条"这条能回复"的凭据',
+      );
+
+      // 升级之后新写的那条要能把 sbnKey 落进去（"列真的在"的证据）
+      await helper.insertFnthinkInbox(
+        const FnthinkInboxMessage(
+          messageId: 'm_post30',
+          sender: 'AAAABBBBCCCCDDDD',
+          type: 'notice',
+          item: '',
+          title: '升级后那条',
+          body: '正文',
+          receivedAt: 1780000000001,
+          sbnKey: '0|com.dewu|10086|null|10251',
+        ),
+      );
+      final after = await helper.loadFnthinkInbox();
+      expect(
+        after.firstWhere((m) => m.messageId == 'm_post30').sbnKey,
+        '0|com.dewu|10086|null|10251',
+      );
+    });
+
+    test('建表那条 DDL 与升级那条 ALTER 对 sbn_key 口径一致', () {
+      // 与 via_backup 那条同一条理由：行为用例只验"升级后能写"，
+      // 验不出建表那一份的默认值被改成别的（新库与老库从此两种形状）。
+      final src = stripComments(
+        File('${projectRoot()}/lib/database/database_helper.dart')
+            .readAsStringSync(),
+      );
+      expect(
+        src.contains("sbn_key TEXT NOT NULL DEFAULT ''"),
+        isTrue,
+        reason: '建表那条 DDL 里那一列的写法变了（新库与老库会对不上）',
+      );
+      expect(src.contains("'sbn_key',"), isTrue, reason: '升级那条 ALTER 少了列名');
+    });
+  });
+
+  group('sbn_key（T189：这一条能不能回它的源通知）', () {
+    FnthinkInboxMessage msg({String sbnKey = '', String id = 'm_k1'}) =>
+        FnthinkInboxMessage(
+          messageId: id,
+          sender: 'AAAABBBBCCCCDDDD',
+          type: 'notice',
+          item: '',
+          title: '到货提醒',
+          body: '得物商品已到货',
+          receivedAt: 1000,
+          sbnKey: sbnKey,
+        );
+
+    test('toDbRow 落 sbn_key，读回来同形', () {
+      const key = '0|com.dewu|10086|null|10251';
+      expect(msg(sbnKey: key).toDbRow()['sbn_key'], key);
+      expect(
+        FnthinkInboxMessage.fromDbRow(msg(sbnKey: key).toDbRow()).sbnKey,
+        key,
+      );
+      expect(
+        FnthinkInboxMessage.fromDbRow(msg().toDbRow()).sbnKey,
+        '',
+        reason: '空串是"这一条没有可回复的源通知"，不是"没读出来"',
+      );
+    });
+
+    test('列名登记在 columns 里：写入口与读取口同一处声明', () {
+      expect(FnthinkInboxMessage.columns, contains('sbn_key'));
+    });
+
+    test('缺这一列读成空串（= 迁移给老行补的那个 DEFAULT）', () {
+      final row = msg(sbnKey: '0|com.dewu|1|null|2').toDbRow()
+        ..remove('sbn_key');
+      expect(FnthinkInboxMessage.fromDbRow(row).sbnKey, '');
+    });
+  });
 }

@@ -199,7 +199,10 @@ class NotificationProcessor(private val context: Context) {
                 DeviceSnapshot.readBatteryPercent(context)
             } catch (e: Exception) {
                 null
-            }
+            },
+            // T189：系统级标识原样带上（`pkg:id`）。它是回复源通知唯一的定位依据，
+            // 且在一条通知的整个生命周期里不变（repost 也不变）——与 postTime 拼的记录 id 不同。
+            sbnKey = sbn.key
         )
     }
 

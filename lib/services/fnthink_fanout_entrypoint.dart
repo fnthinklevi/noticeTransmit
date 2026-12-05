@@ -205,6 +205,8 @@ Future<void> fnthinkBackgroundFanoutRound(String batchJson) async {
         text: item.text.trim().isEmpty ? item.title : item.text,
         // T172：来源应用名进已签信封；收件端拿它当通知标题。
         appName: item.appName,
+        // T189：源通知的 sbnKey 同一格进已签信封 —— 收件端凭它「回复源通知」。
+        sbnKey: item.sbnKey,
         // 逐条传而不是每轮一次：同一批里可能既有主通道选中的也有降级选中的
         // （轮询到不同通道的结果不同），按轮传就会把其中一半标错。
         viaBackup: item.viaBackup,
@@ -279,12 +281,18 @@ class FnthinkFanoutItem {
     required this.appName,
     required this.targets,
     this.viaBackup = false,
+    this.sbnKey = '',
   });
 
   final String id;
   final String title;
   final String text;
   final String appName;
+
+  /// 这条通知在原生那边的 `StatusBarNotification.key`（T189）。
+  /// 空串 = 旧原生写盘、或不是通知栏来的那一类（例如测试里手搭的项）；
+  /// 收件端缺它就不出现「回复源通知」，不拿包名或 id 拼一个假的。
+  final String sbnKey;
 
   /// 这一轮路由判下来的**设备地址码**（webhook 目标由原生自己发，不过这里）。
   final List<String> targets;
@@ -330,6 +338,8 @@ List<FnthinkFanoutItem> parseFanoutBatch(String batchJson) {
         title: '${raw['title'] ?? ''}',
         text: '${raw['content'] ?? ''}',
         appName: '${raw['appName'] ?? ''}',
+        // T189：原生写盘那一侧给的 sbnKey。缺键当空串（旧队列项），不猜。
+        sbnKey: '${raw['sbnKey'] ?? ''}',
         targets: targets,
         // 只认真正的 bool：原生写的是 JSON true/false，而 `1`/`'true'` 这类形状
         // 说明有人改过写盘那一侧 —— 宁可当成"没走备用"（少标一枚）也不替它猜。

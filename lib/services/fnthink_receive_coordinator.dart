@@ -1763,6 +1763,7 @@ class FnthinkReceiveCoordinator {
     required String title,
     required String text,
     String appName = '',
+    String sbnKey = '',
     bool viaBackup = false,
   }) async {
     if (await isChannelMirrorInvalidationPending()) {
@@ -1788,6 +1789,7 @@ class FnthinkReceiveCoordinator {
         title: title,
         text: text,
         appName: appName,
+        sbnKey: sbnKey,
       );
     } catch (e) {
       // P0 兜底：service.dispose 要在 finally 里，但如果 service 构造本身也可能抛（虽然
@@ -1821,6 +1823,7 @@ class FnthinkReceiveCoordinator {
           title: title,
           text: text,
           appName: appName,
+          sbnKey: sbnKey,
         );
       } catch (e) {
         debugPrint(
