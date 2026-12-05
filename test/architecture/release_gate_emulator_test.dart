@@ -522,7 +522,10 @@ void main() {
       final src = walkSrc();
       // 只点"生成备份文件"而不点恢复，等于没验往返（1.5.74 事故就在恢复侧）
       expect(src.contains("find.text('生成备份文件')"), isTrue);
-      expect(src.contains("find.text('选择备份文件恢复')"), isTrue);
+      // T221 把恢复入口的文案转成书面（「选择备份文件恢复」→「选择备份文件以恢复」）：
+      // 闸门点的是后者，守卫也必须认后者 —— 否则守卫在替一句已经不存在的文案
+      // 要求"必须被点过"，红的是这条守卫，而闸门其实一步没少。
+      expect(src.contains("find.text('选择备份文件以恢复')"), isTrue);
       expect(src.contains("find.text('覆盖全部')"), isTrue);
       expect(
         src.contains('FilePickerPlatform.instance'),
@@ -626,7 +629,9 @@ void main() {
       );
       // 两种触发源都得真点过：亮度型带滑杆、网络型没有 —— 只测一种，另一种的
       // "值/无值"分支就从闸门上消失了，而它正是最容易被顺手写成同一条路径的地方。
-      for (final chip in const ['亮度低于', '断网时']) {
+      // T221：网络那一枚的类型标签改成书面（「断网时」→「网络断开时」），
+      // 闸门早已跟着点，这里跟着认 —— 这条钉的仍是"两种触发源各点一遍"。
+      for (final chip in const ['亮度低于', '网络断开时']) {
         expect(
           flat,
           // T90 片14：这枚阈值框换成了共享外壳 `IosFormDialog`（Cupertino 那件）⇒ 期望串跟着走。
