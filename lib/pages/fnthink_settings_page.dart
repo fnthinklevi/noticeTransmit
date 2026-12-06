@@ -569,8 +569,9 @@ class _FnthinkSettingsPageState extends State<FnthinkSettingsPage> {
   String _serverVersionWord(AppLocalizations l10n) {
     final info = _serverVersion;
     if (info == null) return l10n.fnthinkServerVersionUnknown;
-    if (info.matched)
+    if (info.matched) {
       return l10n.fnthinkServerVersionMatch(info.label, info.files);
+    }
     return l10n.fnthinkServerVersionDrift(info.label, info.drifted.length);
   }
 
