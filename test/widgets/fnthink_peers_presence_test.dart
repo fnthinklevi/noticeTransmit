@@ -62,7 +62,8 @@ FnthinkPeersDeps _deps(
   Future<FnthinkPeerPresenceResult> Function() loadPresence,
 ) {
   final loader = FnthinkContractLoader(
-    readAsset: (_) async => File('protocol/fnthink-v1.json').readAsStringSync(),
+    readAsset: (_) async =>
+        File('server/protocol/fnthink-v1.json').readAsStringSync(),
   );
   final coordinator = FnthinkReceiveCoordinator(
     contracts: loader,

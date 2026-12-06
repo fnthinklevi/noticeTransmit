@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/routes/ops.js
- * @fileVersion 1
+ * @fileVersion 2
  * @version     v1.6.9
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-09-29
+ * @date        2026-12-06
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -19,7 +19,7 @@
 // 为同一件事定过调子）。设备侧自己要的那些动作（重置口令、重建身份、划掉某个发送方）走 clientEvents。
 //
 // ⚠ **契约是懒取的，不在模块顶层读**。这一条是本片被既有用例当场抓出来的：写在 require 链上时，
-//   "只上传 server/、契约文件不在"会让这个文件在 require 阶段抛 ENOENT，冒到顶层 ⇒ 整台服务起不来，
+//   契约文件不在 server/protocol/ 会让这个文件在 require 阶段抛 ENOENT，冒到顶层 ⇒ 整台服务起不来，
 //   连带拖死 `/api/version`（所有设备的更新通道）—— 而那正是 `fnthink-routes.test.js` 里
 //   "契约找不到 ⇒ /api/fnthink 明确 503 而 /api/version 照常 200"那条用例在防的事情。
 //   所以这一段自己答 503，形状与协议面降级那条一致。

@@ -399,7 +399,9 @@ void main() {
 
     test('自证 + 占位约定真的在用（防判据恒真、也防"过度脱敏把手册掏空"）', () {
       expect(
-        landingPaths.hasMatch('/www/wwwroot/notice/protocol/fnthink-v1.json'),
+        landingPaths.hasMatch(
+          '/www/wwwroot/notice/server/protocol/fnthink-v1.json',
+        ),
         isTrue,
         reason: '落地路径正则失效 ⇒ 上一条恒真',
       );

@@ -6,7 +6,7 @@
 //   也就是 jest 里"我 require 到的那份 contract"与"app.js 挂上去的那份"不是同一个对象
 //   （本仓在 Windows 上工作，盘符大小写在解析路径里出现过两种形态，那是这类双实例的常见成因）。
 //   与其去追一个测试框架里的实例同一性，不如让**服务端自己加载一份小上限的契约**：
-//   `FNTHINK_CONTRACT` 这个口子本来就是为"部署时契约不在仓库根"留的，这里复用它。
+//   `FNTHINK_CONTRACT` 这个口子本来就是为"部署时契约不在默认位置"留的，这里复用它。
 //   复制的那份只改一个数（devicesMax），其它一律逐字取自真契约 —— 它是一次夹具，不是第二份协议。
 'use strict';
 
@@ -17,7 +17,7 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'nt-fnthink-cap-'));
-const REAL_CONTRACT = path.resolve(__dirname, '..', '..', 'protocol', 'fnthink-v1.json');
+const REAL_CONTRACT = path.resolve(__dirname, '..', 'protocol', 'fnthink-v1.json');
 const real = JSON.parse(fs.readFileSync(REAL_CONTRACT, 'utf8'));
 
 process.env.NODE_ENV = 'test';

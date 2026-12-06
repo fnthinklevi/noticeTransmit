@@ -2,7 +2,7 @@
 
 // 幻念推送协议契约（T71）· 服务端这一半的契约测试。
 // Dart 那一半在 packages/fnthink_push/test/contract_test.dart。
-// 两边读同一个 protocol/fnthink-v1.json，各自钉一遍同样的事：
+// 两边读同一个 server/protocol/fnthink-v1.json，各自钉一遍同样的事：
 // 任何一侧把常量或路径改掉，这里就红 —— 而不是等到线上两端行为不一致才发现。
 
 const fs = require('fs');
@@ -25,10 +25,10 @@ const {
 describe('fnthink 协议契约（服务端侧）', () => {
   const c = loadContract();
 
-  test('读的是仓库根那一份契约，不是 server 里的副本', () => {
+  test('读的是 server/protocol 那一份契约，不在 lib/ 里另存副本', () => {
     expect(fs.existsSync(CONTRACT_FILE)).toBe(true);
     expect(CONTRACT_FILE).not.toContain(path.join('server', 'lib'));
-    expect(CONTRACT_FILE.endsWith(path.join('protocol', 'fnthink-v1.json'))).toBe(true);
+    expect(CONTRACT_FILE.endsWith(path.join('server', 'protocol', 'fnthink-v1.json'))).toBe(true);
   });
 
   test('版本闸门：名字里的 v 号、contractVersion、本模块 major 三者一致', () => {

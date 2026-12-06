@@ -6,7 +6,7 @@ import 'package:fnthink_push/fnthink_push.dart';
 /// ⚠ 这个串必须与 `pubspec.yaml` 的 `assets:` 里那一行**逐字相同** —— 少了那行，表现是设备上
 /// "Unable to load asset"，而桌面测试永远看不到（测试里要么直接读仓库文件，要么注入假读数）。
 /// 由 `test/services/fnthink_contract_loader_test.dart` 钉住。
-const String fnthinkContractAssetKey = 'protocol/fnthink-v1.json';
+const String fnthinkContractAssetKey = 'server/protocol/fnthink-v1.json';
 
 /// 契约不可用：读不到 / 不是合法 JSON / 这一包解释不了 / 这张表自己不自洽。
 ///
@@ -24,7 +24,7 @@ class FnthinkContractUnavailable implements Exception {
 /// 从随包资源里读那份契约（App 侧唯一的契约入口）。
 ///
 /// 为什么不让 `FnthinkContract.readFile()` 直接上机：它按"从 cwd 逐级向上找
-/// `protocol/fnthink-v1.json`"定位，那是**仓库**的形状；Android 上应用沙箱里没有仓库根，
+/// `server/protocol/fnthink-v1.json`"定位，那是**仓库**的形状；Android 上应用沙箱里没有仓库根，
 /// 那条路径会以"读不到文件"收场（而它的错误长得像部署问题，不像代码问题）。
 class FnthinkContractLoader {
   FnthinkContractLoader({Future<String> Function(String key)? readAsset})

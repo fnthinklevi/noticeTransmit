@@ -5,7 +5,7 @@ import 'package:fnthink_push/fnthink_push.dart';
 import 'package:test/test.dart';
 
 /// 双端契约测试的 **Dart 这一半**（T71）。服务端那一半在
-/// `server/test/fnthink-contract.test.js`，两边读的是同一个 `protocol/fnthink-v1.json`。
+/// `server/test/fnthink-contract.test.js`，两边读的是同一个 `server/protocol/fnthink-v1.json`。
 ///
 /// 为什么不只测"文件能解析"：那等于只检查了文件存在。这里测的是三件会静默生效的事：
 /// ① 版本声明一致（名字里的 v 号、`contractVersion`、本包实现的 major 三者必须相等）；
@@ -429,10 +429,16 @@ void main() {
     // 跨语言守卫：两侧各读各的 JSON 没问题，但如果 JS 指向了另一份文件或另写一个
     // SUPPORTED_MAJOR，"双端一致"就只剩名字了。
     final contractFile = File(fnthinkContractFile());
+    // 契约在 server/protocol/ 下 ⇒ 往上三级才是仓库根。
     final js = File(
-      '${contractFile.parent.parent.path}/server/lib/fnthink/contract.js',
+      '${contractFile.parent.parent.parent.path}/server/lib/fnthink/contract.js',
     ).readAsStringSync();
-    expect(js, contains('protocol/fnthink-v1.json'));
+    expect(
+      js,
+      contains(
+        "path.resolve(__dirname, '..', '..', 'protocol', 'fnthink-v1.json')",
+      ),
+    );
     expect(js, contains('SUPPORTED_MAJOR = $fnthinkProtocolMajor'));
     expect(js, isNot(contains('readFileSync(\'protocol/fnthink-v2')));
   });

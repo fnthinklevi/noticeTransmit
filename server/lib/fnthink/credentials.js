@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/credentials.js
- * @fileVersion 1
+ * @fileVersion 2
  * @version     v1.6.9
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-09-27
+ * @date        2026-12-06
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -20,7 +20,7 @@
 // 为什么排除 I L O U：这四个字符和 1 0 V 在人眼和低端屏幕上分不开。凭证设计里"看错一个字符"
 // 的成本是用户重配一遍，所以字母表宁可少四个字符。
 //
-// ⚠ 字母表、排除集、位数、ttl 全部来自仓库根 protocol/fnthink-v1.json；跨端一致性由
+// ⚠ 字母表、排除集、位数、ttl 全部来自 server/protocol/fnthink-v1.json；跨端一致性由
 // protocol/fnthink-vectors-v1.json 与 server/test/fnthink-credentials.test.js 钉住。
 
 'use strict';

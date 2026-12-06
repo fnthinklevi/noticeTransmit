@@ -4,7 +4,7 @@
  *   两份都改或都不改，否则两端口径会漂，而漂了只有真发一次才看得见。
  */
 const { parseL3Item } = require('../lib/fnthink/l3settings.js');
-const contract = require('../../protocol/fnthink-v1.json');
+const contract = require('../protocol/fnthink-v1.json');
 
 const confirmed = { confirmedThisTime: true };
 

@@ -1,6 +1,6 @@
 // 契约"内容不达标"必须只降级那一段，而不是把整台服务拖死（#130-A4 顺手对齐的一处不一致）。
 //
-// 形状与线上完全一致：只上传了 server/ 而 protocol/ 里还是上一批那份 ⇒ 新代码读不到新加的键。
+// 形状与线上完全一致：server/ 里只换了代码而 server/protocol/ 里还是上一批那份 ⇒ 新代码读不到新加的键。
 // A1 当时写进部署口径的是"协议面降级 503，更新面与管理面不受影响"，而代码走的是**崩在启动**
 // （windowsFor 抛的是普通 Error，lib/app.js 那道 catch 只咽 MISSING/UNPARSEABLE/UNSUPPORTED）。
 // 这一片加 alerts 段时把它逼了出来 ⇒ 补了第四类标记 CONTRACT_SHAPE。这个文件就是那条口径的证据。
@@ -22,7 +22,7 @@ process.env.ADMIN_TOKEN_HASH = bcrypt.hashSync('test-admin-token-for-stale', 10)
 process.env.ENCRYPTION_KEY = 'd'.repeat(64);
 
 const repoContract = JSON.parse(
-  fs.readFileSync(path.join(__dirname, '../../protocol/fnthink-v1.json'), 'utf8'),
+  fs.readFileSync(path.join(__dirname, '../protocol/fnthink-v1.json'), 'utf8'),
 );
 // 只删掉实现新读的那一段：其余部分照旧有效（协议名、版本、limits 全在），
 // 所以走的确实是"内容不达标"这一类，不是"文件坏了"那一类。

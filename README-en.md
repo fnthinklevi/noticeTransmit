@@ -144,7 +144,7 @@ Fully bilingual (zh / en ARB; key count in the readings table under "Quality & C
 
 ## Fnthink Push
 
-> Setup and deployment: [docs/server_deploy_and_update_guide.md](docs/server_deploy_and_update_guide.md). Protocol contract: `protocol/fnthink-v1.json`.
+> Setup and deployment: [docs/server_deploy_and_update_guide.md](docs/server_deploy_and_update_guide.md). Protocol contract: `server/protocol/fnthink-v1.json`.
 
 ### What problem it solves
 
@@ -238,7 +238,7 @@ The usual convention for notification tools is "you hand your content to a third
 | Background Tasks | workmanager ^0.10.10 (daily archive + wake-up fallback) |
 | Coroutines | kotlinx.coroutines (SupervisorJob + Dispatchers.IO) |
 | Cross-platform Communication | MethodChannel `com.fnthink.notice/notification` (129 methods · 8 native handlers + 2 workers) |
-| **Protocol Contract** | `protocol/fnthink-v1.json` (single source of truth) + `protocol/fnthink-vectors-v1.json` (cross-side vectors) |
+| **Protocol Contract** | `server/protocol/fnthink-v1.json` (single source of truth, deployed with the server) + `protocol/fnthink-vectors-v1.json` (cross-side vectors) |
 | **Shared Protocol Package** | `packages/fnthink_push` (29 Dart files; both ends and the CLI read one contract and one vector table) |
 | **Identity & Signature** | Ed25519 (AndroidKeyStore-backed, API 33+; 30–32 use a KeyStore-wrapped software key) |
 | Internationalization | gen-l10n + ARB (zh / en key sets locked together in CI) |

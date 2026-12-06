@@ -36,7 +36,7 @@ const REPO_ROOT = path.resolve(__dirname, '..', '..');
 
 const DEFAULT_CONTRACT = process.env.FNTHINK_CONTRACT
   ? path.resolve(process.env.FNTHINK_CONTRACT)
-  : path.join(REPO_ROOT, 'protocol', 'fnthink-v1.json');
+  : path.join(REPO_ROOT, 'server', 'protocol', 'fnthink-v1.json');
 const DEFAULT_VECTORS = path.join(REPO_ROOT, 'protocol', 'fnthink-vectors-v1.json');
 
 function parseArgs(argv) {

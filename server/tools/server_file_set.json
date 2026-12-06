@@ -1,5 +1,5 @@
 {
-  "why": "服务端版本清单的唯一名单（判据只此一处）。stamp 头注释、生成 server/server-manifest.json、/health 的自检，三处都只读这一份。新增/删除运行时文件必须同时改这里，否则 npm run server:verify 会红。路径相对 server/，契约文件在仓库根 protocol/ 下，故用 ../protocol/。",
+  "why": "服务端版本清单的唯一名单（判据只此一处）。stamp 头注释、生成 server/server-manifest.json、/health 的自检，三处都只读这一份。新增/删除运行时文件必须同时改这里，否则 npm run server:verify 会红。路径相对 server/；契约文件在 server/protocol/ 下，故用 protocol/。",
   "excludeWhy": "不进清单的四类：① 密钥与部署事实（.env、.env.example）—— 每台机器不同，不是版本的一部分；② 运行数据（data/）—— 会变；③ 依赖与产物（node_modules/、public/apks/）；④ 只影响开发/测试/文档（test/、tools/、*.md、Dockerfile、docker-compose.yml、babel.config.js）。",
   "files": [
     "server.js",
@@ -43,6 +43,6 @@
     "lib/fnthink/waiters.js",
     "package.json",
     "package-lock.json",
-    "../protocol/fnthink-v1.json"
+    "protocol/fnthink-v1.json"
   ]
 }

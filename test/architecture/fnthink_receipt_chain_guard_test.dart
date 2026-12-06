@@ -44,7 +44,7 @@ void main() {
   });
 
   test('T194 只取回执走 /receipts，不借 poll 的 receiptsOnly 位', () {
-    final contract = read('protocol/fnthink-v1.json');
+    final contract = read('server/protocol/fnthink-v1.json');
     expect(contract, contains('"receipts": "/api/fnthink/receipts"'));
     expect(
       contract,

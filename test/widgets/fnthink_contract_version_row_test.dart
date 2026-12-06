@@ -58,7 +58,7 @@ void main() {
   Future<void> pumpSettings(WidgetTester tester, {Object? verdict}) async {
     final loader = FnthinkContractLoader(
       readAsset: (_) async =>
-          File('protocol/fnthink-v1.json').readAsStringSync(),
+          File('server/protocol/fnthink-v1.json').readAsStringSync(),
     );
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1.0;

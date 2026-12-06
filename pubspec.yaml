@@ -34,7 +34,7 @@ dependencies:
   flutter:
     sdk: flutter
   # 幻念推送（roadmap T71 起）：同仓独立包，本仓库第一个 path 依赖。
-  # 协议表只有一份（protocol/fnthink-v1.json），Dart 与服务端各自读它跑契约测试；
+  # 协议表只有一份（server/protocol/fnthink-v1.json），Dart 与服务端各自读它跑契约测试；
   # 将来出现第二个消费者或独立发版节奏时，整包平移成独立仓库。
   fnthink_push:
     path: packages/fnthink_push
@@ -169,7 +169,7 @@ flutter:
     - assets/icons/
     # 幻念推送的单一协议契约要随包上机：设备上没有一个"仓库根"可以去向上找文件，
     # 而"两端读同一份"这个承诺只有在包里有它才算数（读法见 lib/services/fnthink_contract_loader.dart）。
-    - protocol/fnthink-v1.json
+    - server/protocol/fnthink-v1.json
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

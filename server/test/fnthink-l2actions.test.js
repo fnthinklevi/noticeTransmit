@@ -1,7 +1,7 @@
 // T50：L2 动作的**服务端那一半**（纯解析 + 回执词）。
 //
 // 与 Dart 的 test/services/fnthink_l2_actions_test.dart 是同一套判据的两侧断言，
-// 两侧读同一份 protocol/fnthink-v1.json —— 不是各带一份夹具，因为这一层最怕的
+// 两侧读同一份 server/protocol/fnthink-v1.json —— 不是各带一份夹具，因为这一层最怕的
 // 缺陷正是"两端对同一份契约给出了不同的答案"。
 //
 // 服务端这一侧**不执行**动作（T30 那条红线：服务端看不见屏幕前的那个人），
@@ -15,7 +15,7 @@ const fs = require('fs');
 const { assertSupported, loadContract } = require('../lib/fnthink/contract');
 const { l2ActionsKnownToServer, l2ReceiptFor, parseL2Item } = require('../lib/fnthink/l2actions');
 
-const CONTRACT_PATH = path.join(__dirname, '..', '..', 'protocol', 'fnthink-v1.json');
+const CONTRACT_PATH = path.join(__dirname, '..', 'protocol', 'fnthink-v1.json');
 
 describe('L2 动作词表（契约是唯一出处，T50）', () => {
   const raw = JSON.parse(fs.readFileSync(CONTRACT_PATH, 'utf8'));

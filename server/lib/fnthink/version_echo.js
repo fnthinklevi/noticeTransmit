@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/version_echo.js
- * @fileVersion 1
+ * @fileVersion 2
  * @version     v1.6.9
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-10-17
+ * @date        2026-12-06
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -23,7 +23,7 @@
  * ⚠⚠ **这一条是被一个真实回归逼出来的形状，不是洁癖**：
  * 第一版把那一格放在 `fnthink/routes.js`，`lib/routes/version.js` 去 require 它。
  * 后果：`routes.js` 的**模块顶层**就会构造 `createSenderQuota()`，而那一构造要读
- * 契约的 `alerts` 段 —— 于是「只上传了 server/、protocol/ 还是上一批那份」那种部署下，
+ * 契约的 `alerts` 段 —— 于是「server/protocol/ 还是上一批那份」那种部署下，
  * `version.js` 在 `app.js` 那道 `try/catch` **之外**被加载时直接抛，
  * **`/health` 与整个更新面一起崩在启动**。
  *

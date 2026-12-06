@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/routes/version.js
- * @fileVersion 2
+ * @fileVersion 3
  * @version     v1.6.9
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-10-23
+ * @date        2026-12-06
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -35,7 +35,7 @@ const contractModule = require('../fnthink/contract');
 // 存在这个独立小模块里。⚠ 这里**只取不记**：复制一份记逻辑就是「不一致」的第二个作者。
 // ⚠⚠ 刻意**不 require `fnthink/routes`**（第一版就是这么写的，当场把
 //   `test/fnthink-contract-shape.test.js` 打红）：`routes.js` 的模块顶层要构造
-//   `createSenderQuota()`，那一构造要读契约的 `alerts` 段 ⇒ 「protocol/ 还是上一批
+//   `createSenderQuota()`，那一构造要读契约的 `alerts` 段 ⇒ 「server/protocol/ 还是上一批
 //   那份」的部署下，本文件会在 `app.js` 那道 try/catch **之外**崩掉，
 //   把 A1 那次事故修好的「只降级协议面、更新面照常」从背后绕过去。
 //   `version_echo` 什么都不 require，契约读不动时照样能加载。

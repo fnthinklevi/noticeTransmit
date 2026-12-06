@@ -759,7 +759,7 @@ describe('中间件次序与降级', () => {
   });
 
   test('契约文件找不到 ⇒ /api/fnthink 明确 503，而 /api/version 照常 200', async () => {
-    // 部署侧的规矩是"只上传 server/"，而契约默认在仓库根 protocol/。
+    // 部署侧的契约在 server/protocol/；只覆盖代码而漏了它就会出现这条降级。
     // 那种情况下这条链必须在**自己这一段**失败，不能把更新检查一起拖死。
     const prev = process.env.FNTHINK_CONTRACT;
     process.env.FNTHINK_CONTRACT = path.join(process.env.DATA_DIR, 'definitely-missing-v1.json');
@@ -797,7 +797,7 @@ describe('源码守卫', () => {
   test('降级 catch 只咽契约类错误，代码 bug 必须继续抛', () => {
     const appSrc = fs.readFileSync(path.join(__dirname, '../lib/app.js'), 'utf8');
     // 这一条是被实测逼出来的：app.js 漏了 `require('./store')` 时抛 ReferenceError，
-    // 当时的 catch 把它吞成 503 + 一句"请把契约文件放到 protocol/"，
+    // 当时的 catch 把它吞成 503 + 一句"请把契约文件放到 server/protocol/"，
     // 于是**代码 bug 伪装成部署问题**，测试里只看到一串莫名 503。
     expect(appSrc).toContain('isContractAvailabilityError(e)');
     expect(appSrc).toContain('throw e;');

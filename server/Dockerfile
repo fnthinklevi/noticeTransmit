@@ -1,6 +1,6 @@
 # 通知转发助手 · 更新服务端生产镜像（T183，2026-10-24）
 #
-# 纪律：镜像内**零密钥、零状态** —— .env 与 data/ 一律不进镜像（本文件只拷运行时三样 +
+# 纪律：镜像内**零密钥、零状态** —— .env 与 data/ 一律不进镜像（本文件只拷运行时文件 +
 # .dockerignore 双保险）；配置全部走运行时环境变量，数据走挂卷。
 # 部署/纯净度核查清单见 base.md §14.4；CI 闸门见 .github/workflows/server-docker.yml。
 
@@ -14,11 +14,13 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
-# 应用层：只拷运行时需要的三样。
+# 应用层：只拷运行时需要的文件（含 server/protocol 里的契约与版本清单）。
 # 明确不拷：babel.config.js（仅 jest 用）、test/、tools/、data/、.env、node_modules（.dockerignore 一并挡）。
 COPY server.js ./
 COPY lib ./lib
 COPY public ./public
+COPY protocol ./protocol
+COPY server-manifest.json ./server-manifest.json
 
 ENV NODE_ENV=production
 # 数据目录容器内固定 /app/data；部署方挂卷（compose 已带 ./data:/app/data）。

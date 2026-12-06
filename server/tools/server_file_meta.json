@@ -8,12 +8,12 @@
     "date": "2026-11-27"
   },
   "lib/app.js": {
-    "fileVersion": 1,
-    "hash": "7e062411f13227b19a3f0b4917e01d45ed917c39fe11dcbf7ff19c224a3e5af7",
+    "fileVersion": 2,
+    "hash": "73b76bf10b5c528d131030152facf70930249753d8b791a449c2806f8fcbc5f9",
     "version": "v1.6.9",
     "author": "fnthinklevi",
-    "modifier": "levi fnthink",
-    "date": "2026-11-01"
+    "modifier": "fnthinklevi",
+    "date": "2026-12-06"
   },
   "lib/metrics.js": {
     "fileVersion": 1,
@@ -96,20 +96,20 @@
     "date": "2026-10-31"
   },
   "lib/routes/ops.js": {
-    "fileVersion": 1,
-    "hash": "17e695dd279e79460d210a848e4cb0e50ebb327d3cf9d34aabe97eb9a76990c6",
+    "fileVersion": 2,
+    "hash": "3788e9e6e80541b2d285ba782a7ff3ccfa8536e69bdb6690c0a9e2ece04e80ba",
     "version": "v1.6.9",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-09-29"
+    "date": "2026-12-06"
   },
   "lib/routes/version.js": {
-    "fileVersion": 2,
-    "hash": "9b63d747674ecd7594be05009beb8a28f53f8f3239727ddab78cba1d8f40cbfb",
+    "fileVersion": 3,
+    "hash": "2877094b09675edf3df5cfab24f6ee9e45fe9e91dcf223aff15e3c2afc1ed3fc",
     "version": "v1.6.9",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-10-23"
+    "date": "2026-12-06"
   },
   "lib/fnthink/anomaly.js": {
     "fileVersion": 1,
@@ -160,20 +160,20 @@
     "date": "2026-10-11"
   },
   "lib/fnthink/contract.js": {
-    "fileVersion": 1,
-    "hash": "99ba952938e65f5dc8e776d7b7cc710d1debf4f2aeb2a507bef2574a69563f0a",
+    "fileVersion": 2,
+    "hash": "659ea6fadc433401a1b3e2bd22047717aae84e2832192690567d35657db382c4",
     "version": "v1.6.9",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-11-28"
+    "date": "2026-12-06"
   },
   "lib/fnthink/credentials.js": {
-    "fileVersion": 1,
-    "hash": "ed923e8d68bf3eafb5a47b7ca8d093c5282009bbdf8ecbecb98194563c97f1b5",
+    "fileVersion": 2,
+    "hash": "d60bda8d47bbc175ac2827e25f851c65c2ddd7dcc70c311622c27569491426c4",
     "version": "v1.6.9",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-09-27"
+    "date": "2026-12-06"
   },
   "lib/fnthink/delivery.js": {
     "fileVersion": 1,
@@ -256,12 +256,12 @@
     "date": "2026-11-01"
   },
   "lib/fnthink/routes.js": {
-    "fileVersion": 1,
-    "hash": "593737866de7793343f7c1c776ec0ac4601f615a61423d0ecff8fc879b4b131e",
+    "fileVersion": 2,
+    "hash": "bbe938426356a3a98e540b92b3bd853b7f79a2715c1815b80cc44a08b6c0c3c6",
     "version": "v1.6.9",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-11-29"
+    "date": "2026-12-06"
   },
   "lib/fnthink/senderquota.js": {
     "fileVersion": 1,
@@ -296,12 +296,12 @@
     "date": "2026-10-08"
   },
   "lib/fnthink/version_echo.js": {
-    "fileVersion": 1,
-    "hash": "c949b52c9d710d8b650d3a61c227bd6d4d17d91d868544f385ffd7990d38e622",
+    "fileVersion": 2,
+    "hash": "d86c9acbc5c7b25d5ae7c79b057aef0de45aa745d01adef252a0f8b43da9238f",
     "version": "v1.6.9",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-10-17"
+    "date": "2026-12-06"
   },
   "lib/fnthink/waiters.js": {
     "fileVersion": 1,
@@ -327,12 +327,12 @@
     "modifier": "fnthinklevi",
     "date": "2026-10-19"
   },
-  "../protocol/fnthink-v1.json": {
+  "protocol/fnthink-v1.json": {
     "fileVersion": 1,
     "hash": "920f2b6e11de799958c075c7a71547246e8ff18c3f98c1df499a6af1fb972343",
     "version": "v1.6.9",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-12-05"
+    "date": "2026-12-06"
   }
 }

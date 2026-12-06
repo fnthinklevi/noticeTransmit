@@ -15,7 +15,7 @@ import 'package:notice_transmit/services/fnthink_endpoint_guide.dart';
 ///     （T89）还没配。所以这一支连"可整行复制"都不给。
 void main() {
   FnthinkContract contract([String? mutate]) {
-    final raw = File('protocol/fnthink-v1.json').readAsStringSync();
+    final raw = File('server/protocol/fnthink-v1.json').readAsStringSync();
     return FnthinkContract.parse(mutate ?? raw);
   }
 
@@ -54,7 +54,7 @@ void main() {
 
     test('改契约里的路径 ⇒ 教程跟着变（证明没在页面侧另写一份）', () {
       final moved = contract(
-        File('protocol/fnthink-v1.json')
+        File('server/protocol/fnthink-v1.json')
             .readAsStringSync()
             .replaceAll(postPath, '/api/fnthink/ingress/:endpointId'),
       );
@@ -94,7 +94,7 @@ void main() {
 
     test('契约缺那两条路径就抛，不补默认值', () {
       final stripped = contract(
-        File('protocol/fnthink-v1.json')
+        File('server/protocol/fnthink-v1.json')
             .readAsStringSync()
             .replaceAll('"postBearerPath": "$postPath",', ''),
       );

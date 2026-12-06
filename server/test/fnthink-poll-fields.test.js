@@ -20,7 +20,7 @@ process.env.ENCRYPTION_KEY = 'a'.repeat(64);
 process.env.ADMIN_TOKEN_HASH = bcrypt.hashSync('test-admin-token-for-poll-fields', 10);
 
 const repoContract = JSON.parse(
-  fs.readFileSync(path.join(__dirname, '../../protocol/fnthink-v1.json'), 'utf8'),
+  fs.readFileSync(path.join(__dirname, '../protocol/fnthink-v1.json'), 'utf8'),
 );
 const originalContractPath = process.env.FNTHINK_CONTRACT;
 

@@ -51,13 +51,13 @@ npm -v
 
 将 `server` 文件夹上传到你的服务器，例如 `/opt/update-server/` 目录。
 
-> ⚠️ **契约文件不在 `server/` 里，必须一起上传**：幻念推送（fnthink-v1）的公网面读的是**仓库根**的 `protocol/fnthink-v1.json`。只传 `server/` 时协议面会在启动时**降级为 503**，日志第一屏是 `[fnthink] 协议入口没有起来` 加上缺哪份文件（管理后台与升级通道不受影响）。
+> ⚠️ **契约文件就在 `server/protocol/fnthink-v1.json`，随 `server/` 一起上传**：幻念推送（fnthink-v1）的公网面默认读这一份，不再需要放到代码目录的同级。只覆盖了部分文件而漏了它时，协议面会在启动时**降级为 503**，日志第一屏是 `[fnthink] 协议入口没有起来` 加上缺哪份文件（管理后台与升级通道不受影响）。
 >
-> 那个降级是**故意的**：一份读不出来的契约绝不能被当成"不限流 / 不校验"，所以宁可整段关掉。但你若指望 `/api/fnthink/*` 能用，就得把 `protocol/fnthink-v1.json` 也放到服务器上 —— **放哪由你定**，代码只按规则去找：`lib/fnthink` 往上三级再进 `protocol/`，也就是「与代码目录同级」（本地仓库里 `server/` 与 `protocol/` 正是兄弟关系）。
+> 那个降级是**故意的**：一份读不出来的契约绝不能被当成"不限流 / 不校验"，所以宁可整段关掉。但你若指望 `/api/fnthink/*` 能用，就得把 `server/protocol/fnthink-v1.json` 一起传上去。代码默认从 `lib/fnthink` 往上两级进 `server/protocol/`。
 >
-> ⚠️ **这一步容易算错，建议直接显式指定**：在 `.env` 里写 `FNTHINK_CONTRACT=<你放契约的绝对路径>/fnthink-v1.json`，部署布局怎么变都不会失效。
+> ⚠️ **非常规布局**（契约不放在 `server/protocol/`）才需要在 `.env` 里写 `FNTHINK_CONTRACT=<你放契约的绝对路径>/fnthink-v1.json`；标准部署不用设。
 >
-> **每次契约有改动（新增字段 / 改名）都要重传这一份**：新代码配上旧契约会在启动时直接抛（例如读不到 `limits.unauthenticatedPerMinute`），协议面照旧降级 503 —— 错误信息会点名缺哪个键。
+> **每次契约有改动（新增字段 / 改名）都要随代码重传这一份**：新代码配上旧契约会在启动时直接抛（例如读不到 `limits.unauthenticatedPerMinute`），协议面照旧降级 503 —— 错误信息会点名缺哪个键。
 
 > ⚠️ **上传红线（本项目按「上传 server 目录」部署，不是 `git pull`）**：一次上传**绝不能覆盖或删除**以下内容，丢了就要重来一遍配置甚至把管理员锁在后台外：
 >
@@ -227,7 +227,7 @@ server/
 | `RATE_LIMIT_GENERAL_MAX`     | 全局限流：每 IP 每「路由桶」每 60 秒的最大请求数 | `60` |
 | `RATE_LIMIT_AUTH_MAX`        | `/api/admin` 认证类限流：每 IP 每分钟最大请求数 | `5` |
 | `RATE_LIMIT_FNTHINK_MAX`     | 公网面（`/api/fnthink/*`）**整个面**每 IP 每分钟的上限，只当洪水闸用。各端点真正的额度（按 IP 的 `register`＝30/分·3000/天；按设备地址的配对三步与 `/message`＝60/分·5000/天；`poll`/`ack` 从 `presence` 节奏推导＝14/分、无日档）全部从契约 `limits` 段读，**不在这里配** —— 想调它们改契约，改这一项只影响"一个 IP 扇出打全部端点"的兜底 | `300` |
-| `FNTHINK_CONTRACT`           | 契约文件路径覆盖。默认从代码位置算：`lib/fnthink` 往上三级进 `protocol/fnthink-v1.json`（仓库里就是根目录那份）。**部署时建议显式写死一个绝对路径** —— 算出来的位置随"server 的内容放在哪一级"而变，写死最不容易错 | 自动定位 |
+| `FNTHINK_CONTRACT`           | 契约文件路径覆盖。默认从代码位置算：`server/lib/fnthink` 往上两级进 `server/protocol/fnthink-v1.json`（标准部署随 `server/` 一起上传）。**只有契约不放在 `server/protocol/` 时才需要显式写死绝对路径** | 自动定位 |
 | `ECHO_TOKEN`                 | `/api/echo` 的口令（T09 通用收件回声口）。**未配置时该端点一律 404**，与未知路由同形 | 未设（端点关闭） |
 | `METRICS_ENABLED`            | 指标面总开关（T187 片1）。**缺省＝开**；`0` / `false` / `no` / `off`（大小写不敏感）＝既不采集也不出声 | 开 |
 | `METRICS_TOKEN`              | `GET /metrics` 的读口令（Prometheus 文本面）。配了才出声，走 `Authorization: Bearer <token>`；**未配置时该端点一律 404，与未知路由同形** —— 刻意 fail-closed：指标面是给外面看的运维读数，不该因为顺手就默认挂到公网上。两侧空白会被吃掉，`.env` 里的尾随空格不算漏配 | 未设（端点关闭） |
@@ -467,7 +467,7 @@ scrape_configs:
 
 "这台服务器跑的是不是最新那版"以前只能靠人记：`contractVersion` 永远是 1，`status:ok` 只说明进程在。现在改成**一份清单 + 一次自检**：
 
-- **名单**：`tools/server_file_set.json`（唯一真值，42 个文件：`server.js`、`lib/**`、`package.json`/`package-lock.json`，以及 `../protocol/fnthink-v1.json`）。
+- **名单**：`tools/server_file_set.json`（唯一真值，42 个文件：`server.js`、`lib/**`、`package.json`/`package-lock.json`，以及 `protocol/fnthink-v1.json`）。
 - **头注释**：每个被纳入的文件开头都有一块 `/* @fnthink-file`（JSON 用顶层 `_file`），写着文件版本、仓库 tag、作者、修改人、日期。这块由脚本维护，**不要手改**。
 - **清单**：`server/server-manifest.json`（构建产物，随 `server/` 一起上传），逐文件 sha256。哈希按**行尾归一化**（CRLF→LF）计算，避免 Windows 工作区与 CI 各算出一个版本。
 
@@ -485,11 +485,11 @@ CI 里的 `npm run server:verify` 会核两件事：头块版本与清单一致�
 
 本地发版前也可以先跑一遍 `npm run server:verify`。上线后 `curl https://你的实例/health`，`serverVersionStatus` 应为 `match`；若是 `unknown`，先查 `server-manifest.json` 有没有跟代码一起上传。
 
-> ⚠ 清单固定按 `server/` 的兄弟路径 `../protocol/fnthink-v1.json` 校验。如果你用 `FNTHINK_CONTRACT` 把契约放到别处，协议面照常工作，但 `/health` 会因为找不到这个兄弟文件报 `drift`（`serverVersionDrifted` 里就是它）；要让状态变 `match`，需在 `../protocol/` 也放一份同哈希的契约。
+> ⚠ 清单按 `server/protocol/fnthink-v1.json` 校验。标准部署只要整目录上传 `server/` 就会带上它；如果你用 `FNTHINK_CONTRACT` 把运行契约指到了别处，协议面照常工作，但清单仍校验 `server/protocol/`，那里缺文件或哈希不符就会报 `drift`（`serverVersionDrifted` 里就是它）。要让状态变 `match`，需在 `server/protocol/` 留一份同哈希的契约。
 
 自检读三个地方，数值同源：`GET /health` 的 `serverVersion*`、后台页脚、App「幻念推送 → 服务器」那一行的「服务端版本」。三处都分三档说：`match` 才报版本号；`drift` 只说"与哪版不符 + 几个文件"；`unknown`（旧服务端或清单没上传）不做任何版本断言。
 
-> ⚠ 只报不拦：`/health` 永远 200。版本不符时正确处置是重新上传 `server/`（含 `server-manifest.json`）与 `protocol/`，不是把更新通道关掉。
+> ⚠ 只报不拦：`/health` 永远 200。版本不符时正确处置是重新上传 `server/`（含 `server-manifest.json` 与 `server/protocol/fnthink-v1.json`），不是把更新通道关掉。
 
 ## 📦 发布更新完整流程
 
@@ -544,14 +544,14 @@ CI 里的 `npm run server:verify` 会核两件事：头块版本与清单一致�
 ### 怎么升
 
 ```bash
-# 1) 取新的代码（server/ 与 protocol/ **都要**）
+# 1) 取新的代码（server/ 整目录；契约在 server/protocol/ 里，不再单独取 protocol/）
 # 2) 上传 —— 上传红线见前面那一节，data/ 与 .env 绝不能被覆盖
 #    server/server-manifest.json 必须一起传：缺了它，/health 的 serverVersionStatus 只能是 unknown
 # 3) 跑一次自检（见下一节）
 npm run fnthink:doctor -- --url https://你的实例地址
 ```
 
-> ⚠ **只上传 `server/` 不上传 `protocol/` 是最常见的错配。** 新代码配旧契约会在启动时抛，
+> ⚠ **只覆盖部分文件而漏了 `server/protocol/fnthink-v1.json` 是最常见的错配。** 新代码配旧契约会在启动时抛，
 > 表现是"服务起来了但推送功能全 503"。`fnthink:doctor` 报的就是这件事。
 
 ***
@@ -591,9 +591,8 @@ npm run fnthink:doctor -- --url https://你的实例地址
 | **B. 更新服务 + 幻念推送公网面** | A 之外，再加「加装幻念推送」那一章 | 上面全部，另加 `/api/fnthink/{register,poll,stream,ack,message,pair-arm,pair,pair-confirm,…}`；`/poll` 支持长轮询，`/stream` 是 T185 的 SSE 门铃 | 无。两部分互不影响 |
 
 > ⚠️ **形态 A 的读者**：`/api/fnthink/*` 回 503 与日志里那行 `[fnthink] 协议入口没有起来` 是**正常现象** ——
-> 它说的是"你没装这一段"，不是"服务坏了"。你不必上传协议契约、也不必设 `FNTHINK_CONTRACT`。
-> **不要**把契约 JSON 复制进 `server/` 目录：那是一份会被读的**真值**，复制进来之后你改仓库那份不会生效
-> （协议面会安静地用着服务器上那份旧副本）。
+> 它说的是"你没装这一段"，不是"服务坏了"。契约已经随 `server/` 放在 `server/protocol/fnthink-v1.json`，
+> 你不需要额外上传、也不需要设 `FNTHINK_CONTRACT`；留着即可（删了只会让协议面 503，不影响更新通道）。
 
 ***
 
@@ -601,22 +600,21 @@ npm run fnthink:doctor -- --url https://你的实例地址
 
 这一章是**增量**的：1~3 步可以在线做完（不影响正在服务的更新通道），只有第 4 步会重启进程（1~2 秒）。
 
-**第 1 步：把协议契约传上去。** 契约是仓库根的 `protocol/fnthink-v1.json`，它**不在 `server/` 里**。
-放在哪由你定，代码只按规则找：`lib/fnthink` 往上三级进 `protocol/`（即"与代码目录同级"）。
+**第 1 步：确认协议契约在位。** 契约是 `server/protocol/fnthink-v1.json`，随 `server/` 整目录上传时已经在服务器上了。
+确认这个文件存在即可，不需要再单独传一份：
 
 ```bash
-# 例：放到与代码目录同级的 protocol/ 下（这样连 FNTHINK_CONTRACT 都不用设）
-rsync -av ./protocol/fnthink-v1.json user@host:<代码目录的上一级>/protocol/
+ls -l <代码目录>/protocol/fnthink-v1.json
 ```
 
-> ⚠️ 这个位置容易算错（取决于你把 `server/` 的内容放在哪一级）。**推荐显式指定**（下一步的 `.env`），
-> 写死一个绝对路径，部署布局怎么变都不会失效。
+> ⚠️ 只有你上次是"挑文件覆盖"、漏了 `protocol/` 子目录时才要补传：
+> `rsync -av ./server/protocol/fnthink-v1.json user@host:<代码目录>/protocol/`。
 
-**第 2 步：`.env` 加两行**（都可以不设，但推荐第一行）
+**第 2 步：`.env` 加一行**（标准部署可不设）
 
 ```ini
-FNTHINK_CONTRACT=<放契约的绝对路径>/fnthink-v1.json   # 显式指定契约位置
-#RATE_LIMIT_FNTHINK_MAX=300                          # 公网面整面的每 IP 洪水闸，默认 300/分钟
+#FNTHINK_CONTRACT=<非常规布局时的契约绝对路径>/fnthink-v1.json  # 默认 server/protocol/fnthink-v1.json
+#RATE_LIMIT_FNTHINK_MAX=300                                     # 公网面整面的每 IP 洪水闸，默认 300/分钟
 ```
 
 **第 3 步：给推送域名加一个 server block。** 不要把推送域名塞进更新服务那个块里再改它 ——
@@ -679,7 +677,7 @@ curl -s -X POST https://push.example.com/api/fnthink/poll -H 'Content-Type: appl
 
 | 启动日志 | 原因 | 处置 |
 | --- | --- | --- |
-| `读不到契约文件 …` | 文件真的不在（`FNTHINK_CONTRACT` 没指对，或只上传了 `server/`） | 把仓库根 `protocol/fnthink-v1.json` 传上去，或把那个变量指向它 |
+| `读不到契约文件 …` | 文件真的不在（上传时漏了 `protocol/` 子目录，或 `FNTHINK_CONTRACT` 没指对） | 补传 `server/protocol/fnthink-v1.json`，或把那个变量指向它 |
 | `契约文件在、也能解析，但内容缺这台服务端要读的数` | **代码是本批、契约是上一批**（每次服务端读新增的契约键都会撞到） | 把**本批**那份契约一起上传后重启；不用管 `.env` |
 
 两种都只降级 `/api/fnthink/*` 这一段，`/api/version` 与管理后台照常 —— 这是设计行为，不是"整台坏了"。
@@ -929,16 +927,13 @@ POST 正文覆盖同名的 query 参数。投递目标**不能**由请求指定�
 本服务的更新方式是**把 `server/` 目录上传到服务器覆盖代码文件**，不是 `git pull`（服务器上没有仓库）。每次上线的固定三步：
 
 ```bash
-# 1) 只覆盖代码：server.js、lib/、public/、package.json、package-lock.json、*.md
+# 1) 只覆盖代码：server.js、lib/、public/、protocol/、server-manifest.json、package.json、package-lock.json、*.md
 #    ⚠️ 绝不带 --delete（rsync --delete / SFTP「镜像目录」都会删掉 data/ 与 .env）
 rsync -av --exclude 'data/' --exclude '.env' --exclude 'node_modules/' ./server/ user@host:/opt/update-server/
-# 1b) 契约：公网面（/api/fnthink/*）读的是仓库根的 protocol/fnthink-v1.json，它**不在 server/ 里**
-#     ⇒ 单独上传一次。**放哪由你定**，默认查找规则是"与代码目录同级"（lib/fnthink 往上三级
-#     再进 protocol/）。
-#     ⚠ 这个位置容易算错，**推荐在服务器 .env 里显式写 FNTHINK_CONTRACT**（见 .env.example）。
-rsync -av ./protocol/fnthink-v1.json user@host:<放契约的目录>/
-# 服务器 .env 里加一行（路径换成你实际放的位置）：
-#   FNTHINK_CONTRACT=<放契约的目录>/fnthink-v1.json
+# 1b) 契约随 server/ 一起到了 protocol/fnthink-v1.json，无需再单独上传；
+#     只有你上次漏了 protocol/ 子目录时才补：
+# rsync -av ./server/protocol/fnthink-v1.json user@host:/opt/update-server/protocol/
+#     标准布局不用设 FNTHINK_CONTRACT；非常规布局才在 .env 里指绝对路径（见 .env.example）。
 
 # 2) 安装/更新依赖（按 lock 精确复现；不动 data/ 与 .env）
 cd /opt/update-server && npm ci        # 必要时 npm rebuild
@@ -1232,9 +1227,9 @@ journalctl -u update-server -f
 **第 3 步：上传代码**
 - 面板方式：本地把 `server/` 打成 zip（**排除 `data/`、`.env`、`node_modules/`**）→ 「文件」上传到代码目录 → 解压覆盖。
   面板解压只覆盖同名文件、不删别的文件（比 `--delete` 安全），但**不要把本地 `data/` 与 `.env` 打进包里**。
-- 终端方式：同方案〇 的两条 `rsync`（代码 + 契约）。
-- **契约单独放**：`protocol/fnthink-v1.json` 放在**代码目录的同级** `protocol/`（默认位置），
-  或在 `.env` 里用 `FNTHINK_CONTRACT` 指到任意绝对路径。
+- 终端方式：同方案〇 的两条 `rsync`（代码 + 清单，契约随 `protocol/` 一起）。
+- **契约随代码**：`server/protocol/fnthink-v1.json` 就在代码目录的 `protocol/` 下（默认位置），
+  只有非常规布局才在 `.env` 里用 `FNTHINK_CONTRACT` 指到任意绝对路径。
 
 **第 4 步：建站 + 反向代理**
 1. 网站 → 添加站点：域名 `notice.example.com`（**不要**勾建 FTP / 数据库）；
@@ -1300,7 +1295,7 @@ journalctl -u update-server -f
    > - **Express 的错误页**、路径不对 ⇒ **反代配错**：`Cannot POST /poll`（前缀被吃）或 `Cannot POST //poll`（多一个斜杠）；
    > - **503 + `{"error":"fnthink_protocol_unavailable"}`** ⇒ **反代已经通了**，只是**契约这一层不可用**
    >   （两种原因：文件不在，或文件在但内容是上一批、缺这台服务端要读的键 —— 启动日志那两行分别点名）
-   >   （默认位置是代码目录上一级的 `protocol/`，或用 `FNTHINK_CONTRACT` 指过去）；
+   >   （默认位置是 `server/protocol/fnthink-v1.json`，或用 `FNTHINK_CONTRACT` 指过去）；
    > - **403 + `{"receipt":"rejected_unsigned"}`** ⇒ 协议面活着（这一步就是要的结果）。
    > ```bash
    > curl -s -X POST https://<推送域名>/api/fnthink/poll -H 'Content-Type: application/json' -d '{}'

@@ -76,7 +76,7 @@ void main() {
   });
 
   test('NOTICE 引用的每一个 protocol 文件都真实存在', () {
-    final refs = RegExp(r'protocol/[A-Za-z0-9._-]+')
+    final refs = RegExp(r'(?:server/)?protocol/[A-Za-z0-9._-]+')
         .allMatches(read('NOTICE'))
         .map((m) => m.group(0)!)
         .toSet();

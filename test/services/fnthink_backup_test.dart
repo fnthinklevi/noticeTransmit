@@ -163,7 +163,8 @@ void main() {
   group('真契约那一档（默认判据真的读的是包内那份表）', () {
     test('恢复的档位等于契约要求 ⇒ 写；低一档 ⇒ 不写', () async {
       final root = projectRoot();
-      final source = File('$root/protocol/fnthink-v1.json').readAsStringSync();
+      final source = File('$root/server/protocol/fnthink-v1.json')
+          .readAsStringSync();
       final loader = FnthinkContractLoader(readAsset: (_) async => source);
       await loader.load();
       final required =
@@ -190,7 +191,7 @@ void main() {
     Future<FnthinkContractLoader> loadedLoader() async {
       final loader = FnthinkContractLoader(
         readAsset: (_) async =>
-            File('${projectRoot()}/protocol/fnthink-v1.json')
+            File('${projectRoot()}/server/protocol/fnthink-v1.json')
                 .readAsStringSync(),
       );
       await loader.load();

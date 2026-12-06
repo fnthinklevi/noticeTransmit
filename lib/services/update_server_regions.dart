@@ -11,7 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 ///   同一个事实现在有两份代码在用（站点按 hostname 自推，App 按用户选的档），
 ///   谁改了另一份不知道，正是本仓「域名口径纠正」那一次的形状。
 ///
-/// ⚠ 为什么**不进** `protocol/fnthink-v1.json`：那份契约管幻念推送的收发链路，
+/// ⚠ 为什么**不进** `server/protocol/fnthink-v1.json`：那份契约管幻念推送的收发链路，
 ///   两端协商；更新流走的是版本 API（`/api/version/check`），这台服务器由部署方自己维护，
 ///   「哪个域名对哪个 CDN」是一条部署事实而不是协议。写进契约就等于让契约替一份
 ///   部署配置背书，而改部署的人不会想起去改契约 —— 那份陈述会静默变成假话。

@@ -7,7 +7,7 @@ import '../support/source_guards.dart';
 
 /// T26 第③件：`keystoreBacked` 是**本机事实**，不许悄悄长成一档跨端权限。
 ///
-/// 来历：契约 `protocol/fnthink-v1.json` 的 `identity.identityKey` 段声明了
+/// 来历：契约 `server/protocol/fnthink-v1.json` 的 `identity.identityKey` 段声明了
 /// `keystoreBackedScope = "localOnly"`，并在 `keystoreBackedScopeWhy` 里点名
 /// **本文件**作为那条声明的守卫。此前这个文件不存在 —— 那份声明等于一张没有背书的收据：
 /// 事实今天碰巧成立（服务端确实没读它），但没有任何东西让它**继续**成立。
@@ -64,7 +64,7 @@ void main() {
   }
 
   final contract = jsonDecode(
-    File('$root/protocol/fnthink-v1.json').readAsStringSync(),
+    File('$root/server/protocol/fnthink-v1.json').readAsStringSync(),
   ) as Map<String, dynamic>;
   // 这三个键都住在 `identity.identityKey` 那一节（与 Dart 侧 `contract.dart` 里
   // `boolOf(['identity','identityKey','keystoreBackedCapability'])` 同一个节点）。

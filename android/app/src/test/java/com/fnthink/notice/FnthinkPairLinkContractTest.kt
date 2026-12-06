@@ -188,7 +188,7 @@ class FnthinkPairLinkContractTest {
         const val SRC = "src/main/kotlin/com/fnthink/notice/"
         const val CH = SRC + "channels/"
         const val MANIFEST = "src/main/AndroidManifest.xml"
-        const val CONTRACT = "protocol/fnthink-v1.json"
+        const val CONTRACT = "server/protocol/fnthink-v1.json"
         const val PAIR_WAKE = "onFnthinkPairLinkReceived"
         const val NOTIFY_WAKE = "onFnthinkNotificationOpened"
         const val PULL_METHOD = "takeFnthinkPairLink"

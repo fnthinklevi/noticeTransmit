@@ -198,7 +198,7 @@ void main() {
         // 少数用例要的是"契约里那个数改了，界面跟着改"——这时传一份改过的进来，
         // 而不是拿同一份契约去断言实现（那样写出来的断言永远绿：两边读的是同一个数）。
         if (contractText != null) return contractText;
-        return File('protocol/fnthink-v1.json').readAsStringSync();
+        return File('server/protocol/fnthink-v1.json').readAsStringSync();
       },
     );
     final armAsked = <http.Request>[];
@@ -2970,7 +2970,7 @@ void main() {
         'flutter.${'fnthink.consent_version'}': 1,
       });
       final raw = jsonDecode(
-        File('protocol/fnthink-v1.json').readAsStringSync(),
+        File('server/protocol/fnthink-v1.json').readAsStringSync(),
       ) as Map<String, Object?>;
       final shrunk = {
         ...raw,
@@ -4402,7 +4402,7 @@ void main() {
     testWidgets('把契约的封顶降到最低一档 ⇒ 界面上只剩那一枚（数从契约读，不是抄来的）', (tester) async {
       stubChannels();
       final raw = jsonDecode(
-        File('protocol/fnthink-v1.json').readAsStringSync(),
+        File('server/protocol/fnthink-v1.json').readAsStringSync(),
       ) as Map<String, Object?>;
       (raw['pairing']! as Map)['maxRequestableLevelFromPairing'] = 'L1';
       final h = harness(contractText: jsonEncode(raw));

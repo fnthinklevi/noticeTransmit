@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/app.js
- * @fileVersion 1
+ * @fileVersion 2
  * @version     v1.6.9
  * @author      fnthinklevi
- * @modifier    levi fnthink
- * @date        2026-11-01
+ * @modifier    fnthinklevi
+ * @date        2026-12-06
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -119,8 +119,8 @@ app.use('/metrics', metrics.createMetricsRouter());
 //   不存在，比"存在但拒绝"更稳。token 在请求时读 env，测试逐条换环境不用重启。
 app.use('/api/echo', require('./routes/echo').createEchoRouter());
 // 幻念推送（fnthink-v1）的公网入口。⚠ 这一段必须"坏了也不连累别的端点"：
-// 契约文件默认在仓库根的 protocol/，而部署历来只上传 server/ —— 那种情况下 require 链会直接抛
-// ENOENT，冒到顶层被拖死的是 /api/version 与管理后台（所有设备的更新检查），
+// 契约文件默认在 server/protocol/，随 server/ 一起部署；若只覆盖了部分文件而漏了它，
+// require 链会直接抛 ENOENT，冒到顶层被拖死的是 /api/version 与管理后台（所有设备的更新检查），
 // 而它们和幻念推送一点关系都没有。所以这里接住，降级成"明确 503 + 启动日志说清缺哪份文件"，
 // 并让运维在日志第一屏就看到（不是等用户反馈"推送连不上"）。
 try {
@@ -173,7 +173,7 @@ try {
 } catch (e) {
   // ⚠ 只咽"契约这一层真的不可用"：文件不在 / 不是合法 JSON / 协议主版本不认识。
   //   其它异常一律往上抛 —— 本片实测踩过：这里漏了 `require('./store')`，抛的是
-  //   ReferenceError，被这道 catch 吞成 503，日志变成"请把契约文件放到 protocol/"，
+  //   ReferenceError，被这道 catch 吞成 503，日志变成"请把契约文件放到 server/protocol/"，
   //   于是一个代码 bug 伪装成了部署问题（而且测试里只看到一串 503）。
   if (!isContractAvailabilityError(e)) throw e;
   app.set('fnthinkEndpoints', []);
@@ -184,9 +184,9 @@ try {
   console.error(
     e.code === CONTRACT_SHAPE
       ? '[fnthink] 契约文件在、也能解析，但内容缺这台服务端要读的数 ⇒ 把本批的 ' +
-          'protocol/fnthink-v1.json 与代码一起上传（或用 FNTHINK_CONTRACT 指过去）后重启；' +
+          'server/protocol/fnthink-v1.json 与代码一起上传（或用 FNTHINK_CONTRACT 指过去）后重启；' +
           '更新服务与管理后台不受影响'
-      : '[fnthink] 需要把契约文件放到 protocol/fnthink-v1.json，或用 FNTHINK_CONTRACT 指向它',
+      : '[fnthink] 需要把契约文件放到 server/protocol/fnthink-v1.json，或用 FNTHINK_CONTRACT 指向它',
   );
   app.use('/api/fnthink', (req, res) =>
     res.status(503).json({ error: 'fnthink_protocol_unavailable' }),

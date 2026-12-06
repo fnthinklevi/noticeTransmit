@@ -149,7 +149,7 @@
 
 ## 幻念推送
 
-> 完整接入与部署口径见 [docs/server_deploy_and_update_guide.md](docs/server_deploy_and_update_guide.md)；协议契约见 `protocol/fnthink-v1.json`。
+> 完整接入与部署口径见 [docs/server_deploy_and_update_guide.md](docs/server_deploy_and_update_guide.md)；协议契约见 `server/protocol/fnthink-v1.json`。
 
 ### 它解决什么
 
@@ -243,7 +243,7 @@
 | 后台任务 | workmanager ^0.10.10（每日归档 + 兜底唤醒） |
 | 协程 | kotlinx.coroutines（SupervisorJob + Dispatchers.IO） |
 | 跨端通信 | MethodChannel `com.fnthink.notice/notification`（129 个方法 · 8 个原生 handler + 2 个 Worker） |
-| **协议契约** | `protocol/fnthink-v1.json`（单一真值）＋ `protocol/fnthink-vectors-v1.json`（跨端向量表） |
+| **协议契约** | `server/protocol/fnthink-v1.json`（单一真值，随服务端一起部署）＋ `protocol/fnthink-vectors-v1.json`（跨端向量表） |
 | **共享协议包** | `packages/fnthink_push`（29 个 Dart 文件，两端与 CLI 共读同一份契约与向量） |
 | **身份与签名** | Ed25519（AndroidKeyStore 硬件背书，API 33+；30–32 走 KeyStore 包裹软件密钥） |
 | 国际化 | gen-l10n + ARB（zh / en 各 1793 词条） |

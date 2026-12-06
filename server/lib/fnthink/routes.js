@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/routes.js
- * @fileVersion 1
+ * @fileVersion 2
  * @version     v1.6.9
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-11-29
+ * @date        2026-12-06
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -326,7 +326,7 @@ function text(value) {
 // ⚠ 存进 `version_echo.js` 而不是本文件的模块变量：第一版就存在这里，
 //   而 `/health` 那一侧（`lib/routes/version.js`）为此 require 了本文件 ——
 //   本文件顶层会构造 `createSenderQuota()`，那一构造要读契约的 `alerts` 段 ⇒
-//   「protocol/ 还是上一批那份」的部署下 `version.js` 崩在启动，
+//   「server/protocol/ 还是上一批那份」的部署下 `version.js` 崩在启动，
 //   把 A1 那次事故修好的「只降级协议面」从背后绕了过去。
 //   `version_echo` 什么都不 require，契约读不动时它照样能加载。
 function noteClientContractVersion(body) {

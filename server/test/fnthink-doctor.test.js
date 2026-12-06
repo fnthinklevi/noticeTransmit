@@ -67,7 +67,7 @@ describe('fnthink:doctor（T75 ④）', () => {
   });
 
   test('契约读不到 ⇒ 退出 2（没法判断），不是 1（对不上）', () => {
-    const r = runDoctor(['--contract', path.join(REPO_ROOT, 'protocol', 'no-such-file.json')]);
+    const r = runDoctor(['--contract', path.join(REPO_ROOT, 'server', 'protocol', 'no-such-file.json')]);
     expect(r.code).toBe(2);
     expect(r.stdout).toContain('没法判断');
   });
@@ -77,7 +77,7 @@ describe('fnthink:doctor（T75 ④）', () => {
     // ⚠ 写进**仓库内**（T-sec：doctor 的路径校验只收仓库内文件，测试照同一策略），
     //   finally 里删掉。
     const contract = JSON.parse(
-      fs.readFileSync(path.join(REPO_ROOT, 'protocol', 'fnthink-v1.json'), 'utf8'),
+      fs.readFileSync(path.join(REPO_ROOT, 'server', 'protocol', 'fnthink-v1.json'), 'utf8'),
     );
     contract.protocol = 'fnthink-v99';
     contract.contractVersion = 99;

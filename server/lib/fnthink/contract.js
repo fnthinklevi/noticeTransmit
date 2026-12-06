@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/contract.js
- * @fileVersion 1
+ * @fileVersion 2
  * @version     v1.6.9
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-11-28
+ * @date        2026-12-06
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -13,7 +13,7 @@
 
 // 幻念推送协议契约（T71）· 服务端这一半。
 //
-// 单一真值是仓库根的 `protocol/fnthink-v1.json`：Dart 侧（packages/fnthink_push）与这里
+// 单一真值是 `server/protocol/fnthink-v1.json`：Dart 侧（packages/fnthink_push）与这里
 // 都读同一份，**谁都不许把表抄进代码**。抄一份的下场在本仓库已经见过多次——
 // 两份常量一开始一致，第一次改动只落到一边，而它不会报错，只会表现成
 // "设备按 7 天排队、服务端第 3 天就删了"这类查不出来的缺陷。
@@ -30,20 +30,19 @@ const path = require('path');
 /// 而不是"能读多少算多少"——半懂不懂地解释一个新协议比直接报错危险得多。
 const SUPPORTED_MAJOR = 1;
 
-/// 契约文件位置：默认取仓库根的 `protocol/`；部署侧（本仓的规矩是"只上传 server/"）
-/// 可以用 `FNTHINK_CONTRACT` 把它指过去。为什么留这个口子，而不是把 JSON 复制进 server/：
-/// 复制一份协议文件就是第二份真值，而它的表现永远是"改了没生效"。
+/// 契约文件位置：默认取 `server/protocol/`（随 server/ 一起部署）；非常规布局
+/// 可以用 `FNTHINK_CONTRACT` 把它指过去。
 const CONTRACT_FILE = process.env.FNTHINK_CONTRACT
   ? path.resolve(process.env.FNTHINK_CONTRACT)
-  : path.resolve(__dirname, '..', '..', '..', 'protocol', 'fnthink-v1.json');
+  : path.resolve(__dirname, '..', '..', 'protocol', 'fnthink-v1.json');
 
 // 契约层面的失败必须能被调用方**按种类**判断，而不是靠比对错误文案（文案一改，判断就瞎）。
 // code 只可能是这四种：MISSING（文件读不到）/ UNPARSEABLE（不是合法 JSON 或顶层不是对象）/
 // UNSUPPORTED（协议名形状或主版本这台实现不认识）/ SHAPE（文件在、能解析、版本也认识，但
-// **内容缺这台实现要读的那些数** —— 典型形状就是只上传了 server/ 而契约仍是上一批次那份）。
+// **内容缺这台实现要读的那些数** —— 典型形状就是只换了代码而 `server/protocol` 里仍是上一批次那份）。
 // 除此之外冒出来的异常一律是代码 bug —— 挂载方（lib/app.js）不许把它们咽成"协议不可用"：
 // 本片就实测过一次 app.js 漏 `require('./store')` 抛 ReferenceError，被那道降级 catch 吞掉，
-// 日志上一句"请把契约文件放到 protocol/"就把 bug 伪装成了部署问题。
+// 日志上一句"请把契约文件放到 server/protocol/"就把 bug 伪装成了部署问题。
 // ⚠ SHAPE 只许由取数处**显式**用 shapeError() 打，绝不在 catch 里按"异常从哪个文件来"判断 ——
 //   那样任何 TypeError 都会被抓成"契约不可用"，上面那条教训就白记了。
 //   为什么这一类必须能降级而不是崩在启动：它与 MISSING 是同一族部署问题，而崩掉的爆炸半径是

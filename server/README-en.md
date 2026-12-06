@@ -43,14 +43,14 @@ There is a **contract version gate**: if the client brings a contract version th
 ### How you upgrade
 
 ```bash
-# 1) take the new code — you need BOTH server/ and protocol/
+# 1) take the new code — the whole server/ tree (the contract is inside server/protocol/)
 # 2) upload — see the upload red lines above; never overwrite data/ or .env
 #    server/server-manifest.json must go up too: without it /health can only report serverVersionStatus: unknown
 # 3) run the self-check
 npm run fnthink:doctor -- --url https://your-instance.example
 ```
 
-> ⚠ **Uploading `server/` without `protocol/` is the most common mismatch.** New code with an old contract throws at startup, and the symptom is "the service is up but every push endpoint returns 503". That is exactly what `fnthink:doctor` reports.
+> ⚠ **Overwriting only part of the tree and missing `server/protocol/fnthink-v1.json` is the most common mismatch.** New code with an old contract throws at startup, and the symptom is "the service is up but every push endpoint returns 503". That is exactly what `fnthink:doctor` reports.
 
 ***
 
@@ -106,11 +106,11 @@ The version must be `v24.x` or higher. If you see `v18.x` / `v20.x`, upgrade to 
 
 Upload the `server` folder to your server, e.g. to `/opt/update-server/`.
 
-> ⚠️ **The protocol contract is *not* inside `server/` — upload it too**: the public face of fnthink push (`/api/fnthink/*`) reads the repository-root file `protocol/fnthink-v1.json`. Uploading only `server/` makes that face **degrade to 503 at startup**, with `[fnthink] 协议入口没有起来` plus the missing file named on the first screen of the log (the admin console and the update channel are unaffected).
+> ⚠️ **The protocol contract lives at `server/protocol/fnthink-v1.json` and ships with `server/`**: the public face of fnthink push (`/api/fnthink/*`) reads that file by default; there is no separate copy beside the code directory any more. If you overwrite only part of the tree and miss it, that face **degrades to 503 at startup**, with `[fnthink] 协议入口没有起来` plus the missing file named on the first screen of the log (the admin console and the update channel are unaffected).
 >
-> That degradation is **deliberate**: a contract that cannot be read must never be treated as "no limits / no checks", so the whole segment is switched off instead. If you want `/api/fnthink/*` to work, upload `protocol/fnthink-v1.json` too — **where you put it is your call**; the code only follows a rule: three levels up from `lib/fnthink`, then `protocol/`, i.e. "a sibling of the code directory" (in the repository, `server/` and `protocol/` are exactly that).
+> That degradation is **deliberate**: a contract that cannot be read must never be treated as "no limits / no checks", so the whole segment is switched off instead. If you want `/api/fnthink/*` to work, make sure `server/protocol/fnthink-v1.json` is uploaded. The code resolves it two levels up from `lib/fnthink`, i.e. `server/protocol/`.
 >
-> ⚠ **That path is easy to get wrong — set it explicitly**: put `FNTHINK_CONTRACT=<absolute path to your contract>/fnthink-v1.json` in `.env` and the layout stops mattering.
+> ⚠ **Non-standard layouts only** (contract not under `server/protocol/`): set `FNTHINK_CONTRACT=<absolute path to your contract>/fnthink-v1.json` in `.env`. Standard deployments do not need it.
 >
 > **Re-upload it whenever the contract changes** (new or renamed fields): new code against an old contract throws at startup (e.g. `limits.unauthenticatedPerMinute` missing) and the face degrades to 503 — the error names the missing key.
 
@@ -284,7 +284,7 @@ Provided via `.env` (template: `server/.env.example`) or real environment variab
 | `RATE_LIMIT_GENERAL_MAX` | Global limit: max requests per IP per **route bucket** per 60 s | `60` |
 | `RATE_LIMIT_AUTH_MAX` | Extra limit for `/api/admin`: max requests per IP per minute | `5` |
 | `RATE_LIMIT_FNTHINK_MAX` | Rate limit for the **whole** public face (`/api/fnthink/*`), per IP per minute — a flood brake only. The per-endpoint quotas (per IP: `register` = 30/min · 3000/day; per device address: the three pairing steps and `/message` = 60/min · 5000/day; `poll`/`ack` derived from `presence` = 14/min, no daily cap) all come from the contract's `limits` section and are **not** configured here — tune the contract for those; this knob only bounds "one IP fanning out across every endpoint" | `300` |
-| `FNTHINK_CONTRACT` | Override for the contract file path. The default is derived from the code location (`lib/fnthink`, three levels up, then `protocol/fnthink-v1.json` — the repo-root copy in the repository). **Set an absolute path explicitly when deploying**: the derived location changes with how deep you place the server code | auto-detected |
+| `FNTHINK_CONTRACT` | Override for the contract file path. The default is derived from the code location (`server/lib/fnthink`, two levels up, then `server/protocol/fnthink-v1.json`, shipped with `server/`). **Only set an absolute path when the contract does not live under `server/protocol/`** | auto-detected |
 | `ECHO_TOKEN` | Secret for `/api/echo` (the T09 generic intake echo). **If unset, the endpoint always returns 404**, indistinguishable from an unknown route | unset (endpoint off) |
 | `METRICS_ENABLED` | Master switch for the metrics surface (T187 slice 1). **On by default**; `0` / `false` / `no` / `off` (case-insensitive) stops both collection and the endpoint | on |
 | `METRICS_TOKEN` | Read secret for `GET /metrics` (Prometheus text surface). Only announced when set, via `Authorization: Bearer <token>`; **when unset the endpoint returns 404, indistinguishable from an unknown route** — a deliberate fail-closed default: a metrics page is operational read-out meant for the outside world. Surrounding whitespace is trimmed, so a trailing space in `.env` is not treated as unset | unset (endpoint off) |
@@ -523,7 +523,7 @@ scrape_configs:
 
 "Which build is this server actually running?" used to depend on memory: `contractVersion` is always 1, and `status:ok` only means the process is alive. It is now **one manifest plus one self-check**:
 
-- **File set**: `tools/server_file_set.json` (the single source of truth, 42 files: `server.js`, `lib/**`, `package.json` / `package-lock.json`, and `../protocol/fnthink-v1.json`).
+- **File set**: `tools/server_file_set.json` (the single source of truth, 42 files: `server.js`, `lib/**`, `package.json` / `package-lock.json`, and `protocol/fnthink-v1.json`).
 - **Header block**: every included file starts with a `/* @fnthink-file` block (JSON uses a top-level `_file`) carrying the file version, repo tag, author, last editor and date. A script maintains it — **do not edit it by hand**.
 - **Manifest**: `server/server-manifest.json` (a build artifact, uploaded together with `server/`), sha256 per file. Hashes are **line-ending normalized** (CRLF→LF) so a Windows checkout and CI cannot disagree.
 
@@ -539,11 +539,11 @@ npm run server:manifest  # regenerate server-manifest.json
 
 `npm run server:verify` in CI checks two things: header versions match the manifest, and manifest hashes match the files. **Change `server/` and forget to regenerate the manifest, and this step goes red.** Run it locally before uploading if you like. After deployment, `curl https://your-instance/health` — `serverVersionStatus` should be `match`; if it is `unknown`, first check whether `server-manifest.json` was uploaded with the code.
 
-> ⚠ The manifest always checks the contract at the sibling path `../protocol/fnthink-v1.json`. If you use `FNTHINK_CONTRACT` to keep the contract somewhere else, the protocol face still works, but `/health` reports `drift` because that sibling file is missing (it is listed in `serverVersionDrifted`). To get `match`, keep an identical copy (same hash) at `../protocol/` too.
+> ⚠ The manifest checks the contract at `server/protocol/fnthink-v1.json`. A standard whole-directory upload of `server/` includes it. If you use `FNTHINK_CONTRACT` to point the runtime contract elsewhere, the protocol face still works, but the manifest still checks `server/protocol/`; a missing file or hash mismatch there reports `drift` (listed in `serverVersionDrifted`). To get `match`, keep an identical copy (same hash) under `server/protocol/`.
 
 The self-check reads three places from the same source: `serverVersion*` in `GET /health`, the admin footer, and the "Server version" row in the app (**Fnthink push → Server**). All three report one of three states: `match` names the version; `drift` only says "not that version + how many files differ"; `unknown` (old server, or manifest not uploaded) makes no version claim at all.
 
-> ⚠ Report-only, never blocking: `/health` always returns 200. On a version mismatch, re-upload `server/` (including `server-manifest.json`) and `protocol/`; do not switch the update channel off.
+> ⚠ Report-only, never blocking: `/health` always returns 200. On a version mismatch, re-upload `server/` (including `server-manifest.json` and `server/protocol/fnthink-v1.json`); do not switch the update channel off.
 
 ***
 
@@ -600,23 +600,21 @@ The file takes effect immediately after saving, no service restart needed (it is
 This chapter is **incremental**: steps 1–3 can be done online without touching the update channel; only step 4
 restarts the process (a second or two).
 
-**Step 1 — upload the protocol contract.** It is `protocol/fnthink-v1.json` at the repository root and it is
-**not inside `server/`**. Where you put it is your call; the code only follows a rule — three levels up from
-`lib/fnthink`, then `protocol/`, i.e. "a sibling of the code directory":
+**Step 1 — make sure the protocol contract is in place.** It is `server/protocol/fnthink-v1.json` and is already
+on the server when you upload the whole `server/` tree. Just confirm it exists; no separate upload is needed:
 
 ```bash
-# e.g. a sibling of the code directory, so FNTHINK_CONTRACT is not even needed
-rsync -av ./protocol/fnthink-v1.json user@host:<parent of the code directory>/protocol/
+ls -l <code directory>/protocol/fnthink-v1.json
 ```
 
-> ⚠️ That location is easy to get wrong (it depends on how deep you place the server code). **Set it
-> explicitly** in the next step; a hard-coded absolute path survives any layout change.
+> ⚠️ Only if your last upload cherry-picked files and skipped the `protocol/` subdirectory, copy it in:
+> `rsync -av ./server/protocol/fnthink-v1.json user@host:<code directory>/protocol/`.
 
-**Step 2 — two lines in `.env`** (both optional; the first is recommended)
+**Step 2 — one line in `.env`** (optional for standard deployments)
 
 ```ini
-FNTHINK_CONTRACT=<absolute path to your contract>/fnthink-v1.json   # state the location explicitly
-#RATE_LIMIT_FNTHINK_MAX=300                                         # whole-face flood brake per IP, default 300/min
+#FNTHINK_CONTRACT=<absolute path for non-standard layouts>/fnthink-v1.json  # default: server/protocol/fnthink-v1.json
+#RATE_LIMIT_FNTHINK_MAX=300                                                # whole-face flood brake per IP, default 300/min
 ```
 
 **Step 3 — a separate server block for the push hostnames.** Do not squeeze the push hostnames into the update
@@ -682,7 +680,7 @@ throughout.
 
 | Boot log line | Cause | Fix |
 | --- | --- | --- |
-| `读不到契约文件 …` (contract file unreadable) | The file really is missing (`FNTHINK_CONTRACT` points nowhere, or only `server/` was uploaded) | Upload `protocol/fnthink-v1.json` from the repo root, or point that variable at it |
+| `读不到契约文件 …` (contract file unreadable) | The file really is missing (`FNTHINK_CONTRACT` points nowhere, or the upload skipped the `protocol/` subdirectory) | Upload `server/protocol/fnthink-v1.json`, or point that variable at it |
 | `契约文件在、也能解析，但内容缺这台服务端要读的数` (present, parses, but missing keys) | **Code is from this batch, contract is from the previous one** — this happens every time the server starts reading a new contract key | Upload **this batch's** contract file and restart. `.env` is not the problem |
 
 Either way only `/api/fnthink/*` degrades; `/api/version` and the admin UI keep working. That is the design,
@@ -965,16 +963,13 @@ The following are recommended production deployment options, from simple to adva
 This service is updated by **uploading the `server/` folder and overwriting the code files** — the server has no git checkout, so `git pull` is not the workflow. Every release is these three steps:
 
 ```bash
-# 1) Overwrite code only: server.js, lib/, public/, package.json, package-lock.json, *.md
+# 1) Overwrite code only: server.js, lib/, public/, protocol/, server-manifest.json, package.json, package-lock.json, *.md
 #    ⚠️ Never with --delete (rsync --delete / SFTP "mirror directory" wipes data/ and .env)
 rsync -av --exclude 'data/' --exclude '.env' --exclude 'node_modules/' ./server/ user@host:/opt/update-server/
-# 1b) Contract: the public face (/api/fnthink/*) reads protocol/fnthink-v1.json from the repo root,
-#     which is NOT inside server/ ⇒ upload it separately. **Where you put it is your call**; the
-#     default rule is "a sibling of the code directory" (lib/fnthink, three levels up, then protocol/).
-#     It is easy to get wrong — **set FNTHINK_CONTRACT explicitly in the server .env instead**.
-rsync -av ./protocol/fnthink-v1.json user@host:<contract-dir>/
-# server .env (path adjusted to where you put it):
-#   FNTHINK_CONTRACT=<contract-dir>/fnthink-v1.json
+# 1b) The contract ships inside server/ as protocol/fnthink-v1.json — no separate upload needed.
+#     Only if the last upload skipped protocol/:
+# rsync -av ./server/protocol/fnthink-v1.json user@host:/opt/update-server/protocol/
+#     Standard layouts do not need FNTHINK_CONTRACT; non-standard ones set it to an absolute path.
 
 # 2) Install/update dependencies exactly from the lock file (leaves data/ and .env alone)
 cd /opt/update-server && npm ci        # npm rebuild if a dependency needs it
@@ -1268,9 +1263,9 @@ installed in the App Store. **Do not install PHP / MySQL / phpMyAdmin.**
 - Panel way: zip `server/` locally (**excluding `data/`, `.env`, `node_modules/`**) → upload via **Files** to the
   code directory → extract over it. The panel's extract overwrites same-named files and deletes nothing else
   (safer than `--delete`), but **never include your local `data/` or `.env` in the archive**.
-- Terminal way: the same two `rsync` commands as Option 0 (code + contract).
-- **Put the contract separately**: `protocol/fnthink-v1.json` goes into a `protocol/` **sibling of the code
-  directory** (the default location), or point `FNTHINK_CONTRACT` at any absolute path.
+- Terminal way: the same two `rsync` commands as Option 0 (code + manifest; the contract comes with `protocol/`).
+- **The contract ships with the code**: `server/protocol/fnthink-v1.json` sits under the code directory's
+  `protocol/` (the default location). Only non-standard layouts need `FNTHINK_CONTRACT` with an absolute path.
 
 **Step 4 — site + reverse proxy.**
 1. Websites → Add site: domain `notice.example.com` (**uncheck** FTP / database creation);
@@ -1346,7 +1341,7 @@ matter most — three steps:
    > - **Express's error page**, wrong path ⇒ **proxy misconfigured**: `Cannot POST /poll` (prefix eaten) or
    >   `Cannot POST //poll` (extra slash);
    > - **503 with `{"error":"fnthink_protocol_unavailable"}`** ⇒ **the proxy works**; the server simply has **no
-   >   contract file** (default location: `protocol/` one level above the code directory, or point
+   >   contract file** (default location: `server/protocol/fnthink-v1.json`, or point
    >   `FNTHINK_CONTRACT` at it);
    > - **403 with `{"receipt":"rejected_unsigned"}`** ⇒ the face is alive (this is the goal).
    > ```bash

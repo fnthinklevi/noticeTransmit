@@ -376,12 +376,13 @@ void main() {
 /// 给一个真跑轮子的替身就变成了「测端点的是哪一行入口」的问题。
 FnthinkPeersDeps _peersDeps() => FnthinkPeersDeps(
   contracts: FnthinkContractLoader(
-    readAsset: (_) async => File('protocol/fnthink-v1.json').readAsStringSync(),
+    readAsset: (_) async =>
+        File('server/protocol/fnthink-v1.json').readAsStringSync(),
   ),
   coordinator: FnthinkReceiveCoordinator(
     contracts: FnthinkContractLoader(
       readAsset: (_) async =>
-          File('protocol/fnthink-v1.json').readAsStringSync(),
+          File('server/protocol/fnthink-v1.json').readAsStringSync(),
     ),
     signer: _NoSigner(),
     persist: (_) async => true,

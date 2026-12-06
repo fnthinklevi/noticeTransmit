@@ -41,7 +41,7 @@ void main() {
   FnthinkEndpointDeps deps({bool contractOk = true}) {
     final loader = FnthinkContractLoader(
       readAsset: (_) async => contractOk
-          ? File('protocol/fnthink-v1.json').readAsStringSync()
+          ? File('server/protocol/fnthink-v1.json').readAsStringSync()
           : '{ 这不是合法 JSON',
     );
     return FnthinkEndpointDeps(

@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// 跨语言守卫（#130-A3）：**公网面的请求体上限必须装得下协议自己允许的最大载荷**。
 ///
 /// 对的是三份互不相识的文本：
-///  - `protocol/fnthink-v1.json` 的 `limits.requestBodyMaxBytes`（服务端闸）；
+///  - `server/protocol/fnthink-v1.json` 的 `limits.requestBodyMaxBytes`（服务端闸）；
 ///  - `android/.../ChannelDescriptor.kt` 的 `ChannelLimits`（原生侧最宽的正文上限）；
 ///  - `server/lib/fnthink/bodylimit.js`（闸到底从契约读，还是从实现里另抄了一份数）。
 ///
@@ -15,7 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// 是"推送丢了" —— 与限流毫无关系的一条线索。上一片（A1）刚在限流上犯过"实现绕开契约自己定数"，
 /// 所以这一片把"数字必须有唯一出处"直接做成断言。
 void main() {
-  const contractPath = 'protocol/fnthink-v1.json';
+  const contractPath = 'server/protocol/fnthink-v1.json';
   const kotlinPath =
       'android/app/src/main/kotlin/com/fnthink/notice/ChannelDescriptor.kt';
   const limiterPath = 'server/lib/fnthink/bodylimit.js';

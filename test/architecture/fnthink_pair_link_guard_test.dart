@@ -24,7 +24,7 @@ void main() {
   const mainPage = 'lib/pages/main_page.dart';
   const kotlinLink =
       'android/app/src/main/kotlin/com/fnthink/notice/FnthinkPairLink.kt';
-  const contract = 'protocol/fnthink-v1.json';
+  const contract = 'server/protocol/fnthink-v1.json';
 
   test('前缀的作者只有两处：Dart 侧不许出现 fnthink-push 字面量', () {
     for (final rel in [reader, page, dialog, actions, mainPage]) {

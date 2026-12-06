@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// 跨语言守卫（T26 第三片）：**同一个数字不许有两个出处**。
 ///
 /// 这里对的是三处互不相识的文本：
-///  - `protocol/fnthink-v1.json` 的 `identity.identityKey`（协议真值，双端契约测试读它）；
+///  - `server/protocol/fnthink-v1.json` 的 `identity.identityKey`（协议真值，双端契约测试读它）；
 ///  - Kotlin 里的 `NATIVE_MIN_SDK_VERSION` 与枚举的 `contractValue`（决定设备上走哪条路）；
 ///  - `android/app/build.gradle.kts` 的依赖坐标（30 以下那把曲线实现从哪来）。
 ///
@@ -16,7 +16,7 @@ void main() {
   const kotlinPath =
       'android/app/src/main/kotlin/com/fnthink/notice/FnthinkIdentityCodec.kt';
   const gradlePath = 'android/app/build.gradle.kts';
-  const contractPath = 'protocol/fnthink-v1.json';
+  const contractPath = 'server/protocol/fnthink-v1.json';
 
   final kotlin = File(kotlinPath);
   final gradle = File(gradlePath);

@@ -43,7 +43,7 @@ function repoPathOf(rel) {
   return rel.startsWith('../') ? rel.slice(3) : `server/${rel}`;
 }
 
-/** 头块里写的路径：契约在仓库根 protocol/ 下，不写成 `server/../protocol/…` 那种形状。 */
+/** 头块里写的路径：契约在 server/protocol/ 下，直接写成 `server/protocol/…`。 */
 function displayPathOf(rel) {
   return rel.startsWith('../') ? rel.slice(3) : `server/${rel}`;
 }

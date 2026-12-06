@@ -1,6 +1,6 @@
 // T155：客户端契约版本的**关联键**（`contractVersion` ↔ 服务器那份）。
 //
-// 要抓的是一件事：**只上传了 server/、protocol/ 里还是上一批那份**。
+// 要抓的是一件事：**server/ 里只换了代码、server/protocol/ 里还是上一批那份**。
 // 那份部署的第一个症状不是崩溃，是"一切照常，只是有几条消息发不出去" ——
 // 于是它能一直挂着。本文件钉的三条就是让它**可见**的那三格。
 //
@@ -92,7 +92,7 @@ describe('契约版本关联键', () => {
   //
   // ⚠ 第一版把收件箱放在 `fnthink/routes.js`，`lib/routes/version.js` 去 require 它。
   //   `routes.js` 的**模块顶层**要构造 `createSenderQuota()`，而那一构造读契约的
-  //   `alerts` 段 ⇒ 「protocol/ 是上一批那份」的部署下，`version.js` 崩在启动，
+  //   `alerts` 段 ⇒ 「server/protocol/ 是上一批那份」的部署下，`version.js` 崩在启动，
   //   `/health` 与整个更新面一起死 —— 而 A1 那次事故修好的口径恰恰是"只降级协议面"。
   //
   // ⚠ 判据是**行为**（旧契约下 `/health` 仍 200），不是"某个文件不许 require 某个文件"：

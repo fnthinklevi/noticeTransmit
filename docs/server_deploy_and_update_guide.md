@@ -14,7 +14,7 @@
 > 最后更新：2026-10-07。
 
 **术语**：`$ROOT` = 服务器上放 `server/` **内容**的那一级目录（你自己定，下文命令里按实际替换）。
-代码位置解析契约时走的是 `lib/fnthink` 往上三级 ⇒ `$ROOT` 的**同级** `protocol/` 就是默认契约位置。
+契约随代码放在 `$ROOT/protocol/fnthink-v1.json`；代码从 `lib/fnthink` 往上两级找，默认就是这一份。
 
 ---
 
@@ -26,7 +26,7 @@
 | 幻念推送公网面 | **代码就绪（2026-10-25 现读 20 条）**：`/api/fnthink/*` = 16 条协议路由 + 4 条 `/p/…` 接入入口；含 `probe`、`peer-presence`（T156）、`pair-revoke`、端点管理、`/stream`（T185 SSE 门铃）与 `/api/echo`（T09）。三层限流 + 体积闸（#129/#130/#131）；**两个推送域名都已上线**（`.top` 见 8.9 第十一轮、`.com` 见 8.9 第十三轮；2026-09-29 外网实测的是**当时的七条**：403 `rejected_unsigned` / 暴露 404 / 大 body 413+`{}`。此后新增的路由需按新总表复跑） |
 | ⚠ 两域名在**两个不同的 CDN** 后面 | `.top` → Cloudflare；`.com` → 腾讯云 EdgeOne（`*.eo.dnse1.com`）。 ⇒ #140「真实客户端 IP」**不是一次修完两处**：两边的回源头不一样，要各配一次、各验一遍（验收命令见 8.9 第十三轮末尾） |
 | 设备侧 fnthink 客户端 | **已做**：App 内已有幻念身份/配对/收发/远程执行/端点管理等完整客户端（T71–T156）。公网面需要两台设备完成配对后才有真实推送流量；单机只有探针流量 |
-| 契约 | `protocol/fnthink-v1.json`（**不在 `server/` 里**，每次它变了必须重传） |
+| 契约 | `server/protocol/fnthink-v1.json`（**随 `server/` 一起部署**，每次它变了要随代码同批上传） |
 | 地理回读端点 | **两台都已部署并实测**（2026-10-07）：`GET /api/version/region` 回 `{country,source,edge}`。⚠ `.top`（Cloudflare）那台的 `.env` 还需要加一行 `FNTHINK_GEO_TRUST=cf`，那台的 `country` 才会出结论（没加就恒回 `country:null`，客户端自动退回只按实测时延挑一台 —— 不是故障）。实测记录与判定见 4.2/4.3 |
 | 域名分工 | `notice.fnthink.top` = 更新/下载/管理后台；`push.fnthink.top`（海外）+ `push.fnthink.com`（大陆，已备案）= 幻念面 |
 
@@ -37,9 +37,9 @@
 | 形态 | 上传物 | 结果 |
 | --- | --- | --- |
 | **A. 只装更新服务** | `server/` 内容而已 | `/api/fnthink/*` 一律 **503**（启动日志 `[fnthink] 协议入口没有起来`）。这是**正常**：那段没装，不是坏了 |
-| **B. 更新服务 + 幻念面** | `server/` + `protocol/fnthink-v1.json` | 全部可用 |
+| **B. 更新服务 + 幻念面** | `server/`（契约已含在 `server/protocol/` 里） | 全部可用 |
 
-⚠️ 形态 A 千万不要把契约复制进 `$ROOT`：服务器上那份才是被读的**真值**，仓库里改了不会生效（表现为"我改了契约没反应"）。
+⚠️ 形态 A 也不必删掉 `server/protocol/fnthink-v1.json`：它随整目录上传就在那里，不启用协议面时不会被读；删了只会让协议面 503（如果以后加装）。要改契约就改仓库里的 `server/protocol/fnthink-v1.json`，随下一批代码一起上传——不要在服务器上另存一份副本。
 
 ---
 
@@ -87,18 +87,27 @@ curl -s "localhost:3456/api/version/check?version=1.5.76&build=116&platform=andr
 
 > 增量操作：1~3 步在线做完，不影响更新通道；第 4 步重启 1~2 秒。
 
-### 3.1 传契约
+### 3.1 确认契约在位
+
+契约随 `server/` 整目录上传时已经在 `$ROOT/protocol/fnthink-v1.json`，不用再单独传。确认存在即可：
 
 ```bash
-# 默认位置：$ROOT 的同级 protocol/（代码按 lib/fnthink 往上三级找）
-rsync -av ./protocol/fnthink-v1.json user@host:$ROOT/../protocol/
+ls -l $ROOT/protocol/fnthink-v1.json
 ```
 
-### 3.2 `.env` 加两行（推荐都写）
+只有上次是"挑文件覆盖"、漏了 `protocol/` 子目录时才需要补传：
+
+```bash
+rsync -av ./server/protocol/fnthink-v1.json user@host:$ROOT/protocol/
+```
+
+### 3.2 `.env` 一般不需要加（非常规布局才设）
+
+标准布局契约就在默认位置，`FNTHINK_CONTRACT` 可以不设。只有把契约放到别处时才写：
 
 ```ini
-FNTHINK_CONTRACT=$ROOT/../protocol/fnthink-v1.json   # 显式声明（写错会在启动日志里当场暴露）
-#RATE_LIMIT_FNTHINK_MAX=300                          # 公网面整面的每 IP 洪水闸（默认 300/分钟）
+#FNTHINK_CONTRACT=<非常规布局下的绝对路径>/fnthink-v1.json  # 默认 $ROOT/protocol/fnthink-v1.json
+#RATE_LIMIT_FNTHINK_MAX=300                               # 公网面整面的每 IP 洪水闸（默认 300/分钟）
 ```
 
 ### 3.3 Nginx：给推送域名新增一个 server block
@@ -401,10 +410,9 @@ curl -sS -H 'cf-ipcountry: US' https://notice.fnthink.com/api/version/region
 # ① 备份（10 秒，出事救命）
 ssh user@host 'cp -a $ROOT/data $ROOT/../backup/data-$(date +%F-%H%M)'
 
-# ② 上传代码（+ 契约，若契约变了）
+# ② 上传代码（契约在 ./server/protocol/ 里，随整目录一起走；清单也要同批）
 rsync -av --dry-run --exclude 'data/' --exclude '.env' --exclude 'node_modules/' ./server/ user@host:$ROOT/
-#    看到清单没问题再真跑；契约变了再：
-rsync -av ./protocol/fnthink-v1.json user@host:$ROOT/../protocol/
+#    看到清单没问题再真跑；确认 server-manifest.json 与 server/protocol/fnthink-v1.json 都在清单里
 
 # ③ 依赖（只有 package.json/package-lock.json 变了才需要）
 ssh user@host 'cd $ROOT && npm ci'
@@ -427,9 +435,8 @@ curl -s -X POST https://push.fnthink.top/api/fnthink/poll -H 'Content-Type: appl
 ## 6. 回滚
 
 ```bash
-# 代码与契约**同版本**，一起退
+# 代码与契约**同版本**，一起退（契约在上一份 server/ 的 protocol/ 里）
 rsync -av <上一份 server/> user@host:$ROOT/
-rsync -av <上一份 protocol/fnthink-v1.json> user@host:$ROOT/../protocol/
 ssh user@host 'pm2 restart update-server && pm2 logs update-server --lines 20'
 ```
 `data/` 从没被覆盖，不需要动。要回到某个时点：停进程 → `cp -a $ROOT/../backup/data-<时间>/. $ROOT/data/` → 起进程。
@@ -484,7 +491,7 @@ ssh user@host 'pm2 restart update-server && pm2 logs update-server --lines 20'
 **终端方式（与原手册一致）**
 ```bash
 rsync -av --exclude 'data/' --exclude '.env' --exclude 'node_modules/' ./server/ user@host:$ROOT/
-rsync -av ./protocol/fnthink-v1.json user@host:$ROOT/../protocol/      # 契约默认位置
+# 契约已随 ./server/protocol/ 一起上传，无需第二条命令
 cd $ROOT && npm ci
 ```
 
@@ -884,11 +891,11 @@ curl -sS --ssl-no-revoke -o /dev/null -w '%{http_code}\n' -X POST https://push.f
 | `notice.* /health` | 200 | ✅ 回归 |
 
 ⇒ **下一步只剩"把契约传上去"**：`503 {"error":"fnthink_protocol_unavailable"}` 是 `lib/app.js` 里那段
-"契约不可用 ⇒ 只降级这一段"的**专属响应体**（设计行为，管理面与更新通道不受影响）。做法二选一：
+"契约不可用 ⇒ 只降级这一段"的**专属响应体**（设计行为，管理面与更新通道不受影响）。按现在的布局契约在 `server/protocol/` 里：
 ```bash
-# ① 默认位置：代码目录的上一级 protocol/
-rsync -av ./protocol/fnthink-v1.json user@host:$ROOT/../protocol/
-# ② 或放任意位置 + .env 里显式指定
+# ① 补传契约（只有上次漏了 protocol/ 子目录才需要；整目录上传时它已经在 $ROOT/protocol/）
+rsync -av ./server/protocol/fnthink-v1.json user@host:$ROOT/protocol/
+# ② 非常规布局才用 .env 指定
 #   FNTHINK_CONTRACT=/绝对路径/fnthink-v1.json
 pm2 restart update-server && pm2 logs update-server --lines 40   # 横幅应列出全部 20 条公网路由（逐条限流档位）+ 请求体上限 65536
 ```
@@ -919,7 +926,7 @@ pm2 restart update-server && pm2 logs update-server --lines 40   # 横幅应列�
 ```
 改完 `/health` 会直接命中反代返回 200（不再有 301）。
 
-**还欠的一步（阻塞协议面）**：把 `protocol/fnthink-v1.json` 传上去（见第五轮那两条命令），否则
+**还欠的一步（阻塞协议面）**：确认 `$ROOT/protocol/fnthink-v1.json` 在位；整目录上传时它已随 `server/` 到达，漏了 `protocol/` 子目录才补传（见第五轮那条补传命令），否则
 `/api/fnthink/*` 一直是 503。
 
 **那个来源不明的 cookie 怎么判定**（在服务器上跑，直连上游绕开 Nginx 与 CF）：
@@ -962,11 +969,11 @@ curl -sSI http://127.0.0.1:3456/health | grep -i set-cookie
    FNTHINK_CONTRACT=/protocol/fnthink-v1.json      # ✗ 以 / 开头 ⇒ 绝对路径 ⇒ 指向文件系统根的 /protocol/
    ```
    实际文件在 `$ROOT/protocol/fnthink-v1.json` ⇒ 契约读不到 ⇒ `/api/fnthink/*` 一直 503
-   （这正是第五/六轮那个 `fnthink_protocol_unavailable` 的原因）。改成：
+   （这正是第五/六轮那个 `fnthink_protocol_unavailable` 的原因）。标准布局根本不需要这一行；
+   非常规布局要写就写成展开后的绝对路径：
    ```ini
-   FNTHINK_CONTRACT=$ROOT/protocol/fnthink-v1.json   # ✓ 要的是**实际绝对路径**（把 $ROOT 展开）
+   FNTHINK_CONTRACT=/实际/的/$ROOT/protocol/fnthink-v1.json   # ✓ 要的是**实际绝对路径**（把 $ROOT 展开）
    ```
-   或者把 `protocol/` 移到**代码目录的同级**（即 `$ROOT` 的上一级里）并删掉这一行走默认规则。
 
 > ⚠️ **教训（写进公开 README 的那条）**：公网面站点的 `location / { return 404; }` 是**必须**而非加固 ——
 > 站点目录 = 代码目录时，不写它等于把源码与 `data/` 一起挂到公网。
@@ -1194,7 +1201,7 @@ EdgeOne 自己是追加还是覆盖 XFF 决定最后一串长什么样 —— �
 **新增两个服务端文件**：`lib/fnthink/anomaly.js`（内存环本体）、`lib/routes/alerts.js`（管理面读取口）。
 它们都在 `server/` 里，整目录上传自然带上 —— 真正要当心的是下面这条。
 
-⚠ **这一批的契约改了（新增顶层 `alerts` 段），所以 `protocol/fnthink-v1.json` 必须与本批代码一起上传。**
+⚠ **这一批的契约改了（新增顶层 `alerts` 段），所以 `server/protocol/fnthink-v1.json` 必须与本批代码一起上传。**
 不一起传的表现：`/api/fnthink/*` 全部 503，其余一切正常。日志第一屏会说破是哪一种：
 
 | 日志那行 | 含义 | 动作 |
@@ -1241,7 +1248,7 @@ curl -s http://127.0.0.1:3456/api/admin/fnthink/alerts -H "x-session-id: $SESSIO
   以前这四个名字在实现里写死了四处（登记初始档、解冻去处、全部失效跳过的那档、待重建写入的那档），
   那是第二份真值：契约加一档时它们不报错，只会静默地"这档没人认得，而记录照旧存在"。
 - 新增顶层 `ops` 段：`listMaxRows` 与 `confirmationRequiredFor`。
-  ⇒ **本批上传仍然必须带上 `protocol/fnthink-v1.json`**（同 8.11 那条）。
+  ⇒ **本批上传仍然必须带上 `server/protocol/fnthink-v1.json`**（同 8.11 那条）。
 
 **② 这两个运维口各自只依赖自己要读的那一段**（这是刻意的，不是巧合）
 
@@ -1313,7 +1320,7 @@ curl -s -X POST http://127.0.0.1:3456/api/admin/fnthink/endpoints/revoke \
    而"记 url"等于把口令写进日志（口令就在路径段里）—— 这两条都由 validate 钉住，不靠自觉。
 
 ⚠ 上传照旧：**这批契约又改了**（`endpoint` 段 + `ops.listMaxRows` 改名）⇒ `server/` 与
-`protocol/fnthink-v1.json` 必须同批；只传代码会让协议面降级 503（日志点名"内容缺这台服务端要读的数"），
+`server/protocol/fnthink-v1.json` 必须同批；只传代码会让协议面降级 503（日志点名"内容缺这台服务端要读的数"），
 两个域名（`.top` / `.com`）各自都要换。
 
 ### 8.14 端点收单这一批（T39–T41 + 管理面写入口）：带什么、怎么验
@@ -1321,7 +1328,7 @@ curl -s -X POST http://127.0.0.1:3456/api/admin/fnthink/endpoints/revoke \
 **这一批必须连契约一起上传**，否则不是崩、是"只有那一段降级"：
 
 - 要传的东西：`server/` 整目录（**含新文件 `server/lib/fnthink/endpointintake.js`**）
-  + 同一批的 `protocol/fnthink-v1.json`（新增了顶层 `endpoint.ingress` 段；随后 #126 第二片又加了
+  + 同一批的 `server/protocol/fnthink-v1.json`（新增了顶层 `endpoint.ingress` 段；随后 #126 第二片又加了
     `transport.apiPaths` —— 设备面七条 URL 的唯一出处，**服务端不读它**，所以只更代码不更契约也不会坏，
     但客户端与反代配置要以它为准，别照着旧文档抄路径）。
 - 只传代码、契约还是上一批 ⇒ 启动日志会打两行并把 `/api/fnthink` 降级成 503：
@@ -1459,9 +1466,9 @@ grep -m3 "/api/fnthink/p/" <你的站点 access log>
 改到的文件：`lib/fnthink/delivery.js`（到期算式抽成 `retentionDeadline`，`isExpired` 改用它，
 "判过没过"与"给人看还剩多久"从此是同一个数；推进一步的结果里带上**是哪个事件**挪走的）、
 `lib/fnthink/messagestore.js`（新增投影 `publicMessage` + 留痕 `appendTrail`）、
-`lib/routes/ops.js`（多一个 GET 口）、`protocol/fnthink-v1.json`（`retention.storedFields` 多两列
+`lib/routes/ops.js`（多一个 GET 口）、`server/protocol/fnthink-v1.json`（`retention.storedFields` 多两列
 `trail` / `trailDropped`，新增 `retention.auditTrail` 段给出上限与留痕字段名单）。
-⚠ **这一批改了契约 ⇒ 上传 `server/` 必须连同批 `protocol/fnthink-v1.json` 一起传**（禁覆盖 `data/`、`.env`）。
+⚠ **这一批改了契约 ⇒ 上传 `server/` 必须连同批 `server/protocol/fnthink-v1.json` 一起传**（禁覆盖 `data/`、`.env`）。
 
 ```bash
 SESSION=$(curl -s -X POST http://127.0.0.1:3456/api/admin/login -H 'Content-Type: application/json' \
@@ -1501,7 +1508,7 @@ expiresAt receipt receiptSentAt hasBody targetLastSeenAt trail trailDropped`。
 回滚：`data/fnthink_messages.json` 里多出来的 `trail` / `trailDropped` 两列**可以被旧代码忽略**
 （旧投影不读它们，也没有代码会写它们），所以回滚 `server/` 不会崩。但**新代码配旧契约不行**：
 `retention.auditTrail` 拿不到 ⇒ 第一次推进留痕（poll 取货那一下）就抛 —— 收单还会 202，
-取货开始 500，这个"前半能用后半炸"的形状很好认（`messagestore` 那里刻意不退回默认值）。所以这一批的两半（`server/` 与 `protocol/fnthink-v1.json`）要么一起上，
+取货开始 500，这个"前半能用后半炸"的形状很好认（`messagestore` 那里刻意不退回默认值）。所以这一批的两半（`server/` 与 `server/protocol/fnthink-v1.json`）要么一起上，
 要么一起回 —— 设备侧同理：新 APK 的 validate 会要求契约里有 `trail`，配旧契约的报错是**故意**的。
 
 #### 这批改变了什么（用户可感知的差别）
@@ -1516,14 +1523,14 @@ expiresAt receipt receiptSentAt hasBody targetLastSeenAt trail trailDropped`。
 - 2026-09-29（第六版）：8.15 续 —— **投递时间线（T45 第二片）落地**：每行多出 `trail`（`{state, at, event}`
   的有界列表）与 `trailDropped`。`trail:null` 说的是"这一行比留痕那一列更早"，与 `[]`（一步没走过）
   是两句话。**这一批改了契约**（`retention.storedFields` 多两列 + 新增 `retention.auditTrail` 段），
-  所以 `server/` 与 `protocol/fnthink-v1.json` 必须同批上；新代码配旧契约的形状是"收单还 202、
+  所以 `server/` 与 `server/protocol/fnthink-v1.json` 必须同批上；新代码配旧契约的形状是"收单还 202、
   poll 取货开始 500"。留痕的界从契约读，取不到就抛（不退回默认值 —— 没界的日志就是攻击者驱动的存储）。
 - 2026-09-29（第五版）：新增 8.15「投递状态读口」—— 管理面多一条只读 GET `/api/admin/fnthink/messages`
   （按契约 `delivery.states` 逐档计数、`state` / `device` 两个筛、`limit` 夹在 `ops.listMaxRows`）。
   **契约与协议面没动 ⇒ 这一批只上传 `server/`**。一行投递记录里没有正文、没有密信封、没有 dedupe 摘要；
   也**还没有时间线**（表里今日只有当前态 + 两个时间戳），那是下一片。
 - 2026-09-29（第四版）：新增 8.14「端点收单这一批带什么、怎么验」—— T39–T41 的两条收单 URL（GET 口令在路径段、
-  POST + Bearer）与管理面写入口（create / rotate / policy）都在这一批；**必须连 `protocol/fnthink-v1.json` 一起上传**
+  POST + Bearer）与管理面写入口（create / rotate / policy）都在这一批；**必须连 `server/protocol/fnthink-v1.json` 一起上传**
   （新增了 `endpoint.ingress` 段，只传代码会把 `/api/fnthink` 整段降级成 503，而更新服务与管理后台照常）；
   验收按 6 步走（横幅三条 → 铸口令 → 推一发按结论表判 → 调用日志与告警 → 策略与轮换 → access log 搜口令）。
 - 2026-09-29（第三版）：新增 8.13「T38 端点这一批做到哪儿」—— 契约新增顶层 `endpoint` 段（`ops.deviceListMax`

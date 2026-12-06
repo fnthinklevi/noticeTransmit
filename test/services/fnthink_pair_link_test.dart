@@ -43,7 +43,7 @@ void main() {
       contracts: FnthinkContractLoader(
         readAsset: (_) async {
           if (!contractOk) return '{ 这不是合法 JSON';
-          return File('protocol/fnthink-v1.json').readAsStringSync();
+          return File('server/protocol/fnthink-v1.json').readAsStringSync();
         },
       ),
     );
@@ -112,7 +112,7 @@ void main() {
       final reader = FnthinkPairLinkReader(
         contracts: FnthinkContractLoader(
           readAsset: (_) async =>
-              File('protocol/fnthink-v1.json').readAsStringSync(),
+              File('server/protocol/fnthink-v1.json').readAsStringSync(),
         ),
       );
       expect(

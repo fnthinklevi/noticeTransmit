@@ -29,7 +29,7 @@ describe('fnthink 凭证（服务端侧，与 Dart 共吃一份向量）', () =>
   const contract = loadContract();
   const vectors = loadVectors();
 
-  test('读的是仓库根那两份文件，不是 server 里的副本', () => {
+  test('读的是服务端契约与仓库根向量，不是代码里的副本', () => {
     expect(CONTRACT_FILE).toContain(path.join('protocol', 'fnthink-v1.json'));
     expect(CONTRACT_FILE).not.toContain(path.join('server', 'lib'));
     expect(fs.existsSync(VECTORS_FILE)).toBe(true);

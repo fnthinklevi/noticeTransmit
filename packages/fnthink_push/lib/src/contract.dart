@@ -1,12 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
-/// 协议主版本号。⚠ 与 `protocol/fnthink-v1.json` 的 `contractVersion` 不一致时，
+/// 协议主版本号。⚠ 与 `server/protocol/fnthink-v1.json` 的 `contractVersion` 不一致时，
 /// 双端契约测试必须变红 —— 这条不一致就是"两端各按自己的理解解释协议"的起点。
 const int fnthinkProtocolMajor = 1;
 
 /// 契约文件的默认路径（相对仓库根）。
-const String fnthinkContractPath = 'protocol/fnthink-v1.json';
+const String fnthinkContractPath = 'server/protocol/fnthink-v1.json';
 
 /// 跨端一致性向量的路径（T26：凭证的归一化与摘要，Dart 与 Node 各断言一遍同一份文件）。
 const String fnthinkVectorsPath = 'protocol/fnthink-vectors-v1.json';
@@ -23,7 +23,7 @@ String _findUp(String relativePath, String? from) {
   throw StateError('找不到 $relativePath（从 ${Directory.current.path} 向上找 6 级）');
 }
 
-/// 找到契约文件的真实路径：从 [from] 逐级向上找 `protocol/fnthink-v1.json`。
+/// 找到契约文件的真实路径：从 [from] 逐级向上找 `server/protocol/fnthink-v1.json`。
 ///
 /// 为什么要向上找而不是直接拼相对路径：`dart test` 在包目录里跑、`flutter test` 在仓库根跑、
 /// CI 又是另一个 cwd。写死相对路径的测试结果会随运行位置变，那类"换个地方就红/就绿"的
