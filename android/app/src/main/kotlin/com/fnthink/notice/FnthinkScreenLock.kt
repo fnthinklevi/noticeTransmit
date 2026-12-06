@@ -11,9 +11,16 @@ import android.util.Log
  *
  * 与 [FnthinkLiveMode] 分工：
  *  - [FnthinkLiveMode] 是 Dart 每轮续的"常驻轮询档"锁，SSE 健康时会被放掉；
- *  - 本对象是**服务自己**按屏幕状态持有的锁：接收开 + 高可靠开关开 + 屏幕灭 ⇒ 持锁；
- *    屏幕亮/接收关/开关关/服务销毁 ⇒ 放锁。它不依赖 Dart 每轮续，所以主 isolate
+ *  - 本对象是**服务自己**按开关持有的锁：接收开 + 高可靠开关开 ⇒ 持锁；
+ *    接收关/开关关/服务销毁 ⇒ 放锁。它不依赖 Dart 每轮续，所以主 isolate
  *    睡着时这把锁仍在（这正是片2要补的那一段）。
+ *
+ * ⚠ 判据里**不再看屏幕亮灭**：MEIZU 21 上实测 `ACTION_SCREEN_OFF` 的动态接收器
+ *    并不可靠（同一台机器上 `SCREEN_ON` 也漏过，见 RetryQueueWake 头注释）。旧判据
+ *    "屏幕灭才持锁"一旦漏掉那一发广播，整段锁屏就没有任何唤醒锁 —— 表现正是
+ *    "保活通知还在，但消息要等开 App/等很久才到"。屏幕亮着时 CPU 本来就被屏幕
+ *    占着，多持一把 PARTIAL_WAKE_LOCK 的额外耗电可以忽略；换来的是灭屏那一刻
+ *    锁已经在手，不再依赖广播。
  *
  * 续期：10 分钟超时、每 5 分钟重 acquire 一次。进程若被冻结，续期 Handler 不跑，
  * 锁最迟 10 分钟后自然过期 —— 宁可少耗电，也不留一把永不过期的锁。
@@ -124,11 +131,14 @@ object FnthinkScreenLock {
     }
 }
 
-/** 纯判据：接收开 + 高可靠开关开 + 屏幕灭。JVM 可测，不碰 PowerManager。 */
+/** 纯判据：接收开 + 高可靠开关开。JVM 可测，不碰 PowerManager。
+ *
+ * `screenOn` 仍保留在签名里，是为了让调用点不必知道这条判据曾经依赖过屏幕；
+ * 判据本身不再看它（理由见 [FnthinkScreenLock] 头注释）。 */
 internal object FnthinkScreenLockPolicy {
     fun shouldHold(
         receiveEnabled: Boolean,
         keepaliveEnabled: Boolean,
         screenOn: Boolean,
-    ): Boolean = receiveEnabled && keepaliveEnabled && !screenOn
+    ): Boolean = receiveEnabled && keepaliveEnabled
 }

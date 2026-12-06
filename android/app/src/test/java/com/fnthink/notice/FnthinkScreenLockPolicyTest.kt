@@ -5,11 +5,11 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** T197 片2：锁屏持锁的纯判据（接收开 + 高可靠开关开 + 屏幕灭）。 */
+/** T197 片2：锁屏持锁的纯判据（接收开 + 高可靠开关开）。 */
 class FnthinkScreenLockPolicyTest {
 
     @Test
-    fun holdsOnlyWhenReceiveAndKeepaliveAndScreenOff() {
+    fun holdsWhenReceiveAndKeepalive() {
         assertTrue(
             FnthinkScreenLockPolicy.shouldHold(
                 receiveEnabled = true,
@@ -20,8 +20,11 @@ class FnthinkScreenLockPolicyTest {
     }
 
     @Test
-    fun screenOnNeverHolds() {
-        assertFalse(
+    fun holdsEvenWhenScreenOnSoScreenOffBroadcastCannotLoseTheLock() {
+        // MEIZU 21 上 ACTION_SCREEN_OFF 的运行时接收器漏过：旧判据会在这里返回
+        // false，整段锁屏就没有唤醒锁。屏幕亮着时本来就 CPU 常醒，多持一把
+        // PARTIAL_WAKE_LOCK 的额外耗电可忽略，所以判据必须与屏幕状态解耦。
+        assertTrue(
             FnthinkScreenLockPolicy.shouldHold(
                 receiveEnabled = true,
                 keepaliveEnabled = true,
