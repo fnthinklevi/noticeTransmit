@@ -74,7 +74,8 @@ const List<String> notDeliveredStatuses = <String>[
   'paused',
 ];
 
-/// 还没有终态的几档（T175 超时清扫只动这几档）。
+/// 还没有终态的几档（T175 超时清扫只动这几档；202 已受理那一种 `queued` 除外，
+/// 它是终态 —— 判据见 [deliveryCellIsAcceptedOnly]）。
 const List<String> unsettledStatuses = <String>['pending', 'queued'];
 
 /// 超时清扫写下的原因（历史详情会原样显示）。
@@ -94,12 +95,77 @@ const Duration kDeliveryNoReceiptAfter = Duration(seconds: 30 * 60);
 /// 补一个假状态进库会让下一次真回执对不上。（判据见 `_channelRowsOf`。）
 const String notAccountedStatus = 'not_accounted';
 
+/// 这一格是不是「**202 已受理**」——服务端收下了，但这条路上不会再有回执。
+///
+/// 202 的语义是"收下了"，不是"送到了"（`WebhookResponseParser` 那段注释、服务端
+/// `endpointintake` 的 `statusCode(contract,'queued')` 都是这一条）。它与"本机待发队列"
+/// 的 `queued` 共用同一个状态词，却少一条能把它推离的链：
+///
+/// | 写入者 | 码 | 还能不能等到回执 |
+/// |---|---|---|
+/// | 端点 webhook（`dispatchFnthinkHook` → `NetworkClient`） | 202 | 不能：端点面不产回执 |
+/// | 本机待发队列（`NetworkClient` / `FnthinkFanout`） | 0 | 能：重放结果 / `/poll` 回执 |
+///
+/// ⚠ 判据**不能按通道族写**：同一个 `chan:fnthink` 格子里，端点档（webhook 目标）与
+///   设备档（`FnthinkFanout` 目标）都在写 —— 按族分不出来，按"这一发拿到了哪个码"
+///   才分得出来。这也正是它放在这里而不是 `notification_service` 的原因：清扫、
+///   存量修复、测试读的是同一句判据。
+///
+/// 结论：这一格是**终态**（就停在"已受理"），超时清扫不许把它改成 `failed`。
+/// 但保留一次翻案机会：真回执到了，`applyFnthinkReceiptToDelivery` 仍可把它升级成
+/// `delivered`/`displayed`（`queued` 在 [peerReceiptRank] 里没有名次，弱于那两个）。
+bool deliveryCellIsAcceptedOnly(Object? info) {
+  if (info is! Map) return false;
+  if (info['status']?.toString() != 'queued') return false;
+  return (info['httpCode'] as num?)?.toInt() == 202;
+}
+
+/// 把被**旧版清扫**改写成 `failed(no-receipt)` 的 202 已受理格改回 `queued`。
+///
+/// 旧版 `sweepStaleDelivery` 不认识 [deliveryCellIsAcceptedOnly]，于是把 202 那格在
+/// 30 分钟后写成了 `failed(no-receipt)`；那次改写**原样保留了 `httpCode`**，所以
+/// 存量仍然认得出（这是这次能修存量、而不只是"新记录不再错"的原因）。
+///
+/// 只改这一种组合（`failed` + 原因恰为 [reason] + `httpCode == 202`）：
+/// 别的失败格要么带着别的码、要么根本没有码，动了就是替真正的失败翻案。
+/// 返回 null = 这一条没有可修的格（调用方据此跳过写库）。
+Map<String, dynamic>? restoreAcceptedNoReceiptDelivery(
+  Map<String, dynamic> delivery, {
+  String reason = deliveryNoReceiptReason,
+}) {
+  var changed = false;
+  final next = <String, dynamic>{};
+  for (final entry in delivery.entries) {
+    final info = entry.value;
+    if (info is Map &&
+        info['status']?.toString() == 'failed' &&
+        info['message']?.toString() == reason &&
+        (info['httpCode'] as num?)?.toInt() == 202) {
+      next[entry.key] = <String, dynamic>{
+        ...Map<String, dynamic>.from(info),
+        'status': 'queued',
+        // 原先那句「已受理」在旧清扫里被 no-receipt 覆盖了；状态词本身已经说完这句话，
+        // 不替它编一句新的（编了就是第二份措辞）。
+        'message': '',
+      };
+      changed = true;
+      continue;
+    }
+    next[entry.key] = info;
+  }
+  return changed ? next : null;
+}
+
 /// 一条记录的**超时清扫**（T175 ②）：超过 [olderThan] 仍是 `pending`/`queued` 的格子
 /// 改成 `failed(no-receipt)`。返回 null = 这一条没有要改的格子。
 ///
 /// 为什么只动这两档：`success`/`delivered` 是终态；`failed`/`paused`/`intercepted`
 /// 也是终态。只有"还在路上"会永远停在发送中 —— 而它缺的是一次真实的回执，
 /// 不是再来一轮发送。
+///
+/// ⚠ **202 已受理的格子不动**：它不是"还在路上"，是"已经到了、只是没有回执可等"
+///   （判据见 [deliveryCellIsAcceptedOnly]）。把它标成失败会把一条已经被服务端收下的
+///   通知写进"没发出去的"，还会让重推资格把它算成可以再发一次 —— 重复推送的来源。
 ///
 /// 判据放在这里而不是页面：历史页、启动清扫、回前台清扫要读同一份规则。
 Map<String, dynamic>? sweepStaleDelivery(
@@ -118,7 +184,8 @@ Map<String, dynamic>? sweepStaleDelivery(
     final info = entry.value;
     if (info is Map) {
       final status = info['status']?.toString() ?? '';
-      if (unsettledStatuses.contains(status)) {
+      if (unsettledStatuses.contains(status) &&
+          !deliveryCellIsAcceptedOnly(info)) {
         next[entry.key] = <String, dynamic>{
           ...Map<String, dynamic>.from(info),
           'status': 'failed',

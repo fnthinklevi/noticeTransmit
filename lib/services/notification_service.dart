@@ -98,6 +98,10 @@ class NotificationService {
   Future<void> _hydrateOfflineDataOnce() async {
     try {
       await migrateInterceptedRecords();
+      // 202 存量修复必须先于清扫：修完的那一格重新落进「未终态」以外的桶，
+      // 下一轮清扫不会再看它；反过来先扫一次也不会伤它（新判据已经放过 202），
+      // 但顺序写死能保证"用户看到的第一眼"就是对的账。
+      await migrateSweptAcceptedDeliveries();
       await _drainOfflineCache();
       await drainPendingDeliveries();
     } finally {
@@ -229,6 +233,78 @@ class NotificationService {
     } catch (e) {
       debugPrint('拦截记录迁移 flag 写入失败（下次启动会再过一遍全表）: $e');
     }
+  }
+
+  /// 存量修复（202 清扫误判）：把被**旧版**超时清扫写成 `failed(no-receipt)` 的
+  /// 「202 已受理」格改回 `queued`。
+  ///
+  /// 为什么要修存量：判据修好只保证"新记录不再错"，而昨天以来已经攒下的那批红格子
+  /// （以及「没发出去的」筛选把它们算进去的那份账）不会自己消失。旧清扫**保留了**
+  /// `httpCode`，所以这批还认得出（判据见 `restoreAcceptedNoReceiptDelivery`）。
+  ///
+  /// 一次性：完成后记 `accepted_202_migration_done`；DB 读失败、或没扫到底时**不记 flag**，
+  /// 下次启动接着修 —— 宁可多查一遍也不能静默少修。
+  ///
+  /// 分页用 **rowid 键集**（不是 OFFSET）：修好的行会离开"失败"这一桶，OFFSET 会因此
+  /// 越过还没看的行。
+  Future<int> migrateSweptAcceptedDeliveries({int limit = 500}) async {
+    bool alreadyDone = false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      alreadyDone = prefs.getBool('accepted_202_migration_done') ?? false;
+    } catch (e) {
+      debugPrint('202 已受理存量修复 flag 读取失败，按未修复处理: $e');
+    }
+    if (alreadyDone) return 0;
+    var repaired = 0;
+    var cursor = 0;
+    var complete = true;
+    // 上限只防"查询本身出了问题"时死循环：500×200 = 10 万行，任何真实历史都在内。
+    for (var batch = 0; batch < 200; batch++) {
+      List<Map<String, dynamic>> rows;
+      try {
+        rows = await DatabaseHelper().getNotDeliveredBucketNotifications(
+          afterRowId: cursor,
+          limit: limit,
+        );
+      } catch (e) {
+        debugPrint('202 已受理存量修复读 DB 失败（flag 不记，下次启动再试）: $e');
+        complete = false;
+        break;
+      }
+      if (rows.isEmpty) break;
+      for (final row in rows) {
+        final rowId = (row['row_id'] as num?)?.toInt() ?? 0;
+        if (rowId > cursor) cursor = rowId;
+        try {
+          final record = NotificationRecord.fromMap(row);
+          final next = restoreAcceptedNoReceiptDelivery(record.deliveryStatus);
+          if (next == null) continue;
+          await DatabaseHelper().updateNotificationDelivery(record.id, next);
+          final idx = _records.indexWhere((r) => r.id == record.id);
+          if (idx >= 0) {
+            _records[idx] = _records[idx].copyWith(deliveryStatus: next);
+          }
+          repaired++;
+        } catch (e) {
+          debugPrint('202 已受理存量修复单条失败 id=${row['id'] ?? ''}: $e');
+        }
+      }
+      if (rows.length < limit) break;
+      if (batch == 199) complete = false;
+    }
+    if (repaired > 0) {
+      debugPrint('[delivery] 存量修复：$repaired 条 202 已受理记录不再算失败');
+    }
+    if (complete) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool('accepted_202_migration_done', true);
+      } catch (e) {
+        debugPrint('202 已受理存量修复 flag 写入失败（下次启动会再过一遍）: $e');
+      }
+    }
+    return repaired;
   }
 
   /// 补偿拉取 DeliveryResultStore 中未消费的送达结果并逐条补更新。

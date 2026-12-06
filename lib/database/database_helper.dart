@@ -2732,6 +2732,29 @@ class DatabaseHelper
     );
   }
 
+  /// 读「没发出去的」那一桶里的记录（存量修复的候选，一次一批）。
+  ///
+  /// SQL 只筛**桶值**，不碰 `delivery_info` 的文本 —— 与历史页筛选同一条纪律
+  /// （`delivery_bucket_in_sql_test` 钉着"SQL 那一层不再对 JSON 文本 LIKE"）。具体哪一格要修，
+  /// 由 `restoreAcceptedNoReceiptDelivery` 在 Dart 侧裁决（它只认
+  /// `failed(no-receipt) + httpCode 202`，别的失败一格都不碰）。
+  ///
+  /// ⚠ 用 **rowid 键集**分页而不是 OFFSET：修好的行会离开这一桶，OFFSET 会因此越过还没看的行。
+  Future<List<Map<String, dynamic>>> getNotDeliveredBucketNotifications({
+    int afterRowId = 0,
+    int limit = 500,
+  }) async {
+    final db = await database;
+    return db.query(
+      'notifications',
+      columns: ['rowid AS row_id', '*'],
+      where: 'delivery_bucket = ? AND rowid > ?',
+      whereArgs: [deliveryBucketNotDelivered, afterRowId],
+      orderBy: 'rowid ASC',
+      limit: limit,
+    );
+  }
+
   Future<void> updateNotificationDelivery(
     String id,
     Map<String, dynamic> delivery,
