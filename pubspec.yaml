@@ -49,6 +49,10 @@ dependencies:
     sdk: flutter
   shared_preferences: ^2.5.6
   http: ^1.2.2
+  # 在线反馈：飞书表单必须在应用内打开，不能把用户甩到外部浏览器。
+  # 用官方 webview_flutter（Android 侧落到系统 WebView），4.9.0 与当前
+  # Flutter 3.47 / Dart 3.13 兼容；不额外引第三方 WebView 壳。
+  webview_flutter: ^4.9.0
   uuid: ^4.6.0
   path_provider: ^2.1.5
   open_filex: ^5.0.0

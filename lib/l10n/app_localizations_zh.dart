@@ -536,6 +536,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get privacyPolicyDesc => '数据采集与隐私保护说明';
 
   @override
+  String get onlineFeedback => '在线反馈';
+
+  @override
+  String get onlineFeedbackDesc => '打开飞书表单，提交问题或建议';
+
+  @override
+  String get feedbackLoadFailed => '反馈页加载失败，请检查网络后重试';
+
+  @override
+  String get feedbackWebViewUnavailable => '当前设备无法加载网页，请稍后重试';
+
+  @override
   String get crashReport => '崩溃上报';
 
   @override

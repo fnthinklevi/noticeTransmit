@@ -1021,6 +1021,30 @@ abstract class AppLocalizations {
   /// **'数据采集与隐私保护说明'**
   String get privacyPolicyDesc;
 
+  /// No description provided for @onlineFeedback.
+  ///
+  /// In zh, this message translates to:
+  /// **'在线反馈'**
+  String get onlineFeedback;
+
+  /// No description provided for @onlineFeedbackDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开飞书表单，提交问题或建议'**
+  String get onlineFeedbackDesc;
+
+  /// No description provided for @feedbackLoadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'反馈页加载失败，请检查网络后重试'**
+  String get feedbackLoadFailed;
+
+  /// No description provided for @feedbackWebViewUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前设备无法加载网页，请稍后重试'**
+  String get feedbackWebViewUnavailable;
+
   /// No description provided for @crashReport.
   ///
   /// In zh, this message translates to:

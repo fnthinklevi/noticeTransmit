@@ -21,6 +21,7 @@ import '../widgets/ios_option_picker.dart';
 import '../widgets/icon_picker_tile.dart';
 import 'backup_restore_page.dart';
 import 'device_snapshot_page.dart';
+import 'feedback_page.dart';
 import 'stats_page.dart';
 import 'widget_guide_page.dart';
 
@@ -341,6 +342,18 @@ class MorePage extends StatelessWidget {
               title: l10n.privacyPolicyTitle,
               subtitle: l10n.privacyPolicyDesc,
               onTap: onOpenPrivacyPolicy,
+              context: context,
+            ),
+            _buildDivider(context),
+            _buildNavTile(
+              icon: Icons.feedback_outlined,
+              iconColor: AppColors.orange,
+              title: l10n.onlineFeedback,
+              subtitle: l10n.onlineFeedbackDesc,
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const FeedbackPage()),
+              ),
               context: context,
             ),
             _buildDivider(context),

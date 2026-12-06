@@ -570,6 +570,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get privacyPolicyDesc => 'Data collection and privacy';
 
   @override
+  String get onlineFeedback => 'Online Feedback';
+
+  @override
+  String get onlineFeedbackDesc =>
+      'Open the Feishu form to report issues or suggestions';
+
+  @override
+  String get feedbackLoadFailed =>
+      'Failed to load the feedback page. Check your network and try again.';
+
+  @override
+  String get feedbackWebViewUnavailable =>
+      'WebView is unavailable on this device. Please try again later.';
+
+  @override
   String get crashReport => 'Crash Reporting';
 
   @override

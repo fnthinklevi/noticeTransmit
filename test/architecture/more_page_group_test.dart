@@ -89,10 +89,10 @@ void main() {
     );
     expect(
       tileCount(),
-      16,
+      17,
       reason:
           '解析出的 nav tile 数 = ${tileCount()}，为 0 时下面几条全是空断言'
-          '（16：T95 在「关于与更新」里加了「更新服务器」那一格）',
+          '（17：T95 在「关于与更新」里加了「更新服务器」，本轮再加深「在线反馈」）',
     );
   });
 
@@ -122,6 +122,16 @@ void main() {
         reason: '$opener 又回到首页 ⇒ 「更多」那份就成了第二处入口（两处入口必然漂移）',
       );
     }
+  });
+
+  test('在线反馈在「关于与更新」分组里', () {
+    final about = sections()['aboutUpdate'];
+    expect(about, isNotNull, reason: '更多页没有 aboutUpdate 分组');
+    expect(
+      about!.map((t) => t.titleKey),
+      contains('onlineFeedback'),
+      reason: '在线反馈是「关于与更新」里的反馈入口，不能漂到别的分组',
+    );
   });
 
   test('同一分组内色值不撞（两种写法算同一个色）', () {
