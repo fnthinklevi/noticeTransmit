@@ -1,8 +1,8 @@
 {
   "_why": "服务端版本清单（构建产物）。由 npm run server:manifest 生成；运行时由 lib/serverVersion.js 逐文件 sha256 自检，/health 报 match/drift/unknown。不要手改：改文件请重跑 stamp + manifest。",
   "version": "v1.6.9",
-  "commit": "21672c79",
-  "generatedAt": "2026-12-06T02:48:38.160Z",
+  "commit": "3e99fa73",
+  "generatedAt": "2026-12-06T02:52:17.710Z",
   "algorithm": "sha256",
   "fileCount": 42,
   "files": {
