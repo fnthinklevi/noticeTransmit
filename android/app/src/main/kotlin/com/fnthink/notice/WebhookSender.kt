@@ -371,6 +371,13 @@ class WebhookSender(private val context: Context) {
             extraHeaders = plan.customHeaders,
             force = force,
             onResult = { result ->
+                if (result.status != WebhookResponseParser.DeliveryStatus.SUCCESS) {
+                    Log.w(
+                        TAG,
+                        "webhook 未成功 id=${cfg.id} type=${cfg.type} " +
+                            "status=${result.status} http=${result.httpCode} msg=${result.message}"
+                    )
+                }
                 Log.d(
                     TAG,
                     "Delivery(${cfg.type}): ${NetworkClient.sanitizeUrlHost(cfg.url)} " +

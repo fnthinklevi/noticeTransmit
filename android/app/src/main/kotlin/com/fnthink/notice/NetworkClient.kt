@@ -160,6 +160,10 @@ class NetworkClient {
             onResult: ((WebhookResponseParser.ParseResult) -> Unit)? = null
         ) {
             if (!isActive) {
+                Log.w(
+                    TAG,
+                    "send skipped: NetworkClient inactive tag=$tag host=${sanitizeUrlHost(url)}"
+                )
                 onResult?.invoke(
                     WebhookResponseParser.ParseResult(
                         WebhookResponseParser.DeliveryStatus.NETWORK_FAIL,
@@ -180,7 +184,7 @@ class NetworkClient {
                 )
                 return
             }
-            scope.launch {
+            ensureScope().launch {
                 sendLimiter.withPermit {
                     // T251：内联重试次数读通道描述符的重试预算（数据驱动，不按类型分支）。
                     // Server酱/PushPlus 这类「失败也计数」的平台预算为 1。
@@ -207,7 +211,15 @@ class NetworkClient {
 
                             // 成功或不可重试 → 终止
                             if (result.status == WebhookResponseParser.DeliveryStatus.SUCCESS) {
-                                Log.d(TAG, "$tag delivered (attempt ${retryCount + 1}): ${result.message}")
+                                DiagLog.w(TAG, "$tag delivered (attempt ${retryCount + 1}): ${result.message}")
+                                onResult?.invoke(result.withTelemetry(startedAtMs, retryCount + 1))
+                                return@withPermit
+                            }
+                            // 202 / QUEUED = 对端已受理，不是失败：幻念端点会回
+                            // {"messageId":"...","action":"new"}，终态要另查 /status。
+                            // 旧分支把它当"失败且不可重试"打 Log.e，日志与历史都像出错。
+                            if (result.status == WebhookResponseParser.DeliveryStatus.QUEUED) {
+                                DiagLog.w(TAG, "$tag accepted/queued (attempt ${retryCount + 1}): ${result.message}")
                                 onResult?.invoke(result.withTelemetry(startedAtMs, retryCount + 1))
                                 return@withPermit
                             }
@@ -387,17 +399,25 @@ class NetworkClient {
 
         fun destroy() {
             isActive = false
-            // 取消全部进行中的发送/重试协程，避免服务销毁后回调（最长约 34 秒退避）
-            scope.cancel()
-            Log.d(TAG, "NetworkClient deactivated (coroutines cancelled)")
+            // 不再 cancel scope：服务重建窗口内取消，会把已经 launch、还没跑到回调的发送协程
+            // 直接掐掉——协程没有 onResult，历史就永久停在「发送中」。让在途请求按 15s 超时
+            // 自然结束，结果照常经 DeliveryNotifier 落盘；下次 activate 复用这个仍活跃的 scope。
+            Log.w(TAG, "NetworkClient deactivated (scope kept alive for in-flight sends)")
         }
 
         fun activate() {
             isActive = true
+            ensureScope()
+            Log.w(TAG, "NetworkClient activated")
+        }
+
+        /** 取一个一定处于 active 状态的 scope；被旧服务 destroy 过后也能重新建。 */
+        @Synchronized
+        private fun ensureScope(): CoroutineScope {
             if (!scope.isActive) {
                 scope = newScope()
             }
-            Log.d(TAG, "NetworkClient activated")
+            return scope
         }
 
         /** T245：电源态取证位。JVM 判据在 [PowerStateTags]；这里只负责读数与降级。 */

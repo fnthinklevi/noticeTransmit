@@ -1980,6 +1980,11 @@ class MainActivity : FlutterActivity() {
     internal fun probeChannelHealth(url: String, result: MethodChannel.Result) {
         activityScope.launch(Dispatchers.IO) {
             val probe = ChannelHealthProbe.probe(url)
+            // 探测成功 = 这条通道现在可达：把原生那份"连续失败"计数清掉。
+            // 否则失败计数 >=3 后路由会永久跳过它，而探测徽标仍显示"状态正常"。
+            if (probe.reachable) {
+                ChannelAvailability.resetWebhookFailuresForUrl(applicationContext, url)
+            }
             withContext(Dispatchers.Main) {
                 result.success(
                     mapOf(
@@ -2165,6 +2170,12 @@ class MainActivity : FlutterActivity() {
                     I18n.msgf("err.pushException", e.message ?: e.javaClass.simpleName),
                     !secret.isNullOrEmpty(),
                 )
+            }
+
+            // 手动测试成功是"这条通道现在确实通"的直接证据：同步清掉原生失败计数，
+            // 让下一次自动转发重新参与路由（否则失败累计到 3 次会被永久跳过）。
+            if (success) {
+                ChannelAvailability.resetWebhookFailuresForUrl(applicationContext, url)
             }
 
             withContext(Dispatchers.Main) {

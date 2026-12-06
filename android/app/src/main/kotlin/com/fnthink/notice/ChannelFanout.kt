@@ -383,6 +383,20 @@ internal class ChannelFanout(
             )
         } catch (e: Exception) {
             Log.e(TAG, "幻念 webhook 通道发送异常 id=${cfg.id}", e)
+            // 异常也必须回传一个终态：只打日志会让这条记录永远停在「发送中」。
+            DeliveryNotifier.notify(
+                context,
+                info.id,
+                "fnthink",
+                WebhookResponseParser.ParseResult(
+                    WebhookResponseParser.DeliveryStatus.NETWORK_FAIL,
+                    0,
+                    "fnthink hook exception: ${e.message}",
+                    false,
+                ),
+                cfg.target,
+                viaBackup,
+            )
         }
     }
 

@@ -192,6 +192,30 @@ object ChannelAvailability {
         prefs.edit().clear().apply()
     }
 
+    /**
+     * 清掉单条通道的连续失败计数。
+     *
+     * 手动测试/探测成功是"这条通道现在确实通"的现场证据；旧实现只写 Dart 健康记录，
+     * 不碰原生这份计数 ⇒ 失败累计到 3 次后路由永久跳过它，而界面上探测仍显示"正常"。
+     * 用户在通道页点测试只能看到成功，自动转发却一直不发 —— 这条口子就是那个死结。
+     */
+    fun clearFailures(context: Context, family: String, id: String) {
+        if (id.isEmpty()) return
+        failsPrefs(context).edit().remove(FAILS_KEY_PREFIX + keyOf(family, id)).apply()
+    }
+
+    /** 按 URL 找到对应的 webhook 通道并清失败计数（测试/探测只拿得到 URL）。 */
+    fun resetWebhookFailuresForUrl(context: Context, url: String) {
+        if (url.isEmpty()) return
+        try {
+            ConfigManager(context).getWebhookChannelConfigs()
+                .filter { it.url == url }
+                .forEach { clearFailures(context, "webhook", it.id) }
+        } catch (e: Exception) {
+            android.util.Log.w("ChannelAvailability", "按 URL 清失败计数失败", e)
+        }
+    }
+
     private fun failsPrefs(context: Context) =
         context.getSharedPreferences(FAILS_PREFS, Context.MODE_PRIVATE)
 

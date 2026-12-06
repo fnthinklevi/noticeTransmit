@@ -219,6 +219,19 @@ class NotificationMonitorService : NotificationListenerService() {
         webhookSender.activate()
         appChannelSender = AppChannelSender(this)
         configManager = ConfigManager(this)
+        // 版本升级后清一次发送失败计数：旧包的「在途/发送中被掐断」会留下 >=3 的陈旧失败，
+        // 路由据此永久跳过该通道（界面探测仍显示正常），升级后必须重新给一次机会。
+        try {
+            val meta = getSharedPreferences("channel_fail_meta", MODE_PRIVATE)
+            val clearedVersion = meta.getInt("cleared_version", 0)
+            if (clearedVersion != BuildConfig.VERSION_CODE) {
+                ChannelAvailability.clearAllFailures(this)
+                meta.edit().putInt("cleared_version", BuildConfig.VERSION_CODE).apply()
+                Log.w(TAG, "[diag] 版本升级清理发送失败计数: ${BuildConfig.VERSION_CODE}")
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "[diag] 版本升级清理失败计数异常", e)
+        }
         channelFanout = ChannelFanout(this, configManager, webhookSender, appChannelSender, serviceScope)
         // T197 片3：服务里的常驻幻念引擎。周期 ensure 而不是只在 onCreate 建一次 ——
         // App 首次冷启动前 handle 还不存在，用户也可能中途才开启幻念通道。
