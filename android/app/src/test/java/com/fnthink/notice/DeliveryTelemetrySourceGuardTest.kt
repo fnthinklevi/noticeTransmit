@@ -37,11 +37,11 @@ class DeliveryTelemetrySourceGuardTest {
 
     @Test
     fun networkClientStampsEveryTerminalResultThatActuallySent() {
-        // 成功 / 不可重试 / 重试耗尽 —— 三个终点各打一次；早退那两条（未激活、推送暂停）
-        // 不该打：它们一个请求都没发，attempts 必须是 0（未知）而不是 1。
+        // 成功 / 已受理(202) / 不可重试 / 重试耗尽 —— 四个终点各打一次；早退那两条
+        // （未激活、推送暂停）不该打：它们一个请求都没发，attempts 必须是 0（未知）而不是 1。
         assertEquals(
-            "打戳的点必须是「真发过请求」的三个终点",
-            3,
+            "打戳的点必须是「真发过请求」的四个终点（202/QUEUED 也是一次真请求）",
+            4,
             // 只数调用点：定义那一行是 `.withTelemetry(` 换行后接参数，不会命中这个模式。
             Regex("""\.withTelemetry\(startedAtMs""").findAll(network).count(),
         )
