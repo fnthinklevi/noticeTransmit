@@ -1,19 +1,28 @@
 {
-  "latestVersion": "1.6.9",
-  "latestBuild": 171,
+  "latestVersion": "1.6.10",
+  "latestBuild": 188,
   "forceUpdate": true,
   "forceUpdateVersion": "1.5.75",
   "forceUpdateBuild": 115,
-  "changelog": "充电误推送修复、收件回复与保活引导（1.6.9）\n\n🔔 通知开关\n- 修复通知监听关着时，插上、拔下充电器各来一条推送：电池轮询不再被设置写入复活，\n  设备告警出口在监听关闭时直接返回（回到 1.6.8 之前的行为）\n\n📥 幻念收件\n- 收件详情新增「回复源通知」：带来源通知标识（sbnKey）的收件可直接在应用内回一条，\n  不必切回原应用；发送前仍走同一道同意门与凭据校验\n\n🛡 后台保活\n- 设置页新增小米／红米／POCO 保活专组：省电策略、电池优化、自启动、任务锁定等 8 项\n- 接收页新增「一键自检」：把这一屏的收取、闹钟、后台与协议面读数一次复制出来\n\n⚡ 收货即时性\n- 门铃唤醒不再叫停在途长轮询；进程被杀时兜底闹钟保持 60 秒（原先最长等 5 分钟）\n- 服务端首次投递的回收窗由 180 秒缩到 60 秒：连接被边缘掐断时不再稳定等三分钟\n\n📝 文案\n- 48 个页面的提示文案统一为书面表述（中英同批，键名不动）",
-  "changelogEn": "Charging false-push fix, reply-to-source and keep-alive guide (1.6.9)\n\n🔔 Notification switch\n- Fixed one push per charger plug/unplug while notification monitoring was off: battery polling\n  can no longer be revived by a settings write, and the device-alert exit returns early when\n  monitoring is off (restores the pre-1.6.8 behaviour)\n\n📥 Fnthink inbox\n- Inbox detail gains \"Reply to source notification\": messages carrying a source notification\n  key (sbnKey) can be answered inside the app; the same consent gate and credential check apply\n\n🛡 Background keep-alive\n- Settings adds a Xiaomi/Redmi/POCO keep-alive group (power policy, battery optimisation,\n  autostart, task lock, 8 items in total)\n- The receive page gains a one-tap self-check that copies this screen's readings in one go\n\n⚡ Receive timeliness\n- Stream wake no longer aborts an in-flight long poll; the safety alarm stays at 60 seconds\n  when the process is killed (previously up to 5 minutes)\n- The server-side first-delivery recovery window is shortened from 180s to 60s, so an\n  edge-truncated connection no longer waits a steady three minutes\n\n📝 Copy\n- Prompt copy across 48 pages rewritten in formal register (zh/en in the same batch, keys unchanged)\n\n---",
+  "changelog": "在线反馈、后台到达与回执修正（1.6.10）\n\n💬 在线反馈\n- 「更多 → 关于与更新」新增「在线反馈」；应用内直接打开飞书表单，不跳外部浏览器\n\n🔔 后台到达\n- 修复按返回键退出后，状态栏保活通知仍在但消息延迟到打开 App 才到：锁屏唤醒锁不再依赖可能漏发的屏幕广播，接收开 + 锁屏持续接收开即持锁\n- 聚合推送窗口到点增加进程内兜底，服务活着时不再只等系统闹钟；国产 ROM 把短闹钟后挪时也能按时发出\n\n📮 幻念推送\n- 服务端回 202 后按 messageId 轮询 /status，把 delivered/displayed 回执写回历史\n- 202 已受理不再被 30 分钟清扫改写成「推送失败」\n\n🔐 启动\n- 跳过已失效的旧 EncryptedSharedPreferences 迁移，消除冷启动 Could not decrypt key 报错\n\n📝 历史文案\n- 黑名单拦下、应用过滤、按规则仅记录等未发送原因不再写成「推送失败」",
+  "changelogEn": "In-app feedback, background delivery and receipt fixes (1.6.10)\n\n💬 In-app feedback\n- More → About & Update gains Online Feedback; the Feishu form opens inside the app instead of a browser\n\n🔔 Background delivery\n- Fixed messages arriving late (or only after opening the app) after leaving via Back while the keep-alive notification remained: the screen-off wake lock no longer depends on a screen broadcast that can be missed; it is held whenever receiving and lock-screen keep-alive are on\n- Added an in-process fallback at the merge window deadline, so a live service no longer waits solely for the system alarm; this also covers OEMs that defer short exact alarms\n\n📮 Fnthink push\n- After HTTP 202, poll /status by messageId and write delivered/displayed receipts back to history\n- Accepted 202 entries are no longer rewritten as \"failed\" by the 30-minute sweep\n\n🔐 Startup\n- Skip migration of the stale EncryptedSharedPreferences store, removing the cold-start \"Could not decrypt key\" error\n\n📝 History copy\n- Blacklist, app-filter and record-only suppressions are no longer labelled as send failures\n\n---",
   "downloads": {
-    "arm64": "https://cdn.fnthink.com/app/notice/update/1.6.9/notice_arm64_1.6.9.apk"
+    "all": "https://cdn.fnthink.com/app/notice/update/1.6.10/notice_all_1.6.10.apk",
+    "arm32": "https://cdn.fnthink.com/app/notice/update/1.6.10/notice_arm32_1.6.10.apk",
+    "arm64": "https://cdn.fnthink.com/app/notice/update/1.6.10/notice_arm64_1.6.10.apk",
+    "x86_64": "https://cdn.fnthink.com/app/notice/update/1.6.10/notice_x86_1.6.10.apk"
   },
   "fileSizes": {
-    "arm64": 30407487
+    "all": 84675295,
+    "arm32": 26975832,
+    "arm64": 30670311,
+    "x86_64": 32850789
   },
   "sha256": {
-    "arm64": "87073b56e48c5f8f60c41a9f5ff0a3375429ed5a0d9121a90583a725e1412035"
+    "all": "5ea13fde7811e7551191feccfd77f58f8a0b56924c6d4bfa8d442c4efc5c5465",
+    "arm32": "2e1e99a05754c15fdc8d1ac3c53b5b7c64cb4acea8c699f372d1b99be777c427",
+    "arm64": "9e638919724cd165b129c7da27cc3dd1258c024f53578e127a19553c345749ab",
+    "x86_64": "04d2e20851a920ffe0cbf687733f82a25c8b7be54a8ae0b21901476d7eead977"
   },
   "minSupportedVersion": "1.0.0"
 }

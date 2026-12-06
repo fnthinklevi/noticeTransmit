@@ -58,8 +58,8 @@ class AppUpdateManager {
 
   /// 回退版本号：仅当 native getAppVersion 调用失败时使用。
   /// 发版时同步更新为当前版本号。
-  static const String _fallbackVersion = '1.6.9';
-  static const int _fallbackBuild = 171;
+  static const String _fallbackVersion = '1.6.10';
+  static const int _fallbackBuild = 188;
 
   static const String _defaultDownloadDir =
       '/storage/emulated/0/Download/FnthinkNotice';

@@ -2,6 +2,50 @@
 
 > 每个版本条目均为中英双版：先完整中文版，分隔线后为逐条对应的英文翻译。
 
+### v1.6.10+188 - 2026-12-06
+
+**在线反馈、后台到达与回执修正（1.6.10）**
+
+💬 在线反馈
+- 「更多 → 关于与更新」新增「在线反馈」；应用内直接打开飞书表单，不跳外部浏览器
+
+🔔 后台到达
+- 修复按返回键退出后，状态栏保活通知仍在但消息延迟到打开 App 才到：锁屏唤醒锁不再依赖可能漏发的屏幕广播，接收开 + 锁屏持续接收开即持锁
+- 聚合推送窗口到点增加进程内兜底，服务活着时不再只等系统闹钟；国产 ROM 把短闹钟后挪时也能按时发出
+
+📮 幻念推送
+- 服务端回 202 后按 messageId 轮询 /status，把 delivered/displayed 回执写回历史
+- 202 已受理不再被 30 分钟清扫改写成「推送失败」
+
+🔐 启动
+- 跳过已失效的旧 EncryptedSharedPreferences 迁移，消除冷启动 Could not decrypt key 报错
+
+📝 历史文案
+- 黑名单拦下、应用过滤、按规则仅记录等未发送原因不再写成「推送失败」
+
+---
+
+**In-app feedback, background delivery and receipt fixes (1.6.10)**
+
+💬 In-app feedback
+- More → About & Update gains Online Feedback; the Feishu form opens inside the app instead of a browser
+
+🔔 Background delivery
+- Fixed messages arriving late (or only after opening the app) after leaving via Back while the keep-alive notification remained: the screen-off wake lock no longer depends on a screen broadcast that can be missed; it is held whenever receiving and lock-screen keep-alive are on
+- Added an in-process fallback at the merge window deadline, so a live service no longer waits solely for the system alarm; this also covers OEMs that defer short exact alarms
+
+📮 Fnthink push
+- After HTTP 202, poll /status by messageId and write delivered/displayed receipts back to history
+- Accepted 202 entries are no longer rewritten as "failed" by the 30-minute sweep
+
+🔐 Startup
+- Skip migration of the stale EncryptedSharedPreferences store, removing the cold-start "Could not decrypt key" error
+
+📝 History copy
+- Blacklist, app-filter and record-only suppressions are no longer labelled as send failures
+
+---
+
 ### v1.6.9+174 - 2026-12-06
 
 **被规则拦下的不再写成「推送失败」（1.6.9）**
