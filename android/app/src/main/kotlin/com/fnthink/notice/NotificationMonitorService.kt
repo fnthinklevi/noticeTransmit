@@ -217,6 +217,8 @@ class NotificationMonitorService : NotificationListenerService() {
         batteryMonitor = BatteryMonitor(this)
         webhookSender = WebhookSender(this)
         webhookSender.activate()
+        // 幻念端点 202 后的回执轮询：进程被杀/Activity 被回收时补上还没终结的查询。
+        FnthinkReceiptPoller.resume(this)
         appChannelSender = AppChannelSender(this)
         configManager = ConfigManager(this)
         // 版本升级后清一次发送失败计数：旧包的「在途/发送中被掐断」会留下 >=3 的陈旧失败，

@@ -40,6 +40,10 @@ object WebhookResponseParser {
         // Slack+Discord 的 Retry-After 头）。null = 对端没给或非限流——发送层据此
         // 校准限流退避；队列重放冷却不受它影响（冷却另有 15 分钟纪律）。
         val retryAfterSeconds: Int? = null,
+        // 202 受理响应里的服务端消息 id（幻念端点）。只有它才能让发送端在事后
+        // 用 `/p/:endpointId/status?messageId=` 查到最终 delivered/displayed 回执；
+        // 普通 webhook 的 202 响应没有这个字段，保持 null。
+        val messageId: String? = null,
     )
 
     fun parse(
@@ -143,14 +147,28 @@ object WebhookResponseParser {
         }
         // P0：202 无论走哪条解析（含平台自己的 parse），都不许停在 SUCCESS。
         // 平台在 202 body 里明确报错（BIZ_FAIL / RATE_LIMITED）时保留它的结论。
-        return if (httpCode == 202 && parsed.status == DeliveryStatus.SUCCESS) {
-            parsed.copy(
+        //
+        // P1（本轮）：202 body 里的 `messageId` 是事后查 `/status` 的唯一钥匙。
+        // 放在这里统一提取，是因为平台描述符的 parse 只关心业务码，不会替我们留这个字段。
+        val withMessageId = parsed.copy(messageId = extractMessageId(body))
+        return if (httpCode == 202 && withMessageId.status == DeliveryStatus.SUCCESS) {
+            withMessageId.copy(
                 status = DeliveryStatus.QUEUED,
                 message = I18n.msg("err.acceptedQueued"),
                 retryable = false,
             )
         } else {
-            parsed
+            withMessageId
+        }
+    }
+
+    /** 202 受理响应里的 `messageId`；没有/不是 JSON 一律 null，不拿别的字段顶替。 */
+    private fun extractMessageId(body: String): String? {
+        if (body.isEmpty()) return null
+        return try {
+            JSONObject(body).optString("messageId").takeIf { it.isNotBlank() }
+        } catch (_: Exception) {
+            null
         }
     }
 

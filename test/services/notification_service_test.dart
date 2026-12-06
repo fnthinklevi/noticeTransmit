@@ -95,6 +95,20 @@ void main() {
       expect(delivery['status'], 'queued');
     });
 
+    test('幻念端点回执：DELIVERED 回传 → delivered（不是 failed）', () async {
+      service.addRecord(smsRecord());
+      await service.updateDelivery(
+        'sms_1700000000000_12345',
+        'fnthink',
+        'DELIVERED',
+        'receipt: delivered',
+      );
+      final delivery = service.records.first.deliveryStatus['chan:fnthink'];
+      expect(delivery, isNotNull);
+      expect(delivery['status'], 'delivered');
+      expect(delivery['message'], 'receipt: delivered');
+    });
+
     test('短信送达失败：HTTP_FAIL 回传 → 钉钉通道状态更新为 failed', () async {
       service.addRecord(smsRecord());
 

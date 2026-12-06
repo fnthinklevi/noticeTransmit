@@ -402,5 +402,21 @@ class WebhookSender(private val context: Context) {
         viaBackup: Boolean
     ) {
         DeliveryNotifier.notify(context, notificationId, type, result, channelUrl, viaBackup)
+        // 幻念端点 202 只是「服务端收下了」；202 body 带回的 messageId 才是查最终
+        // delivered/displayed 的钥匙。这里把轮询挂上，后续终态会再回传一次，
+        // 历史那一格才会从「已推送到服务器 · 待目标设备上线」翻成对端回执。
+        if (type == WebhookPayloadBuilder.WebhookType.FNTHINK &&
+            result.status == WebhookResponseParser.DeliveryStatus.QUEUED &&
+            !result.messageId.isNullOrBlank()
+        ) {
+            FnthinkReceiptPoller.schedule(
+                context = context,
+                notificationId = notificationId,
+                channelUrl = channelUrl,
+                messageId = result.messageId,
+                attempts = result.attempts,
+                elapsedMs = result.elapsedMs,
+            )
+        }
     }
 }

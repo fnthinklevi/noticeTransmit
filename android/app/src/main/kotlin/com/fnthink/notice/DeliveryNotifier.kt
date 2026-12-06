@@ -37,6 +37,39 @@ object DeliveryNotifier {
         channelUrl: String = "",
         viaBackup: Boolean = false
     ) {
+        notifyRaw(
+            context = context,
+            notificationId = notificationId,
+            type = type,
+            status = result.status.name,
+            message = result.message,
+            httpCode = result.httpCode,
+            channelUrl = channelUrl,
+            viaBackup = viaBackup,
+            attempts = result.attempts,
+            elapsedMs = result.elapsedMs,
+        )
+    }
+
+    /**
+     * 直接回传一个原生状态词（不经 [WebhookResponseParser.DeliveryStatus]）。
+     *
+     * 幻念端点 202 之后的回执轮询用这一条：服务端终态是 `delivered/displayed`，
+     * 与发送层的 `SUCCESS` 不是同一个主语（后者只说「本机交给通道成功」）。
+     * Dart 侧 `updateDelivery` 认 `DELIVERED/DISPLAYED` 并落到对应那一格。
+     */
+    fun notifyRaw(
+        context: Context,
+        notificationId: String,
+        type: String,
+        status: String,
+        message: String,
+        httpCode: Int = 0,
+        channelUrl: String = "",
+        viaBackup: Boolean = false,
+        attempts: Int = 0,
+        elapsedMs: Int = 0
+    ) {
         try {
             // 双写：广播走实时链路（MainActivity 存活时），持久化队列兜底
             // （Activity 被销毁期间的结果，Flutter 下次 loadRecords / resume 时 drain 补更新）
@@ -44,27 +77,27 @@ object DeliveryNotifier {
                 context,
                 notificationId,
                 type,
-                result.status.name,
-                result.message,
-                result.httpCode,
+                status,
+                message,
+                httpCode,
                 channelUrl,
                 viaBackup,
-                result.attempts,
-                result.elapsedMs
+                attempts,
+                elapsedMs
             )
             val intent = Intent(MainActivity.ACTION_DELIVERY_RESULT).apply {
                 setPackage(context.packageName)
                 putExtra("notification_id", notificationId)
                 putExtra("webhook_type", type)
-                putExtra("status", result.status.name)
-                putExtra("message", result.message)
-                putExtra("http_code", result.httpCode)
+                putExtra("status", status)
+                putExtra("message", message)
+                putExtra("http_code", httpCode)
                 putExtra("channel_url", channelUrl)
                 putExtra("via_backup", viaBackup)
                 // T220：这两枚与 http_code 同一条回传链（广播与持久化队列都得带上，
                 // 两条路径读的是同一组键 —— 只补一边会让"实时"与"补拉"给出两套读数）。
-                putExtra("attempts", result.attempts)
-                putExtra("elapsed_ms", result.elapsedMs)
+                putExtra("attempts", attempts)
+                putExtra("elapsed_ms", elapsedMs)
             }
             context.sendBroadcast(intent)
         } catch (e: Exception) {

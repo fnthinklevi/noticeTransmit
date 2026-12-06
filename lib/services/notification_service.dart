@@ -869,6 +869,10 @@ class NotificationService {
       'SUCCESS' => 'success',
       'QUEUED' => 'queued',
       'PAUSED' => 'paused',
+      // 幻念端点 202 之后由原生 FnthinkReceiptPoller 查 /status 得到的终态。
+      // 与发送层的 SUCCESS 分开：这两档说的是「对端已经取走/显示」，不是「本机交出去了」。
+      'DELIVERED' => peerDeliveredStatus,
+      'DISPLAYED' => peerDisplayedStatus,
       _ => 'failed',
     };
     // 送达键：deliveryStatus 的键与 webhook_delivery_log.tag 共用同一串，
