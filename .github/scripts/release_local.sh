@@ -366,7 +366,7 @@ hr; echo "── 阶段 6.5：四类稳定性场景回归 ──"
 # 自动化部分跑模拟器；过夜锁屏、真实弱网、厂商杀后台等人工项见
 # docs/release_regression_matrix.md（脚本末尾会把它们重打一遍）。
 # 传本版通用包：矩阵验的是**要发出去的那个包**，不是另一份 debug 构建。
-if bash .github/scripts/release_matrix.sh "$APKDIR/v$VER/notice_all_$VER_FULL.apk"; then
+if bash .github/scripts/release_matrix.sh "$APKDIR/v$VER/notice_all_$VER.apk"; then
     ok "稳定性回归矩阵（自动化部分）通过"
 elif [ "${MATRIX_ALLOW_FAIL:-0}" = "1" ]; then
     warn "稳定性矩阵失败，但 MATRIX_ALLOW_FAIL=1 ⇒ 本项被显式放行（**这不是发布许可**）"
@@ -379,13 +379,13 @@ hr
 if [ $FAIL -eq 0 ]; then
     echo -e "${GREEN}🎉 v$VER 发版机械步骤全部通过（$PASS 项）${NC}"
     echo "剩余人工步骤：base.md 审计条目/官网完备性确认 → git 提交打 tag → 部署 server/public"
-    # 口径（2026-10-24 维护者确认）：tag 一律不带 v 前缀，与本仓历史 1.5.x / 1.6.0 一致。
-    # build-apk.yml 的过滤器是 on.push.tags: ['v*'] ⇒ 无前缀 tag 不会自动触发 release 构建。
-    if git rev-parse -q --verify "refs/tags/$VER" >/dev/null; then
-        ok "tag $VER 已存在（无前缀不会自动触发 build-apk.yml，需手动 dispatch）"
+    # 口径（2026-12-06 维护者确认）：tag 带 v 前缀，触发 build-apk.yml 的 `v*` 过滤器，
+    # 由 GitHub Actions 构建 4 包并创建 Release；本地包只做真机验证与 server/public 归档。
+    if git rev-parse -q --verify "refs/tags/v$VER" >/dev/null; then
+        ok "tag v$VER 已存在"
     else
-        warn "下一步请打 tag：git tag $VER && git push origin $VER"
-        warn "  无前缀 tag 不会触发 build-apk.yml，release 构建需在 Actions 手动运行。"
+        warn "下一步请打 tag：git tag v$VER && git push origin v$VER"
+        warn "  push tag 后 build-apk.yml 自动构建 4 包并创建 GitHub Release。"
     fi
     exit 0
 else
