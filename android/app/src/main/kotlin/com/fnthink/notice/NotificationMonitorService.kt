@@ -165,6 +165,27 @@ class NotificationMonitorService : NotificationListenerService() {
     private var batteryChangedReceiver: android.content.BroadcastReceiver? = null
     private var delayedPushReceiver: android.content.BroadcastReceiver? = null
     private var mergePushReceiver: android.content.BroadcastReceiver? = null
+    /**
+     * 聚合到点的进程内兜底。
+     *
+     * AlarmManager 仍是主路（进程被杀后只能靠它）；但国产 ROM 会把 5 秒后的
+     * `setExactAndAllowWhileIdle` 往后挪，表现就是「窗口早过了，打开 App 才补发」。
+     * 服务活着且持着锁屏唤醒锁时，这颗 Handler 到点直接 drain，不再等闹钟。
+     * 与闹钟接收器共用 [MergePushManager.drainDue]（内部 @Synchronized），谁先到谁取。
+     */
+    private val mergeSweepRunnable = Runnable {
+        serviceScope.launch {
+            try {
+                val groups = mergePushManager.drainDue()
+                for (group in groups) flushMergedGroup(group)
+                // 一次性闹钟：drain 后重排下一条到期聚合组
+                mergePushManager.rescheduleAll()
+            } catch (e: Exception) {
+                Log.e(TAG, "Error sweeping merged pushes", e)
+            }
+            scheduleMergeSweep()
+        }
+    }
     private var fnthinkScreenReceiver: android.content.BroadcastReceiver? = null
     private var fnthinkNetworkCallback: ConnectivityManager.NetworkCallback? = null
     private var batteryAlarmPendingIntent: PendingIntent? = null
@@ -1326,6 +1347,7 @@ class NotificationMonitorService : NotificationListenerService() {
                     )
                     DiagLog.w(TAG, "聚合成员被摘出，已回传未送达: ${member.appName}")
                 }
+                scheduleMergeSweep()
                 updateForegroundNotification()
                 DiagLog.w(TAG, "Notification merged (window ${decision.windowMs}ms): ${info.appName}")
             }
@@ -1397,6 +1419,8 @@ class NotificationMonitorService : NotificationListenerService() {
         delayedPushManager.rescheduleAll()
         // 聚合组恢复：过期组不丢弃（与延迟队列不同），重排闹钟尽快补推
         mergePushManager.rescheduleAll()
+        // 进程内准点器：服务活着时不必等系统闹钟
+        scheduleMergeSweep()
 
         Log.d(TAG, "Config loaded: ${loadedConfigs.size} webhook channels (signed)")
     }
@@ -1604,6 +1628,27 @@ class NotificationMonitorService : NotificationListenerService() {
     }
 
     /**
+     * 按最近一个聚合组的 windowEnd 排一次进程内 drain。没有活跃组时撤掉。
+     *
+     * 与 [MergePushManager.scheduleNext] 的区别：那边排的是**能唤醒进程的系统闹钟**，
+     * 这边只是服务活着时的准点器；两边都调用 [MergePushManager.drainDue]，
+     * 重复也无害（第二次拿到空列表）。
+     */
+    private fun scheduleMergeSweep() {
+        mainHandler.removeCallbacks(mergeSweepRunnable)
+        val groups = try {
+            mergePushManager.activeGroups()
+        } catch (e: Exception) {
+            Log.w(TAG, "读取活跃聚合组失败", e)
+            return
+        }
+        if (groups.isEmpty()) return
+        val dueAt = groups.minOf { it.windowEnd }
+        val delayMs = (dueAt - System.currentTimeMillis()).coerceAtLeast(25L)
+        mainHandler.postDelayed(mergeSweepRunnable, delayMs)
+    }
+
+    /**
      * 注册聚合推送闹钟接收器（P2）：到点取出到期聚合组，合并为一条聚合通知
      * 统一推送 webhook + 邮件，并对成员逐条回传 MERGE 伪通道送达结果补标历史。
      */
@@ -1621,6 +1666,7 @@ class NotificationMonitorService : NotificationListenerService() {
                         }
                         // 一次性闹钟：drain 后重排下一条到期聚合组
                         mergePushManager.rescheduleAll()
+                        scheduleMergeSweep()
                     } catch (e: Exception) {
                         Log.e(TAG, "Error sending merged pushes", e)
                     }
