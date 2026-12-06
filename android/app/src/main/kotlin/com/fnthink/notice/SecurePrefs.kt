@@ -25,6 +25,8 @@ import androidx.security.crypto.MasterKey
 object SecurePrefs {
     private const val TAG = "SecurePrefs"
     private const val FILE_NAME = "FlutterSecureStorage"
+    private const val PLUGIN_CONFIG_FILE = "FlutterSecureStorageConfiguration:$FILE_NAME"
+    private const val PLUGIN_ESP_MIGRATED_KEY = "ENCRYPTED_PREFERENCES_MIGRATED"
 
     // 该访问器会被 IO 线程（WebhookSender / AppChannelSender / 协程）与主线程并发调用，
     // 裸 HashMap 并发读写会丢条目甚至抛 ConcurrentModificationException——
@@ -73,5 +75,53 @@ object SecurePrefs {
     fun isEncrypted(context: Context): Boolean {
         get(context)
         return encryptedCache[context.applicationContext] == true
+    }
+
+    /**
+     * 让 flutter_secure_storage 10.x 跳过旧 EncryptedSharedPreferences（ESP）迁移。
+     *
+     * 现场：插件初始化时看到 `FlutterSecureStorage` 里还有旧 ESP 的数据，于是尝试
+     * `EncryptedSharedPreferences.create(...).all` 去迁移；但旧主密钥已经失效，读就抛
+     * `SecurityException: Could not decrypt key`。插件捕获后**回退到旧 ESP**，下一次
+     * 冷启动又重试，日志里每次启动都出现两次 `E/FlutterSecureStorage`。
+     *
+     * 实际上 Dart 侧已经在用 v10 的自定义 cipher（DB 加密钥读得出来、功能正常），
+     * 旧 ESP 里的密文本来就已经不可解密。这里在 Flutter 引擎初始化**之前**探测一次：
+     * 旧 ESP 读不出来就把插件的 `ENCRYPTED_PREFERENCES_MIGRATED` 标记写为 true，
+     * 插件下一行 `if (!isAlreadyMigrated ...)` 直接跳过旧 ESP，走自定义 cipher。
+     *
+     * 只标记、不删数据：旧文件原样保留，日后若拿到旧密钥仍可人工恢复；标记只影响
+     * 插件是否还去尝试迁移。
+     */
+    @Synchronized
+    fun ensurePluginSkipsLegacyEsp(context: Context) {
+        val app = context.applicationContext
+        val config = app.getSharedPreferences(PLUGIN_CONFIG_FILE, Context.MODE_PRIVATE)
+        if (config.getBoolean(PLUGIN_ESP_MIGRATED_KEY, false)) return
+
+        val legacyReadable = try {
+            // 与插件初始化走同一条路：create 本身不一定报错，getAll 才会触发 keyset 解密。
+            EncryptedSharedPreferences.create(
+                app,
+                FILE_NAME,
+                buildMasterKey(app),
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+            ).all
+            true
+        } catch (e: Exception) {
+            Log.w(
+                TAG,
+                "旧 EncryptedSharedPreferences 已不可解密，标记插件跳过旧 ESP 迁移（避免每次冷启动报 Could not decrypt key）",
+                e,
+            )
+            false
+        }
+
+        if (!legacyReadable) {
+            // commit 而不是 apply：下一次 Flutter 引擎初始化马上读这个标记，必须同步落盘。
+            config.edit().putBoolean(PLUGIN_ESP_MIGRATED_KEY, true).commit()
+            Log.w(TAG, "已写入 $PLUGIN_ESP_MIGRATED_KEY=true")
+        }
     }
 }

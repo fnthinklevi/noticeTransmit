@@ -62,7 +62,7 @@
 
     <application
         android:label="通知推送助手"
-        android:name="${applicationName}"
+        android:name=".NoticeApplication"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:networkSecurityConfig="@xml/network_security_config"

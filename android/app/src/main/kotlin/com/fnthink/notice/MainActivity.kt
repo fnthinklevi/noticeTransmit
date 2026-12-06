@@ -295,6 +295,10 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // 必须先于 super.onCreate：super 会建 FlutterEngine 并注册 flutter_secure_storage 插件，
+        // 插件一初始化就会去读旧 EncryptedSharedPreferences。先把「旧 ESP 已不可读」这个事实
+        // 写进插件自己的配置，它才会直接走自定义 cipher，不再每次冷启动打 Could not decrypt key。
+        SecurePrefs.ensurePluginSkipsLegacyEsp(applicationContext)
         super.onCreate(savedInstanceState)
         // N7：恢复开发者诊断日志开关（默认关闭，更多页连点版本号 7 次切换）
         DiagLog.init(this)
