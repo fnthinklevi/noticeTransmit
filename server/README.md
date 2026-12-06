@@ -485,6 +485,8 @@ CI 里的 `npm run server:verify` 会核两件事：头块版本与清单一致�
 
 本地发版前也可以先跑一遍 `npm run server:verify`。上线后 `curl https://你的实例/health`，`serverVersionStatus` 应为 `match`；若是 `unknown`，先查 `server-manifest.json` 有没有跟代码一起上传。
 
+> ⚠ 清单固定按 `server/` 的兄弟路径 `../protocol/fnthink-v1.json` 校验。如果你用 `FNTHINK_CONTRACT` 把契约放到别处，协议面照常工作，但 `/health` 会因为找不到这个兄弟文件报 `drift`（`serverVersionDrifted` 里就是它）；要让状态变 `match`，需在 `../protocol/` 也放一份同哈希的契约。
+
 自检读三个地方，数值同源：`GET /health` 的 `serverVersion*`、后台页脚、App「幻念推送 → 服务器」那一行的「服务端版本」。三处都分三档说：`match` 才报版本号；`drift` 只说"与哪版不符 + 几个文件"；`unknown`（旧服务端或清单没上传）不做任何版本断言。
 
 > ⚠ 只报不拦：`/health` 永远 200。版本不符时正确处置是重新上传 `server/`（含 `server-manifest.json`）与 `protocol/`，不是把更新通道关掉。

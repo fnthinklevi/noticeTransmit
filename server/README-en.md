@@ -539,6 +539,8 @@ npm run server:manifest  # regenerate server-manifest.json
 
 `npm run server:verify` in CI checks two things: header versions match the manifest, and manifest hashes match the files. **Change `server/` and forget to regenerate the manifest, and this step goes red.** Run it locally before uploading if you like. After deployment, `curl https://your-instance/health` — `serverVersionStatus` should be `match`; if it is `unknown`, first check whether `server-manifest.json` was uploaded with the code.
 
+> ⚠ The manifest always checks the contract at the sibling path `../protocol/fnthink-v1.json`. If you use `FNTHINK_CONTRACT` to keep the contract somewhere else, the protocol face still works, but `/health` reports `drift` because that sibling file is missing (it is listed in `serverVersionDrifted`). To get `match`, keep an identical copy (same hash) at `../protocol/` too.
+
 The self-check reads three places from the same source: `serverVersion*` in `GET /health`, the admin footer, and the "Server version" row in the app (**Fnthink push → Server**). All three report one of three states: `match` names the version; `drift` only says "not that version + how many files differ"; `unknown` (old server, or manifest not uploaded) makes no version claim at all.
 
 > ⚠ Report-only, never blocking: `/health` always returns 200. On a version mismatch, re-upload `server/` (including `server-manifest.json`) and `protocol/`; do not switch the update channel off.
