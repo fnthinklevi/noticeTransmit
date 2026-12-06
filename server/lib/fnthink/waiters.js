@@ -1,3 +1,16 @@
+/* @fnthink-file
+ * @file        server/lib/fnthink/waiters.js
+ * @fileVersion 1
+ * @version     v1.6.9
+ * @author      fnthinklevi
+ * @modifier    fnthinklevi
+ * @date        2026-11-28
+ *
+ * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
+ * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
+ * 不要手改这几行；改完请重跑 `npm run server:manifest` 并一起提交。
+ */
+
 // T185：长轮询的**进程内唤醒表**。
 //
 // 判据只有一条：一台设备在等货时，别每 25 秒重新发一次完整签名的 HTTP —— 服务端把请求

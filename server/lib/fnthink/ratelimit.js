@@ -1,3 +1,16 @@
+/* @fnthink-file
+ * @file        server/lib/fnthink/ratelimit.js
+ * @fileVersion 1
+ * @version     v1.6.9
+ * @author      fnthinklevi
+ * @modifier    levi fnthink
+ * @date        2026-11-01
+ *
+ * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
+ * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
+ * 不要手改这几行；改完请重跑 `npm run server:manifest` 并一起提交。
+ */
+
 // fnthink 面的独立限流（#130 第一片 + A1 第二片）。
 //
 // 为什么必须在有端点之前就把 fnthink 从共享桶里拆出来 —— 那是 `bfafc2c`（开公网面）自己

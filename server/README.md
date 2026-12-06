@@ -401,6 +401,8 @@ GET /health
 
 用于监控服务是否存活；当前返回 `status` / `timestamp` / `supportedMajor` / `contractVersion` / `protocolVersion` / `clientContractVersionMismatch`。最后一项是 T155 的契约版本关联结论：`null` = 还没收到过带版本的请求，`match` / `mismatch` / `unreadable` 三档；**不一致时仍回 200，只报不拦**。与 `/api/version/*` 一并豁免 IP 封锁（NAT 共享出口下误封不会殃及全体设备的更新检查）。
 
+T-SV 起另带六枚：`serverVersion`（仓库 tag，如 `v1.6.9`）、`serverVersionCommit`（生成清单时的 HEAD 短 sha）、`serverVersionStatus`（`match` / `drift` / `unknown`）、`serverVersionFiles`（清单里几个文件）、`serverVersionDrifted`（与清单不符的文件名，只有名字）。**同样只报不拦**：版本不符是"该重新上传"，不是"这台不该答心跳"。
+
 ### 5. 指标面（`GET /metrics`，T187 片1）
 
 ```
@@ -460,6 +462,28 @@ scrape_configs:
 - 每 60 秒定时清理并落盘 `data/rate_limit.json`（只保存当前窗口内的记录，全部过期即删除该文件）。
 
 ***
+
+## 🧾 服务端版本清单（T-SV）
+
+"这台服务器跑的是不是最新那版"以前只能靠人记：`contractVersion` 永远是 1，`status:ok` 只说明进程在。现在改成**一份清单 + 一次自检**：
+
+- **名单**：`tools/server_file_set.json`（唯一真值，42 个文件：`server.js`、`lib/**`、`package.json`/`package-lock.json`，以及 `../protocol/fnthink-v1.json`）。
+- **头注释**：每个被纳入的文件开头都有一块 `/* @fnthink-file`（JSON 用顶层 `_file`），写着文件版本、仓库 tag、作者、修改人、日期。这块由脚本维护，**不要手改**。
+- **清单**：`server/server-manifest.json`（构建产物，随 `server/` 一起上传），逐文件 sha256。哈希按**行尾归一化**（CRLF→LF）计算，避免 Windows 工作区与 CI 各算出一个版本。
+
+改完服务端代码，发版前跑这两步并一起提交：
+
+```bash
+cd server
+npm run server:stamp     # 写/更新头块（正文变了才 +1 文件版本）
+npm run server:manifest  # 重新生成 server-manifest.json
+```
+
+CI 里的 `npm run server:verify` 会核两件事：头块版本与清单一致、清单哈希与文件一致。**改了 `server/` 忘了重跑 manifest，就红在这一步**。
+
+自检读三个地方，数值同源：`GET /health` 的 `serverVersion*`、后台页脚、App「幻念推送 → 服务器」那一行的「服务端版本」。三处都分三档说：`match` 才报版本号；`drift` 只说"与哪版不符 + 几个文件"；`unknown`（旧服务端或清单没上传）不做任何版本断言。
+
+> ⚠ 只报不拦：`/health` 永远 200。版本不符时正确处置是重新上传 `server/`（含 `server-manifest.json`）与 `protocol/`，不是把更新通道关掉。
 
 ## 📦 发布更新完整流程
 

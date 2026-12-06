@@ -1,3 +1,16 @@
+/* @fnthink-file
+ * @file        server/lib/fnthink/pairstore.js
+ * @fileVersion 1
+ * @version     v1.6.9
+ * @author      fnthinklevi
+ * @modifier    fnthinklevi
+ * @date        2026-10-11
+ *
+ * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
+ * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
+ * 不要手改这几行；改完请重跑 `npm run server:manifest` 并一起提交。
+ */
+
 // 配对请求表（#131 第二片 2B）：`pair` 那一步在服务端留下的「等 A 本机确认」的记录。
 //
 // 三条决定这张表为什么不并入别处的理由，写在头里：

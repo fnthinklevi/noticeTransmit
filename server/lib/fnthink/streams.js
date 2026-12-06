@@ -1,3 +1,16 @@
+/* @fnthink-file
+ * @file        server/lib/fnthink/streams.js
+ * @fileVersion 1
+ * @version     v1.6.9
+ * @author      fnthinklevi
+ * @modifier    fnthinklevi
+ * @date        2026-10-25
+ *
+ * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
+ * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
+ * 不要手改这几行；改完请重跑 `npm run server:manifest` 并一起提交。
+ */
+
 // T185 第二步：SSE 门铃的**一次性短票**。
 //
 // 为什么不是签名 GET：签名载荷是固定六键、签名只覆盖 fields（`signature.canonicalOrder`），

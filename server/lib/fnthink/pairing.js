@@ -1,3 +1,16 @@
+/* @fnthink-file
+ * @file        server/lib/fnthink/pairing.js
+ * @fileVersion 1
+ * @version     v1.6.9
+ * @author      fnthinklevi
+ * @modifier    fnthinklevi
+ * @date        2026-09-27
+ *
+ * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
+ * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
+ * 不要手改这几行；改完请重跑 `npm run server:manifest` 并一起提交。
+ */
+
 // 幻念推送配对载荷（T28）· 服务端这一半：只负责"这份载荷算不算本协议的配对载荷"。
 //
 // Dart 那一半在 packages/fnthink_push/lib/src/pairing.dart，两端**必须产出同一套 reason 字符串**

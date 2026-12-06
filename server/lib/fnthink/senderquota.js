@@ -1,3 +1,16 @@
+/* @fnthink-file
+ * @file        server/lib/fnthink/senderquota.js
+ * @fileVersion 1
+ * @version     v1.6.9
+ * @author      fnthinklevi
+ * @modifier    levi fnthink
+ * @date        2026-11-01
+ *
+ * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
+ * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
+ * 不要手改这几行；改完请重跑 `npm run server:manifest` 并一起提交。
+ */
+
 // 按发送方计的配额（#130-A2）——主键是**已证明身份的设备地址**，不是 IP。
 //
 // 为什么必须等验签之后才能计：请求体里的 `sender` 在验签之前只是一个字符串。按它计额的后果

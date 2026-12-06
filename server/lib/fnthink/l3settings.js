@@ -1,3 +1,16 @@
+/* @fnthink-file
+ * @file        server/lib/fnthink/l3settings.js
+ * @fileVersion 1
+ * @version     v1.6.9
+ * @author      fnthinklevi
+ * @modifier    fnthinklevi
+ * @date        2026-10-05
+ *
+ * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
+ * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
+ * 不要手改这几行；改完请重跑 `npm run server:manifest` 并一起提交。
+ */
+
 // L3 系统设置的**服务端那一半**（T51）。
 //
 // 与 Dart 的 lib/services/fnthink_l3_settings.dart 是同一套设置项的两份实现，

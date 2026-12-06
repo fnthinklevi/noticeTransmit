@@ -1,3 +1,16 @@
+/* @fnthink-file
+ * @file        server/lib/fnthink/bodylimit.js
+ * @fileVersion 1
+ * @version     v1.6.9
+ * @author      fnthinklevi
+ * @modifier    fnthinklevi
+ * @date        2026-10-31
+ *
+ * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
+ * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
+ * 不要手改这几行；改完请重跑 `npm run server:manifest` 并一起提交。
+ */
+
 // 公网面的请求体上限（#130-A3）。
 //
 // 为什么这是"限流之外"的另一件事：限流量的是**请求条数**，而一条请求可以多大是另一个维度 ——

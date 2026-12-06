@@ -1,3 +1,16 @@
+/* @fnthink-file
+ * @file        server/lib/fnthink/verify.js
+ * @fileVersion 1
+ * @version     v1.6.9
+ * @author      fnthinklevi
+ * @modifier    fnthinklevi
+ * @date        2026-10-08
+ *
+ * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
+ * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
+ * 不要手改这几行；改完请重跑 `npm run server:manifest` 并一起提交。
+ */
+
 // 幻念推送消息级验签（T29-B）· 服务端这一半。
 //
 // 三条决定写法的规则，都来自契约，不在这里重述数值：

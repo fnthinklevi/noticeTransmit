@@ -1,3 +1,16 @@
+/* @fnthink-file
+ * @file        server/lib/fnthink/anomaly.js
+ * @fileVersion 1
+ * @version     v1.6.9
+ * @author      fnthinklevi
+ * @modifier    fnthinklevi
+ * @date        2026-09-29
+ *
+ * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
+ * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
+ * 不要手改这几行；改完请重跑 `npm run server:manifest` 并一起提交。
+ */
+
 // 异常突增告警（#130-A4）：把"有人正在被拦住"说出来，而不是等运维去翻 access log。
 //
 // 为什么还需要这一层：`limits` 那三档拦下之后什么都不留 —— 计数器在内存里，一次 429 之后

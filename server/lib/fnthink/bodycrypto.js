@@ -1,3 +1,16 @@
+/* @fnthink-file
+ * @file        server/lib/fnthink/bodycrypto.js
+ * @fileVersion 1
+ * @version     v1.6.9
+ * @author      fnthinklevi
+ * @modifier    fnthinklevi
+ * @date        2026-09-28
+ *
+ * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
+ * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
+ * 不要手改这几行；改完请重跑 `npm run server:manifest` 并一起提交。
+ */
+
 // 未送达消息正文的静态加密（T34-B）。
 //
 // 契约在这里只说了一件事：`privacy.serverStoresBodyPlaintext = false` 且

@@ -1,3 +1,16 @@
+/* @fnthink-file
+ * @file        server/lib/fnthink/messagestore.js
+ * @fileVersion 1
+ * @version     v1.6.9
+ * @author      fnthinklevi
+ * @modifier    fnthinklevi
+ * @date        2026-11-29
+ *
+ * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
+ * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
+ * 不要手改这几行；改完请重跑 `npm run server:manifest` 并一起提交。
+ */
+
 // 未送达消息的存储（T34-B）：投递状态机第一次有了能落地的地方。
 //
 // 这个模块存在的理由，是把三件本来会各写一遍的事收到一处：

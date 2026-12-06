@@ -1,3 +1,16 @@
+/* @fnthink-file
+ * @file        server/lib/fnthink/endpointintake.js
+ * @fileVersion 1
+ * @version     v1.6.9
+ * @author      fnthinklevi
+ * @modifier    levi fnthink
+ * @date        2026-11-08
+ *
+ * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
+ * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
+ * 不要手改这几行；改完请重跑 `npm run server:manifest` 并一起提交。
+ */
+
 // 端点收单（#138 T39 + T40 + T41）：第三方往这台实例推一条通知的两条入口。
 //
 //   GET  /api/fnthink/p/<endpointId>/<secret>?title=&body=…      口令在路径段

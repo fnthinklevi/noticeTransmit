@@ -1,3 +1,16 @@
+/* @fnthink-file
+ * @file        server/lib/app.js
+ * @fileVersion 1
+ * @version     v1.6.9
+ * @author      fnthinklevi
+ * @modifier    levi fnthink
+ * @date        2026-11-01
+ *
+ * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
+ * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
+ * 不要手改这几行；改完请重跑 `npm run server:manifest` 并一起提交。
+ */
+
 /**
  * Express 应用组装：CORS / JSON / 安全头 / 静态资源 / IP 封锁 / 限流 / 路由 / 全局错误
  *

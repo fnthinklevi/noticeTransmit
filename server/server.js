@@ -1,3 +1,16 @@
+/* @fnthink-file
+ * @file        server/server.js
+ * @fileVersion 1
+ * @version     v1.6.9
+ * @author      fnthinklevi
+ * @modifier    fnthinklevi
+ * @date        2026-11-27
+ *
+ * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
+ * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
+ * 不要手改这几行；改完请重跑 `npm run server:manifest` 并一起提交。
+ */
+
 /**
  * 服务入口：组装 Express 应用并启动，负责进程生命周期（定时持久化 / 优雅关闭）
  *

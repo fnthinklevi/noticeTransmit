@@ -1,3 +1,16 @@
+/* @fnthink-file
+ * @file        server/lib/fnthink/routes.js
+ * @fileVersion 1
+ * @version     v1.6.9
+ * @author      fnthinklevi
+ * @modifier    fnthinklevi
+ * @date        2026-11-29
+ *
+ * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
+ * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
+ * 不要手改这几行；改完请重跑 `npm run server:manifest` 并一起提交。
+ */
+
 // 幻念推送的 HTTP 入口（#126）：本项目**第一个面向公网的写入面**。
 //
 // 这个文件刻意只做四件事，判据一律不掺进来：

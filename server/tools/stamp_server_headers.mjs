@@ -1,0 +1,222 @@
+#!/usr/bin/env node
+/**
+ * 给「服务端版本清单」里的每个文件写/更新头注释（T-SV 片1）。
+ *
+ * 为什么要有这个脚本：头注释里的五样东西（文件、文件版本、版本号、作者、修改人、日期）
+ * 如果靠人抄，第一份就会漂 —— 漂的表现不是报错，而是「清单说 v1.6.9、文件里写着 v1.6.8」，
+ * 那种不一致没有任何一处会自动发现。所以三件事都收在这里：
+ *   ① 插入/覆盖头块（幂等：重复跑不产生 diff）；
+ *   ② `fileVersion` 由**去掉头块之后的正文哈希**决定，正文变了才 +1；
+ *   ③ 作者/修改人/日期取 git 的真实记录，而不是脚本运行时刻。
+ *
+ * 用法：
+ *   node tools/stamp_server_headers.mjs            # 写盘
+ *   node tools/stamp_server_headers.mjs --check    # 只检查（CI/verify 用），有差异就 exit 1
+ *
+ * ⚠ 只处理 `tools/server_file_set.json` 里的名单；名单外的文件一个字节都不碰。
+ * ⚠ JSON 没有注释语法，改写为顶层 `_file` 对象（合法 JSON，npm/契约解析都忽略未知键）。
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+
+const SERVER_ROOT = path.resolve(import.meta.dirname, '..');
+const REPO_ROOT = path.resolve(SERVER_ROOT, '..');
+const SET_FILE = path.join(SERVER_ROOT, 'tools', 'server_file_set.json');
+const META_FILE = path.join(SERVER_ROOT, 'tools', 'server_file_meta.json');
+
+const CHECK_ONLY = process.argv.includes('--check');
+const BEGIN = '/* @fnthink-file';
+const JSON_KEY = '"_file"';
+
+function git(args, cwd) {
+  try {
+    return execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+  } catch {
+    return '';
+  }
+}
+
+function repoPathOf(rel) {
+  return rel.startsWith('../') ? rel.slice(3) : `server/${rel}`;
+}
+
+/** 头块里写的路径：契约在仓库根 protocol/ 下，不写成 `server/../protocol/…` 那种形状。 */
+function displayPathOf(rel) {
+  return rel.startsWith('../') ? rel.slice(3) : `server/${rel}`;
+}
+
+function shortAuthor(name) {
+  const n = String(name || '').trim();
+  if (!n) return '—';
+  if (n.includes('[bot]')) return 'CI（GitHub Actions）';
+  return n;
+}
+
+const GIT_USER = git(['config', 'user.name'], REPO_ROOT) || 'fnthinklevi';
+const GIT_EMAIL = git(['config', 'user.email'], REPO_ROOT) || '';
+
+function gitInfo(rel) {
+  const p = repoPathOf(rel);
+  const first = git(['log', '--diff-filter=A', '--follow', '--format=%an', '--', p], REPO_ROOT)
+    .split('\n')
+    .filter(Boolean)
+    .pop();
+  const last = git(['log', '-1', '--format=%an%x1f%ad', '--date=short', '--', p], REPO_ROOT);
+  const [modifier, date] = last ? last.split('\x1f') : ['', ''];
+  return {
+    author: shortAuthor(first || modifier || GIT_USER),
+    modifier: shortAuthor(modifier || GIT_USER),
+    date: date || new Date().toISOString().slice(0, 10),
+  };
+}
+
+function readVersion() {
+  const fromEnv = process.env.SERVER_VERSION;
+  if (fromEnv) return fromEnv;
+  const tag = git(['describe', '--tags', '--abbrev=0'], REPO_ROOT);
+  if (tag) return tag;
+  // 浅克隆（CI 默认 fetch-depth:1）没有 tag：退回清单里那一枚，
+  // 否则头块会被判成 `v0.0.0`，与清单里真实的版本号对不上 —— 那是 checkout 的差异，
+  // 不是代码的差异，拿它当红只会训练人去关闸门。
+  try {
+    return JSON.parse(fs.readFileSync(path.join(SERVER_ROOT, 'server-manifest.json'), 'utf8'))
+      .version;
+  } catch {
+    return 'v0.0.0';
+  }
+}
+
+/** 去掉已有的头块，返回 { body, header }。JS 与 JSON 两种形状分开认。 */
+function splitHeader(rel, text) {
+  if (rel.endsWith('.json')) {
+    const m = text.match(/^\{\r?\n {2}"_file": \{[\s\S]*?\r?\n {2}\},(\r?\n)/);
+    if (!m) return { body: text, hasHeader: false };
+    const body = `{${m[1]}${text.slice(m[0].length)}`;
+    return { body, hasHeader: true };
+  }
+  const m = text.match(/^\/\* @fnthink-file[\s\S]*?\*\/\r?\n(\r?\n)?/);
+  if (!m) return { body: text, hasHeader: false };
+  return { body: text.slice(m[0].length), hasHeader: true };
+}
+
+function jsHeader(rel, meta) {
+  return [
+    BEGIN,
+    ` * @file        ${displayPathOf(rel)}`,
+    ` * @fileVersion ${meta.fileVersion}`,
+    ` * @version     ${meta.version}`,
+    ` * @author      ${meta.author}`,
+    ` * @modifier    ${meta.modifier}`,
+    ` * @date        ${meta.date}`,
+    ' *',
+    ' * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由',
+    ' * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。',
+    ' * 不要手改这几行；改完请重跑 `npm run server:manifest` 并一起提交。',
+    ' */',
+    '',
+    '',
+  ].join('\n');
+}
+
+function jsonMeta(rel, meta) {
+  const obj = {
+    file: displayPathOf(rel),
+    fileVersion: meta.fileVersion,
+    version: meta.version,
+    author: meta.author,
+    modifier: meta.modifier,
+    date: meta.date,
+    note: '属于服务端版本清单（server/tools/server_file_set.json）；由 npm run server:stamp 维护',
+  };
+  const lines = Object.entries(obj).map(
+    ([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)}`,
+  );
+  return `  ${JSON_KEY}: {\n${lines.join(',\n')}\n  },\n`;
+}
+
+function insertHeader(rel, body, meta) {
+  if (rel.endsWith('.json')) {
+    // 顶层必须是对象：`{` 后立刻放 `_file`
+    const idx = body.indexOf('{');
+    const rest = body.slice(idx + 1).replace(/^\r?\n/, '');
+    return `${body.slice(0, idx + 1)}\n${jsonMeta(rel, meta)}${rest}`;
+  }
+  return `${jsHeader(rel, meta)}${body}`;
+}
+
+function hashOf(text) {
+  return crypto.createHash('sha256').update(text, 'utf8').digest('hex');
+}
+
+const setJson = JSON.parse(fs.readFileSync(SET_FILE, 'utf8'));
+const files = setJson.files;
+const version = readVersion();
+
+let meta = {};
+if (fs.existsSync(META_FILE)) {
+  meta = JSON.parse(fs.readFileSync(META_FILE, 'utf8'));
+}
+
+const nextMeta = {};
+const changes = [];
+
+for (const rel of files) {
+  const abs = path.resolve(SERVER_ROOT, rel);
+  if (!fs.existsSync(abs)) {
+    console.error(`✗ 清单里的文件不存在：${rel}`);
+    process.exit(2);
+  }
+  const raw = fs.readFileSync(abs, 'utf8');
+  const eol = raw.includes('\r\n') ? '\r\n' : '\n';
+  const normalized = raw.replace(/\r\n/g, '\n');
+  const { body } = splitHeader(rel, normalized);
+  const digest = hashOf(body);
+  const prev = meta[rel];
+  const fileVersion =
+    prev && prev.hash === digest ? prev.fileVersion : prev ? prev.fileVersion + 1 : 1;
+  const info = gitInfo(rel);
+
+  const nextText = insertHeader(rel, body, {
+    fileVersion,
+    version,
+    author: info.author,
+    modifier: info.modifier,
+    date: info.date,
+  });
+
+  const finalText = eol === '\r\n' ? nextText.replace(/\n/g, '\r\n') : nextText;
+  if (finalText !== raw) {
+    changes.push(rel);
+    if (!CHECK_ONLY) fs.writeFileSync(abs, finalText, 'utf8');
+  }
+
+  nextMeta[rel] = {
+    fileVersion,
+    hash: digest,
+    version,
+    author: info.author,
+    modifier: info.modifier,
+    date: info.date,
+  };
+}
+
+if (changes.length === 0) {
+  console.log(`✓ ${files.length} 个文件的头块已是最新（${version}）`);
+} else if (CHECK_ONLY) {
+  console.error(`✗ ${changes.length} 个文件的头块缺失或过期（${version}）：`);
+  for (const c of changes) console.error(`  - ${c}`);
+  process.exit(1);
+} else {
+  fs.writeFileSync(META_FILE, `${JSON.stringify(nextMeta, null, 2)}\n`, 'utf8');
+  console.log(
+    `✓ 已写 ${changes.length} 个文件的头块（${version}），状态：tools/server_file_meta.json`,
+  );
+  for (const c of changes) console.log(`  ~ ${c}`);
+}
+
+if (GIT_EMAIL && !GIT_USER) {
+  console.error('⚠ 没读到 git user.name，作者字段用了占位值');
+}

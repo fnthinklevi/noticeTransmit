@@ -1,3 +1,16 @@
+/* @fnthink-file
+ * @file        server/lib/routes/echo.js
+ * @fileVersion 1
+ * @version     v1.6.9
+ * @author      zwork
+ * @modifier    fnthinklevi
+ * @date        2026-10-31
+ *
+ * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
+ * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
+ * 不要手改这几行；改完请重跑 `npm run server:manifest` 并一起提交。
+ */
+
 'use strict';
 // T09（维护者 2026-10-17 拍「加就行」）：token 门控的 echo 端点 ——
 // 给「真发一次 15/15 盖章」里 generic 类型当**能看请求日志的收件方**。

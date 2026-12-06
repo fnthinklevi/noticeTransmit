@@ -1,3 +1,16 @@
+/* @fnthink-file
+ * @file        server/lib/fnthink/credentials.js
+ * @fileVersion 1
+ * @version     v1.6.9
+ * @author      fnthinklevi
+ * @modifier    fnthinklevi
+ * @date        2026-09-27
+ *
+ * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
+ * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
+ * 不要手改这几行；改完请重跑 `npm run server:manifest` 并一起提交。
+ */
+
 // 幻念推送凭证（T26）· 服务端这一半：地址码 / 配对口令的校验与摘要。
 //
 // 位数为什么是 18 和 20：地址码要印在二维码和设置页上、要能被人抄给别人，18 位 Crockford

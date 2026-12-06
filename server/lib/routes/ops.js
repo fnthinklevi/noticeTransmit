@@ -1,3 +1,16 @@
+/* @fnthink-file
+ * @file        server/lib/routes/ops.js
+ * @fileVersion 1
+ * @version     v1.6.9
+ * @author      fnthinklevi
+ * @modifier    fnthinklevi
+ * @date        2026-09-29
+ *
+ * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
+ * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
+ * 不要手改这几行；改完请重跑 `npm run server:manifest` 并一起提交。
+ */
+
 // 幻念推送的运维入口（#130-A5）：列状态 / 冻结 / 解冻 / 吊销 / 一键全部失效 / 重建后废所有发送方
 // / 列投递状态（T45 第一片，只读）。
 //

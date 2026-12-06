@@ -190,6 +190,13 @@ jobs:
           # 同上：计数交给末步的 --jest-log（parse_jest_log 取的是 `total`，
           # 与 passed/skipped 的措辞无关）。这里不再另写一份 grep。
 
+      # T-SV：服务端版本清单闸门。① 每个被纳入的文件都带着与清单同版本的头块；
+      # ② 清单与文件哈希一致 —— 改了 server/ 却忘了重跑 `npm run server:manifest`，
+      # 就红在这一步，而不是等部署完靠人肉比对。
+      - name: Server version manifest
+        working-directory: server
+        run: npm run server:verify
+
       # 代码格式统一闸门（本地跑同一支：bash .github/scripts/check_format.sh --fix）
       # 三路一并校验：dart format / ktlint 1.8.0（规则见仓库根 .editorconfig）/ prettier。
       # 放在 JDK 与 server/node_modules 就绪之后，prettier 直接复用 npm script。

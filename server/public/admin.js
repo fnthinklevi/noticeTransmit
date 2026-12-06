@@ -647,3 +647,33 @@
     /* 接口不可用时页脚不显示版本号 */
   }
 })();
+
+/* ---- 页脚显示**这台服务器自己**的版本（T-SV 片3）----
+ * 判据只认 `/health` 的 `serverVersionStatus`：match 才敢报版本号；
+ * drift 只报「未对齐 + 几个文件」，unknown 说未知 —— 三种事实不许折成一句“正常”。
+ * 文件名放 title 里，不摊在页脚上（那是排查用的，不是给人天天读的）。
+ */
+(async () => {
+  try {
+    const response = await fetch(`${window.location.origin}/health`, {
+      headers: { Accept: 'application/json' },
+    });
+    const health = await response.json();
+    const el = document.getElementById('admin-server');
+    if (!el) return;
+    const version = health && health.serverVersion ? health.serverVersion : null;
+    const status = health && health.serverVersionStatus ? health.serverVersionStatus : 'unknown';
+    if (status === 'match' && version) {
+      el.textContent = ` · 服务端 ${version}${health.serverVersionCommit ? `+${health.serverVersionCommit}` : ''}`;
+    } else if (status === 'drift' && version) {
+      const drifted = Array.isArray(health.serverVersionDrifted) ? health.serverVersionDrifted : [];
+      el.textContent = ` · 服务端未对齐（${drifted.length}/${health.serverVersionFiles || 0} 个文件与 ${version} 不符）`;
+      el.title = drifted.join('\n');
+      el.style.color = '#ff9f0a';
+    } else {
+      el.textContent = ' · 服务端版本未知';
+    }
+  } catch (_) {
+    /* /health 不可用时页脚不显示这一格 */
+  }
+})();

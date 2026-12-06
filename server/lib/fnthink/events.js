@@ -1,3 +1,16 @@
+/* @fnthink-file
+ * @file        server/lib/fnthink/events.js
+ * @fileVersion 1
+ * @version     v1.6.9
+ * @author      fnthinklevi
+ * @modifier    fnthinklevi
+ * @date        2026-10-31
+ *
+ * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
+ * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
+ * 不要手改这几行；改完请重跑 `npm run server:manifest` 并一起提交。
+ */
+
 // 设备自己签的事件（T32 的 poll、T35 的 ack、#131 的 register，下一片加 pair）：
 // 契约 clientEvents 段的执行处。种类不写死在这里 —— 名单、钥匙来源、作用范围三件事全从契约读，
 // 本文件只保证"没实现分支就抛"，不保证"多加一种事件时代码已经跟上"（那是这里要红，不是要静默）。

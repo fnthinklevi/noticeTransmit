@@ -1,3 +1,16 @@
+/* @fnthink-file
+ * @file        server/lib/fnthink/capabilities.js
+ * @fileVersion 1
+ * @version     v1.6.9
+ * @author      fnthinklevi
+ * @modifier    fnthinklevi
+ * @date        2026-10-11
+ *
+ * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
+ * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
+ * 不要手改这几行；改完请重跑 `npm run server:manifest` 并一起提交。
+ */
+
 // 能力清单（T30）服务端这一半：一条已经证明身份的消息，这台设备准不准它做。
 //
 // 与 Dart 的 packages/fnthink_push/lib/src/capabilities.dart 是同一套规则的两份实现，

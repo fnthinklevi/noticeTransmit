@@ -1,3 +1,16 @@
+/* @fnthink-file
+ * @file        server/lib/routes/version.js
+ * @fileVersion 2
+ * @version     v1.6.9
+ * @author      fnthinklevi
+ * @modifier    fnthinklevi
+ * @date        2026-10-23
+ *
+ * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
+ * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
+ * 不要手改这几行；改完请重跑 `npm run server:manifest` 并一起提交。
+ */
+
 /**
  * 版本检查 / 版本管理 / 健康检查路由
  *
@@ -12,6 +25,7 @@
 const express = require('express');
 
 const store = require('../store');
+const serverVersion = require('../serverVersion');
 const { authMiddleware } = require('../middleware');
 // T75 ④：`/health` 要报契约版本，取值与版本闸门只认 `fnthink/contract` 这一份 ——
 // 自己另抄一份 SUPPORTED_MAJOR 就是第二份真值，而它错配时不会报错，只会让自部署者
@@ -487,6 +501,9 @@ router.get('/health', (req, res) => {
   // ⚠ 三档：`null` = 还没收到过带版本的请求（不是 `false`）；
   //   `'mismatch'` = 有一台带着旧版来过；`'unreadable'` = 带了但不是可比的形状。
   const clientEcho = versionEcho.read();
+  // T-SV：本机 server/ 的版本自检结论。清单缺失 ⇒ `unknown`（不做版本断言），
+  // 有文件不符 ⇒ `drift` 并列出文件名（不端内容）。只报不拦，理由同上一条。
+  const sv = serverVersion.snapshot();
   res.json({
     status: 'ok',
     timestamp: new Date().toISOString(),
@@ -495,6 +512,12 @@ router.get('/health', (req, res) => {
     contractVersion,
     protocolVersion,
     [healthKey]: clientEcho ? clientEcho.verdict : null,
+    // ── 服务端版本（T-SV）──
+    serverVersion: sv.version,
+    serverVersionCommit: sv.commit,
+    serverVersionStatus: sv.status,
+    serverVersionFiles: sv.total,
+    serverVersionDrifted: sv.drifted,
     ...(contractError ? { contractError } : {}),
   });
 });

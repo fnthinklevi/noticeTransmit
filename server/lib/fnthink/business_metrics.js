@@ -1,3 +1,16 @@
+/* @fnthink-file
+ * @file        server/lib/fnthink/business_metrics.js
+ * @fileVersion 1
+ * @version     v1.6.9
+ * @author      levi fnthink
+ * @modifier    levi fnthink
+ * @date        2026-11-01
+ *
+ * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
+ * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
+ * 不要手改这几行；改完请重跑 `npm run server:manifest` 并一起提交。
+ */
+
 'use strict';
 /**
  * T187 片2：幻念协议面的**业务读数** —— 投递状态机四态、队列深度、SSE 连接数、

@@ -1,4 +1,13 @@
 {
+  "_file": {
+    "file": "server/package.json",
+    "fileVersion": 1,
+    "version": "v1.6.9",
+    "author": "fnthinklevi",
+    "modifier": "fnthinklevi",
+    "date": "2026-10-19",
+    "note": "属于服务端版本清单（server/tools/server_file_set.json）；由 npm run server:stamp 维护"
+  },
   "name": "notification-update-server",
   "version": "1.0.0",
   "license": "Apache-2.0",
@@ -13,7 +22,10 @@
     "test": "jest --verbose",
     "format": "prettier --write \"lib/**/*.js\" server.js \"test/**/*.js\"",
     "format:check": "prettier --check \"lib/**/*.js\" server.js \"test/**/*.js\"",
-    "fnthink:doctor": "node tools/fnthink_doctor.js"
+    "fnthink:doctor": "node tools/fnthink_doctor.js",
+    "server:stamp": "node tools/stamp_server_headers.mjs",
+    "server:manifest": "node tools/gen_server_manifest.mjs",
+    "server:verify": "node tools/stamp_server_headers.mjs --check && node tools/gen_server_manifest.mjs --check"
   },
   "jest": {
     "transformIgnorePatterns": [
