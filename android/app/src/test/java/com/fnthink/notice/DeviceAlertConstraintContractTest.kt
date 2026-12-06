@@ -140,7 +140,11 @@ class DeviceAlertConstraintContractTest {
             body.contains("""sourceType = "device""""),
         )
         // 不静默丢失：拦下来要留痕（历史 + 送达状态），否则用户只看到"今天没响"。
-        assertTrue(body.contains("webhookSender.sendBroadcast(info)"))
+        // 用正则而非精确串：调用允许带 suppressSendReason 之类的参数、允许折行，
+        // 但出站口只能是 webhookSender.sendBroadcast(info, …)，不能换成别的。
+        assertTrue(
+            Regex("""webhookSender\.sendBroadcast\(\s*info\b""").containsMatchIn(body),
+        )
         assertTrue(body.contains("\"FILTER\""))
         assertTrue(
             "缺了原因文本，历史里那条记录就只剩「没推出去」而已",
