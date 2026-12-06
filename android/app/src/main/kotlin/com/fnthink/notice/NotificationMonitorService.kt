@@ -250,10 +250,10 @@ class NotificationMonitorService : NotificationListenerService() {
             if (clearedVersion != BuildConfig.VERSION_CODE) {
                 ChannelAvailability.clearAllFailures(this)
                 meta.edit().putInt("cleared_version", BuildConfig.VERSION_CODE).apply()
-                Log.w(TAG, "[diag] 版本升级清理发送失败计数: ${BuildConfig.VERSION_CODE}")
+                Log.w(TAG, "[diag] cleared stale send-failure counts on upgrade: ${BuildConfig.VERSION_CODE}")
             }
         } catch (e: Exception) {
-            Log.w(TAG, "[diag] 版本升级清理失败计数异常", e)
+            Log.w(TAG, "[diag] failed to clear stale failure counts", e)
         }
         channelFanout = ChannelFanout(this, configManager, webhookSender, appChannelSender, serviceScope)
         // T197 片3：服务里的常驻幻念引擎。周期 ensure 而不是只在 onCreate 建一次 ——
@@ -1639,7 +1639,7 @@ class NotificationMonitorService : NotificationListenerService() {
         val groups = try {
             mergePushManager.activeGroups()
         } catch (e: Exception) {
-            Log.w(TAG, "读取活跃聚合组失败", e)
+            Log.w(TAG, "failed to read active merge groups", e)
             return
         }
         if (groups.isEmpty()) return

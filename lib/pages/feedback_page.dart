@@ -44,7 +44,7 @@ class _FeedbackPageState extends State<FeedbackPage> {
     try {
       final controller = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
-        ..setBackgroundColor(const Color(0xFFFFFFFF))
+        ..setBackgroundColor(AppColors.webViewBackground)
         ..setNavigationDelegate(
           NavigationDelegate(
             onProgress: (progress) {

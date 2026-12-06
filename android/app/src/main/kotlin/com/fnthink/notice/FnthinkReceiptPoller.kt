@@ -77,7 +77,7 @@ object FnthinkReceiptPoller {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "回执轮询异常 messageId=${shortId(messageId)}", e)
+                Log.w(TAG, "receipt poll failed messageId=${shortId(messageId)}", e)
             } finally {
                 running.remove(messageId)
                 remove(app, messageId)
@@ -141,7 +141,7 @@ object FnthinkReceiptPoller {
         // 预算用完仍是中间态：保留 queued 是诚实的（目标设备可能一直不上线）。
         Log.w(
             TAG,
-            "回执轮询超时 messageId=${shortId(entry.messageId)}，保留 queued",
+            "receipt poll timed out messageId=${shortId(entry.messageId)}, keeping queued",
         )
     }
 
@@ -167,9 +167,9 @@ object FnthinkReceiptPoller {
                 attempts = entry.attempts,
                 elapsedMs = entry.elapsedMs,
             )
-            Log.w(TAG, "回执终结 messageId=${shortId(entry.messageId)} status=$status")
+            Log.w(TAG, "receipt terminal messageId=${shortId(entry.messageId)} status=$status")
         } catch (e: Exception) {
-            Log.w(TAG, "回执终结回传失败 messageId=${shortId(entry.messageId)}", e)
+            Log.w(TAG, "failed to deliver receipt terminal messageId=${shortId(entry.messageId)}", e)
         }
     }
 
@@ -187,7 +187,7 @@ object FnthinkReceiptPoller {
             }
             val code = conn.responseCode
             if (code !in 200..299) {
-                Log.w(TAG, "回执查询 HTTP $code messageId=${shortId(entry.messageId)}")
+                Log.w(TAG, "receipt query HTTP $code messageId=${shortId(entry.messageId)}")
                 return null
             }
             val body = conn.inputStream.bufferedReader().use { it.readText() }
@@ -198,7 +198,7 @@ object FnthinkReceiptPoller {
             )
         } catch (e: Exception) {
             // 查询失败不终结：网络抖动/服务端短暂 5xx 时下一轮继续。
-            Log.w(TAG, "回执查询失败 messageId=${shortId(entry.messageId)}: ${e.message}")
+            Log.w(TAG, "receipt query failed messageId=${shortId(entry.messageId)}: ${e.message}")
             null
         } finally {
             conn?.disconnect()

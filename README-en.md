@@ -459,7 +459,7 @@ committed back (`--fix`), while PR / fork runs fail the build and ask for a loca
 | Kotlin test classes | 115 <!--k:kotlin_classes--> |
 | Server contract tests (jest) | 902 <!--k:jest_tests--> |
 | Server test suites | 49 <!--k:jest_suites--> |
-| l10n keys (zh; en locked to same count) | 1793 <!--k:l10n_keys--> |
+| l10n keys (zh; en locked to same count) | 1797 <!--k:l10n_keys--> |
 | Dart lines (lib/) | 97247 <!--k:dart_loc_lib--> |
 | Dart test lines (test/) | 97713 <!--k:dart_loc_test--> |
 | Kotlin lines (android main) | 26243 <!--k:kotlin_loc_main--> |

@@ -200,6 +200,10 @@ class AppColors {
   /// 页面里不写 `Colors.white`。
   static const Color onAccent = Color(0xFFFFFFFF);
 
+  /// WebView 的默认底色。飞书表单本身是白底，首帧/透明时也铺同色，
+  /// 避免暗色主题下先闪一块深色再跳白。
+  static const Color webViewBackground = Color(0xFFFFFFFF);
+
   /// 实底上的次级前景（副标题/辅助说明）。
   static const Color onAccentSecondary = Color(0xB3FFFFFF);
 

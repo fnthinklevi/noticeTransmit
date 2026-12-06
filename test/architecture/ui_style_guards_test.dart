@@ -1964,9 +1964,9 @@ const Map<String, int> kMaterialRouteSites = <String, int>{
   // `CupertinoPageRoute`、片2 又把远程执行那三行交给 `FnthinkEntryRow` ⇒ 该文件现在 0 枚。
   // 变薄，不是搬家。
   'lib/pages/main_page.dart': 1,
-  // 4 而不是 5：幻念那一格改走注入回调（`main_page_actions.dart`），
-  // more_page 里就地 Navigator.push 的那一枚随之消失（变薄，不是搬家）。
-  'lib/pages/more_page.dart': 4,
+  // 5 枚：4 枚原有入口 + 1 枚在线反馈（FeedbackPage，2026-12-06）。
+  // 幻念那一格仍走注入回调（`main_page_actions.dart`），不在本文件里就地 push。
+  'lib/pages/more_page.dart': 5,
   // 这一格同样是从台账里买断式删掉：hub 那三行（T100 片2）改走 `FnthinkEntryRow`，
   // 而这个文件里**没有第二处** MaterialPageRoute ⇒ 0 枚。
   'lib/pages/rule_edit_page.dart': 1,

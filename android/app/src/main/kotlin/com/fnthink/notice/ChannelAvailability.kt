@@ -212,7 +212,7 @@ object ChannelAvailability {
                 .filter { it.url == url }
                 .forEach { clearFailures(context, "webhook", it.id) }
         } catch (e: Exception) {
-            android.util.Log.w("ChannelAvailability", "按 URL 清失败计数失败", e)
+            android.util.Log.w("ChannelAvailability", "failed to clear failure count by URL", e)
         }
     }
 

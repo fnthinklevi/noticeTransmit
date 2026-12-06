@@ -232,7 +232,7 @@ PR / fork 场景判红、要求本地 `--fix`。不要再手抄数字，也不�
 | Kotlin 测试类数 | 115 类 <!--k:kotlin_classes--> |
 | 服务端契约测试（jest） | 902 例 <!--k:jest_tests--> |
 | 服务端测试套件数 | 49 套件 <!--k:jest_suites--> |
-| l10n 词条（zh；en 同数锁定） | 1793 条 <!--k:l10n_keys--> |
+| l10n 词条（zh；en 同数锁定） | 1797 条 <!--k:l10n_keys--> |
 | Dart 源码行数（lib/） | 97247 行 <!--k:dart_loc_lib--> |
 | Dart 测试行数（test/） | 97713 行 <!--k:dart_loc_test--> |
 | Kotlin 源码行数（android main） | 26243 行 <!--k:kotlin_loc_main--> |

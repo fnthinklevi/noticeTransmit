@@ -112,7 +112,7 @@ object SecurePrefs {
         } catch (e: Exception) {
             Log.w(
                 TAG,
-                "旧 EncryptedSharedPreferences 已不可解密，标记插件跳过旧 ESP 迁移（避免每次冷启动报 Could not decrypt key）",
+                "legacy EncryptedSharedPreferences is not decryptable; marking plugin to skip ESP migration (avoids 'Could not decrypt key' on every cold start)",
                 e,
             )
             false
@@ -121,7 +121,7 @@ object SecurePrefs {
         if (!legacyReadable) {
             // commit 而不是 apply：下一次 Flutter 引擎初始化马上读这个标记，必须同步落盘。
             config.edit().putBoolean(PLUGIN_ESP_MIGRATED_KEY, true).commit()
-            Log.w(TAG, "已写入 $PLUGIN_ESP_MIGRATED_KEY=true")
+            Log.w(TAG, "wrote $PLUGIN_ESP_MIGRATED_KEY=true")
         }
     }
 }
