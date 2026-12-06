@@ -107,15 +107,48 @@ void main() {
       expect(t.total, 3);
       expect(t.done, 2);
       expect(t.failed, 1);
+      expect(t.blacklisted, 0);
+      expect(t.notPushed, 0);
       expect(t.inFlight, 0);
     });
 
-    test('没成的那三档都算 failed：发失败、被拦、暂停（同 `notDeliveredStatuses`）', () {
-      for (final s in const ['failed', 'intercepted', 'paused']) {
-        final t = tallyDelivery(d({'chan:x': s}));
-        expect(t.failed, 1, reason: '$s 应算"没成"');
-        expect(t.done, 0);
-        expect(t.inFlight, 0);
+    test('没成的那几档不再一律叫"失败"：黑名单 / 其他拦截 / 暂停各有各的账', () {
+      // 维护者 2026-12-06：「被黑名单筛选而未推送的，不要显示推送失败」。
+      final blacklist = tallyDelivery({
+        'chan:x': {'status': 'intercepted', 'message': '黑名单（命中: 取件码）'},
+      });
+      expect(blacklist.blacklisted, 1);
+      expect(blacklist.failed, 0, reason: '黑名单是规则决定不发，不是发送失败');
+      expect(blacklist.notPushed, 0);
+
+      final appFilter = tallyDelivery({
+        'chan:x': {'status': 'intercepted', 'message': '应用过滤'},
+      });
+      expect(appFilter.notPushed, 1);
+      expect(appFilter.blacklisted, 0);
+      expect(appFilter.failed, 0);
+
+      final paused = tallyDelivery(d({'chan:x': 'paused'}));
+      expect(paused.notPushed, 1);
+      expect(paused.failed, 0, reason: '暂停不是失败：那一格根本没发出去');
+
+      final realFail = tallyDelivery(d({'chan:x': 'failed'}));
+      expect(realFail.failed, 1);
+      expect(realFail.notPushed, 0);
+      expect(realFail.blacklisted, 0);
+    });
+
+    test('英文黑名单理由与旧版「命中关键词」也认', () {
+      for (final reason in const [
+        'Blocked by blacklist',
+        'Blocked by blacklist (keyword: code)',
+        '命中关键词',
+        '黑名单',
+      ]) {
+        final t = tallyDelivery({
+          'chan:x': {'status': 'intercepted', 'message': reason},
+        });
+        expect(t.blacklisted, 1, reason: '$reason 应算黑名单未推送');
       }
     });
 
@@ -134,9 +167,9 @@ void main() {
       expect(t.done, 0);
       expect(t.failed, 0);
       expect(
-        t.inFlight + t.done + t.failed,
+        t.inFlight + t.done + t.failed + t.blacklisted + t.notPushed,
         t.total,
-        reason: '三档必须覆盖全部：漏一档就会出现"共 3 条 · 2 成功"这种对不上的账',
+        reason: '各档必须覆盖全部：漏一档就会出现"共 3 条 · 2 成功"这种对不上的账',
       );
     });
 
@@ -146,17 +179,18 @@ void main() {
       expect(t.isEmpty, isTrue);
     });
 
-    test('三档之和恒等于 total（混合样本 + 陌生词一起数）', () {
-      final t = tallyDelivery(
-        d({
-          'chan:a': 'success',
-          'chan:b': 'failed',
-          'chan:c': 'queued',
-          'chan:d': 'weird',
-        }),
-      );
-      expect(t.total, 4);
-      expect(t.inFlight + t.done + t.failed, 4);
+    test('各档之和恒等于 total（混合样本 + 陌生词一起数）', () {
+      final t = tallyDelivery({
+        'chan:a': {'status': 'success'},
+        'chan:b': {'status': 'failed'},
+        'chan:c': {'status': 'queued'},
+        'chan:d': {'status': 'intercepted', 'message': '黑名单'},
+        'chan:e': {'status': 'intercepted', 'message': '应用过滤'},
+        'chan:f': {'status': 'paused'},
+        'chan:g': {'status': 'weird'},
+      });
+      expect(t.total, 7);
+      expect(t.inFlight + t.done + t.failed + t.blacklisted + t.notPushed, 7);
     });
   });
 }

@@ -1132,7 +1132,8 @@
   "deliveryUnknown": "Status unknown",
   "deliveryPausedNotSent": "Paused · not sent",
   "pushPausedByUser": "Paused by user",
-  "deliveryIntercepted": "Blocked",
+  "deliveryNotPushed": "Not sent",
+  "deliveryBlacklistNotPushed": "Not sent · blacklist",
   "deliveryViaBackupTag": "Backup",
   "pushNow": "Push Now",
   "pushAgain": "Send Again",
@@ -1154,6 +1155,22 @@
   },
   "historyTallyFailed": "{n} failed",
   "@historyTallyFailed": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "historyTallyBlacklisted": "{n} not sent · blacklist",
+  "@historyTallyBlacklisted": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "historyTallyNotPushed": "{n} not sent",
+  "@historyTallyNotPushed": {
     "placeholders": {
       "n": {
         "type": "int"

@@ -18,7 +18,7 @@ import '../test_setup.dart';
 /// T133 片2 立、T154 片2 改形状：一条记录有多个通道时，**行内只留结论、细节进子页**。
 ///
 /// 页面级证据盯四件事（都对应维护者点名的形状）：
-/// 1. 行内那一行统计**对得上**（共 N 条 = 成了 + 没成 + 在途，一个都不许漏）；
+/// 1. 行内那一行统计**对得上**（共 N 条 = 成了 + 失败 + 黑名单 + 未推送 + 在途，一个都不许漏）；
 /// 2. 行内**不再摊 chip**（通道名与每格状态收进子页）；
 /// 3. 子页里**出问题的排在前**（原先抄配置顺序 ⇒ 真失败那枚埋在中间）；
 /// 4. 失败原因在子页里不截成一行。
@@ -46,7 +46,7 @@ void main() {
       'SMTP 连接超时：connect to smtp.example.org:465 failed (timed out)';
 
   /// 配置顺序**故意**排成"没事的在前"：Slack 成 / 钉钉败 / ntfy 成 / 邮件暂停 / Gotify 成 / Bark 拦
-  /// ⇒ 三成、三没成（失败 + 被拦 + 暂停都算没成，同 `notDeliveredStatuses`）。
+  /// ⇒ 三成、一失败、一黑名单、一未推送（后三者都不再合写成"失败"）。
   NotificationRecord sixChannelRecord() {
     return NotificationRecord.fromMap({
       'id': 'n-many',
@@ -115,7 +115,10 @@ void main() {
       reason: '这一行要回答"这条到底成没成"，而摊开的 chip 只回答"每格分别是什么"',
     );
     expect(find.textContaining('3 成功'), findsOneWidget);
-    expect(find.textContaining('3 失败'), findsOneWidget);
+    expect(find.textContaining('1 失败'), findsOneWidget);
+    // 2026-12-06：被拦与被暂停不再算「失败」——黑名单单独说，其余未推送合说。
+    expect(find.textContaining('1 条因黑名单未推送'), findsOneWidget);
+    expect(find.textContaining('1 条未推送'), findsOneWidget);
     // 行内不再有通道名：那些收进子页（否则"摘要"和"细节"同时摊着，摘要就没意义了）。
     for (final name in const ['Slack', '钉钉', 'ntfy', '邮件', 'Gotify', 'Bark']) {
       expect(find.text(name), findsNothing, reason: '行内还摊着 $name ⇒ chip 没收进子页');

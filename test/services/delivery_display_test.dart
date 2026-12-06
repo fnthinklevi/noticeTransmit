@@ -43,7 +43,7 @@ void main() {
       // 「进了收件表但没弹出来」与「用户真的看见了」混成一句，这一分就白分了。
       expect(said['displayed'], isNot(said['delivered']));
       expect(said['failed'], zh.deliveryFailed);
-      expect(said['intercepted'], zh.deliveryIntercepted);
+      expect(said['intercepted'], zh.deliveryNotPushed);
       expect(said['pending'], zh.deliveryPending);
       // 暂停那一档要说的是**这条的下场**，不是"用户动了开关"（T138 ③）
       expect(said['paused'], zh.deliveryPausedNotSent);
@@ -62,6 +62,32 @@ void main() {
       // 它与 queued 必须是两句话 —— 前者是终点，后者还在等。
       expect(said['delivered'], isNot(said['queued']));
       expect(said['delivered'], isNot(said['pending']));
+    });
+
+    test('被黑名单拦下说「黑名单未推送」，其他拦截说「未推送」', () {
+      // 2026-12-06（维护者）：「被黑名单筛选而未推送的，不要显示推送失败」。
+      expect(
+        deliveryStatusText(zh, 'intercepted', message: '黑名单（命中: 取件码）'),
+        zh.deliveryBlacklistNotPushed,
+      );
+      expect(
+        deliveryStatusText(
+          en,
+          'intercepted',
+          message: 'Blocked by blacklist (keyword: code)',
+        ),
+        en.deliveryBlacklistNotPushed,
+      );
+      for (final reason in const ['应用过滤', '按规则仅记录，未推送', '']) {
+        expect(
+          deliveryStatusText(zh, 'intercepted', message: reason),
+          zh.deliveryNotPushed,
+          reason: '「$reason」不是黑名单命中 ⇒ 只说未推送，不冒充黑名单',
+        );
+      }
+      expect(zh.deliveryBlacklistNotPushed, isNot(zh.deliveryFailed));
+      expect(zh.deliveryNotPushed, isNot(zh.deliveryFailed));
+      expect(zh.deliveryBlacklistNotPushed, isNot(zh.deliveryNotPushed));
     });
 
     test('认不出的与空串都说「状态未知」，不许兜底成「发送中」', () {

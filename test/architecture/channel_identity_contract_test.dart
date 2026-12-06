@@ -441,7 +441,7 @@ void main() {
       );
       expect(
         page,
-        contains('deliveryStatusText(l10n, status)'),
+        contains('deliveryStatusText(l10n, status, message: message)'),
         reason: '这一格必须走唯一作者（services/delivery_display.dart）',
       );
       final display = stripComments(

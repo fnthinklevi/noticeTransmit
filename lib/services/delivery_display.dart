@@ -15,7 +15,11 @@ import '../theme/app_colors.dart';
 /// ⚠ 认不出的也不许一律说「已暂停」—— 那会把正在重推的那几条说成没发（同一个错的反方向）。
 /// 两头的错共用同一个解：**说不认得**。这与 T01（首页不许恒绿）、T115（未知不是红灯也不是绿灯）
 /// 是同一条纪律换了个位置。
-String deliveryStatusText(AppLocalizations l10n, String status) {
+String deliveryStatusText(
+  AppLocalizations l10n,
+  String status, {
+  String message = '',
+}) {
   switch (status) {
     case 'success':
       return l10n.deliverySuccess;
@@ -31,7 +35,12 @@ String deliveryStatusText(AppLocalizations l10n, String status) {
     case 'failed':
       return l10n.deliveryFailed;
     case 'intercepted':
-      return l10n.deliveryIntercepted;
+      // 2026-12-06（维护者）：「被黑名单筛选而未推送的，不要显示推送失败」。
+      // 拦下这一格的**规则**就是它的下场：黑名单说「黑名单未推送」，其余拦截
+      // （应用过滤/按规则仅记录）说「未推送」——理由由 chip 下面那一行原样带出。
+      return deliveryInterceptIsBlacklist(status: status, message: message)
+          ? l10n.deliveryBlacklistNotPushed
+          : l10n.deliveryNotPushed;
     case 'paused':
       // T138 ③：「已暂停」只说用户动了开关，没说**这条的下场** —— 那一格要回答
       // 的是"这条发出去没有"：暂停期间根本没发。与 failure 同一档的措辞密度。

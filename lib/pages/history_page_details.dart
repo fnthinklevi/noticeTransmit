@@ -62,6 +62,24 @@ extension _HistoryPageDetails on _HistoryPageState {
               color: deliveryStatusColor(context, 'failed'),
             ),
           ),
+        // 黑名单与其他"根本没发出去"的分开说：前者是用户自己的词表命中，
+        // 后者是应用过滤/按规则仅记录/暂停 —— 两者都不是一次发送失败。
+        if (tally.blacklisted > 0)
+          Text(
+            dot + l10n.historyTallyBlacklisted(tally.blacklisted),
+            style: TextStyle(
+              fontSize: 10,
+              color: deliveryStatusColor(context, 'intercepted'),
+            ),
+          ),
+        if (tally.notPushed > 0)
+          Text(
+            dot + l10n.historyTallyNotPushed(tally.notPushed),
+            style: TextStyle(
+              fontSize: 10,
+              color: deliveryStatusColor(context, 'intercepted'),
+            ),
+          ),
         if (tally.inFlight > 0)
           Text(
             dot + l10n.historyTallyInFlight(tally.inFlight),
@@ -146,6 +164,10 @@ extension _HistoryPageDetails on _HistoryPageState {
                   l10n.historyTallyTotal(tally.total),
                   if (tally.done > 0) l10n.historyTallyDone(tally.done),
                   if (tally.failed > 0) l10n.historyTallyFailed(tally.failed),
+                  if (tally.blacklisted > 0)
+                    l10n.historyTallyBlacklisted(tally.blacklisted),
+                  if (tally.notPushed > 0)
+                    l10n.historyTallyNotPushed(tally.notPushed),
                   if (tally.inFlight > 0)
                     l10n.historyTallyInFlight(tally.inFlight),
                 ].join(' · '),
@@ -302,7 +324,7 @@ extension _HistoryPageDetails on _HistoryPageState {
         FnthinkSubMark.text(l10n.deliveryViaBackupTag, AppColors.orange),
       if (status.isNotEmpty)
         FnthinkSubMark.dot(
-          deliveryStatusText(l10n, status),
+          deliveryStatusText(l10n, status, message: message),
           deliveryStatusColor(context, status),
         ),
     ];

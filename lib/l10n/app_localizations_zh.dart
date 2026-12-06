@@ -2127,7 +2127,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pushPausedByUser => '已暂停';
 
   @override
-  String get deliveryIntercepted => '已拦截';
+  String get deliveryNotPushed => '未推送';
+
+  @override
+  String get deliveryBlacklistNotPushed => '黑名单未推送';
 
   @override
   String get deliveryViaBackupTag => '备用';
@@ -2151,6 +2154,16 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String historyTallyFailed(int n) {
     return '$n 失败';
+  }
+
+  @override
+  String historyTallyBlacklisted(int n) {
+    return '$n 条因黑名单未推送';
+  }
+
+  @override
+  String historyTallyNotPushed(int n) {
+    return '$n 条未推送';
   }
 
   @override

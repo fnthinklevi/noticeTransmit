@@ -70,17 +70,32 @@ List<String> orderChannelsByAttention(
 /// `lib/models/delivery_status.dart`，与历史页筛选、桶值算的是同一张表）。
 /// 这里只做"按那张表数一遍"。
 /// `queued`（T154 片1 新档）落在 [inFlight]：它没有到对端，但也确实不是失败。
+///
+/// ⚠ **"没成"要再分三档说**（2026-12-06，维护者：「被黑名单筛选而未推送的不要显示
+/// 推送失败」）：`failed` 才是真失败；`intercepted` 里被黑名单拦下的算
+/// [blacklisted]（「黑名单未推送」），其余拦截与 `paused` 算 [notPushed]
+/// （「未推送」/「暂停未发送」）。三档之和仍等于 [total]，只是说法不再把
+/// "规则决定不发"污名成"推送失败"。
 class DeliveryTally {
   const DeliveryTally({
     required this.total,
     required this.done,
     required this.failed,
+    required this.blacklisted,
+    required this.notPushed,
     required this.inFlight,
   });
 
   final int total;
   final int done;
   final int failed;
+
+  /// 被黑名单拦下的格子（`intercepted` + 黑名单理由）。
+  final int blacklisted;
+
+  /// 其余"根本没发出去"的格子：应用过滤/按规则仅记录等拦截，以及用户暂停。
+  final int notPushed;
+
   final int inFlight;
 
   bool get isEmpty => total == 0;
@@ -90,13 +105,23 @@ class DeliveryTally {
 DeliveryTally tallyDelivery(Map<String, dynamic> deliveryStatus) {
   var done = 0;
   var failed = 0;
+  var blacklisted = 0;
+  var notPushed = 0;
   var other = 0;
   for (final info in deliveryStatus.values) {
     final status = info is Map ? (info['status']?.toString() ?? '') : '';
     if (deliveredStatuses.contains(status)) {
       done++;
     } else if (notDeliveredStatuses.contains(status)) {
-      failed++;
+      // "没成"的三种再分口径：真失败 / 黑名单拦下 / 其余没发出去。词表不在这里列，
+      // 判据都在 `lib/models/delivery_status.dart`（与筛选、桶值同一张表）。
+      if (deliveryCellIsFailed(info)) {
+        failed++;
+      } else if (deliveryCellIsBlacklistBlocked(info)) {
+        blacklisted++;
+      } else {
+        notPushed++;
+      }
     } else {
       // 空状态（仅记录那一档）、`pending`、`queued`、以及任何认不出的词：
       // 都算"还没到对端"。认不出的不许猜成成功也不许猜成失败 —— 与
@@ -108,6 +133,8 @@ DeliveryTally tallyDelivery(Map<String, dynamic> deliveryStatus) {
     total: deliveryStatus.length,
     done: done,
     failed: failed,
+    blacklisted: blacklisted,
+    notPushed: notPushed,
     inFlight: other,
   );
 }

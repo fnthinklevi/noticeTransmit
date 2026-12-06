@@ -2219,7 +2219,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pushPausedByUser => 'Paused by user';
 
   @override
-  String get deliveryIntercepted => 'Blocked';
+  String get deliveryNotPushed => 'Not sent';
+
+  @override
+  String get deliveryBlacklistNotPushed => 'Not sent · blacklist';
 
   @override
   String get deliveryViaBackupTag => 'Backup';
@@ -2243,6 +2246,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String historyTallyFailed(int n) {
     return '$n failed';
+  }
+
+  @override
+  String historyTallyBlacklisted(int n) {
+    return '$n not sent · blacklist';
+  }
+
+  @override
+  String historyTallyNotPushed(int n) {
+    return '$n not sent';
   }
 
   @override

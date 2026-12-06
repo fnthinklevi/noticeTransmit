@@ -81,6 +81,43 @@ const List<String> unsettledStatuses = <String>['pending', 'queued'];
 /// 超时清扫写下的原因（历史详情会原样显示）。
 const String deliveryNoReceiptReason = 'no-receipt';
 
+/// 这一格是不是「被**黑名单**拦下、根本没发出去」——不是一次发送失败。
+///
+/// 两件事必须分开说：`intercepted` 是"规则决定不发"（用户自己的词表/应用过滤），
+/// `failed` 才是"发了、没成"。前者里"黑名单"这一种要单独说成「黑名单未推送」；
+/// 其余拦截说「未推送」并原样带出原因，不能一律写成「推送失败」。
+///
+/// 词表只有原生 `FilterEngine.blockReason()` 那一处（中文 `黑名单（命中: …）`、
+/// 英文 `Blocked by blacklist…`；旧版还写过 `命中关键词`）。判据只看**开头**，
+/// 不猜整句 —— 括号里的关键词仍由理由那一行原样带出，不在这里第二次加工。
+bool deliveryInterceptIsBlacklist({
+  required String status,
+  required String message,
+}) {
+  if (status != 'intercepted') return false;
+  return message.startsWith('黑名单') ||
+      message.startsWith('Blocked by blacklist') ||
+      message.startsWith('命中关键词');
+}
+
+/// 这一格是不是**真失败**（发了、没成），与"规则决定不发"的 `intercepted` 分开。
+///
+/// 只认 `failed` 一个词；`intercepted`/`paused` 属于"根本没发出去"那一族
+/// （见 [deliveryCellIsBlacklistBlocked] 与 `history_channel_chips.dart` 的统计）。
+bool deliveryCellIsFailed(Object? info) {
+  if (info is! Map) return false;
+  return info['status']?.toString() == 'failed';
+}
+
+/// 把一格送达信息交给 [deliveryInterceptIsBlacklist] 的适配口（统计与文案共用）。
+bool deliveryCellIsBlacklistBlocked(Object? info) {
+  if (info is! Map) return false;
+  return deliveryInterceptIsBlacklist(
+    status: info['status']?.toString() ?? '',
+    message: info['message']?.toString() ?? '',
+  );
+}
+
 /// 一条记录多久仍没有终态就当 `failed(no-receipt)`（T175 ②）。
 ///
 /// ⚠ 刻意写成 `Duration(seconds: 30 * 60)` 而不是 `Duration(minutes: 30)`：

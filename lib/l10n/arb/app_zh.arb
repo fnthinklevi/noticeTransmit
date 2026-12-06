@@ -1131,7 +1131,8 @@
   "deliveryUnknown": "状态未知",
   "deliveryPausedNotSent": "暂停未发送",
   "pushPausedByUser": "已暂停",
-  "deliveryIntercepted": "已拦截",
+  "deliveryNotPushed": "未推送",
+  "deliveryBlacklistNotPushed": "黑名单未推送",
   "deliveryViaBackupTag": "备用",
   "pushNow": "现在推送",
   "pushAgain": "再发一次",
@@ -1153,6 +1154,22 @@
   },
   "historyTallyFailed": "{n} 失败",
   "@historyTallyFailed": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "historyTallyBlacklisted": "{n} 条因黑名单未推送",
+  "@historyTallyBlacklisted": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "historyTallyNotPushed": "{n} 条未推送",
+  "@historyTallyNotPushed": {
     "placeholders": {
       "n": {
         "type": "int"

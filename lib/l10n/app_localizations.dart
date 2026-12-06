@@ -4003,11 +4003,17 @@ abstract class AppLocalizations {
   /// **'已暂停'**
   String get pushPausedByUser;
 
-  /// No description provided for @deliveryIntercepted.
+  /// No description provided for @deliveryNotPushed.
   ///
   /// In zh, this message translates to:
-  /// **'已拦截'**
-  String get deliveryIntercepted;
+  /// **'未推送'**
+  String get deliveryNotPushed;
+
+  /// No description provided for @deliveryBlacklistNotPushed.
+  ///
+  /// In zh, this message translates to:
+  /// **'黑名单未推送'**
+  String get deliveryBlacklistNotPushed;
 
   /// No description provided for @deliveryViaBackupTag.
   ///
@@ -4044,6 +4050,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'{n} 失败'**
   String historyTallyFailed(int n);
+
+  /// No description provided for @historyTallyBlacklisted.
+  ///
+  /// In zh, this message translates to:
+  /// **'{n} 条因黑名单未推送'**
+  String historyTallyBlacklisted(int n);
+
+  /// No description provided for @historyTallyNotPushed.
+  ///
+  /// In zh, this message translates to:
+  /// **'{n} 条未推送'**
+  String historyTallyNotPushed(int n);
 
   /// No description provided for @historyTallyInFlight.
   ///
