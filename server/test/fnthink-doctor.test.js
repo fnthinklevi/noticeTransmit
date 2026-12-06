@@ -67,7 +67,10 @@ describe('fnthink:doctor（T75 ④）', () => {
   });
 
   test('契约读不到 ⇒ 退出 2（没法判断），不是 1（对不上）', () => {
-    const r = runDoctor(['--contract', path.join(REPO_ROOT, 'server', 'protocol', 'no-such-file.json')]);
+    const r = runDoctor([
+      '--contract',
+      path.join(REPO_ROOT, 'server', 'protocol', 'no-such-file.json'),
+    ]);
     expect(r.code).toBe(2);
     expect(r.stdout).toContain('没法判断');
   });
