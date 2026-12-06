@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../database/database_helper.dart';
 import '../models/delivery_status.dart';
 import '../models/notification_record.dart';
+import 'filter_service.dart';
 import 'history_group_store.dart';
 import 'platform_channel.dart';
 import 'active_channels.dart';
@@ -98,6 +99,10 @@ class NotificationService {
   Future<void> _hydrateOfflineDataOnce() async {
     try {
       await migrateInterceptedRecords();
+      // 应用过滤的存量账：拦截回传可能先于入库到达、也可能丢在 Activity 销毁的
+      // 窗口里，记录于是永远停在 pending。这里只处理「当前应用过滤命中 + 已过
+      // 60 秒 + 仍有 pending 格子」的记录，把它改回 intercepted（不是 failed）。
+      await repairAppFilteredPendingDeliveries();
       // 202 存量修复必须先于清扫：修完的那一格重新落进「未终态」以外的桶，
       // 下一轮清扫不会再看它；反过来先扫一次也不会伤它（新判据已经放过 202），
       // 但顺序写死能保证"用户看到的第一眼"就是对的账。
@@ -234,6 +239,77 @@ class NotificationService {
       debugPrint('拦截记录迁移 flag 写入失败（下次启动会再过一遍全表）: $e');
     }
   }
+
+  /// 把「应用过滤命中、但送达结果没落上」的存量记录改回 `intercepted`。
+  ///
+  /// 写入路径已在原生 `sendBroadcast` 里带 `suppressSendReason`，新记录入库即终态；
+  /// 这一条只修旧账：包名当前被应用过滤命中、通知已发出超过 [olderThan]、且送达
+  /// 表里仍有 `pending`。不碰 `queued`（幻念 202 已受理，说明确实发出去了）。
+  ///
+  /// 为什么不是 [sweepStaleDeliveries]：那套 30 分钟后写 `failed(no-receipt)`，
+  /// 会把「规则决定不发」误记成发送失败 —— 与黑名单那次修的是同一条病。
+  /// 返回改动的记录数。
+  Future<int> repairAppFilteredPendingDeliveries({
+    Duration olderThan = const Duration(seconds: 60),
+    int limit = 500,
+  }) async {
+    final FilterService filter;
+    try {
+      filter = FilterService();
+      await filter.loadSettings();
+    } catch (e) {
+      debugPrint('应用过滤存量修复读取筛选设置失败: $e');
+      return 0;
+    }
+    if (filter.enabledPackages.isEmpty) return 0;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    List<Map<String, dynamic>> rows;
+    try {
+      rows = await DatabaseHelper().getNotificationsWithUnsettledDelivery(
+        beforeMs: now - olderThan.inMilliseconds,
+        limit: limit,
+      );
+    } catch (e) {
+      debugPrint('应用过滤存量修复读库失败: $e');
+      return 0;
+    }
+    var changed = 0;
+    for (final row in rows) {
+      try {
+        final record = NotificationRecord.fromMap(row);
+        // 短信/电话不走应用过滤（与原生 FilterEngine 的 sourceType 分支一致）。
+        if (record.type == 'sms' || record.type == 'call') continue;
+        final pkg = record.packageName;
+        if (pkg.isEmpty || pkg == 'com.fnthink.notice') continue;
+        final blocked = filter.appFilterMode == 'block'
+            ? filter.enabledPackages.contains(pkg)
+            : !filter.enabledPackages.contains(pkg);
+        if (!blocked) continue;
+        final next = interceptPendingDelivery(
+          record.deliveryStatus,
+          reason: _appFilterBlockReason,
+        );
+        if (next == null) continue;
+        await DatabaseHelper().updateNotificationDelivery(record.id, next);
+        final idx = _records.indexWhere((r) => r.id == record.id);
+        if (idx >= 0) {
+          _records[idx] = _records[idx].copyWith(deliveryStatus: next);
+        }
+        changed++;
+      } catch (e) {
+        debugPrint('应用过滤存量修复单条失败 id=${row['id'] ?? ''}: $e');
+      }
+    }
+    if (changed > 0) {
+      debugPrint('[delivery] 应用过滤存量修复：$changed 条记录从发送中改为未推送');
+    }
+    return changed;
+  }
+
+  String get _appFilterBlockReason =>
+      PlatformDispatcher.instance.locale.languageCode == 'en'
+      ? 'Blocked by app filter'
+      : '应用过滤';
 
   /// 存量修复（202 清扫误判）：把被**旧版**超时清扫写成 `failed(no-receipt)` 的
   /// 「202 已受理」格改回 `queued`。
@@ -457,7 +533,11 @@ class NotificationService {
 
       final channels = _broadcastRoutedChannels(map) ?? _getActiveChannels();
       map['channels'] = channels;
-      map['deliveryStatus'] = _buildInitialDeliveries(channels);
+      final suppressedReason = map['suppressSendReason']?.toString() ?? '';
+      map['deliveryStatus'] = _buildInitialDeliveries(
+        channels,
+        interceptedReason: suppressedReason,
+      );
       final record = NotificationRecord.fromMap(map);
       _records.insert(0, record);
       try {
@@ -553,7 +633,14 @@ class NotificationService {
     }
     final channels = _broadcastRoutedChannels(record) ?? _getActiveChannels();
     record['channels'] = channels;
-    record['deliveryStatus'] = _buildInitialDeliveries(channels);
+    // 原生在“根本没发出去”的入库广播里带这句原因（应用过滤 / 黑名单 / 仅记录）。
+    // 有它就直接落 intercepted：不能把“规则决定不发”先写成发送中，再赌一发
+    // FILTER 回传能赶上入库 —— 赶不上就永远停在发送中。
+    final suppressedReason = record['suppressSendReason']?.toString() ?? '';
+    record['deliveryStatus'] = _buildInitialDeliveries(
+      channels,
+      interceptedReason: suppressedReason,
+    );
     final notificationRecord = NotificationRecord.fromMap(record);
     // 同一会话里重复投递（广播 + 补库重交）只留一条：内存去重不挡落库，
     // 库里的去重由 [_saveRecordIfNew] 的查库完成。
@@ -612,11 +699,21 @@ class NotificationService {
     return keys;
   }
 
-  /// 初始送达状态：所有启用通道标记为 pending（发送中）
-  Map<String, dynamic> _buildInitialDeliveries(List<String> channels) {
+  /// 初始送达状态：所有启用通道标记为 pending（发送中）。
+  ///
+  /// [interceptedReason] 非空 = 这条通知**根本没交给发送器**（应用过滤 / 黑名单 /
+  /// 按规则仅记录）。它在入库瞬间就该是终态 `intercepted`，不能先写 pending 再等
+  /// 一条可能先于入库到达、也可能永远丢掉的 FILTER 回传 —— 那个时序窗口正是
+  /// 「应用过滤的未转发一直显示发送中」的来源。
+  Map<String, dynamic> _buildInitialDeliveries(
+    List<String> channels, {
+    String interceptedReason = '',
+  }) {
     final result = <String, dynamic>{};
     for (final c in channels) {
-      result[c] = {'status': 'pending', 'message': ''};
+      result[c] = interceptedReason.isEmpty
+          ? {'status': 'pending', 'message': ''}
+          : {'status': 'intercepted', 'message': interceptedReason};
     }
     return result;
   }

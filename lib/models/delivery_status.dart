@@ -193,6 +193,34 @@ Map<String, dynamic>? restoreAcceptedNoReceiptDelivery(
   return changed ? next : null;
 }
 
+/// 把一条记录里所有仍停在 `pending` 的格子改成 `intercepted` 并写入原因。
+///
+/// 只用于**规则决定不发、但拦截回传没赶上入库**的存量记录：应用过滤/黑名单/
+/// 仅记录这类格子从来没交给发送器，不能套用 [sweepStaleDelivery] 的
+/// `failed(no-receipt)`（那是"发出去但没等到回执"的账）。已有终态原样保留；
+/// 返回 null = 没有任何 pending 格子可改。
+Map<String, dynamic>? interceptPendingDelivery(
+  Map<String, dynamic> delivery, {
+  required String reason,
+}) {
+  var changed = false;
+  final next = <String, dynamic>{};
+  for (final entry in delivery.entries) {
+    final info = entry.value;
+    if (info is Map && info['status']?.toString() == 'pending') {
+      next[entry.key] = <String, dynamic>{
+        ...Map<String, dynamic>.from(info),
+        'status': 'intercepted',
+        'message': reason,
+      };
+      changed = true;
+      continue;
+    }
+    next[entry.key] = info;
+  }
+  return changed ? next : null;
+}
+
 /// 一条记录的**超时清扫**（T175 ②）：超过 [olderThan] 仍是 `pending`/`queued` 的格子
 /// 改成 `failed(no-receipt)`。返回 null = 这一条没有要改的格子。
 ///

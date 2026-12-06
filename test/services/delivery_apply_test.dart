@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notice_transmit/models/delivery_status.dart';
 import 'package:notice_transmit/services/notification_service.dart';
 
 /// `NotificationService.applyDelivery` 纯函数契约。
@@ -336,6 +337,29 @@ void main() {
       );
       expect(out['chan:dingtalk']['viaBackup'], true);
       expect(out['chan:email']['viaBackup'], true);
+    });
+  });
+
+  group('interceptPendingDelivery – 应用过滤存量修复', () {
+    test('只把 pending 改 intercepted，已有终态原样保留', () {
+      final out = interceptPendingDelivery({
+        'chan:a': {'status': 'pending', 'message': ''},
+        'chan:b': {'status': 'success', 'message': 'ok'},
+      }, reason: '应用过滤');
+      expect(out, {
+        'chan:a': {'status': 'intercepted', 'message': '应用过滤'},
+        'chan:b': {'status': 'success', 'message': 'ok'},
+      });
+    });
+
+    test('没有 pending 时返回 null（调用方不写库）', () {
+      expect(
+        interceptPendingDelivery({
+          'chan:a': {'status': 'success'},
+          'chan:b': {'status': 'queued', 'message': '已受理'},
+        }, reason: '应用过滤'),
+        isNull,
+      );
     });
   });
 }

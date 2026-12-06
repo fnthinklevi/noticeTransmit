@@ -1060,7 +1060,10 @@ class NotificationMonitorService : NotificationListenerService() {
                         // 之前静默丢弃会让用户以为"通知没读到"。
                         // 隐私：不记录通知标题与命中关键词（可能含验证码/余额等敏感内容）
                         Log.d(TAG, "Notification filtered out (${filterResult.source.name}): ${rawInfo.appName}")
-                        webhookSender.sendBroadcast(rawInfo)
+                        webhookSender.sendBroadcast(
+                            rawInfo,
+                            suppressSendReason = filterResult.blockReason(),
+                        )
                         DeliveryNotifier.notify(
                             this@NotificationMonitorService,
                             rawInfo.id,
@@ -1184,7 +1187,10 @@ class NotificationMonitorService : NotificationListenerService() {
                 type = "notification",
                 deviceName = PrefsHelper.deviceName,
             )
-            webhookSender.sendBroadcast(info)
+            webhookSender.sendBroadcast(
+                info,
+                suppressSendReason = reason,
+            )
             // 这条历史没有任何发送器会碰它；不打这一发就会永远停在「发送中」。
             // 用拦截伪通道 + 原因，把"为什么没发出去/原文在不在"写进送达列。
             DeliveryNotifier.notify(
@@ -1223,7 +1229,10 @@ class NotificationMonitorService : NotificationListenerService() {
                 Log.d(TAG, "Notification blocked by rule: ${info.appName}")
             }
             RuleEngine.Decision.Record -> {
-                webhookSender.sendBroadcast(info)
+                webhookSender.sendBroadcast(
+                    info,
+                    suppressSendReason = I18n.ruleRecordOnlyReason(),
+                )
                 // T150 片2（维护者 2026-10-12 第 6 条）：这一档**没有任何发送器会碰它**，
                 // 于是那条历史的送达列全部停在初值 `pending` ⇒ 界面替本机说「发送中」。
                 // 补一发拦截伪通道（与"被黑名单/应用过滤拦下"答的是同一个问题：
@@ -1970,7 +1979,10 @@ class NotificationMonitorService : NotificationListenerService() {
                     TAG,
                     "Device alert filtered (${result.source.name}): ${info.appName}",
                 )
-                webhookSender.sendBroadcast(info)
+                webhookSender.sendBroadcast(
+                    info,
+                    suppressSendReason = result.blockReason(),
+                )
                 DeliveryNotifier.notify(
                     this,
                     info.id,

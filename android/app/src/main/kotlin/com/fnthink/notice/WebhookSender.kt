@@ -189,12 +189,16 @@ class WebhookSender(private val context: Context) {
      *   只给 Dart 侧做历史组行的映射，不参与投递；merge 用 `{key}:merge:{windowEnd}`，
      *   delay 用 `delay:{fireAt}`。
      * @param historyGroupKind `merge` / `delay`（组行的种类词，只有这两种）。
+     * @param suppressSendReason 非空 = 这条通知**根本没交给发送器**（应用过滤/黑名单/
+     *   按规则仅记录）。Dart 入库时直接把各通道写成 `intercepted`，不再等一条可能
+     *   先于入库到达、也可能丢失的 FILTER 回传 —— 那是「未转发却一直发送中」的来源。
      */
     fun sendBroadcast(
         info: NotificationInfo,
         historyGroupId: String = "",
         historyGroupKind: String = "",
         routedChannels: List<String>? = null,
+        suppressSendReason: String = "",
     ) {
         try {
             val json = JSONObject().apply {
@@ -217,6 +221,10 @@ class WebhookSender(private val context: Context) {
                 // 缺这一格 = 老原生/调度时刻/补推：Dart 沿用“所有启用通道”的旧口径。
                 if (routedChannels != null) {
                     put("routedChannels", JSONArray(routedChannels))
+                }
+                // 只在这条记录**不会经过任何发送器**时出现；Dart 见它即落 intercepted。
+                if (suppressSendReason.isNotEmpty()) {
+                    put("suppressSendReason", suppressSendReason)
                 }
             }
             // 同步写入离线缓存：即使 MainActivity 被销毁，Flutter 重启后也能从缓存拉取

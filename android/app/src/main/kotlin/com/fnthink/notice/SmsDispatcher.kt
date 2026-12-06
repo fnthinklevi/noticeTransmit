@@ -364,6 +364,8 @@ object SmsDispatcher {
                 put("deviceName", deviceName)
                 put("timestamp", System.currentTimeMillis())
                 if (simInfo != null) put("simInfo", simInfo)
+                // Dart 入库即落 intercepted：不给「先 pending、再等 FILTER 回传」留时序窗口。
+                put("suppressSendReason", fr.blockReason())
             }
             HistoryCache.append(context, json)
 

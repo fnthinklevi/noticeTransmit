@@ -306,6 +306,25 @@ void main() {
       };
     }
 
+    test('应用过滤记录入库即 intercepted：不依赖 FILTER 回传，也不会先显示发送中', () async {
+      final record = smsRecord()..['suppressSendReason'] = '应用过滤';
+      await service.addRecord(record);
+
+      final status = service.records.first.deliveryStatus;
+      expect(status['chan:wechat_work']['status'], 'intercepted');
+      expect(status['chan:wechat_work']['message'], '应用过滤');
+    });
+
+    test('按规则仅记录入库即 intercepted，理由随记录一起落库', () async {
+      final record = smsRecord(id: 'sms_1700000000000_67890')
+        ..['suppressSendReason'] = '按规则仅记录，未推送';
+      await service.addRecord(record);
+
+      final status = service.records.first.deliveryStatus;
+      expect(status['chan:wechat_work']['status'], 'intercepted');
+      expect(status['chan:wechat_work']['message'], '按规则仅记录，未推送');
+    });
+
     test('通知被拦截：FILTER 回传 → 真实通道置为 intercepted 并标注原因', () async {
       service.addRecord(smsRecord());
 
