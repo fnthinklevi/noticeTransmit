@@ -2,6 +2,31 @@
 
 > 每个版本条目均为中英双版：先完整中文版，分隔线后为逐条对应的英文翻译。
 
+### v1.6.9+173 - 2026-12-06
+
+**「已受理」不再被记成推送失败（1.6.9）**
+
+📮 幻念推送
+- 修复服务端回 202（已受理）之后，那一格在 30 分钟超时清扫里被改写成
+  「推送失败 · no-receipt」：202 是终态——服务端已经收下，这条路上没有可等的回执，
+  清扫不再碰它；「没发出去的」筛选与重推资格也不再把它算进去
+- 历史里已经被误写成失败的「202 已受理」记录会在升级后自动改回「已推送到服务器」，
+  不必手动重推（真回执到了仍会继续升级成「对端已接收」）
+
+---
+
+**"Accepted" is no longer recorded as a failed push (1.6.9)**
+
+📮 Fnthink push
+- Fixed a cell being rewritten to "Failed · no-receipt" by the 30-minute sweep after the
+  server answered 202 (accepted): 202 is terminal — the server has the message and this
+  path has no receipt to wait for, so the sweep leaves it alone; "not delivered" filtering
+  and re-push eligibility no longer treat it as a failure
+- Existing records already mislabelled as failed are restored to "queued on the server"
+  automatically after the upgrade (a real receipt can still promote them to "delivered")
+
+---
+
 ### v1.6.9+171 - 2026-12-05
 
 **充电误推送修复、收件回复与保活引导（1.6.9）**
