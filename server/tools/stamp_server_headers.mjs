@@ -175,9 +175,19 @@ for (const rel of files) {
   const { body } = splitHeader(rel, normalized);
   const digest = hashOf(body);
   const prev = meta[rel];
-  const fileVersion =
-    prev && prev.hash === digest ? prev.fileVersion : prev ? prev.fileVersion + 1 : 1;
-  const info = gitInfo(rel);
+  const bodyChanged = !prev || prev.hash !== digest;
+  const fileVersion = !prev ? 1 : bodyChanged ? prev.fileVersion + 1 : prev.fileVersion;
+  // ⚠ 头块自己会改变文件，所以「修改人/日期」不能取**当前** HEAD 的那次提交：
+  //   写完头块再提交，HEAD 就变成这次提交，下一次 --check 又要改 —— 自指的无限抖动。
+  //   口径固定成：正文没变 ⇒ 沿用上一次记录；正文变了 ⇒ 记「改它的人 + 今天」；
+  //   作者只在第一次（或文件新出现）时从 git 的首次提交取一次，之后不动。
+  const info = bodyChanged
+    ? {
+        author: prev ? prev.author : gitInfo(rel).author,
+        modifier: GIT_USER,
+        date: new Date().toISOString().slice(0, 10),
+      }
+    : { author: prev.author, modifier: prev.modifier, date: prev.date };
 
   const nextText = insertHeader(rel, body, {
     fileVersion,
