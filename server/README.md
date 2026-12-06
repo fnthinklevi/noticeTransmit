@@ -471,13 +471,15 @@ scrape_configs:
 - **头注释**：每个被纳入的文件开头都有一块 `/* @fnthink-file`（JSON 用顶层 `_file`），写着文件版本、仓库 tag、作者、修改人、日期。这块由脚本维护，**不要手改**。
 - **清单**：`server/server-manifest.json`（构建产物，随 `server/` 一起上传），逐文件 sha256。哈希按**行尾归一化**（CRLF→LF）计算，避免 Windows 工作区与 CI 各算出一个版本。
 
-改完服务端代码，发版前跑这两步并一起提交：
+改完服务端代码，**在你的本地仓库里**（`server/` 目录）跑这两步并一起提交：
 
 ```bash
 cd server
 npm run server:stamp     # 写/更新头块（正文变了才 +1 文件版本）
 npm run server:manifest  # 重新生成 server-manifest.json
 ```
+
+> ⚠ 这两条是**构建期命令，不要在服务器上跑**：`tools/` 只用于本地/CI 生成清单，不随运行代码上传；服务器上也没有 `.git`，`server:stamp` 取不到作者与日期，只会把文件改脏。服务器只需要收到生成好的 `server-manifest.json`。
 
 CI 里的 `npm run server:verify` 会核两件事：头块版本与清单一致、清单哈希与文件一致。**改了 `server/` 忘了重跑 manifest，就红在这一步**。
 

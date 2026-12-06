@@ -527,13 +527,15 @@ scrape_configs:
 - **Header block**: every included file starts with a `/* @fnthink-file` block (JSON uses a top-level `_file`) carrying the file version, repo tag, author, last editor and date. A script maintains it — **do not edit it by hand**.
 - **Manifest**: `server/server-manifest.json` (a build artifact, uploaded together with `server/`), sha256 per file. Hashes are **line-ending normalized** (CRLF→LF) so a Windows checkout and CI cannot disagree.
 
-After changing server code, run these two before releasing, and commit the result with the change:
+After changing server code, run these two **in your local repository** (the `server/` directory) before releasing, and commit the result with the change:
 
 ```bash
 cd server
 npm run server:stamp     # write/update header blocks (file version +1 only when the body changed)
 npm run server:manifest  # regenerate server-manifest.json
 ```
+
+> ⚠ These are **build-time commands — do not run them on the server**: `tools/` exists only to generate the manifest locally/in CI and is not part of the running code, and the server has no `.git`, so `server:stamp` cannot read authors/dates and will only dirty the files. The server just needs the generated `server-manifest.json`.
 
 `npm run server:verify` in CI checks two things: header versions match the manifest, and manifest hashes match the files. **Change `server/` and forget to regenerate the manifest, and this step goes red.** Run it locally before uploading if you like. After deployment, `curl https://your-instance/health` — `serverVersionStatus` should be `match`; if it is `unknown`, first check whether `server-manifest.json` was uploaded with the code.
 
