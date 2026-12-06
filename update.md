@@ -2,6 +2,30 @@
 
 > 每个版本条目均为中英双版：先完整中文版，分隔线后为逐条对应的英文翻译。
 
+### v1.6.9+174 - 2026-12-06
+
+**被规则拦下的不再写成「推送失败」（1.6.9）**
+
+📝 历史记录
+- 被黑名单拦下、根本没有发送的通道，状态改为「黑名单未推送」；统计行说
+  「X 条因黑名单未推送」，不再把这一族记成「X 失败」
+- 应用过滤、按规则仅记录等其他未发送原因统一说「未推送」，暂停仍是「暂停未发送」；
+  具体原因原样显示在状态下方，只有真正发送失败的才保留「推送失败」
+
+---
+
+**Rule-blocked channels are no longer labelled as failed (1.6.9)**
+
+📝 History
+- A channel stopped by the blacklist was never sent: its status now reads
+  "Not sent · blacklist", and the tally says "X not sent · blacklist" instead of counting
+  it as a failure
+- Other reasons that never sent (app filter, record-only rule) say "Not sent"; paused stays
+  "Paused · not sent". The concrete reason remains under the status, and only genuine send
+  failures keep the "Failed" label
+
+---
+
 ### v1.6.9+173 - 2026-12-06
 
 **「已受理」不再被记成推送失败（1.6.9）**
