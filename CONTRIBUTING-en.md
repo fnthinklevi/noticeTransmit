@@ -239,7 +239,7 @@ Do not copy numbers by hand, and do not keep a second readings list anywhere els
 <!-- readings:v1 (generated & checked by tools/gen_readings.py; CI --check blocks manual edits)
 | Reading | Value |
 |---|---|
-| Dart unit tests (flutter test) | 3899 <!--k:dart_tests--> |
+| Dart unit tests (flutter test) | 3901 <!--k:dart_tests--> |
 | Dart test files (test/) | 350 <!--k:dart_test_files--> |
 | fnthink_push package tests | 606 <!--k:push_tests--> |
 | Kotlin JVM unit tests | 844 <!--k:kotlin_tests--> |
@@ -247,10 +247,10 @@ Do not copy numbers by hand, and do not keep a second readings list anywhere els
 | Server contract tests (jest) | 902 <!--k:jest_tests--> |
 | Server test suites | 49 <!--k:jest_suites--> |
 | l10n keys (zh; en locked to same count) | 1797 <!--k:l10n_keys--> |
-| Dart lines (lib/) | 97247 <!--k:dart_loc_lib--> |
-| Dart test lines (test/) | 97713 <!--k:dart_loc_test--> |
-| Kotlin lines (android main) | 26243 <!--k:kotlin_loc_main--> |
-| Kotlin test lines (android test) | 16972 <!--k:kotlin_loc_test--> |
+| Dart lines (lib/) | 97531 <!--k:dart_loc_lib--> |
+| Dart test lines (test/) | 97738 <!--k:dart_loc_test--> |
+| Kotlin lines (android main) | 26864 <!--k:kotlin_loc_main--> |
+| Kotlin test lines (android test) | 16975 <!--k:kotlin_loc_test--> |
 | App version (pubspec) | 1.6.9+171 <!--k:app_version--> |
 | Database schema version | 30 <!--k:db_version--> |
 | Flutter (CI pin) | 3.47.7 <!--k:flutter_version--> |
