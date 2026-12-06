@@ -13,16 +13,16 @@
     "x86_64": "https://cdn2.fnthink.top/app/notice/update/1.6.10/notice_x86_1.6.10.apk"
   },
   "fileSizes": {
-    "all": 84675295,
-    "arm32": 26975832,
     "arm64": 30670311,
-    "x86_64": 32850789
+    "arm32": 26975832,
+    "x86_64": 32850789,
+    "all": 84675295
   },
   "sha256": {
-    "all": "5ea13fde7811e7551191feccfd77f58f8a0b56924c6d4bfa8d442c4efc5c5465",
-    "arm32": "2e1e99a05754c15fdc8d1ac3c53b5b7c64cb4acea8c699f372d1b99be777c427",
-    "arm64": "9e638919724cd165b129c7da27cc3dd1258c024f53578e127a19553c345749ab",
-    "x86_64": "04d2e20851a920ffe0cbf687733f82a25c8b7be54a8ae0b21901476d7eead977"
+    "arm64": "87e3eff0de37e6ed69f892aabe9b4fade5965a1c12474a449038e6e4bc146272",
+    "arm32": "e2d94f5613f599db8979263c81facf742cc444b052c874959be12ef31bdf2f00",
+    "x86_64": "19f2d94720d942704d9cb6d8b6c5b96b9623b198d986ff62a375efaccffdb52f",
+    "all": "3bea5470b394aef18d666c5e5e8de71ade5761267013ccd10f74719f9ca99834"
   },
   "minSupportedVersion": "1.0.0"
 }
