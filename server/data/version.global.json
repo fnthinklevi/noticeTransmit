@@ -2,8 +2,8 @@
   "latestVersion": "1.6.10",
   "latestBuild": 188,
   "forceUpdate": true,
-  "forceUpdateVersion": "1.5.75",
-  "forceUpdateBuild": 115,
+  "forceUpdateVersion": "1.6.10",
+  "forceUpdateBuild": 188,
   "changelog": "在线反馈、后台到达与回执修正（1.6.10）\n\n💬 在线反馈\n- 「更多 → 关于与更新」新增「在线反馈」；应用内直接打开飞书表单，不跳外部浏览器\n\n🔔 后台到达\n- 修复按返回键退出后，状态栏保活通知仍在但消息延迟到打开 App 才到：锁屏唤醒锁不再依赖可能漏发的屏幕广播，接收开 + 锁屏持续接收开即持锁\n- 聚合推送窗口到点增加进程内兜底，服务活着时不再只等系统闹钟；国产 ROM 把短闹钟后挪时也能按时发出\n\n📮 幻念推送\n- 服务端回 202 后按 messageId 轮询 /status，把 delivered/displayed 回执写回历史\n- 202 已受理不再被 30 分钟清扫改写成「推送失败」\n\n🔐 启动\n- 跳过已失效的旧 EncryptedSharedPreferences 迁移，消除冷启动 Could not decrypt key 报错\n\n📝 历史文案\n- 黑名单拦下、应用过滤、按规则仅记录等未发送原因不再写成「推送失败」",
   "changelogEn": "In-app feedback, background delivery and receipt fixes (1.6.10)\n\n💬 In-app feedback\n- More → About & Update gains Online Feedback; the Feishu form opens inside the app instead of a browser\n\n🔔 Background delivery\n- Fixed messages arriving late (or only after opening the app) after leaving via Back while the keep-alive notification remained: the screen-off wake lock no longer depends on a screen broadcast that can be missed; it is held whenever receiving and lock-screen keep-alive are on\n- Added an in-process fallback at the merge window deadline, so a live service no longer waits solely for the system alarm; this also covers OEMs that defer short exact alarms\n\n📮 Fnthink push\n- After HTTP 202, poll /status by messageId and write delivered/displayed receipts back to history\n- Accepted 202 entries are no longer rewritten as \"failed\" by the 30-minute sweep\n\n🔐 Startup\n- Skip migration of the stale EncryptedSharedPreferences store, removing the cold-start \"Could not decrypt key\" error\n\n📝 History copy\n- Blacklist, app-filter and record-only suppressions are no longer labelled as send failures\n\n---",
   "downloads": {
