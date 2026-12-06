@@ -140,4 +140,41 @@ void main() {
       expect(probed, isFalse, reason: '坏值要先被读出来判非法，不许先探再覆盖');
     });
   });
+
+  // T-SV：`/health` 正文里那一格服务端版本 —— 三档原样带回，不折成"正常"。
+  group('服务端版本读数（/health 的 serverVersion* 四枚）', () {
+    test('match：版本、commit、文件数与空 drifted 全带回来', () {
+      final info = readServerVersion({
+        'serverVersion': 'v1.6.9',
+        'serverVersionCommit': '21672c7',
+        'serverVersionStatus': 'match',
+        'serverVersionFiles': 42,
+        'serverVersionDrifted': <String>[],
+      });
+      expect(info, isNotNull);
+      expect(info!.version, 'v1.6.9');
+      expect(info.label, 'v1.6.9+21672c7');
+      expect(info.matched, isTrue);
+      expect(info.files, 42);
+      expect(info.drifted, isEmpty);
+    });
+
+    test('drift：drifted 里的文件名原样带回，不折成一句"正常"', () {
+      final info = readServerVersion({
+        'serverVersion': 'v1.6.9',
+        'serverVersionStatus': 'drift',
+        'serverVersionFiles': 42,
+        'serverVersionDrifted': <String>['lib/routes/version.js', 'server.js'],
+      });
+      expect(info!.matched, isFalse);
+      expect(info.status, 'drift');
+      expect(info.drifted, ['lib/routes/version.js', 'server.js']);
+      expect(info.label, 'v1.6.9', reason: '没有 commit 时不许拼一个空的 +');
+    });
+
+    test('旧服务端没有这几枚键 ⇒ null（界面说未知，不许拿契约版本替它编）', () {
+      expect(readServerVersion({'status': 'ok', 'contractVersion': 1}), isNull);
+      expect(readServerVersion({'serverVersion': ''}), isNull);
+    });
+  });
 }

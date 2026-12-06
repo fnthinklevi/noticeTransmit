@@ -6637,6 +6637,30 @@ abstract class AppLocalizations {
   /// **'协议面'**
   String get fnthinkProtocolLabel;
 
+  /// No description provided for @fnthinkServerVersionLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'服务端版本'**
+  String get fnthinkServerVersionLabel;
+
+  /// No description provided for @fnthinkServerVersionMatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'{version} · {files} 个文件一致'**
+  String fnthinkServerVersionMatch(String version, int files);
+
+  /// No description provided for @fnthinkServerVersionDrift.
+  ///
+  /// In zh, this message translates to:
+  /// **'{version} · 与清单不符 {count} 个文件'**
+  String fnthinkServerVersionDrift(String version, int count);
+
+  /// No description provided for @fnthinkServerVersionUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'未知（旧服务端或清单缺失）'**
+  String get fnthinkServerVersionUnknown;
+
   /// No description provided for @fnthinkReachabilityOk.
   ///
   /// In zh, this message translates to:

@@ -100,6 +100,64 @@ Object? readClientContractVerdict(Map<String, Object?> body, String healthKey) {
   return 'unreadable';
 }
 
+/// 服务端版本读数（T-SV）：`/health` 里 `serverVersion*` 那四枚的**只读**投影。
+///
+/// 为什么单独一个类型而不是塞进 `ChannelHealth`：后者是**三族通道**共用的探测记录，
+/// 往里加两枚只有幻念服务端才产出的字段，会让 webhook/邮件那两族的记录永远带着空值
+/// （并逼着所有 `ChannelHealth.fromMap` 的用例跟着造字段）。这里是"顺便看一眼"的第二格，
+/// 与 `readClientContractVerdict` 同一条边。
+class ServerVersionInfo {
+  const ServerVersionInfo({
+    required this.version,
+    required this.commit,
+    required this.status,
+    required this.files,
+    required this.drifted,
+  });
+
+  /// 仓库 tag，例如 `v1.6.9`。
+  final String version;
+
+  /// 生成清单时的 HEAD 短 sha；旧服务端没有这一枚 ⇒ 空串。
+  final String commit;
+
+  /// `match` / `drift` / `unknown` —— 三档原样带回，不折成布尔。
+  final String status;
+
+  /// 清单里的文件总数（0 = 旧服务端没有清单）。
+  final int files;
+
+  /// 与清单不符的文件名（只有名字，没有内容）。
+  final List<String> drifted;
+
+  bool get matched => status == 'match';
+
+  /// 界面上那一串：有 commit 才带 `+sha`。
+  String get label => commit.isEmpty ? version : '$version+$commit';
+}
+
+/// 从 `/health` 正文里取服务端版本那一格。
+///
+/// ⚠ 旧服务端（这一版之前）**没有这四枚键** ⇒ 回 null，界面说"未知"，**不许**拿
+///   契约版本或 `status:'ok'` 替它编一个版本号。缺清单时服务端自己也只会回 `unknown`。
+ServerVersionInfo? readServerVersion(Map<String, Object?> body) {
+  final raw = body['serverVersion'];
+  if (raw is! String || raw.isEmpty) return null;
+  final commit = body['serverVersionCommit'];
+  final status = body['serverVersionStatus'];
+  final files = body['serverVersionFiles'];
+  final drifted = body['serverVersionDrifted'];
+  return ServerVersionInfo(
+    version: raw,
+    commit: commit is String ? commit : '',
+    status: status is String ? status : 'unknown',
+    files: files is num ? files.toInt() : 0,
+    drifted: drifted is List
+        ? drifted.whereType<String>().toList(growable: false)
+        : const <String>[],
+  );
+}
+
 /// 就近选：**纯函数**，只认"测到的那些里最快的那个"。
 ///
 /// [preferredOrder] 决定**并列时**归谁（契约声明顺序：international 在前）。

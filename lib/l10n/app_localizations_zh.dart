@@ -3603,6 +3603,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fnthinkProtocolLabel => '协议面';
 
   @override
+  String get fnthinkServerVersionLabel => '服务端版本';
+
+  @override
+  String fnthinkServerVersionMatch(String version, int files) {
+    return '$version · $files 个文件一致';
+  }
+
+  @override
+  String fnthinkServerVersionDrift(String version, int count) {
+    return '$version · 与清单不符 $count 个文件';
+  }
+
+  @override
+  String get fnthinkServerVersionUnknown => '未知（旧服务端或清单缺失）';
+
+  @override
   String fnthinkReachabilityOk(int n, String ago) {
     return '可达 · $n ms（$ago）';
   }

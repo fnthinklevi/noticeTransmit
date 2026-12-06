@@ -1930,6 +1930,16 @@
   },
   "fnthinkReachabilityLabel": "服务可达",
   "fnthinkProtocolLabel": "协议面",
+  "fnthinkServerVersionLabel": "服务端版本",
+  "fnthinkServerVersionMatch": "{version} · {files} 个文件一致",
+  "@fnthinkServerVersionMatch": {
+    "placeholders": { "version": { "type": "String" }, "files": { "type": "int" } }
+  },
+  "fnthinkServerVersionDrift": "{version} · 与清单不符 {count} 个文件",
+  "@fnthinkServerVersionDrift": {
+    "placeholders": { "version": { "type": "String" }, "count": { "type": "int" } }
+  },
+  "fnthinkServerVersionUnknown": "未知（旧服务端或清单缺失）",
   "fnthinkReachabilityOk": "可达 · {n} ms（{ago}）",
   "@fnthinkReachabilityOk": {
     "placeholders": {

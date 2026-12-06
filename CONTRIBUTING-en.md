@@ -246,7 +246,7 @@ Do not copy numbers by hand, and do not keep a second readings list anywhere els
 | Kotlin test classes | 115 <!--k:kotlin_classes--> |
 | Server contract tests (jest) | 899 <!--k:jest_tests--> |
 | Server test suites | 48 <!--k:jest_suites--> |
-| l10n keys (zh; en locked to same count) | 1786 <!--k:l10n_keys--> |
+| l10n keys (zh; en locked to same count) | 1790 <!--k:l10n_keys--> |
 | Dart lines (lib/) | 96665 <!--k:dart_loc_lib--> |
 | Dart test lines (test/) | 97380 <!--k:dart_loc_test--> |
 | Kotlin lines (android main) | 26221 <!--k:kotlin_loc_main--> |

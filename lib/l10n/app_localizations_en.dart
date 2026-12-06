@@ -3770,6 +3770,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fnthinkProtocolLabel => 'Protocol plane';
 
   @override
+  String get fnthinkServerVersionLabel => 'Server version';
+
+  @override
+  String fnthinkServerVersionMatch(String version, int files) {
+    return '$version · $files files verified';
+  }
+
+  @override
+  String fnthinkServerVersionDrift(String version, int count) {
+    return '$version · $count files differ from the manifest';
+  }
+
+  @override
+  String get fnthinkServerVersionUnknown =>
+      'Unknown (older server or missing manifest)';
+
+  @override
   String fnthinkReachabilityOk(int n, String ago) {
     return 'Reachable · $n ms ($ago)';
   }

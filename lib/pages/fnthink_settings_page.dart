@@ -180,6 +180,11 @@ class _FnthinkSettingsPageState extends State<FnthinkSettingsPage> {
   /// 不许拿另一台探到的版本来替当前这台说"未验证"）。
   final Map<String, String> _hostVerdicts = {};
 
+  /// T-SV：当前这台服务端**最近一次探测**到的版本读数。
+  /// null 有两个来路（还没探过 / 服务端是加清单之前的那一版），界面上**都画"未知"**——
+  /// 分开它们对用户没有意义，而拿契约版本替它编一个版本号是凭空报功。
+  ServerVersionInfo? _serverVersion;
+
   /// 改地址失败的原因（校验在 `FnthinkSettings` 那一处，这里只显示）。
   String? _hostError;
   bool _busy = false;
@@ -410,6 +415,13 @@ class _FnthinkSettingsPageState extends State<FnthinkSettingsPage> {
     //   「最后读到的那台」只是声明顺序里的最后一个，与严重程度无关。
     void capture(String host, Map<String, Object?> body) {
       sink?.call(host, body);
+      // T-SV：版本那一格只记**当前这台**的 —— 别人的服务器跑什么版本，
+      // 与这一页上「服务端版本」那一行无关。放在契约版本那句早退之前：
+      // 两格是独立事实，一格缺读数不该把另一格一起吞掉。
+      if (host == _host) {
+        final info = readServerVersion(body);
+        if (info != null) _serverVersion = info;
+      }
       // 键名由**手上已经握着契约的那一侧**交进来（`_settings.contract`），页面
       // 自己在 `_load()` 里读过它 —— 探针不自己找一份（`readFile` 那条路在设备
       // 沙箱里不存在，见 `readClientContractVerdict` 的注释）。
@@ -471,9 +483,11 @@ class _FnthinkSettingsPageState extends State<FnthinkSettingsPage> {
     final healthLine = verdict == null
         ? l10n.fnthinkSelfCheckHealthUnknown
         : l10n.fnthinkSelfCheckHealth(verdict);
+    // T-SV：自检那一句里也带服务端版本 —— 它回答的正是"我这台到底是不是最新那版"。
+    final versionLine = _serverVersionWord(l10n);
     setState(() {
       _selfChecking = false;
-      _selfCheckNote = '$presenceLine · $healthLine';
+      _selfCheckNote = '$presenceLine · $healthLine · $versionLine';
     });
   }
 
@@ -547,6 +561,17 @@ class _FnthinkSettingsPageState extends State<FnthinkSettingsPage> {
             ? l10n.fnthinkProtocolNever
             : l10n.fnthinkProtocolUnverified,
     };
+  }
+
+  /// T-SV：服务端版本那一行。三档原样说，不折成"正常"：
+  /// `match` 才报版本号；`drift` 报"与哪一版不符 + 几个文件"（文件名不上屏，
+  /// 那是排查用的）；没读数说"未知"。
+  String _serverVersionWord(AppLocalizations l10n) {
+    final info = _serverVersion;
+    if (info == null) return l10n.fnthinkServerVersionUnknown;
+    if (info.matched)
+      return l10n.fnthinkServerVersionMatch(info.label, info.files);
+    return l10n.fnthinkServerVersionDrift(info.label, info.drifted.length);
   }
 
   /// 服务器卡上的一行读数：左边是主语，右边是结论（`keyName` 落在结论那枚 Text 上）。
@@ -859,6 +884,14 @@ class _FnthinkSettingsPageState extends State<FnthinkSettingsPage> {
           keyName: 'fnthink-host-protocol',
           label: l10n.fnthinkProtocolLabel,
           text: _protocolWord(l10n, _host),
+        ),
+        // T-SV：这一台**自己**跑的是哪一版服务端。读数来自最近一次 `/health`
+        // （「测延迟」「一键自检」「切换服务」三处都会带回来）；没探过就明说未知，
+        // 不拿契约版本或 `status:ok` 替它编一个。
+        _hostReadout(
+          keyName: 'fnthink-host-server-version',
+          label: l10n.fnthinkServerVersionLabel,
+          text: _serverVersionWord(l10n),
         ),
         // T47：收件保留。天数进界面（四档，缺省 30），条数是资源闸不进 ——
         // 见 FnthinkSettings 那两条常量与它们的注释。

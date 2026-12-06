@@ -1910,6 +1910,16 @@
   },
   "fnthinkReachabilityLabel": "Service reachable",
   "fnthinkProtocolLabel": "Protocol plane",
+  "fnthinkServerVersionLabel": "Server version",
+  "fnthinkServerVersionMatch": "{version} · {files} files verified",
+  "@fnthinkServerVersionMatch": {
+    "placeholders": { "version": { "type": "String" }, "files": { "type": "int" } }
+  },
+  "fnthinkServerVersionDrift": "{version} · {count} files differ from the manifest",
+  "@fnthinkServerVersionDrift": {
+    "placeholders": { "version": { "type": "String" }, "count": { "type": "int" } }
+  },
+  "fnthinkServerVersionUnknown": "Unknown (older server or missing manifest)",
   "fnthinkReachabilityOk": "Reachable · {n} ms ({ago})",
   "@fnthinkReachabilityOk": {
     "placeholders": {
