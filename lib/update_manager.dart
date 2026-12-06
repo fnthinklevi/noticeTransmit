@@ -247,6 +247,11 @@ class AppUpdateManager {
   String get currentVersion => _currentVersion;
   int get currentBuild => _currentBuild;
 
+  /// 本机这版在「本次更新的内容」里的身份：必须带构建号，
+  /// 否则同一 versionName 的 build 级更新会被 `whats_new_shown_version` 当成已弹过。
+  String get currentIdentity =>
+      whatsNewIdentity(_currentVersion, _currentBuild);
+
   Future<bool> shouldCheckNow() async {
     if (!_autoCheck) return false;
     final prefs = await SharedPreferences.getInstance();
@@ -1053,13 +1058,14 @@ class AppUpdateManager {
     VersionCheckResult? update,
   }) async {
     _lastInstallBlock = null;
-    // T203：待读的那一份日志**只在这里**落盘 —— 此刻本机还是旧版本，major/minor
-    // 那一判判得准；装完之后首启再按"落盘的目标版本 == 本机这版"决定弹不弹。
+    // T203：待读的那一份日志**只在这里**落盘 —— 此刻本机还是旧版本，
+    // 按「versionName + build」判这一发到底有没有升级，patch 和 build 更新都算。
     // 落不下只少弹一次，不许因此把安装这一发挡掉。
     try {
       await stageWhatsNewChangelog(
         prefs: await SharedPreferences.getInstance(),
         fromVersion: _currentVersion,
+        fromBuild: _currentBuild,
         update: update,
       );
     } catch (e) {
@@ -1143,15 +1149,15 @@ class AppUpdateManager {
       changelogZh: prefs.getString(kWhatsNewZhKey),
       changelogEn: prefs.getString(kWhatsNewEnKey),
       shownVersion: prefs.getString(kWhatsNewShownKey),
-      currentVersion: _currentVersion,
+      currentVersion: currentIdentity,
       locale: locale,
     );
   }
 
-  /// 弹过就记这一版（不是记布尔：每个大版本都还能再弹一次）。
-  Future<void> markWhatsNewShown(String version) async {
+  /// 弹过就记这一版的身份（versionName+build，不是布尔）：每次升级都还能再弹一次。
+  Future<void> markWhatsNewShown(String identity) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(kWhatsNewShownKey, version);
+    await prefs.setString(kWhatsNewShownKey, identity);
   }
 
   /// 记录本次下载的安装包路径与目标版本，供更新完成后自动清理
@@ -1258,61 +1264,54 @@ const String kWhatsNewVersionKey = 'whats_new_version';
 const String kWhatsNewZhKey = 'whats_new_changelog_zh';
 const String kWhatsNewEnKey = 'whats_new_changelog_en';
 
-/// 弹过之后记的是**版本号**而不是布尔（与主备引导那枚同一条纪律）：每个大版本都还能再弹一次。
+/// 弹过之后记的是**版本身份**（versionName+build）而不是布尔（与主备引导那枚同一条纪律）：
+/// 每次升级都还能再弹一次，包括同一 versionName 的 build 级更新。
 const String kWhatsNewShownKey = 'whats_new_shown_version';
+
+/// 「这次更新」的身份：versionName + build。
+///
+/// 只记 versionName 会把 1.6.10+188 → 1.6.10+189 误判成「这一版已经弹过」；
+/// build 缺失时退回 versionName，兼容没有 latestBuild 的老服务端数据。
+String whatsNewIdentity(String version, int build) {
+  final v = version.trim();
+  return build > 0 ? '$v+$build' : v;
+}
 
 /// 「这次更新带来了什么」的**唯一写入点**（T203；守卫钉这一处）。
 ///
-/// 此刻本机装的还是旧版本，所以 major/minor 那一判在这里判得准（1.6.2→1.6.3 按
-/// 2026-10-26 的口径不落盘，build 级更不落）。返回**有没有真的落**，让调用方能留一行痕迹。
-/// `update` 为 null = 这次安装不是从"检查更新→确认安装"那条路来的（侧载），照原样不落。
+/// 此刻本机装的还是旧版本，所以「目标身份 ≠ 本机身份」在这里判得准。
+/// 每次真正升级都落盘：patch（1.6.9→1.6.10）和 build 级（1.6.10+188→+189）都算，
+/// 不再只认 major/minor。返回**有没有真的落**，让调用方能留一行痕迹。
+/// `update` 为 null / `hasUpdate == false` = 不是从「检查更新→确认安装」那条路来的，照原样不落。
 Future<bool> stageWhatsNewChangelog({
   required SharedPreferences prefs,
   required String fromVersion,
+  required int fromBuild,
   required VersionCheckResult? update,
 }) async {
-  if (update == null) return false;
-  if (!isMajorMinorUpgrade(from: fromVersion, to: update.latestVersion)) {
-    return false;
-  }
+  if (update == null || !update.hasUpdate) return false;
+  final targetIdentity = whatsNewIdentity(
+    update.latestVersion,
+    update.latestBuild,
+  );
+  final currentIdentity = whatsNewIdentity(fromVersion, fromBuild);
+  if (targetIdentity == currentIdentity) return false;
   // 两份都是空白 ⇒ 落进去就是一句空话，首启那一枚会弹成空壳。
   if (normalizeUpdateChangelog(update.changelog).trim().isEmpty &&
       normalizeUpdateChangelog(update.changelogEn).trim().isEmpty) {
     return false;
   }
-  await prefs.setString(kWhatsNewVersionKey, update.latestVersion.trim());
+  await prefs.setString(kWhatsNewVersionKey, targetIdentity);
   await prefs.setString(kWhatsNewZhKey, update.changelog);
   await prefs.setString(kWhatsNewEnKey, update.changelogEn);
   return true;
-}
-
-/// 「大版本」口径（维护者 2026-10-26 拍：只看 major/minor 两档，build 级永不弹）。
-///
-/// 读不出前两节就返回 null —— 宁可不弹，也不拿一句猜出来的"这次更新"打扰人。
-/// 分隔符按 `.`／`-`／`+` 都切一刀：`1.7.0-beta1` 与 `1.7.0+170` 都是本仓会出现的写法，
-/// 而"读不出来"与"这一版确实小"必须分得开（返回 null 与返回 (1,7) 不是一回事）。
-({int major, int minor})? parseAppVersionHead(String version) {
-  final parts = version.trim().split(RegExp(r'[.\-+]'));
-  if (parts.length < 2) return null;
-  final major = int.tryParse(parts[0]);
-  final minor = int.tryParse(parts[1]);
-  if (major == null || minor == null) return null;
-  return (major: major, minor: minor);
-}
-
-/// 这一跳算不算"大版本"：1.6.2→1.7.0 算、1.6.2→1.6.3 不算、build 级不算。
-bool isMajorMinorUpgrade({required String from, required String to}) {
-  final a = parseAppVersionHead(from);
-  final b = parseAppVersionHead(to);
-  if (a == null || b == null) return false;
-  return a.major != b.major || a.minor != b.minor;
 }
 
 /// 首启该不该弹、弹什么（返回 null = **什么都不弹**，不许弹空壳）。
 ///
 /// 三条判据各自都在防一句不实陈述：
 /// ① 没有待读日志（侧载／没走过那次确认安装）⇒ 无话可说；
-/// ② 落盘的目标版本与本机现在装的这版**对不上** ⇒ 那份日志说的不是"这次更新"
+/// ② 落盘的身份（versionName+build）与本机现在装的这版**对不上** ⇒ 那份日志说的不是"这次更新"
 ///    （后来又升了一版，或那一次压根没装上去）；
 /// ③ 这一版已经弹过 ⇒ 别把"一次性"变成每次启动。
 String? pickWhatsNewChangelog({

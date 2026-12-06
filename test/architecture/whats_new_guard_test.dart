@@ -62,6 +62,11 @@ void main() {
       reason: 'installApk 的参数面没了这一版（update）⇒ 侧载与在线升级分不开，写不写全凭猜',
     );
     expect(
+      managerSrc.contains('fromBuild: _currentBuild'),
+      isTrue,
+      reason: '落盘没带本机 build ⇒ 同一 versionName 的 build 级更新会被当成已弹过',
+    );
+    expect(
       managerSrc.indexOf('return', entry) >= call,
       isTrue,
       reason: 'installApk 里有支路在落盘之前 return ⇒ 那一发升级就没了待读日志',
@@ -69,7 +74,7 @@ void main() {
     expect(
       call < managerSrc.indexOf('OpenFilex.open(', entry),
       isTrue,
-      reason: '落盘要发生在真正发起安装之前：此刻本机装的还是旧版本，major/minor 那一判才判得准',
+      reason: '落盘要发生在真正发起安装之前：此刻本机装的还是旧版本，版本/构建号那一判才判得准',
     );
   });
 
@@ -92,11 +97,10 @@ void main() {
     }
   });
 
-  test('③ 语言裁决与"大版本"口径都不在界面里重写', () {
+  test('③ 语言裁决与"每次升级"判据都不在界面里重写', () {
     for (final banned in [
       'pickUpdateChangelog(',
-      'isMajorMinorUpgrade(',
-      'parseAppVersionHead(',
+      'whatsNewIdentity(',
       'pickWhatsNewChangelog(',
     ]) {
       expect(
@@ -160,7 +164,7 @@ void main() {
     }
   });
 
-  test('⑥ "弹过"记的是版本号而不是布尔（每个大版本都还能再弹一次）', () {
+  test('⑥ "弹过"记的是版本身份而不是布尔（每次升级都还能再弹一次）', () {
     expect(
       managerSrc.contains('setString(kWhatsNewShownKey'),
       isTrue,

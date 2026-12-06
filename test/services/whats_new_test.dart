@@ -3,11 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:notice_transmit/update_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// T203：大版本升级后首启那一句「这次更新带来了什么」。
+/// T203：升级后首启那一句「这次更新带来了什么」。
 ///
 /// 钉的是四件事（都在数据层，弹层那半份排版与守卫各自在别处）：
-/// ① 「大版本」只认 major/minor（1.6.2→1.6.3 与 build 级都不弹）；
-/// ② 写入点只落**大版本**那一次，且两份日志都空白时什么都不落；
+/// ① 每次真正升级都算：patch（1.6.9→1.6.10）与 build 级（1.6.10+188→+189）都落盘；
+/// ② 写入点只落那一次，且两份日志都空白时什么都不落；
 /// ③ 读的那三条判据少一条都不弹（侧载／装的不是那一版／已经弹过／空壳）；
 /// ④ 语言裁决沿用 `pickUpdateChangelog` —— 英文没写就回退中文，不混排。
 void main() {
@@ -20,12 +20,14 @@ void main() {
 
   VersionCheckResult checkResult({
     required String version,
+    int build = 200,
     String notes = '修掉了数据库锁死\n门铃降级后改用短轮询',
     String notesEn = '',
+    bool hasUpdate = true,
   }) => VersionCheckResult(
-    hasUpdate: true,
+    hasUpdate: hasUpdate,
     latestVersion: version,
-    latestBuild: 200,
+    latestBuild: build,
     forceUpdate: false,
     changelog: notes,
     changelogEn: notesEn,
@@ -34,56 +36,73 @@ void main() {
     minSupportedVersion: '1.0.0',
   );
 
-  group('大版本口径（维护者 2026-10-26 拍：major/minor 两档，build 级永不弹）', () {
-    test('版本号前两节读得出来，带 `+build`／`-beta` 后缀也算', () {
-      expect(parseAppVersionHead('1.6.4'), (major: 1, minor: 6));
-      expect(parseAppVersionHead('1.7.0+170'), (major: 1, minor: 7));
-      expect(parseAppVersionHead('1.7.0-beta1'), (major: 1, minor: 7));
-      expect(parseAppVersionHead(' 2.0 '), (major: 2, minor: 0));
-    });
-
-    test('读不出前两节就是 null（与"这一版确实小"分得开）', () {
-      expect(parseAppVersionHead('1'), isNull);
-      expect(parseAppVersionHead('1.x'), isNull);
-      expect(parseAppVersionHead(''), isNull);
-      expect(parseAppVersionHead('beta'), isNull);
-    });
-
-    test('1.6.2→1.7.0 与 →2.0.0 算大版本；→1.6.3 与同版不算', () {
-      expect(isMajorMinorUpgrade(from: '1.6.2', to: '1.7.0'), isTrue);
-      expect(isMajorMinorUpgrade(from: '1.6.2', to: '2.0.0'), isTrue);
-      expect(isMajorMinorUpgrade(from: '1.6.2', to: '1.6.3'), isFalse);
-      expect(isMajorMinorUpgrade(from: '1.6.2', to: '1.6.2'), isFalse);
-    });
-
-    test('任何一侧读不出版本 ⇒ 不算大版本（宁可不弹）', () {
-      expect(isMajorMinorUpgrade(from: '1.6.2', to: 'nightly'), isFalse);
-      expect(isMajorMinorUpgrade(from: '', to: '1.7.0'), isFalse);
+  group('版本身份：versionName+build（每次升级都换一个）', () {
+    test('带 build；build 缺失时退回 versionName（兼容旧服务端）', () {
+      expect(whatsNewIdentity('1.6.10', 188), '1.6.10+188');
+      expect(whatsNewIdentity(' 1.6.10 ', 188), '1.6.10+188');
+      expect(whatsNewIdentity('1.6.10', 0), '1.6.10');
     });
   });
 
   group('落盘：唯一写入点（确认安装那一刻）', () {
-    test('大版本 ⇒ 三枚键都落，且落的是目标版本', () async {
+    test('大版本升级 ⇒ 三枚键都落，落的是版本身份', () async {
       final prefs = await SharedPreferences.getInstance();
       final staged = await stageWhatsNewChangelog(
         prefs: prefs,
         fromVersion: '1.6.4',
-        update: checkResult(version: '1.7.0'),
+        fromBuild: 170,
+        update: checkResult(version: '1.7.0', build: 200),
       );
       expect(staged, isTrue);
-      expect(prefs.getString(kWhatsNewVersionKey), '1.7.0');
+      expect(prefs.getString(kWhatsNewVersionKey), '1.7.0+200');
       expect(prefs.getString(kWhatsNewZhKey), contains('数据库锁死'));
       expect(prefs.getString(kWhatsNewEnKey), '');
     });
 
-    test('小版本升级 ⇒ 什么都不落（1.6.2→1.6.3 按口径不弹）', () async {
+    test('patch 升级也落（1.6.9→1.6.10）', () async {
       final prefs = await SharedPreferences.getInstance();
       final staged = await stageWhatsNewChangelog(
         prefs: prefs,
-        fromVersion: '1.6.2',
-        update: checkResult(version: '1.6.3'),
+        fromVersion: '1.6.9',
+        fromBuild: 171,
+        update: checkResult(version: '1.6.10', build: 188),
       );
-      expect(staged, isFalse);
+      expect(staged, isTrue);
+      expect(prefs.getString(kWhatsNewVersionKey), '1.6.10+188');
+    });
+
+    test('同 versionName、build 级升级也落（1.6.10+188→+189）', () async {
+      final prefs = await SharedPreferences.getInstance();
+      final staged = await stageWhatsNewChangelog(
+        prefs: prefs,
+        fromVersion: '1.6.10',
+        fromBuild: 188,
+        update: checkResult(version: '1.6.10', build: 189),
+      );
+      expect(staged, isTrue);
+      expect(prefs.getString(kWhatsNewVersionKey), '1.6.10+189');
+    });
+
+    test('同版本同 build / hasUpdate=false ⇒ 什么都不落', () async {
+      final prefs = await SharedPreferences.getInstance();
+      expect(
+        await stageWhatsNewChangelog(
+          prefs: prefs,
+          fromVersion: '1.6.10',
+          fromBuild: 188,
+          update: checkResult(version: '1.6.10', build: 188),
+        ),
+        isFalse,
+      );
+      expect(
+        await stageWhatsNewChangelog(
+          prefs: prefs,
+          fromVersion: '1.6.10',
+          fromBuild: 188,
+          update: checkResult(version: '1.6.10', build: 189, hasUpdate: false),
+        ),
+        isFalse,
+      );
       expect(prefs.getString(kWhatsNewVersionKey), isNull);
     });
 
@@ -93,6 +112,7 @@ void main() {
         await stageWhatsNewChangelog(
           prefs: prefs,
           fromVersion: '1.6.4',
+          fromBuild: 170,
           update: null,
         ),
         isFalse,
@@ -106,6 +126,7 @@ void main() {
         await stageWhatsNewChangelog(
           prefs: prefs,
           fromVersion: '1.6.4',
+          fromBuild: 170,
           update: checkResult(version: '1.7.0', notes: '  \n  ', notesEn: '\n'),
         ),
         isFalse,
@@ -213,16 +234,19 @@ void main() {
   });
 
   group('管理器的读口与"弹过"记号（首启弹一次、二启不弹）', () {
-    test('落盘 ⇒ 读到一次；记过这一版之后读不到', () async {
+    test('落盘 ⇒ 读到一次；记过这一版身份之后读不到', () async {
       final manager = AppUpdateManager.instance;
-      final current = manager.currentVersion;
       final prefs = await SharedPreferences.getInstance();
-      // 拿本机这版当"目标版本"来造：大版本那一判在 stage 里比的是 from，
-      // 所以这里直接从更早的一版出发，保证 stage 一定落盘。
+      // 拿本机这版的身份当目标造；from 用更早的一版，保证 stage 一定落盘。
       final staged = await stageWhatsNewChangelog(
         prefs: prefs,
         fromVersion: '0.1.0',
-        update: checkResult(version: current, notes: '这一版的说明'),
+        fromBuild: 0,
+        update: checkResult(
+          version: manager.currentVersion,
+          build: manager.currentBuild,
+          notes: '这一版的说明',
+        ),
       );
       expect(staged, isTrue);
 
@@ -232,7 +256,7 @@ void main() {
         reason: '首启必须读到这一句，否则"落盘"那一半就白做了',
       );
 
-      await manager.markWhatsNewShown(current);
+      await manager.markWhatsNewShown(manager.currentIdentity);
       expect(
         await manager.readWhatsNewChangelog(locale: zh),
         isNull,

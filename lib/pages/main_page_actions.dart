@@ -503,8 +503,8 @@ extension _MainPageActions on _MainPageState {
     if (go) await _openChannelStatusPage();
   }
 
-  /// 大版本升级后首启弹一次「这次更新带来了什么」（T203；维护者 2026-10-18：只在**大版本**
-  /// 更新后的第一次打开显示）。
+  /// 每次升级后首启弹一次「这次更新带来了什么」（T203；维护者 2026-12-06：
+  /// 不再只认大版本，patch 与 build 级升级后的第一次打开也显示）。
   ///
   /// 判据全在 `pickWhatsNewChangelog`（纯函数，能脱离界面逐分支测）：没有待读日志（侧载／
   /// 没走过那次确认安装）、装上的并不是落盘那一版、这一版已经弹过 —— 三种都**什么都不弹**，
@@ -526,7 +526,7 @@ extension _MainPageActions on _MainPageState {
       body: UpdateChangelogBlock(changelog: text),
     );
     // 连"点外面关掉"也记成弹过：这一格的意思是一次性，不是"没读完就得再来一遍"。
-    await manager.markWhatsNewShown(manager.currentVersion);
+    await manager.markWhatsNewShown(manager.currentIdentity);
   }
 
   /// 通道状态页（T10）：从首页「当前推送通道」那张卡点进来。
