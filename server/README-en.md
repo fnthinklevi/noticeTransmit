@@ -45,6 +45,7 @@ There is a **contract version gate**: if the client brings a contract version th
 ```bash
 # 1) take the new code — you need BOTH server/ and protocol/
 # 2) upload — see the upload red lines above; never overwrite data/ or .env
+#    server/server-manifest.json must go up too: without it /health can only report serverVersionStatus: unknown
 # 3) run the self-check
 npm run fnthink:doctor -- --url https://your-instance.example
 ```
@@ -119,7 +120,7 @@ Upload the `server` folder to your server, e.g. to `/opt/update-server/`.
 > - `server/.env` — live secrets (`ADMIN_TOKEN_HASH` / `ENCRYPTION_KEY`); only `.env.example` is committed.
 > - `server/node_modules/` and `package-lock.json` (`.gitignore` excludes `server/node_modules/`).
 >
-> **Never use a `--delete` style sync** (`rsync --delete`, or the "mirror directory" mode of some SFTP clients): it deletes server-only files such as `data/totp.json`, and the result is **the 2FA secret and all recovery codes are gone — the owner can no longer log into the admin console** (only the "Manually Resetting Two-Step Verification" procedure below recovers access). Overwrite file by file, or only code files (`server.js` / `lib/` / `public/` / `package.json` / docs).
+> **Never use a `--delete` style sync** (`rsync --delete`, or the "mirror directory" mode of some SFTP clients): it deletes server-only files such as `data/totp.json`, and the result is **the 2FA secret and all recovery codes are gone — the owner can no longer log into the admin console** (only the "Manually Resetting Two-Step Verification" procedure below recovers access). Overwrite file by file, or only code files (`server.js` / `lib/` / `public/` / `package.json` / `server-manifest.json` / docs). ⚠️ `server-manifest.json` is the manifest behind the version self-check: **missing it does not break the update channel, but `/health` can only report `serverVersionStatus: unknown`**.
 
 ### Step 3: Install Dependencies
 
@@ -515,6 +516,30 @@ scrape_configs:
 - 60-second window: `static` / `api` allow `RATE_LIMIT_GENERAL_MAX` (default 60) requests per IP per minute; `/api/admin` additionally gets `RATE_LIMIT_AUTH_MAX` (default 5).
 - Hard cap of 20 000 entries in the limit table: on overflow expired entries are purged first, and if still over the cap the request is *not* counted (pass-through rather than self-DoS).
 - Every 60 s the counters are cleaned up and flushed to `data/rate_limit.json` (only in-window entries; the file is deleted when everything expired).
+
+***
+
+## 🧾 Server version manifest (T-SV)
+
+"Which build is this server actually running?" used to depend on memory: `contractVersion` is always 1, and `status:ok` only means the process is alive. It is now **one manifest plus one self-check**:
+
+- **File set**: `tools/server_file_set.json` (the single source of truth, 42 files: `server.js`, `lib/**`, `package.json` / `package-lock.json`, and `../protocol/fnthink-v1.json`).
+- **Header block**: every included file starts with a `/* @fnthink-file` block (JSON uses a top-level `_file`) carrying the file version, repo tag, author, last editor and date. A script maintains it — **do not edit it by hand**.
+- **Manifest**: `server/server-manifest.json` (a build artifact, uploaded together with `server/`), sha256 per file. Hashes are **line-ending normalized** (CRLF→LF) so a Windows checkout and CI cannot disagree.
+
+After changing server code, run these two before releasing, and commit the result with the change:
+
+```bash
+cd server
+npm run server:stamp     # write/update header blocks (file version +1 only when the body changed)
+npm run server:manifest  # regenerate server-manifest.json
+```
+
+`npm run server:verify` in CI checks two things: header versions match the manifest, and manifest hashes match the files. **Change `server/` and forget to regenerate the manifest, and this step goes red.** Run it locally before uploading if you like. After deployment, `curl https://your-instance/health` — `serverVersionStatus` should be `match`; if it is `unknown`, first check whether `server-manifest.json` was uploaded with the code.
+
+The self-check reads three places from the same source: `serverVersion*` in `GET /health`, the admin footer, and the "Server version" row in the app (**Fnthink push → Server**). All three report one of three states: `match` names the version; `drift` only says "not that version + how many files differ"; `unknown` (old server, or manifest not uploaded) makes no version claim at all.
+
+> ⚠ Report-only, never blocking: `/health` always returns 200. On a version mismatch, re-upload `server/` (including `server-manifest.json`) and `protocol/`; do not switch the update channel off.
 
 ***
 

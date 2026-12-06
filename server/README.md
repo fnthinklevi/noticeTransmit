@@ -65,7 +65,7 @@ npm -v
 > - `server/.env` —— 真实密钥（`ADMIN_TOKEN_HASH` / `ENCRYPTION_KEY`），仓库只提交 `.env.example`；
 > - `server/node_modules/` 与 `package-lock.json`（`.gitignore` 忽略 `server/node_modules/`）。
 >
-> **严禁使用 `--delete` 类同步**（`rsync --delete`、某些 SFTP 客户端的「镜像/同步目录」模式）：它会把服务器上独有的 `data/totp.json` 等文件删掉，结果是**二步验证密钥与恢复码全丢，owner 无法再登录管理后台**（只能按后文「手动重置二步验证」重绑认证器）。上传时逐文件覆盖，或只覆盖代码文件（`server.js` / `lib/` / `public/` / `package.json` / 文档）。
+> **严禁使用 `--delete` 类同步**（`rsync --delete`、某些 SFTP 客户端的「镜像/同步目录」模式）：它会把服务器上独有的 `data/totp.json` 等文件删掉，结果是**二步验证密钥与恢复码全丢，owner 无法再登录管理后台**（只能按后文「手动重置二步验证」重绑认证器）。上传时逐文件覆盖，或只覆盖代码文件（`server.js` / `lib/` / `public/` / `package.json` / `server-manifest.json` / 文档）。⚠️ `server-manifest.json` 是版本自检的清单，**漏传不会影响更新通道，但 `/health` 的 `serverVersionStatus` 只能是 `unknown`**。
 
 ### 第三步：安装依赖
 
@@ -481,6 +481,8 @@ npm run server:manifest  # 重新生成 server-manifest.json
 
 CI 里的 `npm run server:verify` 会核两件事：头块版本与清单一致、清单哈希与文件一致。**改了 `server/` 忘了重跑 manifest，就红在这一步**。
 
+本地发版前也可以先跑一遍 `npm run server:verify`。上线后 `curl https://你的实例/health`，`serverVersionStatus` 应为 `match`；若是 `unknown`，先查 `server-manifest.json` 有没有跟代码一起上传。
+
 自检读三个地方，数值同源：`GET /health` 的 `serverVersion*`、后台页脚、App「幻念推送 → 服务器」那一行的「服务端版本」。三处都分三档说：`match` 才报版本号；`drift` 只说"与哪版不符 + 几个文件"；`unknown`（旧服务端或清单没上传）不做任何版本断言。
 
 > ⚠ 只报不拦：`/health` 永远 200。版本不符时正确处置是重新上传 `server/`（含 `server-manifest.json`）与 `protocol/`，不是把更新通道关掉。
@@ -540,6 +542,7 @@ CI 里的 `npm run server:verify` 会核两件事：头块版本与清单一致�
 ```bash
 # 1) 取新的代码（server/ 与 protocol/ **都要**）
 # 2) 上传 —— 上传红线见前面那一节，data/ 与 .env 绝不能被覆盖
+#    server/server-manifest.json 必须一起传：缺了它，/health 的 serverVersionStatus 只能是 unknown
 # 3) 跑一次自检（见下一节）
 npm run fnthink:doctor -- --url https://你的实例地址
 ```
