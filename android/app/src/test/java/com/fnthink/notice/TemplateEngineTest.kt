@@ -68,8 +68,11 @@ class TemplateEngineTest {
     }
 
     @Test
-    fun render_unknownPlaceholderKeptAsIs() {
-        assertEquals("%noSuchVar%", TemplateEngine.render("%noSuchVar%", vars))
+    fun render_unknownPlaceholderIsCleanedToEmptyString() {
+        // 2026-12-11 维护者拍板：名单外占位符**清成空串**（原行为是原样留着，用户会以为
+        // "设置了却没生效"）。完整口径（URL 编码片段、紧贴数字 / 字母的百分号文案不许动）
+        // 见 `TemplateUnknownPlaceholderTest`。
+        assertEquals("", TemplateEngine.render("%noSuchVar%", vars))
     }
 
     @Test

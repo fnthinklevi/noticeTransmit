@@ -127,11 +127,22 @@ class EmailSenderRenderTest {
     }
 
     @Test
-    fun unknownVariableStaysInTextThisIsExistingBehaviour() {
-        // 记录既成事实：原生不认的变量**原样留在正文里**（这就是为什么界面只列
-        // `emailTemplateVars` 那 11 个，且 `template_vars_contract_test` 双向核对）。
-        // 谁改成"未知变量替换成空串"，这里会红 —— 那是另一种语义，要连同提示一起定。
+    fun unknownVariableIsCleanedToEmptyString() {
+        // 2026-12-11 维护者拍板：名单外的占位符**清成空串**。
+        // 原行为是原样留着（"我明明设置了却没生效"，用户分不清是模板写错还是变量不存在），
+        // 口径与 `TemplateEngine.render` 完全一致，保守约束见 `TemplateUnknownPlaceholderTest`。
         val out = EmailSender.applyTemplate("编号：%orderId%", info())
-        assertEquals("编号：%orderId%", out)
+        assertEquals("编号：", out)
+    }
+
+    @Test
+    fun unknownCleanupDoesNotEatUrlEncodedOrPercentText() {
+        val out = EmailSender.applyTemplate(
+            "链接 %E4%B8%AD 折扣 50%off% 未知 %foo%",
+            info(),
+        )
+        assertTrue("URL 编码片段被误删：$out", out.contains("%E4%B8%AD"))
+        assertTrue("紧贴数字的百分号文案被误删：$out", out.contains("50%off%"))
+        assertFalse("名单外占位符没清掉：$out", out.contains("%foo%"))
     }
 }

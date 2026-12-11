@@ -1,5 +1,6 @@
 package com.fnthink.notice
 
+import android.util.Log
 import org.json.JSONObject
 
 /**
@@ -27,6 +28,8 @@ import org.json.JSONObject
  * - 通用 webhook：所有格式均生效（修改 body 或 Content-Type）
  */
 object TemplateEngine {
+    private const val TAG = "TemplateEngine"
+
     /**
      * 用户可选的消息格式档位（**唯一定义处**）。
      *
@@ -119,7 +122,51 @@ object TemplateEngine {
         for ((k, v) in map) {
             result = result.replace("%$k%", escape(v, template))
         }
-        return result
+        // 名单外的占位符（用户手打 / 变量改名后遗留）不得原样留在正文里：留着就是
+        // "我明明设置了却没生效"，用户分不清是模板写错还是变量不存在。
+        val stripped = stripUnknownPlaceholders(result)
+        if (stripped.removed.isNotEmpty()) {
+            Log.w(TAG, "模板含未定义占位符，已清理: ${stripped.removed.joinToString()}")
+        }
+        return stripped.text
+    }
+
+    /**
+     * 名单外占位符的匹配式。
+     *
+     * ⚠ 三条保守约束都是为了**不误删用户自己的正文**：
+     * - 前后不许紧贴字母数字或 `%`：`50%off%` 这类折扣文案不会被当成占位符；
+     * - 内容必须是标识符形态（字母 / 下划线开头）：`%20%` 这类数字片段不匹配；
+     * - 内容恰为两位十六进制的整段（`%E4%`，即 `%E4%B8%AD` 这种 URL 编码串里的片段）
+     *   在 [stripUnknownPlaceholders] 里单独放行。
+     */
+    private val UNKNOWN_PLACEHOLDER =
+        Regex("(?<![A-Za-z0-9%])%[A-Za-z_][A-Za-z0-9_]*%(?![A-Za-z0-9%])")
+
+    /** URL 编码片段（`%E4%` 这种两位十六进制）—— 与变量名形态撞车，必须放行。 */
+    private val URL_ENCODED_TOKEN = Regex("^%[0-9A-Fa-f]{2}%$")
+
+    /** 清理结果：文本 + 被清掉的占位符（去重，保持出现顺序）。 */
+    internal data class StripResult(val text: String, val removed: List<String>)
+
+    /**
+     * 把名单外的 `%xxx%` 清成空串，并返回被清掉的那些 token（供调用方记日志）。
+     *
+     * ⚠ 宁可漏清也不误删：漏清的代价是维持现状（字面量留着），误删的代价是**改坏用户正文**。
+     */
+    internal fun stripUnknownPlaceholders(text: String): StripResult {
+        if (!text.contains('%')) return StripResult(text, emptyList())
+        val removed = LinkedHashSet<String>()
+        val out = UNKNOWN_PLACEHOLDER.replace(text) { m ->
+            val token = m.value
+            if (URL_ENCODED_TOKEN.matches(token)) {
+                token
+            } else {
+                removed.add(token)
+                ""
+            }
+        }
+        return StripResult(out, removed.toList())
     }
 
     /**

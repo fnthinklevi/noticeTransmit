@@ -305,7 +305,7 @@ object EmailSender {
      * private 里，改坏了没有任何一处会红）。不开测试缝就只能把那两类缺陷留到人眼验收。
      */
     internal fun applyTemplate(template: String, info: NotificationInfo): String {
-        return template
+        val rendered = template
             .replace("%appName%", info.appName)
             .replace("%title%", info.title)
             .replace("%content%", info.content)
@@ -320,6 +320,12 @@ object EmailSender {
             .replace("%network%", info.networkType)
             .replace("%date%", java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(Date()))
             .replace("%datetime%", java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(Date()))
+        // 名单外的占位符清成空串（口径与 TemplateEngine.render 完全一致），并留一条日志。
+        val stripped = TemplateEngine.stripUnknownPlaceholders(rendered)
+        if (stripped.removed.isNotEmpty()) {
+            Log.w(TAG, "邮件模板含未定义占位符，已清理: ${stripped.removed.joinToString()}")
+        }
+        return stripped.text
     }
 
     internal fun buildSubject(config: EmailConfig, info: NotificationInfo): String {
