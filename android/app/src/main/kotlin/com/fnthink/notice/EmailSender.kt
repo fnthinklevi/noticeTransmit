@@ -323,7 +323,7 @@ object EmailSender {
         // 名单外的占位符清成空串（口径与 TemplateEngine.render 完全一致），并留一条日志。
         val stripped = TemplateEngine.stripUnknownPlaceholders(rendered)
         if (stripped.removed.isNotEmpty()) {
-            Log.w(TAG, "邮件模板含未定义占位符，已清理: ${stripped.removed.joinToString()}")
+            Log.w(TAG, "email template has unknown placeholders, cleaned: ${stripped.removed.joinToString()}")
         }
         return stripped.text
     }

@@ -126,7 +126,7 @@ object TemplateEngine {
         // "我明明设置了却没生效"，用户分不清是模板写错还是变量不存在。
         val stripped = stripUnknownPlaceholders(result)
         if (stripped.removed.isNotEmpty()) {
-            Log.w(TAG, "模板含未定义占位符，已清理: ${stripped.removed.joinToString()}")
+            Log.w(TAG, "template has unknown placeholders, cleaned: ${stripped.removed.joinToString()}")
         }
         return stripped.text
     }
