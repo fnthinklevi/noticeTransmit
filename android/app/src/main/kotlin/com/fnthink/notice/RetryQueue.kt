@@ -75,17 +75,44 @@ object RetryQueueLogic {
         return now >= item.nextAttemptAt
     }
 
-    /** 清扫：丢弃已超本条预算 / 已超过 24h 的条目（其历史记录保持「推送失败」如实状态） */
-    fun purge(items: List<RetryItem>, now: Long): List<RetryItem> =
-        items.filter { item ->
-            item.attempts < item.queueReplays && now - item.createdAt <= MAX_AGE_MS
-        }
+    /** 一次清扫 / 限幅的结果：留下的 + **被丢掉的**（丢掉的那几条要说得出是谁）。 */
+    data class DropResult(val kept: List<RetryItem>, val dropped: List<RetryItem>)
 
-    /** 上限保护：超出 [MAX_RECORDS] 时保留最新（按 createdAt 降序取前 N） */
-    fun applyCap(items: List<RetryItem>): List<RetryItem> {
-        if (items.size <= MAX_RECORDS) return items
-        return items.sortedByDescending { it.createdAt }.take(MAX_RECORDS)
+    /**
+     * 清扫：留下未超本条预算且未超过 24h 的条目，其余算**被丢掉**。
+     *
+     * ⚠ 丢掉 ≠ 该记录有了终态：入队成功那一刻 NetworkClient 已把该记录的回传改判成
+     * QUEUED（T241「已转入自动重试」），所以被丢掉的那几条历史格会停在 QUEUED，直到
+     * Dart 侧 30 分钟超时清扫（启动 / 回前台）把它标成 `failed(no-receipt)`。
+     *
+     * ⚠ 这里**故意不**回传终态：手动补推成功的记录，其队列条目可能还在队列里
+     * （补推不清队列），回传失败会把已经送达的格子改回失败。正确的修法是"仅当该格
+     * 仍未终态时才写入"，那要动 Dart 侧送达判据，见 docs 附录 B。
+     */
+    fun purgeWithDropped(items: List<RetryItem>, now: Long): DropResult {
+        val kept = ArrayList<RetryItem>(items.size)
+        val dropped = ArrayList<RetryItem>()
+        for (item in items) {
+            if (item.attempts < item.queueReplays && now - item.createdAt <= MAX_AGE_MS) {
+                kept.add(item)
+            } else {
+                dropped.add(item)
+            }
+        }
+        return DropResult(kept, dropped)
     }
+
+    fun purge(items: List<RetryItem>, now: Long): List<RetryItem> =
+        purgeWithDropped(items, now).kept
+
+    /** 上限保护：超出 [MAX_RECORDS] 时保留最新（按 createdAt 降序取前 N），其余算被丢掉。 */
+    fun applyCapWithDropped(items: List<RetryItem>): DropResult {
+        if (items.size <= MAX_RECORDS) return DropResult(items, emptyList())
+        val sorted = items.sortedByDescending { it.createdAt }
+        return DropResult(sorted.take(MAX_RECORDS), sorted.drop(MAX_RECORDS))
+    }
+
+    fun applyCap(items: List<RetryItem>): List<RetryItem> = applyCapWithDropped(items).kept
 
     /** 重放失败后的下次可重放时间：固定冷却 15 分钟 */
     fun nextAttemptAfter(now: Long): Long = now + COOLDOWN_MS
@@ -253,16 +280,26 @@ object RetryQueue {
             // 入队那一刻就把自定义头抄进来（过了白名单）：重放读的是这一份，不是再看当时的配置。
             headers = HttpHeaders.normalize(extraHeaders),
         )
-        synchronized(lock) {
+        val dropped = synchronized(lock) {
             val prefs = prefs(context)
             val items = RetryQueueLogic.parse(
                 prefs.getString(SECURE_KEY, "[]") ?: "[]"
             ).filterNot { it.url == url && it.recordId == recordId } + item
-            val capped = RetryQueueLogic.applyCap(items)
+            val capped = RetryQueueLogic.applyCapWithDropped(items)
             // 本文件所有队列写盘一律 commit()：apply() 在进程被强杀时可能整笔丢失，
             // 丢「入队」= 失败推送永不重放，丢「出队」= 同一条被重复推送，都是用户可见错误。
             // 队列体量小（有 applyCap 上限）且写频低，同步落盘的代价可接受。
-            prefs.edit().putString(SECURE_KEY, RetryQueueLogic.toJson(capped)).commit()
+            prefs.edit().putString(SECURE_KEY, RetryQueueLogic.toJson(capped.kept)).commit()
+            capped.dropped
+        }
+        if (dropped.isNotEmpty()) {
+            // R6：被上限挤掉的那几条不再重放，其历史格停在 QUEUED 等 Dart 侧清扫定终态
+            // —— 这里至少要说得出丢的是谁（原先这一刀连日志都没有）。
+            Log.w(
+                TAG,
+                "retry queue over cap: dropped ${dropped.size} oldest " +
+                    "(record=${dropped.joinToString { it.recordId }})",
+            )
         }
         Log.i(TAG, "重试入队: ${NetworkClient.sanitizeUrlHost(url)} record=$recordId")
         // T239：入队成功即排重放闹钟（AllowWhileIdle，Doze 官方点名机制；Flyme 不投递
@@ -363,12 +400,15 @@ object RetryQueue {
             return
         }
         val now = System.currentTimeMillis()
+        var purgedDropped: List<RetryItem> = emptyList()
         val (replayable, rest) = synchronized(lock) {
             val prefs = prefs(context)
             val items = RetryQueueLogic.parse(
                 prefs.getString(SECURE_KEY, "[]") ?: "[]"
             )
-            val cleaned = RetryQueueLogic.purge(items, now)
+            val purged = RetryQueueLogic.purgeWithDropped(items, now)
+            purgedDropped = purged.dropped
+            val cleaned = purged.kept
             if (cleaned.size != items.size) {
                 prefs.edit().putString(SECURE_KEY, RetryQueueLogic.toJson(cleaned)).commit()
             }
@@ -385,6 +425,15 @@ object RetryQueue {
                 prefs.edit().putString(SECURE_KEY, RetryQueueLogic.toJson(bumped)).commit()
             }
             due to cleaned
+        }
+        if (purgedDropped.isNotEmpty()) {
+            // R6：超预算 / 超 24h 被丢掉的那几条不再重放，其历史格停在 QUEUED 等 Dart 侧
+            // 清扫定终态 —— 这里至少要说得出丢的是谁。
+            Log.w(
+                TAG,
+                "retry queue purge: dropped ${purgedDropped.size} " +
+                    "(record=${purgedDropped.joinToString { it.recordId }})",
+            )
         }
         if (replayable.isEmpty()) return
         // T239：本轮取出即重排了冷却（attempts++ + nextAttemptAt），排下一颗闹钟兜底

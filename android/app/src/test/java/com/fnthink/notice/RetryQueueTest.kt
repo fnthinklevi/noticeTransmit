@@ -182,4 +182,58 @@ class RetryQueueTest {
         assertEquals(now + RetryQueueLogic.COOLDOWN_MS, RetryQueueLogic.nextAttemptAfter(now))
         assertNotEquals(now, RetryQueueLogic.nextAttemptAfter(now))
     }
+
+    // ===== 丢弃要说得出是谁（R6）=====
+
+    @Test
+    fun purgeWithDropped_dropsExhaustedAndExpired_keepsTheRest() {
+        val fresh = item(id = "fresh")
+        val exhausted = item(id = "exhausted", attempts = 3)
+        val expired = item(id = "expired", createdAt = now - RetryQueueLogic.MAX_AGE_MS - 1)
+        val result = RetryQueueLogic.purgeWithDropped(listOf(fresh, exhausted, expired), now)
+        assertEquals(listOf("fresh"), result.kept.map { it.id })
+        assertEquals(listOf("exhausted", "expired"), result.dropped.map { it.id })
+    }
+
+    @Test
+    fun purgeWithDropped_nothingToDrop_keepsEverything() {
+        val result = RetryQueueLogic.purgeWithDropped(listOf(item(), item(id = "r2")), now)
+        assertEquals(2, result.kept.size)
+        assertTrue(result.dropped.isEmpty())
+    }
+
+    @Test
+    fun applyCapWithDropped_keepsNewest_dropsOldest() {
+        val items = (0..RetryQueueLogic.MAX_RECORDS).map { i ->
+            item(id = "r$i", createdAt = now + i)
+        }
+        val result = RetryQueueLogic.applyCapWithDropped(items)
+        assertEquals(RetryQueueLogic.MAX_RECORDS, result.kept.size)
+        assertEquals(listOf("r0"), result.dropped.map { it.id })
+        assertEquals("r${RetryQueueLogic.MAX_RECORDS}", result.kept.first().id)
+    }
+
+    @Test
+    fun applyCapWithDropped_underCap_dropsNothing() {
+        val items = listOf(item(id = "a"), item(id = "b"))
+        val result = RetryQueueLogic.applyCapWithDropped(items)
+        assertEquals(items, result.kept)
+        assertTrue(result.dropped.isEmpty())
+    }
+
+    @Test
+    fun purgeAndApplyCap_delegateToTheSameJudgement() {
+        val items = listOf(item(id = "fresh"), item(id = "exhausted", attempts = 3))
+        assertEquals(
+            RetryQueueLogic.purgeWithDropped(items, now).kept,
+            RetryQueueLogic.purge(items, now),
+        )
+        val over = (0..RetryQueueLogic.MAX_RECORDS).map { i ->
+            item(id = "r$i", createdAt = now + i)
+        }
+        assertEquals(
+            RetryQueueLogic.applyCapWithDropped(over).kept,
+            RetryQueueLogic.applyCap(over),
+        )
+    }
 }
