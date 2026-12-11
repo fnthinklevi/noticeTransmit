@@ -66,6 +66,10 @@ class MorePage extends StatelessWidget {
   final VoidCallback onOpenFnthinkChannels;
   final VoidCallback onShowDeviceNameDialog;
   final VoidCallback onShowAboutDialog;
+
+  /// 「更新内容」那一行（维护者 2026-12-11）：与「关于」条一样弹窗，正文是升级后首启
+  /// 那一枚的同一份落盘（首启那一枚只弹一次，这一行是随时可看的入口）。
+  final VoidCallback onShowWhatsNewDialog;
   final VoidCallback onOpenAppFilter;
   final VoidCallback onOpenKeywords;
   final VoidCallback onOpenRules;
@@ -95,6 +99,7 @@ class MorePage extends StatelessWidget {
     required this.onOpenFnthinkChannels,
     required this.onShowDeviceNameDialog,
     required this.onShowAboutDialog,
+    required this.onShowWhatsNewDialog,
     required this.onOpenAppFilter,
     required this.onOpenKeywords,
     required this.onOpenRules,
@@ -358,6 +363,17 @@ class MorePage extends StatelessWidget {
             ),
             _buildDivider(context),
             const _CrashReportTile(),
+            _buildDivider(context),
+            // 「更新内容」= 升级后首启那一枚弹层的**常驻入口**（维护者 2026-12-11 指定：
+            // 放在「关于」条的上一行）。首启那一枚是一次性的，这一行点开弹的是同一份正文。
+            _buildNavTile(
+              icon: Icons.new_releases_outlined,
+              iconColor: AppColors.purple,
+              title: l10n.whatsNewEntry,
+              subtitle: l10n.whatsNewEntryDesc,
+              onTap: onShowWhatsNewDialog,
+              context: context,
+            ),
             _buildDivider(context),
             _buildNavTile(
               icon: Icons.info_outline,

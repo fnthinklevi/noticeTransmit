@@ -67,6 +67,7 @@ void main() {
           onOpenFnthinkChannels: () {},
           onShowDeviceNameDialog: () {},
           onShowAboutDialog: () {},
+          onShowWhatsNewDialog: () {},
           onOpenAppFilter: () {},
           onOpenKeywords: () {},
           onOpenRules: () {},

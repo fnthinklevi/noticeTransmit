@@ -529,6 +529,29 @@ extension _MainPageActions on _MainPageState {
     await manager.markWhatsNewShown(manager.currentIdentity);
   }
 
+  /// 「更多 → 更新内容」那一行点下去的那一枚（维护者 2026-12-11：与「关于」条一样弹窗）。
+  ///
+  /// 正文与首启那一枚**同源**（[AppUpdateManager.readWhatsNewEntry] 走同一个纯函数、读同一份落盘），
+  /// 排版也同源（[UpdateChangelogBlock]）—— 不在这里另写一份摘要或折叠。
+  /// 本机没有这一版的记录（侧载安装 / 没走过应用内升级）时弹一句说明，**不弹空壳**。
+  /// ⚠ 这里的读取不看「弹过没有」：首启那一枚是一次性的，这一行是随时可看的入口。
+  Future<void> _showWhatsNewEntry() async {
+    final manager = AppUpdateManager.instance;
+    final text = await manager.readWhatsNewEntry(
+      locale: Localizations.localeOf(context),
+    );
+    if (!mounted) return;
+
+    final l10n = AppLocalizations.of(context);
+    await IosDialogActions.showExplainer(
+      context,
+      title: l10n.whatsNewTitle,
+      body: text == null
+          ? Text(l10n.whatsNewEntryEmpty)
+          : UpdateChangelogBlock(changelog: text),
+    );
+  }
+
   /// 通道状态页（T10）：从首页「当前推送通道」那张卡点进来。
   /// 点某一行按族进对应配置页 —— 直接复用上面那几个开页方法：
   /// webhook / email 都是"先把数据取进来、退出时把结果存回去"的形态，

@@ -10900,6 +10900,24 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'本次更新的内容'**
   String get whatsNewTitle;
+
+  /// No description provided for @whatsNewEntry.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新内容'**
+  String get whatsNewEntry;
+
+  /// No description provided for @whatsNewEntryDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看本次更新带来的变化'**
+  String get whatsNewEntryDesc;
+
+  /// No description provided for @whatsNewEntryEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机没有这一版的更新内容记录（侧载安装、或不是通过应用内更新升级的，不会有这份记录）。'**
+  String get whatsNewEntryEmpty;
 }
 
 class _AppLocalizationsDelegate

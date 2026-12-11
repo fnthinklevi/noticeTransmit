@@ -6512,4 +6512,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get whatsNewTitle => 'What\'s new in this update';
+
+  @override
+  String get whatsNewEntry => 'What\'s new';
+
+  @override
+  String get whatsNewEntryDesc => 'See what this update changed';
+
+  @override
+  String get whatsNewEntryEmpty =>
+      'No update notes are recorded for this version (side-loaded installs, or upgrades not done through the in-app updater, have none).';
 }

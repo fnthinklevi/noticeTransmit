@@ -244,6 +244,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
         onOpenFnthinkChannels: _openFnthinkChannelsPage,
         onShowDeviceNameDialog: _showDeviceNameDialog,
         onShowAboutDialog: _showAboutDialog,
+        onShowWhatsNewDialog: _showWhatsNewEntry,
         onOpenAppFilter: _openAppFilterPage,
         onOpenKeywords: _openKeywordsPage,
         onOpenRules: _openRuleListPage,

@@ -264,4 +264,150 @@ void main() {
       );
     });
   });
+
+  group('1.6.10 及更早客户端落盘的形态（只有 versionName）也认', () {
+    // 落盘那一发跑在**旧版本**上：1.6.10 的 stageWhatsNewChangelog 写的是
+    // `update.latestVersion.trim()`（没有 build）。1.6.10 → 1.6.11 那一次升级，
+    // 待读值是 `1.6.11`、本机身份是 `1.6.11+190` —— 只按身份逐字比就永远对不上，
+    // 「1.6.11 必须弹」会静默落空。这一组就是钉住那一条。
+    test('待读只有版本号、本机身份带 build ⇒ 照样弹', () {
+      expect(
+        pickWhatsNewChangelog(
+          pendingVersion: '1.6.11',
+          changelogZh: '1.6.11 的内容',
+          changelogEn: '',
+          shownVersion: null,
+          currentVersion: '1.6.11+190',
+          currentVersionName: '1.6.11',
+          locale: zh,
+        ),
+        '1.6.11 的内容',
+      );
+    });
+
+    test('「已弹」那一枚只有版本号 ⇒ 不再弹（一次性仍然成立）', () {
+      expect(
+        pickWhatsNewChangelog(
+          pendingVersion: '1.6.11',
+          changelogZh: '1.6.11 的内容',
+          changelogEn: '',
+          shownVersion: '1.6.11',
+          currentVersion: '1.6.11+190',
+          currentVersionName: '1.6.11',
+          locale: zh,
+        ),
+        isNull,
+      );
+    });
+
+    test('兼容不等于放水：待读是别的版本 ⇒ 仍然什么都不弹', () {
+      expect(
+        pickWhatsNewChangelog(
+          pendingVersion: '1.6.10',
+          changelogZh: '1.6.10 的内容',
+          changelogEn: '',
+          shownVersion: null,
+          currentVersion: '1.6.11+190',
+          currentVersionName: '1.6.11',
+          locale: zh,
+        ),
+        isNull,
+        reason: '拿上一版的日志当"这次更新"就是一句不实陈述',
+      );
+    });
+
+    test('whatsNewSameVersion：身份 / 版本号两种形态都认，空与别的版本不认', () {
+      expect(
+        whatsNewSameVersion(
+          '1.6.11+190',
+          currentIdentity: '1.6.11+190',
+          currentVersionName: '1.6.11',
+        ),
+        isTrue,
+      );
+      expect(
+        whatsNewSameVersion(
+          '1.6.11',
+          currentIdentity: '1.6.11+190',
+          currentVersionName: '1.6.11',
+        ),
+        isTrue,
+      );
+      expect(
+        whatsNewSameVersion(
+          ' 1.6.11 ',
+          currentIdentity: '1.6.11+190',
+          currentVersionName: '1.6.11',
+        ),
+        isTrue,
+      );
+      expect(
+        whatsNewSameVersion(
+          null,
+          currentIdentity: '1.6.11+190',
+          currentVersionName: '1.6.11',
+        ),
+        isFalse,
+      );
+      expect(
+        whatsNewSameVersion(
+          '1.6.10+188',
+          currentIdentity: '1.6.11+190',
+          currentVersionName: '1.6.11',
+        ),
+        isFalse,
+      );
+      // 没给 versionName 时只认身份（老用例与老调用点不必被迫补参数）
+      expect(
+        whatsNewSameVersion('1.6.11', currentIdentity: '1.6.11+190'),
+        isFalse,
+      );
+    });
+  });
+
+  group('「更多 → 更新内容」那一行：同源同判据，只少"弹过没有"这一条闸', () {
+    test('弹过之后仍然读得到；首启那一枚已经读不到', () async {
+      final manager = AppUpdateManager.instance;
+      final prefs = await SharedPreferences.getInstance();
+      await stageWhatsNewChangelog(
+        prefs: prefs,
+        fromVersion: '0.1.0',
+        fromBuild: 0,
+        update: checkResult(
+          version: manager.currentVersion,
+          build: manager.currentBuild,
+          notes: '这一版的说明',
+        ),
+      );
+      await manager.markWhatsNewShown(manager.currentIdentity);
+
+      expect(
+        await manager.readWhatsNewChangelog(locale: zh),
+        isNull,
+        reason: '首启那一枚是一次性的',
+      );
+      expect(
+        await manager.readWhatsNewEntry(locale: zh),
+        '这一版的说明',
+        reason: '这一行是常驻入口，弹过之后还得能看',
+      );
+    });
+
+    test('没走过应用内升级（侧载）⇒ 那一行也读不到，不弹空壳', () async {
+      final manager = AppUpdateManager.instance;
+      expect(await manager.readWhatsNewEntry(locale: zh), isNull);
+    });
+
+    test('装的不是落盘那一版 ⇒ 那一行同样读不到（不拿别的版本凑数）', () async {
+      final manager = AppUpdateManager.instance;
+      final prefs = await SharedPreferences.getInstance();
+      await stageWhatsNewChangelog(
+        prefs: prefs,
+        fromVersion: '0.1.0',
+        fromBuild: 0,
+        update: checkResult(version: '9.9.9', build: 999, notes: '别的版本的内容'),
+      );
+      expect(await manager.readWhatsNewEntry(locale: zh), isNull);
+    });
+  });
 }

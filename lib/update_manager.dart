@@ -1142,7 +1142,15 @@ class AppUpdateManager {
   }
 
   /// 首启那一句的正文（null = 什么都不弹）。判据全在 [pickWhatsNewChangelog]（纯函数）。
+  ///
+  /// ⚠ `kWhatsNewAutoPopup == false` 时这里**直接回 null**：维护者把这一版的主动弹关掉了
+  /// （发版前拍板，见 base.md §10.2 步骤 8.1），但「更多 → 更新内容」那一行走
+  /// [readWhatsNewEntry]，不受这一枚影响。
   Future<String?> readWhatsNewChangelog({required Locale locale}) async {
+    if (!kWhatsNewAutoPopup) {
+      debugPrint('本版关闭了升级后首启主动弹（kWhatsNewAutoPopup=false），跳过');
+      return null;
+    }
     final prefs = await SharedPreferences.getInstance();
     return pickWhatsNewChangelog(
       pendingVersion: prefs.getString(kWhatsNewVersionKey),
@@ -1150,7 +1158,30 @@ class AppUpdateManager {
       changelogEn: prefs.getString(kWhatsNewEnKey),
       shownVersion: prefs.getString(kWhatsNewShownKey),
       currentVersion: currentIdentity,
+      // ⚠ 必须把 versionName 一并交出去：待读那一份是**旧版本**落的盘，
+      // 1.6.10 及更早只写 versionName（见 [whatsNewSameVersion] 的实测说明）。
+      currentVersionName: _currentVersion,
       locale: locale,
+    );
+  }
+
+  /// 「更多 → 更新内容」那一行的正文（null = 本机没有这一版可看的更新内容）。
+  ///
+  /// 与首启那一枚**同源同判据**（同一个纯函数、同一份落盘），只少两条闸：
+  /// ① 不看「弹过没有」——这一行本来就是随时可看的；
+  /// ② 不看 [kWhatsNewAutoPopup]——关掉主动弹不等于把内容也藏起来。
+  /// 「装的不是落盘那一版」「两份都空白」这两条仍然成立 ⇒ 不会拿别的版本的日志凑数。
+  Future<String?> readWhatsNewEntry({required Locale locale}) async {
+    final prefs = await SharedPreferences.getInstance();
+    return pickWhatsNewChangelog(
+      pendingVersion: prefs.getString(kWhatsNewVersionKey),
+      changelogZh: prefs.getString(kWhatsNewZhKey),
+      changelogEn: prefs.getString(kWhatsNewEnKey),
+      shownVersion: prefs.getString(kWhatsNewShownKey),
+      currentVersion: currentIdentity,
+      currentVersionName: _currentVersion,
+      locale: locale,
+      skipShownGate: true,
     );
   }
 
@@ -1277,6 +1308,40 @@ String whatsNewIdentity(String version, int build) {
   return build > 0 ? '$v+$build' : v;
 }
 
+/// 本版是否在升级后首启**主动**弹「这次更新带来了什么」。
+///
+/// **拍板口径与流程见 base.md §10.2 步骤 8.1**：发版前由助手给这一版更新内容做一份更简洁的
+/// 总结，维护者确认「可行否」并同时拍板这一版弹不弹 —— 弹 = 保持 `true`；不弹 = 改成 `false`
+/// 再构建。**不弹只关掉「主动弹」这一半**，「更多 → 更新内容」那一行照常可看
+/// （[AppUpdateManager.readWhatsNewEntry] 不看这一枚）。
+///
+/// ⚠ 为什么是**编译期常量**而不是服务端字段：落盘发生在**旧版本**确认安装的那一刻
+/// （[stageWhatsNewChangelog] 在 [AppUpdateManager.installApk] 里），而「弹不弹」是
+/// **新版本**首启时才判的 —— 服务端字段要生效得让旧客户端认得它，而旧客户端不认；
+/// 常量则天然跟着新包走，一版一个决定，不会被上一版的数据污染。
+const bool kWhatsNewAutoPopup = true;
+
+/// 记下来的那一枚（待读身份 / 已弹身份）与本机这一版是不是**同一版**。
+///
+/// ⚠⚠ 1.6.11 起待读身份是 `versionName+build`，但 **1.6.10 及更早的客户端落盘时只写
+/// versionName**（那一版的 [stageWhatsNewChangelog] 是 `update.latestVersion.trim()`）——
+/// 而落盘那一发恰恰跑在**旧版本**上（安装那一刻本机装的还是旧的）。
+/// 也就是说 1.6.10 → 1.6.11 这一次升级：待读值是 `1.6.11`，本机身份是 `1.6.11+190`，
+/// 只按身份逐字比就**永远对不上** ⇒ 「1.6.11 必须弹」会静默落空（发版前读 v1.6.10 源码
+/// 实测出来的，不是推断）。「已弹」那一枚同理：新旧客户端写法不同。
+/// 故两种形态都认；其余一律判成「不是这一版」（宁可什么都不弹，也不拿别的版本的日志凑数）。
+bool whatsNewSameVersion(
+  String? recorded, {
+  required String currentIdentity,
+  String? currentVersionName,
+}) {
+  final value = recorded?.trim() ?? '';
+  if (value.isEmpty) return false;
+  if (value == currentIdentity.trim()) return true;
+  final name = currentVersionName?.trim() ?? '';
+  return name.isNotEmpty && value == name;
+}
+
 /// 「这次更新带来了什么」的**唯一写入点**（T203；守卫钉这一处）。
 ///
 /// 此刻本机装的还是旧版本，所以「目标身份 ≠ 本机身份」在这里判得准。
@@ -1312,20 +1377,39 @@ Future<bool> stageWhatsNewChangelog({
 /// 三条判据各自都在防一句不实陈述：
 /// ① 没有待读日志（侧载／没走过那次确认安装）⇒ 无话可说；
 /// ② 落盘的身份（versionName+build）与本机现在装的这版**对不上** ⇒ 那份日志说的不是"这次更新"
-///    （后来又升了一版，或那一次压根没装上去）；
+///    （后来又升了一版，或那一次压根没装上去）—— 判据在 [whatsNewSameVersion]，
+///    它同时认 1.6.10 及更早客户端只落 versionName 的那一形态（否则 1.6.11 那次升级永远对不上）；
 /// ③ 这一版已经弹过 ⇒ 别把"一次性"变成每次启动。
+///
+/// [currentVersionName] 给的是本机 versionName（与 [currentVersion] 那个身份并列）；
+/// [skipShownGate] 只给「更多 → 更新内容」那一行用（那一行随时可看，不受"弹过没有"限制）。
 String? pickWhatsNewChangelog({
   required String? pendingVersion,
   required String? changelogZh,
   required String? changelogEn,
   required String? shownVersion,
   required String currentVersion,
+  String? currentVersionName,
   required Locale locale,
+  bool skipShownGate = false,
 }) {
   final pending = pendingVersion?.trim() ?? '';
   if (pending.isEmpty) return null;
-  if (pending != currentVersion.trim()) return null;
-  if (shownVersion?.trim() == pending) return null;
+  if (!whatsNewSameVersion(
+    pending,
+    currentIdentity: currentVersion,
+    currentVersionName: currentVersionName,
+  )) {
+    return null;
+  }
+  if (!skipShownGate &&
+      whatsNewSameVersion(
+        shownVersion,
+        currentIdentity: currentVersion,
+        currentVersionName: currentVersionName,
+      )) {
+    return null;
+  }
   final text = normalizeUpdateChangelog(
     pickUpdateChangelog(
       zh: changelogZh ?? '',

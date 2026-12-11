@@ -137,9 +137,10 @@ void main() {
     // T-SV 再加 4 条（服务端版本那一行的标签/一致/不符/未知）。
     // 2026-12-06 送达文案：+4（未推送 / 黑名单未推送 / 两条统计），−1（已拦截被前者取代）⇒ 1793。
     // 2026-12-06 在线反馈页：+4（在线反馈 / 描述 / 加载失败 / WebView 不可用）⇒ 1797。
+    // 2026-12-11 「更多 → 更新内容」那一行：+3（更新内容 / 描述 / 无记录时的那句说明）⇒ 1800。
     // 这条守的仍是「T221 自己只改值、不偷偷加 key」：跨任务加词条时在这里同步基线。
-    expect(keys(zh).length, 1797, reason: '本任务只改值，不新增/删除词条');
-    expect(keys(en).length, 1797);
+    expect(keys(zh).length, 1800, reason: '本任务只改值，不新增/删除词条');
+    expect(keys(en).length, 1800);
     expect(keys(zh).difference(keys(en)), isEmpty);
     expect(keys(en).difference(keys(zh)), isEmpty);
   });

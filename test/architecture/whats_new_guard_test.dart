@@ -182,4 +182,75 @@ void main() {
       );
     }
   });
+
+  test('⑧ 「更多 → 更新内容」那一行：在「关于」条的上一行，且与首启那一枚同源', () {
+    final more = File('lib/pages/more_page.dart').readAsStringSync();
+    final entryTap = more.indexOf('onTap: onShowWhatsNewDialog');
+    final aboutTap = more.indexOf('onTap: onShowAboutDialog');
+    expect(entryTap, greaterThan(-1), reason: '更多页没有「更新内容」那一行');
+    expect(aboutTap, greaterThan(-1), reason: '「关于」那一行不见了？这一条在测空气');
+    expect(entryTap < aboutTap, isTrue, reason: '维护者点名要放在「关于」条的**上一行**');
+    // 读口同源：界面只调管理器的读口，不自己读 prefs、不自己挑语言
+    expect(actionsSrc, contains('readWhatsNewEntry('));
+    // 没有内容时不许弹空壳
+    expect(
+      actionsSrc,
+      contains('whatsNewEntryEmpty'),
+      reason: '读不到内容时弹一个空框 = 又一种空壳',
+    );
+  });
+
+  test('⑨ 本版是否主动弹由 kWhatsNewAutoPopup 一枚说了算，且只关"主动弹"这一半', () {
+    expect(
+      managerSrc.contains('const bool kWhatsNewAutoPopup'),
+      isTrue,
+      reason: '发版前拍板的那枚开关不见了（流程见 base.md §10.2 步骤 8.1）',
+    );
+    final read = managerSrc.indexOf('Future<String?> readWhatsNewChangelog(');
+    final entry = managerSrc.indexOf('Future<String?> readWhatsNewEntry(');
+    final markShown = managerSrc.indexOf('Future<void> markWhatsNewShown(');
+    expect(read, greaterThan(-1));
+    expect(entry, greaterThan(-1));
+    expect(markShown, greaterThan(entry));
+    expect(
+      managerSrc.substring(read, entry),
+      contains('kWhatsNewAutoPopup'),
+      reason: '首启那一枚没看这一枚 ⇒ 发版前拍板的"这一版不弹"不生效',
+    );
+    expect(
+      managerSrc.substring(entry, markShown),
+      isNot(contains('kWhatsNewAutoPopup')),
+      reason: '关掉主动弹不等于把内容也藏起来（那一行是常驻入口）',
+    );
+  });
+
+  test('⑩ 1.6.10 落盘形态的兼容判据只有一个作者（whatsNewSameVersion）', () {
+    expect(
+      managerSrc.contains('bool whatsNewSameVersion('),
+      isTrue,
+      reason: '兼容判据没了 ⇒ 1.6.10 → 1.6.11 那次升级的待读值又对不上',
+    );
+    expect(
+      actionsSrc,
+      isNot(contains('whatsNewSameVersion(')),
+      reason: '界面自己比版本 ⇒ 判据从数据层搬到了页面',
+    );
+    expect(
+      countInLib('currentVersionName: _currentVersion'),
+      2,
+      reason: '两个读口都要把 versionName 交出去；少一处就是那一路对不上',
+    );
+  });
+
+  test('⑪ 「更新内容」那一行的三条词条在中英两份里都在', () {
+    for (final arb in [zhArb, enArb]) {
+      for (final key in [
+        '"whatsNewEntry"',
+        '"whatsNewEntryDesc"',
+        '"whatsNewEntryEmpty"',
+      ]) {
+        expect(arb.contains(key), isTrue, reason: '缺 $key ⇒ 那一种语言回落不到');
+      }
+    }
+  });
 }

@@ -3778,5 +3778,8 @@
       }
     }
   },
-  "whatsNewTitle": "What's new in this update"
+  "whatsNewTitle": "What's new in this update",
+  "whatsNewEntry": "What's new",
+  "whatsNewEntryDesc": "See what this update changed",
+  "whatsNewEntryEmpty": "No update notes are recorded for this version (side-loaded installs, or upgrades not done through the in-app updater, have none)."
 }
