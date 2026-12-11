@@ -67,9 +67,10 @@ class DelayedPushManager(private val context: Context) {
         val queue = readQueue()
         if (queue.isEmpty()) return emptyList()
         val now = System.currentTimeMillis()
-        val due = queue.filter { it.optLong("fireAt", 0L) <= now }
+        // 到期 / 剩余两堆由纯算术核 [DelayedPushLogic.splitByDue] 决定（无 Android 依赖，JVM 可测）：
+        // 判据是 `fireAt <= now`（含等号）与 `fireAt > now`，两堆不重不漏。
+        val (due, remaining) = DelayedPushLogic.splitByDue(queue, now)
         if (due.isEmpty()) return emptyList()
-        val remaining = queue.filter { it.optLong("fireAt", 0L) > now }
         writeQueue(remaining)
         Log.d(TAG, "延迟推送到期 ${due.size} 条，剩余 ${remaining.size}")
         // ⚠ 载荷解析不出来的条目**不能静默消失**（旧写法 `mapNotNull` 就是那样把通知丢掉的：
@@ -224,5 +225,30 @@ object DelayedPushLogic {
         if (max <= 0 || queue.size <= max) return queue to emptyList()
         val sorted = queue.sortedBy { it.optLong("fireAt", Long.MAX_VALUE) }
         return sorted.takeLast(max) to sorted.take(queue.size - max)
+    }
+
+    /**
+     * 按"是否已到点"分成两堆：`到期`（`fireAt <= now`）与 `剩余`（`fireAt > now`）。
+     *
+     * 抽出来的理由与 [splitByCap] 同源：这一刀原先内联在 [DelayedPushManager.drainDue] 里，
+     * 而 `drainDue` 依赖 `Context` / SharedPreferences，JVM 单测拿不到 —— 于是"到点能发"这件事
+     * **一个行为用例都没有**：`fireAt <= now` 被写成 `< now`（恰好卡点的那条永远等下一次闹钟）、
+     * 或剩余堆写成 `>= now`（到期条目留在队列里被重复推一遍），现有测试全绿。
+     *
+     * ⚠ 边界**含等号**：`fireAt == now` 算到期。
+     * ⚠ 缺 `fireAt` 的条目按 `0` 处理 ⇒ 立即到期（与历史实现逐字一致；正常入队一定带 `fireAt`，
+     * 缺字段只可能是脏数据 —— 宁可早发，也不让它永远躺在队列里把历史那行钉在「发送中」）。
+     * ⚠ 两堆**不重不漏**：每条恰好落进一堆，且各自保持入队顺序。
+     */
+    fun splitByDue(
+        queue: List<JSONObject>,
+        now: Long,
+    ): Pair<List<JSONObject>, List<JSONObject>> {
+        val due = ArrayList<JSONObject>(queue.size)
+        val remaining = ArrayList<JSONObject>(queue.size)
+        for (item in queue) {
+            if (item.optLong("fireAt", 0L) <= now) due.add(item) else remaining.add(item)
+        }
+        return due to remaining
     }
 }
