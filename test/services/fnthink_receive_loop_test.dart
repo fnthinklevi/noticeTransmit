@@ -1409,11 +1409,7 @@ void _roundStuckWatchdog() {
       timers.single.fire();
       await _settle();
 
-      expect(
-        pollCalls,
-        2,
-        reason: '不作废并重起的话，这台就永远不再取货（表现正是"通知栏在更新、却收不到"）',
-      );
+      expect(pollCalls, 2, reason: '不作废并重起的话，这台就永远不再取货（表现正是"通知栏在更新、却收不到"）');
       loop.stop();
       for (final t in timers) {
         t.cancel();
@@ -1454,11 +1450,7 @@ void _roundStuckWatchdog() {
       now += 50000;
       timers.single.fire();
       await _settle();
-      expect(
-        pollCalls,
-        1,
-        reason: '有进展却复位 = 一次慢轮询就被当成卡死，代价是重复取货与重复 ack',
-      );
+      expect(pollCalls, 1, reason: '有进展却复位 = 一次慢轮询就被当成卡死，代价是重复取货与重复 ack');
       expect(loop.inRound, isTrue);
       expect(
         timers.last.delay,

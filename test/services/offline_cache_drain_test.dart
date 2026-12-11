@@ -340,10 +340,6 @@ void main() {
     await service.hydrateOfflineData().timeout(const Duration(seconds: 5));
 
     expect(service.records, isEmpty);
-    expect(
-      drainCallLog,
-      isEmpty,
-      reason: '脚本卡在门后、连日志都没记 ⇒ 这一发是被超时掐断的，不是等到了回包',
-    );
+    expect(drainCallLog, isEmpty, reason: '脚本卡在门后、连日志都没记 ⇒ 这一发是被超时掐断的，不是等到了回包');
   });
 }

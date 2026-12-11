@@ -140,7 +140,9 @@ void main() {
     // 挂在 DeviceChannelHandler 上；杀进程是唯一能清掉进程内残留连接的动作。
     // 149 → 151（后台空闲降 CPU 第 2 项）：`setFnthinkUiReceiveActive` 让 UI 循环起/停
     // 立刻交接给服务引擎；服务通道加 `getUiReceiveActive`，引擎晚启动时读回当前归属。
-    test('原生方法总数 == 151（防止分支被静默删除/新增未登记）', () {
+    // 151 → 152（2026-12-11，`f974422b` 在途轮看门狗）：服务通道加 `roundStuck` ——
+    // Dart 侧那一轮超预算无进展时上报，原生作废心跳并立刻重建引擎。
+    test('原生方法总数 == 152（防止分支被静默删除/新增未登记）', () {
       // 131 → 148（2026-11-21）：T198 锁屏三项厂商跳转骨架在 Permission 域 +15；
       // T189 回复通知在 RemoteExec 域 +2（listReplyableNotifications / fnthinkReplyNotification）。
       // 两批都是**有意**改动，不是分支被删。
@@ -148,7 +150,7 @@ void main() {
       // 重算前台身份（收件与通知监听共用同一条常驻通知，只开收件时也要有前台身份）。
       expect(
         native.length,
-        151,
+        152,
         reason:
             '原生 ChannelHandler 方法数发生变化。\n'
             '当前分布：${_distribution(native).entries.map((e) => '${e.key}=${e.value}').join(', ')}\n'
@@ -203,7 +205,9 @@ void main() {
         // T197 片3：服务里的常驻引擎。`alive` 是 Dart 主动报活（原生据此判僵尸）；
         // 它不走 ChannelDispatcher，和上面两个 worker 同一类独立 handler。
         // 后台空闲降 CPU 第 2 项起 2：`getUiReceiveActive` 让晚启动的服务引擎读回归属。
-        'FnthinkServiceEngine': 2,
+        // 2026-12-11 起 3（`f974422b`）：`roundStuck` —— 在途轮超预算无进展时上报，
+        // 原生作废心跳（`isAlive()` 立刻为假，兜底不再跳过）并立刻重建引擎。
+        'FnthinkServiceEngine': 3,
       });
     });
 
