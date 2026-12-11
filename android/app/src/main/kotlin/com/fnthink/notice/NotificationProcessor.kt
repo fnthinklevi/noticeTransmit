@@ -55,7 +55,16 @@ class NotificationProcessor(private val context: Context) {
         ) {
             // 电话应用由 PhoneCallReceiver 独占处理（携带 SIM 卡信息），通知栏监听跳过，
             // 避免同一事件产生两条记录（一条有 SIM、一条无 SIM）。
-            NotificationSourceClassifier.Kind.CALL -> return null
+            //
+            // ⚠ 但「独占」有一个前提：电话链真能把号码带回来。Android 9 起从 PHONE_STATE
+            // 广播读号码要 READ_CALL_LOG + READ_PHONE_STATE 两枚，缺一枚时号码字段为空，
+            // 而 PhoneCallReceiver 三个状态分支都判 `incomingNumber.isNotEmpty()` ⇒ 一条都不推。
+            // 这时再 return null，来电就既不走电话链也不走通知链，彻底不留痕（与下面短信
+            // 那条「内容不足不静默丢弃」同一个道理）。
+            NotificationSourceClassifier.Kind.CALL -> {
+                if (phoneChainCanDeliverNumber()) return null
+                Log.d(TAG, "Call chain cannot deliver number (permission missing); falling back to normal notification path: $packageName")
+            }
             NotificationSourceClassifier.Kind.SMS -> {
                 // 短信应用通知：第三兜底链路（source=notification）。
                 // 系统「验证码安全保护」（MIUI/HyperOS 等默认开启）会拦截 SMS_RECEIVED 广播、
@@ -510,6 +519,28 @@ class NotificationProcessor(private val context: Context) {
             ""
         }
     }
+
+    /**
+     * 电话链能不能把号码带回来。判据只在 [CallSmsForwardingGate.phoneChainCanDeliverNumber]
+     * 一处（纯函数，JVM 可测）；这里只负责把系统权限读成布尔。
+     */
+    private fun phoneChainCanDeliverNumber(): Boolean =
+        CallSmsForwardingGate.phoneChainCanDeliverNumber(
+            hasReadPhoneState = hasPermission(android.Manifest.permission.READ_PHONE_STATE),
+            hasReadCallLog = hasPermission(android.Manifest.permission.READ_CALL_LOG),
+            sdkInt = Build.VERSION.SDK_INT,
+        )
+
+    private fun hasPermission(name: String): Boolean =
+        try {
+            context.checkPermission(
+                name,
+                android.os.Process.myPid(),
+                android.os.Process.myUid(),
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        } catch (_: Exception) {
+            false
+        }
 
     private fun isVendorPushService(packageName: String): Boolean {
         val pkg = packageName.lowercase()

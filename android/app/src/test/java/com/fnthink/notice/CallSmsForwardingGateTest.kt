@@ -1,5 +1,6 @@
 package com.fnthink.notice
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -103,6 +104,75 @@ class CallSmsForwardingGateTest {
                 simSlot = null,
                 codeMonitorEnabled = false,
                 extractedCode = "123456",
+            ),
+        )
+    }
+
+    // ===== 纯逻辑：电话链能不能把号码带回来 =====
+
+    @Test
+    fun android9ConstantMatchesPlatform() {
+        // 判据里的 28 不许手抄错：与 AOSP 常量对账（编译期常量，JVM 用例读得到）。
+        assertEquals(android.os.Build.VERSION_CODES.P, CallSmsForwardingGate.ANDROID_9_SDK_INT)
+    }
+
+    @Test
+    fun phoneChain_bothPermissionsOnModernAndroid_delivers() {
+        assertTrue(
+            CallSmsForwardingGate.phoneChainCanDeliverNumber(
+                hasReadPhoneState = true,
+                hasReadCallLog = true,
+                sdkInt = 34,
+            ),
+        )
+    }
+
+    @Test
+    fun phoneChain_missingCallLogOnAndroid9Plus_cannotDeliver() {
+        // 官方行为变更：缺 READ_CALL_LOG 时 PHONE_STATE 广播里的号码字段为空，
+        // 而来电链三个状态分支都判号码非空 ⇒ 一条都不推。
+        assertFalse(
+            CallSmsForwardingGate.phoneChainCanDeliverNumber(
+                hasReadPhoneState = true,
+                hasReadCallLog = false,
+                sdkInt = 28,
+            ),
+        )
+        assertFalse(
+            CallSmsForwardingGate.phoneChainCanDeliverNumber(
+                hasReadPhoneState = true,
+                hasReadCallLog = false,
+                sdkInt = 34,
+            ),
+        )
+    }
+
+    @Test
+    fun phoneChain_missingPhoneState_cannotDeliverOnAnyVersion() {
+        assertFalse(
+            CallSmsForwardingGate.phoneChainCanDeliverNumber(
+                hasReadPhoneState = false,
+                hasReadCallLog = true,
+                sdkInt = 34,
+            ),
+        )
+        assertFalse(
+            CallSmsForwardingGate.phoneChainCanDeliverNumber(
+                hasReadPhoneState = false,
+                hasReadCallLog = true,
+                sdkInt = 27,
+            ),
+        )
+    }
+
+    @Test
+    fun phoneChain_beforeAndroid9_callLogNotRequired() {
+        // Android 9 之前号码不在 CALL_LOG 组里：有 READ_PHONE_STATE 就够。
+        assertTrue(
+            CallSmsForwardingGate.phoneChainCanDeliverNumber(
+                hasReadPhoneState = true,
+                hasReadCallLog = false,
+                sdkInt = 27,
             ),
         )
     }

@@ -62,4 +62,22 @@ class NotificationProcessorSourceClassifyTest {
         )
         assertTrue("短信分支没有按返回值决定是否回落", block.contains("if (dispatchSmsFromNotification(sbn)) return null"))
     }
+
+    @Test
+    fun `电话分支在电话链拿不到号码时回落`() {
+        // 与短信那条回落同形：Android 9 起读号码要 READ_CALL_LOG + READ_PHONE_STATE 两枚，
+        // 缺一枚时来电链一条都不推，这里再无条件 return null 就等于来电彻底不留痕。
+        assertTrue(
+            "电话分支必须判 phoneChainCanDeliverNumber，不能无条件 return null",
+            source.contains("if (phoneChainCanDeliverNumber()) return null"),
+        )
+        assertTrue(
+            "回落没有留日志",
+            source.contains("Call chain cannot deliver number"),
+        )
+        assertTrue(
+            "判据必须只有 CallSmsForwardingGate 一位作者",
+            source.contains("CallSmsForwardingGate.phoneChainCanDeliverNumber("),
+        )
+    }
 }

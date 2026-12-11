@@ -14,6 +14,9 @@ package com.fnthink.notice
  */
 object CallSmsForwardingGate {
 
+    /** Android 9（API 28）：CALL_LOG 权限组与「读号码要 READ_CALL_LOG」的起点。 */
+    const val ANDROID_9_SDK_INT = 28
+
     fun allowChain(
         monitoringEnabled: Boolean,
         callSmsForwarding: Boolean,
@@ -41,4 +44,26 @@ object CallSmsForwardingGate {
                 codeMonitorEnabled = codeMonitorEnabled,
                 extractedCode = extractedCode,
             )
+
+    /**
+     * 电话链能不能把**号码**带回来（P2-4 给短信做过回落，电话这侧的对称缺口）。
+     *
+     * Android 9 起，从 `PHONE_STATE` 广播里读号码要 **READ_CALL_LOG + READ_PHONE_STATE 两枚**：
+     * 官方行为变更写明「要读 PHONE_STATE intent 里的号码，需要同时拥有这两枚权限」，缺
+     * READ_CALL_LOG 时广播里的号码字段为空。
+     *
+     * 而 [PhoneCallReceiver] 三个状态分支都判 `incomingNumber.isNotEmpty()`，号码为空 ⇒
+     * 一条都不推；通知链那头又把 `Kind.CALL` 直接 `return null`（电话链独占），于是来电
+     * 既不走电话链也不走通知链，**彻底不留痕**。这个函数是「能不能独占」的唯一判据：
+     * 不能独占时通知链必须回落到普通路径，至少留下历史与诊断。
+     *
+     * @param hasReadPhoneState 是否已授 READ_PHONE_STATE（所有版本都要）
+     * @param hasReadCallLog 是否已授 READ_CALL_LOG（API 28 起才要）
+     * @param sdkInt 运行版本（`Build.VERSION.SDK_INT`）
+     */
+    fun phoneChainCanDeliverNumber(
+        hasReadPhoneState: Boolean,
+        hasReadCallLog: Boolean,
+        sdkInt: Int,
+    ): Boolean = hasReadPhoneState && (sdkInt < ANDROID_9_SDK_INT || hasReadCallLog)
 }
