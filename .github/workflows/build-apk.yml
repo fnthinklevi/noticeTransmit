@@ -236,8 +236,20 @@ jobs:
             "notice_arm32_${V}.apk" \
             "notice_x86_64_${V}.apk" \
             "notice_all_${V}.apk" > sha256sums.txt
+          # 逐包单文件（维护者 2026-12-11）：只想核一个包时不必下载整份清单。
+          # ⚠ 与 sha256sums.txt **同源**：同一条 sha256sum 的输出，不另算一遍 ——
+          #   两份数字不一致时，用户核对的那一份就不是客户端判的那一份。
+          for f in \
+            "notice_arm64_${V}.apk" \
+            "notice_arm32_${V}.apk" \
+            "notice_x86_64_${V}.apk" \
+            "notice_all_${V}.apk"; do
+            sha256sum "$f" > "$f.sha256"
+          done
           echo "--- sha256sums.txt ---"
           cat sha256sums.txt
+          echo "--- per-asset .sha256 ---"
+          for f in *.apk.sha256; do echo "$f: $(cat "$f")"; done
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v7
@@ -249,6 +261,10 @@ jobs:
             build/app/outputs/flutter-apk/notice_x86_64_${{ steps.version.outputs.version }}.apk
             build/app/outputs/flutter-apk/notice_all_${{ steps.version.outputs.version }}.apk
             build/app/outputs/flutter-apk/sha256sums.txt
+            build/app/outputs/flutter-apk/notice_arm64_${{ steps.version.outputs.version }}.apk.sha256
+            build/app/outputs/flutter-apk/notice_arm32_${{ steps.version.outputs.version }}.apk.sha256
+            build/app/outputs/flutter-apk/notice_x86_64_${{ steps.version.outputs.version }}.apk.sha256
+            build/app/outputs/flutter-apk/notice_all_${{ steps.version.outputs.version }}.apk.sha256
 
       # 从 update.md 提取当前版本的 changelog 传给 Release body
       - name: Extract release notes from update.md
@@ -260,6 +276,34 @@ jobs:
           echo "--- Release notes ---"
           cat release_notes.md
           echo "notes_path=release_notes.md" >> $GITHUB_OUTPUT
+
+      # 把本次四个包的 sha256 写进 Release 正文（文件列表里另有 sha256sums.txt 与逐包 .sha256）。
+      # ⚠ 客户端走 GitHub 兜底源时按**同目录的 sha256sums.txt** 判（lib/services/update_checksums.dart）；
+      #   正文这一份是给人核对的 ⇒ 两者必须同源：从 sha256sums.txt 读，不另算一遍。
+      # ⚠ 用 printf 的单引号格式串输出反引号：双引号里的反引号是命令替换，会去执行文件名。
+      - name: Append SHA-256 table to release notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          {
+            echo ""
+            echo "---"
+            echo ""
+            echo "## SHA-256 校验值 | Checksums"
+            echo ""
+            echo '> 本 Release 的包由 CI 构建，与官网 CDN 上的包**不是逐字节相同**（同一份源码、不同构建环境）。'
+            echo '> 校验请以本表 / `sha256sums.txt` 为准；App 安装前还会强制校验签名（可信根 = 本机已安装应用的签名证书）。'
+            echo ""
+            echo "| 文件 File | sha256 |"
+            echo "|------|--------|"
+            while read -r hash name; do
+              [ -z "$hash" ] && continue
+              printf '| `%s` | `%s` |\n' "$name" "$hash"
+            done < build/app/outputs/flutter-apk/sha256sums.txt
+            echo ""
+            echo '逐包单文件：`<包名>.sha256`（与本表同源，CI 同一步生成）。'
+          } >> release_notes.md
+          echo "--- release_notes.md (tail) ---"
+          tail -n 20 release_notes.md
 
       - name: Create Release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -273,5 +317,9 @@ jobs:
             build/app/outputs/flutter-apk/notice_x86_64_${{ steps.version.outputs.version }}.apk
             build/app/outputs/flutter-apk/notice_all_${{ steps.version.outputs.version }}.apk
             build/app/outputs/flutter-apk/sha256sums.txt
+            build/app/outputs/flutter-apk/notice_arm64_${{ steps.version.outputs.version }}.apk.sha256
+            build/app/outputs/flutter-apk/notice_arm32_${{ steps.version.outputs.version }}.apk.sha256
+            build/app/outputs/flutter-apk/notice_x86_64_${{ steps.version.outputs.version }}.apk.sha256
+            build/app/outputs/flutter-apk/notice_all_${{ steps.version.outputs.version }}.apk.sha256
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

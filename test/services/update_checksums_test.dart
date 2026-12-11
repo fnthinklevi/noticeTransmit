@@ -149,5 +149,45 @@ void main() {
         reason: '无条件套用 version.json 的 sha 就是这次要修的那条',
       );
     });
+
+    test('逐包 .sha256 与 Release 正文里的那张表都与清单同源（维护者 2026-12-11）', () {
+      final workflow = File('.github/workflows/build-apk.yml')
+          .readAsStringSync();
+      // ① 逐包单文件：四个包各一份，且随 artifact / Release 一起上传
+      expect(
+        RegExp(r'sha256sum "\$f" > "\$f\.sha256"').hasMatch(workflow),
+        isTrue,
+        reason: '逐包 .sha256 不是从同一个 sha256sum 输出的 ⇒ 两份数字会各漂各的',
+      );
+      for (final step in ['upload-artifact', 'action-gh-release']) {
+        final start = workflow.indexOf(step);
+        expect(start, greaterThan(-1), reason: '$step 那一格不见了？');
+        final block = workflow.substring(
+          start,
+          start + 2000 < workflow.length ? start + 2000 : workflow.length,
+        );
+        for (final abi in ['arm64', 'arm32', 'x86_64', 'all']) {
+          expect(
+            block.contains('.apk.sha256'),
+            isTrue,
+            reason: '$step 里缺逐包 .sha256（$abi）',
+          );
+        }
+      }
+      // ② 正文那张表：从 sha256sums.txt 读，不另算一遍
+      expect(
+        workflow.contains('Append SHA-256 table to release notes'),
+        isTrue,
+        reason: 'Release 正文里没有 sha256 表 ⇒ 用户只能下载清单才能核对',
+      );
+      expect(
+        RegExp(
+          r'Append SHA-256 table to release notes[\s\S]{0,1600}?'
+          r'< build/app/outputs/flutter-apk/sha256sums\.txt',
+        ).hasMatch(workflow),
+        isTrue,
+        reason: '正文那张表不是从 sha256sums.txt 读的 ⇒ 与客户端判的那一份可能不是同一个数',
+      );
+    });
   });
 }
