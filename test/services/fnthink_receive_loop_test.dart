@@ -28,6 +28,7 @@ void main() {
 
   _t105cReceipts();
   _t154ReceiptDelivery();
+  _roundStuckWatchdog();
 
   // ── T185：长轮询只该在**定时器那一轮**发生 ──────────────────────────────
   group('长轮询与手动收取', () {
@@ -1329,4 +1330,198 @@ class _Harness {
       schedule: schedule,
     );
   }
+}
+
+/// 让出几轮事件循环（不用 `pumpEventQueue`，免得依赖它的具体语义）。
+Future<void> _settle() async {
+  for (var i = 0; i < 6; i++) {
+    await Future<void>.delayed(Duration.zero);
+  }
+}
+
+/// 假定时器：只记下回调，由用例自己"点一下"。`Timer` 是接口，实现它即可顶替。
+class _FakeTimer implements Timer {
+  _FakeTimer(this.delay, this._callback);
+
+  final Duration delay;
+  final void Function() _callback;
+  bool _active = true;
+
+  @override
+  bool get isActive => _active;
+
+  @override
+  int get tick => 0;
+
+  @override
+  void cancel() => _active = false;
+
+  void fire() {
+    if (!_active) return;
+    _active = false;
+    _callback();
+  }
+}
+
+/// 2026-12-11「通知栏常驻且更新、却收不到幻念通知；打开软件瞬间收到全部积压」。
+///
+/// 病根形状：某一轮在 `await poll()`（或落库 / 显示 / ack 的某一步）上**永久挂住**，
+/// 于是 `_inRound` 让之后每一拍都 `skipped: round-in-progress`；而定时器只在**一轮跑完之后**
+/// 才排下一颗 —— 卡住的那一刻起就没有下一拍了，循环自己永远醒不过来。
+/// 看门狗盯的是「在途那一轮多久**没有任何进展**」，到预算就作废那一轮并立刻重起。
+void _roundStuckWatchdog() {
+  group('看门狗：在途那一轮卡死', () {
+    test('永久挂住 ⇒ 到预算作废那一轮并立刻重起（之后不再永远 skipped）', () async {
+      var now = 1700000000000;
+      final timers = <_FakeTimer>[];
+      var pollCalls = 0;
+      final hang = Completer<FnthinkReceiveOutcome>(); // 永不完成
+      final loop = FnthinkReceiveLoop(
+        poll: () {
+          pollCalls++;
+          return pollCalls == 1
+              ? hang.future
+              : Future<FnthinkReceiveOutcome>.value(_ok(const []));
+        },
+        pollNow: () async => _ok(const []),
+        ack: (messageId, result) async => const FnthinkAckResult(
+          status: FnthinkPollStatus.ok,
+          nextDelay: Duration(seconds: 20),
+        ),
+        persist: (_) async => true,
+        nowMs: () => now,
+        schedule: (delay, cb) {
+          final t = _FakeTimer(delay, cb);
+          timers.add(t);
+          return t;
+        },
+        roundStuckBudget: const Duration(seconds: 90),
+      );
+
+      loop.start();
+      await _settle();
+      expect(loop.inRound, isTrue);
+      expect(pollCalls, 1);
+      expect(timers, hasLength(1), reason: '在途那一轮要挂上自己的看门狗');
+
+      // 没有任何进展地走过预算 ⇒ 到点。
+      now += 100000;
+      timers.single.fire();
+      await _settle();
+
+      expect(
+        pollCalls,
+        2,
+        reason: '不作废并重起的话，这台就永远不再取货（表现正是"通知栏在更新、却收不到"）',
+      );
+      loop.stop();
+      for (final t in timers) {
+        t.cancel();
+      }
+    });
+
+    test('期间有进展 ⇒ 只按剩下的时间重新计时，不复位', () async {
+      var now = 1700000000000;
+      final timers = <_FakeTimer>[];
+      var pollCalls = 0;
+      final hangPersist = Completer<bool>(); // 永不完成：这一轮卡在落库上
+      final loop = FnthinkReceiveLoop(
+        poll: () async {
+          pollCalls++;
+          return _ok([_msg('m_1')]);
+        },
+        pollNow: () async => _ok(const []),
+        ack: (messageId, result) async => const FnthinkAckResult(
+          status: FnthinkPollStatus.ok,
+          nextDelay: Duration(seconds: 20),
+        ),
+        persist: (_) => hangPersist.future,
+        nowMs: () => now,
+        schedule: (delay, cb) {
+          final t = _FakeTimer(delay, cb);
+          timers.add(t);
+          return t;
+        },
+        roundStuckBudget: const Duration(seconds: 90),
+      );
+
+      loop.start();
+      await _settle();
+      expect(loop.inRound, isTrue);
+      expect(pollCalls, 1);
+
+      // poll 回来之后打过进展点：看门狗到点时「距上次进展」还没到预算 ⇒ 不许复位。
+      now += 50000;
+      timers.single.fire();
+      await _settle();
+      expect(
+        pollCalls,
+        1,
+        reason: '有进展却复位 = 一次慢轮询就被当成卡死，代价是重复取货与重复 ack',
+      );
+      expect(loop.inRound, isTrue);
+      expect(
+        timers.last.delay,
+        const Duration(seconds: 40),
+        reason: '按剩下的时间重新挂一枚，而不是每到点就复位',
+      );
+
+      // 再没有进展地走过预算 ⇒ 这一回才作废。
+      now += 100000;
+      timers.last.fire();
+      await _settle();
+      expect(pollCalls, 2);
+
+      loop.stop();
+      for (final t in timers) {
+        t.cancel();
+      }
+    });
+
+    test('手动那一轮撞上卡死的那一轮 ⇒ 入口立刻作废它，不返回 round-in-progress', () async {
+      var now = 1700000000000;
+      final timers = <_FakeTimer>[];
+      var pollNowCalls = 0;
+      final hang = Completer<FnthinkReceiveOutcome>();
+      final loop = FnthinkReceiveLoop(
+        poll: () => hang.future,
+        pollNow: () async {
+          pollNowCalls++;
+          return _ok(const []);
+        },
+        // 叫停对这一发没用（它不是 hold），入口那一格照样要作废它。
+        cancelPoll: () async {},
+        ack: (messageId, result) async => const FnthinkAckResult(
+          status: FnthinkPollStatus.ok,
+          nextDelay: Duration(seconds: 20),
+        ),
+        persist: (_) async => true,
+        nowMs: () => now,
+        schedule: (delay, cb) {
+          final t = _FakeTimer(delay, cb);
+          timers.add(t);
+          return t;
+        },
+        roundStuckBudget: const Duration(seconds: 90),
+      );
+
+      loop.runOnce(); // 故意不 await：这一轮永远挂住
+      await _settle();
+      expect(loop.inRound, isTrue);
+
+      now += 100000; // 走过预算
+      final manual = await loop.runOnce(manual: true);
+
+      expect(
+        manual.skipped,
+        isFalse,
+        reason: '卡死的那一轮不先作废，用户点「立即收取」只会一直拿到 round-in-progress',
+      );
+      expect(pollNowCalls, 1);
+
+      for (final t in timers) {
+        t.cancel();
+      }
+    });
+  });
 }

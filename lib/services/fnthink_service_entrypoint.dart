@@ -139,6 +139,7 @@ Future<void> _syncReceiveOwnership(
     } else if (!coordinator.isRunning && now >= _nextStartAttemptAt) {
       await _applyUiReceiveActive(coordinator, false);
     }
+    await _reportRoundStuck(coordinator, channel);
     await _reportAlive(channel);
   } catch (e) {
     // 这条链上的失败不许把 Timer 打死；下一轮继续。
@@ -152,6 +153,38 @@ Future<void> _reportAlive(MethodChannel channel) async {
     await channel.invokeMethod<void>('alive');
   } catch (e) {
     debugPrint('[fnthink] 服务引擎报活失败：$e');
+  }
+}
+
+/// 引擎活着、**收货链卡死**时的那一发（2026-12-11「通知栏常驻更新、却收不到幻念通知」）。
+///
+/// 为什么单独一发：原生的健康判据只有心跳（`alive` 每 60 秒无条件报），所以"引擎活着但
+/// 那一轮永久挂在 poll / 落库 / ack 上"这种形状它判不出来 —— 既不重建，
+/// `FnthinkPresenceWorker` 又因 `isAlive()` 为真而整路跳过 ⇒ 闹钟那一路兜底也空转。
+///
+/// 判据是**精确**的：在途那一轮「多久没有任何进展」超过看门狗预算（预算由契约的长轮询
+/// 超时派生）。不用"最近一次 poll 时刻过期"那种启发式 —— 卡死期间 `skipped` 的轮次照样
+/// 会刷新 last-poll，服务端 429 的长退避也会被误判成僵尸。
+///
+/// 原生收到后把心跳作废（`isAlive()` 立刻为假 ⇒ 兜底那一路不再跳过）并立刻重建引擎。
+/// 循环自己的看门狗是**第一层**：它会在预算到点时作废那一轮并重起一轮；这一发是第二层，
+/// 覆盖"重起了还是挂"（socket 栈/isolate 已经坏掉）的形状。
+Future<void> _reportRoundStuck(
+  FnthinkReceiveCoordinator coordinator,
+  MethodChannel channel,
+) async {
+  final budget = coordinator.roundStuckBudget;
+  if (budget == null) return;
+  final stuckMs = coordinator.roundStuckForMs;
+  if (stuckMs < budget.inMilliseconds) return;
+  debugPrint(
+    '[fnthink] 服务引擎在途那一轮已 $stuckMs ms 无进展'
+    '（预算 ${budget.inMilliseconds} ms）⇒ 请原生重建',
+  );
+  try {
+    await channel.invokeMethod<void>('roundStuck', {'stuckMs': stuckMs});
+  } catch (e) {
+    debugPrint('[fnthink] 上报在途轮卡死失败：$e');
   }
 }
 

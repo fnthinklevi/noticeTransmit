@@ -51,6 +51,7 @@ class FnthinkReceiveLoop {
     this.onStart,
     this.onStop,
     this.onRound,
+    this.roundStuckBudget,
   }) : nowMs = nowMs ?? _systemNowMs,
        schedule = schedule ?? _defaultSchedule;
 
@@ -154,9 +155,34 @@ class FnthinkReceiveLoop {
   /// 不接这一行，待确认列表就只在"手动收取"那一下才更新。
   final void Function(FnthinkLoopReport report)? onRound;
 
+  /// 在途那一轮「多久**没有任何进展**」就算卡死。null = 这台没接看门狗（行为与过去完全一致）。
+  ///
+  /// 2026-12-11「通知栏常驻且更新、却收不到幻念通知；打开软件瞬间收到全部积压」的形状：
+  /// 某一轮在 `await poll()`（或落库/显示/ack 的某一步）上**永久挂住** —— `dart:io` 对进行中的
+  /// 响应流没有读超时，移动网络切换 / NAT 悬空时读 body 可以永远不返回。挂住之后：
+  ///  ① `_inRound` 让之后每一拍都 `skipped: round-in-progress`，**永不再取货**；
+  ///  ② 定时器只在**一轮跑完之后**才排下一颗，所以挂住的那一刻起**没有下一拍** ——
+  ///     靠 `_tick` 自己永远醒不过来；
+  ///  ③ 原生只看心跳（`alive` 每 60 秒无条件报），判健康、不重建；`FnthinkPresenceWorker`
+  ///     又因 `isAlive()` 为真而整路跳过 ⇒ 兜底那一路也空转。
+  /// 于是常驻通知照常更新（那是另一条原生服务），而收货链死了，直到用户打开 App ——
+  /// UI 是另一颗 isolate，新建循环立刻 poll，才一次性取回积压。
+  ///
+  /// 预算必须**长于单步最长合法耗时**（长轮询被服务端 hold 到契约的 `clientTimeoutSeconds`
+  /// 是正常的），所以由装配方从契约派生，这里不写死一个数。
+  final Duration? roundStuckBudget;
+
   Timer? _timer;
+  Timer? _stuckTimer;
   bool _wantRunning = false;
   bool _inRound = false;
+
+  /// 轮次代际：看门狗作废一轮时递增。被作废的那一轮收尾时**不许再改**任何状态
+  /// （否则它会把新起的那一轮的 `_inRound`/`_roundDone` 抹掉）。
+  int _roundSeq = 0;
+
+  /// 在途那一轮最近一次**有进展**的时刻（`nowMs()`）。null = 没有在途轮。
+  int? _lastProgressAtMs;
 
   /// 门铃落在**在途那一轮**上时留的一笔（T219）。
   ///
@@ -182,6 +208,24 @@ class FnthinkReceiveLoop {
   /// 在途时一律只记 [_wakePending]，绝不去 abort 那一发正在回货的长轮询。
   bool get inRound => _inRound;
 
+  /// 在途那一轮已经多久**没有任何进展**（毫秒）。没有在途轮 = 0。
+  ///
+  /// 「进展」的定义见 [_noteProgress]：poll 返回、每条落库 / 显示 / ack / 记账之后各打一次点。
+  /// 服务引擎那一侧用它判断"这一轮是不是卡死了"（见 [roundStuck]）。
+  int get stuckForMs {
+    if (!_inRound || _lastProgressAtMs == null) return 0;
+    final idle = nowMs() - _lastProgressAtMs!;
+    return idle < 0 ? 0 : idle;
+  }
+
+  /// 在途那一轮是否已经卡死（超过 [roundStuckBudget] 仍无进展）。
+  /// 没接看门狗（预算为 null）或没有在途轮时恒为 false。
+  bool get roundStuck {
+    final budget = roundStuckBudget;
+    if (budget == null || !_inRound) return false;
+    return stuckForMs >= budget.inMilliseconds;
+  }
+
   /// 开始循环：立刻跑一轮，之后每轮按内核给的间隔排下一轮。重复调用不会叠出第二个循环。
   void start() {
     if (_wantRunning) return;
@@ -198,6 +242,10 @@ class FnthinkReceiveLoop {
     _wakePending = false;
     _timer?.cancel();
     _timer = null;
+    // 看门狗是"在途那一轮"的陪跑件：循环都停了，它再把那一轮作废并重起一轮就违背了
+    // 「停 = 不再排下一轮」。在途那一轮照旧跑完（`finally` 里仍会清状态）。
+    _stuckTimer?.cancel();
+    _stuckTimer = null;
     onStop?.call();
   }
 
@@ -343,6 +391,12 @@ class FnthinkReceiveLoop {
   /// [manual]（T185）：true = 用户点的「立即收取」那一发，走 [pollNow]（不 hold）。
   /// 定时器那一轮与手动那一轮共用同一套顺序与后果，差别只在"这次要不要等"。
   Future<FnthinkLoopReport> runOnce({bool manual = false}) async {
+    // 看门狗（入口这一格）：在途那一轮已经卡死时，**不等**看门狗定时器到点，先把它作废。
+    // 手动「立即收取」/ 门铃叫醒撞上卡死的那一轮走的就是这一格 —— 否则用户点一下只会拿到
+    // 一句 `round-in-progress`，而那一轮永远不会结束。
+    if (roundStuck) {
+      _forceResetStuckRound('入口检查');
+    }
     if (_inRound) {
       // 定时器那一轮撞上在途 ⇒ **整轮跳过**，不做任何 IO，也不动 ack 计数。
       if (!manual) {
@@ -380,18 +434,98 @@ class FnthinkReceiveLoop {
       }
     }
     _inRound = true;
+    final seq = ++_roundSeq;
     final done = Completer<void>();
     _roundDone = done;
+    _lastProgressAtMs = nowMs();
+    _armStuckWatchdog();
     try {
-      return await _runRound(manual: manual);
+      return await _runRound(manual: manual, seq: seq);
     } finally {
-      _inRound = false;
-      done.complete();
-      if (identical(_roundDone, done)) _roundDone = null;
+      // 被看门狗作废过的那一轮（`seq != _roundSeq`）**不许再改状态**：新的一轮已经在跑，
+      // 抹掉它的 `_inRound`/`_roundDone` 等于放第二个循环进来抢同一条队列。
+      if (seq == _roundSeq) {
+        _inRound = false;
+        _lastProgressAtMs = null;
+        if (identical(_roundDone, done)) _roundDone = null;
+        _stuckTimer?.cancel();
+        _stuckTimer = null;
+      }
+      // 放掉等这一轮的人（手动那一轮在 `await _roundDone?.future`）。被作废的旧轮也走这一格：
+      // 它那一发可能永远不回来，等它的人不该跟着一起挂死。
+      if (!done.isCompleted) done.complete();
     }
   }
 
-  Future<FnthinkLoopReport> _runRound({required bool manual}) async {
+  /// 给在途那一轮挂上「无进展」看门狗。预算为 null = 不接看门狗（一个 Timer 都不建，
+  /// 现有测试注入的 `schedule` 因此不受影响）。
+  void _armStuckWatchdog([Duration? delay]) {
+    final budget = roundStuckBudget;
+    if (budget == null) return;
+    _stuckTimer?.cancel();
+    _stuckTimer = schedule(delay ?? budget, _onStuckTimer);
+  }
+
+  void _onStuckTimer() {
+    if (!_inRound) return;
+    final budget = roundStuckBudget;
+    if (budget == null) return;
+    final idle = stuckForMs;
+    if (idle < budget.inMilliseconds) {
+      // 这一轮期间有过进展：按**剩下的**时间再挂一枚，而不是直接复位。
+      // 长轮询被服务端 hold 满一个 `waitSeconds` 是正常的，进展一打点就该重新计时。
+      _armStuckWatchdog(Duration(milliseconds: budget.inMilliseconds - idle));
+      return;
+    }
+    _forceResetStuckRound('看门狗');
+  }
+
+  /// 把卡死的那一轮**就地作废**，然后（循环还开着的话）立刻重起一轮。
+  ///
+  /// ⚠ 为什么必须由看门狗来：定时器只在**一轮跑完之后**才排下一颗，卡住的那一刻起就没有
+  /// 下一拍了 —— 光在入口做检查永远等不到调用。
+  ///
+  /// ⚠ 状态变更同步做完再放人：叫停那一格**不 await**（生产里它是同步的
+  /// `service.cancelHeldPoll()`），否则被放出来的等待者会抢跑，而它抢跑的那一发又会被
+  /// 这次迟到的取消掐掉。
+  void _forceResetStuckRound(String why) {
+    final idle = stuckForMs;
+    _roundSeq++;
+    // 旧 `_tick` 的 `.then` 收尾时发现代际变了就不再排定时器（否则会冒出两个 `_tick`）。
+    _tickToken++;
+    final done = _roundDone;
+    _inRound = false;
+    _roundDone = null;
+    _lastProgressAtMs = null;
+    _stuckTimer?.cancel();
+    _stuckTimer = null;
+    final cancel = cancelPoll;
+    if (cancel != null) {
+      try {
+        unawaited(
+          cancel().catchError((Object e) {
+            debugPrint('[fnthink] 叫停卡死的那一轮失败（仍作废并重起）：$e');
+          }),
+        );
+      } catch (e) {
+        debugPrint('[fnthink] 叫停卡死的那一轮抛了同步异常（仍作废并重起）：$e');
+      }
+    }
+    if (done != null && !done.isCompleted) done.complete();
+    debugPrint('[fnthink] 在途那一轮已 $idle ms 无进展（$why）⇒ 强制作废并重起一轮');
+    if (_wantRunning) _tick();
+  }
+
+  /// 在途那一轮打一个「有进展」的点。被作废的旧轮（代际已变）**不许**给新轮续命。
+  void _noteProgress(int seq) {
+    if (seq != _roundSeq) return;
+    _lastProgressAtMs = nowMs();
+  }
+
+  Future<FnthinkLoopReport> _runRound({
+    required bool manual,
+    required int seq,
+  }) async {
     // P1-1：开跑之前先把上一轮没落进库的那几条再试一遍。它不改这一轮的任何判据 ——
     // 补成功的条下一次被服务端重投时会走 `known` 分支（照常再 ack 一次）。
     final replay = beforeRound;
@@ -402,7 +536,9 @@ class FnthinkReceiveLoop {
         debugPrint('[fnthink] 落库重试那一轮失败（不挡取货）：$e');
       }
     }
+    _noteProgress(seq);
     final outcome = await (manual ? (pollNow ?? poll) : poll)();
+    _noteProgress(seq);
     if (outcome.status != FnthinkPollStatus.ok) {
       // 一次失败的取货不产生任何"这条没了"的判断（五种失败的下一步在内核里分过类）。
       return FnthinkLoopReport(
@@ -421,6 +557,7 @@ class FnthinkReceiveLoop {
       // 那个缺口正是这么漏掉的）。
       final row = _toRow(message, at);
       final fresh = await _persistRow(row);
+      _noteProgress(seq);
       if (fresh == _Persisted.fresh) {
         inserted++;
       } else if (fresh == _Persisted.known) {
@@ -438,6 +575,7 @@ class FnthinkReceiveLoop {
             debugPrint('[fnthink] 落库待重试队列入队失败：${row.messageId} $e');
           }
         }
+        _noteProgress(seq);
         continue; // ① 没落到盘上的这条**不显示也不 ack**：ack 会让服务端删正文
       }
       // ⑥ 远程指令（片3c）：**落库之后、显示之前**问一次。
@@ -445,12 +583,14 @@ class FnthinkReceiveLoop {
       //    而它仍然进收件表（"对方发来过什么"必须查得到）。
       //    没命中 / 这一格没接 ⇒ 照常当一条通知（**不静默丢弃**）。
       if (await _isRemoteCommand(row)) {
+        _noteProgress(seq);
         toAck[row.messageId] = 'delivered';
         continue;
       }
       // ⑤ 显示成功才报 displayed。报错了那条结论就是替服务端宣布"用户看过了"，
       //    而它下一秒就会把正文删掉 —— 用户两头都没见到。
       final displayed = await _displayRow(row);
+      _noteProgress(seq);
       if (displayed) shown++;
       toAck[row.messageId] = displayed ? 'displayed' : 'delivered';
     }
@@ -460,9 +600,11 @@ class FnthinkReceiveLoop {
     final ids = toAck.keys.toList();
     for (var i = 0; i < ids.length; i++) {
       final result = await ack(ids[i], toAck[ids[i]]!);
+      _noteProgress(seq);
       if (result.status == FnthinkPollStatus.ok) {
         acked++;
         await _recordAck(ids[i], toAck[ids[i]]!);
+        _noteProgress(seq);
         continue;
       }
       if (result.status == FnthinkPollStatus.rateLimited) {
@@ -488,6 +630,7 @@ class FnthinkReceiveLoop {
         recordAck: recordAck,
         recordDelivery: recordDelivery,
       );
+      _noteProgress(seq);
     }
 
     return FnthinkLoopReport(

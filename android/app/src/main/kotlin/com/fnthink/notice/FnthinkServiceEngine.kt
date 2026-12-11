@@ -89,14 +89,31 @@ object FnthinkServiceEngine {
                 Log.w(TAG, "service-engine-stale（Dart 超过 ${ALIVE_TIMEOUT_MS}ms 没报活），重建")
                 destroyOnMain()
             }
-            if (starting) return@post
-            val handle = prefs()?.getLong(KEY_HANDLE, 0L) ?: 0L
-            if (handle == 0L) {
-                Log.i(TAG, "service-engine-waiting:no-entry-handle")
-                return@post
-            }
-            starting = true
-            startEngine(handle)
+            startIfIdle()
+        }
+    }
+
+    /** 主线程上：没有引擎正在起就按 handle 起一颗（handle 还没写就先等）。 */
+    private fun startIfIdle() {
+        if (starting) return
+        val handle = prefs()?.getLong(KEY_HANDLE, 0L) ?: 0L
+        if (handle == 0L) {
+            Log.i(TAG, "service-engine-waiting:no-entry-handle")
+            return
+        }
+        starting = true
+        startEngine(handle)
+    }
+
+    /**
+     * 拆掉当前引擎再起一颗。僵尸自愈与「引擎活着、收货链卡死」共用这一条。
+     *
+     * ⚠ 必须在**主线程**：MethodChannel 的回包与引擎销毁都只能在平台线程上做。
+     */
+    private fun rebuildOnMain() {
+        mainHandler.post {
+            destroyOnMain()
+            startIfIdle()
         }
     }
 
@@ -232,6 +249,23 @@ object FnthinkServiceEngine {
                                 result.success(true)
                             } else if (call.method == "getUiReceiveActive") {
                                 result.success(uiReceiveActive)
+                            } else if (call.method == "roundStuck") {
+                                // 2026-12-11「通知栏常驻更新、却收不到幻念通知」：
+                                // 引擎活着（心跳照报）、但收货循环的某一轮永久挂在 poll / 落库 /
+                                // ack 上 —— 只看心跳的判据判不出来，于是既不重建，
+                                // `FnthinkPresenceWorker` 也因 `isAlive()` 为真而整路跳过兜底。
+                                //
+                                // Dart 侧报的是**精确**判据（在途那一轮多久没有任何进展，
+                                // 超过由契约长轮询超时派生的预算），不是"最近一次 poll 时刻过期"
+                                // 那种启发式（卡死期间 skipped 的轮次照样刷新 last-poll，
+                                // 服务端 429 的长退避也会被误判成僵尸）。
+                                val stuckMs = (call.argument<Number>("stuckMs") ?: 0L).toLong()
+                                Log.w(TAG, "service-engine-round-stuck: no progress for ${stuckMs}ms, invalidating heartbeat and rebuilding")
+                                // 先回包再拆：这一发本身就是从这颗引擎发出来的。
+                                result.success(true)
+                                // 心跳作废 ⇒ isAlive() 立刻为假，闹钟/WorkManager 那一路兜底不再跳过。
+                                lastAliveAt = 0L
+                                rebuildOnMain()
                             } else {
                                 result.notImplemented()
                             }

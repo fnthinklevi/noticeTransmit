@@ -206,4 +206,39 @@ class FnthinkServiceEngineContractTest {
             coordinator.substringAfter("void stop() {").contains("stopLoopOnly()"),
         )
     }
+
+    @Test
+    fun `引擎活着但收货链卡死：看门狗与原生那一发都接上了`() {
+        // 2026-12-11「通知栏常驻且更新、却收不到幻念通知；打开软件瞬间收到全部积压」。
+        // 这一族失效全是"看起来都还在、实际谁也没接上"：看门狗写了没接线、报了原生没人接、
+        // 接了不作废心跳（兜底那一路仍被 isAlive() 跳过）。
+        val loop = dart("lib/services/fnthink_receive_loop.dart")
+        ok(
+            "循环没有「在途轮无进展」看门狗 ⇒ 某一轮永久挂住之后只能等用户打开 App",
+            loop.contains("roundStuckBudget") && loop.contains("_forceResetStuckRound"),
+        )
+        val coordinator = dart("lib/services/fnthink_receive_coordinator.dart")
+        ok(
+            "装配没有把看门狗预算接上 ⇒ 生产里那个看门狗根本没启用（预算为 null 时一个 Timer 都不建）",
+            coordinator.contains("roundStuckBudget: fnthinkRoundStuckBudget("),
+        )
+        val entry = dart("lib/services/fnthink_service_entrypoint.dart")
+        ok(
+            "服务引擎没有上报卡死 ⇒ 原生只看心跳，判不出「活着但收货链卡死」",
+            entry.contains("invokeMethod<void>('roundStuck'"),
+        )
+        val native = kt("FnthinkServiceEngine.kt")
+        ok(
+            "原生没有接 roundStuck ⇒ 那一发会 notImplemented，兜底那一路照旧跳过",
+            native.contains("call.method == \"roundStuck\""),
+        )
+        ok(
+            "原生收到后没有作废心跳 ⇒ FnthinkPresenceWorker 仍因 isAlive() 为真而整路跳过",
+            native.contains("lastAliveAt = 0L"),
+        )
+        ok(
+            "原生收到后没有立刻重建 ⇒ 卡死的那颗引擎还在",
+            native.contains("rebuildOnMain()"),
+        )
+    }
 }

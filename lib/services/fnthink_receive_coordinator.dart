@@ -263,6 +263,28 @@ typedef FnthinkServiceFactory = FnthinkReceiverService Function(
   FnthinkLoopSpec spec,
 );
 
+/// 在途那一轮「多久**没有任何进展**」就算卡死 —— 看门狗预算（2026-12-11）。
+///
+/// ⚠ 预算必须**长于单步最长合法耗时**：长轮询被服务端 hold 到契约的
+/// `presence.longPoll.clientTimeoutSeconds` 是正常的（那一发没有进展可打点，
+/// 打点了就说明它回来了），所以从契约派生，不在这里写死一个数。
+/// 契约缺这一段（短轮询）或这一段不完整（`longPollSpec` 会抛）时退回服务自己的
+/// [FnthinkReceiverService.timeout]；再留 60 秒给落库 / 显示 / ack 一整批的耗时。
+///
+/// ⚠ 装配期不许因为"看门狗取不到预算"而抛：收货本身不依赖它，抛了就是整条链起不来。
+Duration fnthinkRoundStuckBudget(
+  FnthinkContract contract, {
+  required Duration fallback,
+}) {
+  int? clientTimeout;
+  try {
+    clientTimeout = contract.longPollSpec?.clientTimeoutSeconds;
+  } catch (e) {
+    clientTimeout = null;
+  }
+  return Duration(seconds: (clientTimeout ?? fallback.inSeconds) + 60);
+}
+
 /// 生产装配：收货服务（HTTP + 签名 + nonce）→ 收货循环（顺序与后果）。
 ///
 /// 单独拎出来是为了**让测试打得到**："拼出来的地址到底是哪扇门"这件事要是藏在
@@ -354,6 +376,14 @@ FnthinkReceiveLoop buildFnthinkReceiveLoop(FnthinkLoopSpec spec) {
     onPersistFailed: spec.onPersistFailed,
     beforeRound: spec.beforeRound,
     onRound: spec.onRound,
+    // 2026-12-11：某一轮在 poll / 落库 / ack 上永久挂住之后，`_inRound` 让每一拍都跳过，
+    // 而定时器只在**一轮跑完之后**才排下一颗 —— 循环自己永远醒不过来。看门狗在途盯着
+    // 「多久没有进展」，超预算就作废那一轮并立刻重起；服务引擎那一侧读 [roundStuckForMs]
+    // 请原生重建（原生只看心跳，判不出"活着但卡死"）。
+    roundStuckBudget: fnthinkRoundStuckBudget(
+      spec.contract,
+      fallback: service.timeout,
+    ),
   );
   return loop;
 }
@@ -924,6 +954,15 @@ class FnthinkReceiveCoordinator {
   }
 
   bool get isRunning => _loop?.isRunning ?? false;
+
+  /// 在途那一轮已经多久**没有任何进展**（毫秒）。0 = 没有在途轮。
+  ///
+  /// 服务引擎的 60 秒同步读它：超过看门狗预算（[roundStuckBudget]）就请原生重建引擎 ——
+  /// 原生只看心跳（`alive` 每 60 秒无条件报），判不出"引擎活着、收货链卡死"这种形状。
+  int get roundStuckForMs => _loop?.stuckForMs ?? 0;
+
+  /// 看门狗预算。null = 这台没接看门狗（裸循环 / 老装配）。
+  Duration? get roundStuckBudget => _loop?.roundStuckBudget;
 
   /// 按当前设置决定要不要开始。已经在跑就是幂等 ——
   /// 两个循环读同一条队列的表现是同一条 ack 两次、未读数上下跳。

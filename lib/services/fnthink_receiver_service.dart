@@ -237,7 +237,28 @@ class FnthinkReceiverService {
                 );
               },
             );
-        response = await http.Response.fromStream(streamed);
+        // ⚠ 读响应体同样要挂同一枚 deadline（2026-12-11「通知栏常驻更新、却收不到幻念通知」）。
+        //
+        // 原来只有 `_client.send` 带超时：它一拿到**响应头**就返回了，而服务端/反代
+        // "先回响应头、再慢慢吐 body"、或移动网络切换 / NAT 悬空时，读 body 会**永久挂住**
+        // （`dart:io` 对进行中的响应流没有读超时）。挂住之后上层 `runOnce` 的在途保护
+        // 让每一拍都 `skipped: round-in-progress`，而原生只看心跳 ⇒ 循环永远不再取货；
+        // 打开 App 时 UI 是另一颗 isolate，新建循环立刻 poll，才一次性取回积压。
+        //
+        // `onTimeout` 里**先 complete 掉 abort**：`package:http` 的 IOClient 对 `Abortable`
+        // 请求在"已拿到响应、正在流式读"时会把 `RequestAbortedException` 注入响应流并取消
+        // 底层订阅（http 1.6.0 `io_client.dart`）—— 不 abort 的话这枚超时只会让本函数返回，
+        // 那条 socket 与订阅会一直挂着。
+        response = await http.Response.fromStream(streamed).timeout(
+          effectiveTimeout,
+          onTimeout: () {
+            if (!abort.isCompleted) abort.complete();
+            throw TimeoutException(
+              '长轮询读响应体超过 ${effectiveTimeout.inSeconds}s',
+              effectiveTimeout,
+            );
+          },
+        );
       } finally {
         if (identical(_heldPollAbort, abort)) _heldPollAbort = null;
       }
