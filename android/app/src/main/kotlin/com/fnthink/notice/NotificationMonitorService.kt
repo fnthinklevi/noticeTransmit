@@ -1583,6 +1583,30 @@ class NotificationMonitorService : NotificationListenerService() {
     }
 
     /**
+     * R3：补回「已入队、未落历史」的聚合成员。
+     *
+     * `append` 把组写进持久化队列之后、成员那条历史广播发出之前进程被杀（或广播抛异常被
+     * `sendBroadcast` 自己吞掉）⇒ 队列里还在、历史里没有：这条通知在历史页彻底消失，
+     * `markMembersDelivered` 回传时也找不到行。按成员 id **幂等补写**一次即可收敛：
+     *  - 原生 `HistoryCache`：`resolve` 对同 id 是**就地更新**，不会多出一行；
+     *  - Dart/DB：`_saveRecordIfNew` 先查库，同 id 已存在就 ack 且**不覆盖已有送达状态**；
+     *  - `sendBroadcast` 不累加当日计数（T131），补写不会污染「当日已推送」。
+     *
+     * ⚠ 必须先于 dispatch 与 `markMembersDelivered` 调用：补写只负责把行找回来，
+     *   送达终态仍由回传决定。
+     *
+     * ⚠ 已知边角（未做对账）：用户在组尚未 flush 时清空历史，补写会把成员行重新写回去。
+     *   窗口只有「组还在队列里」这一段，且这条通知确实会被推出去，见 docs 附录 B。
+     */
+    private fun backfillMemberHistory(group: MergePushManager.MergeGroup) {
+        val groupId = group.mergedId()
+        for (member in group.items) {
+            webhookSender.sendBroadcast(member, groupId, "merge")
+        }
+        DiagLog.w(TAG, "merge member history backfilled: ${group.key} (${group.items.size})")
+    }
+
+    /**
      * 推送一个聚合组（**唯一实现**，到点推送与超限兜底共用）。
      *
      * ⚠ 两处调用点必须共用本方法：历史上兜底推送曾自己 `WebhookSender(context)` 新建实例
@@ -1596,6 +1620,8 @@ class NotificationMonitorService : NotificationListenerService() {
      * 「已合并推送」，用户以为送达而内容实际丢失（历史缺陷，见 MergePushManager 标注 3）。
      */
     private fun flushMergedGroup(group: MergePushManager.MergeGroup) {
+        // R3：先把「已入队、未落历史」的成员行补回来，再推送（幂等，见 backfillMemberHistory）。
+        backfillMemberHistory(group)
         // P1：窗口期内只收到一条通知 → 不做合并推送，按普通单条推送处理
         // （标题为消息原文、逐通道回传真实送达结果，不出现「已合并推送 (1 条)」）。
         // 成员记录早已在入组时写好历史（pending），sendToSingleUrl 会按通道真实结果
