@@ -30,3 +30,34 @@ Future<List<T>> drainAllPages<T>(
   }
   return all;
 }
+
+/// 把新一页并进已有列表，**按 id 去重**（R7）。就地改 [existing] 并把它返回。
+///
+/// 历史页按 `post_time DESC LIMIT/OFFSET` 翻页：翻页期间只要有新通知入库（这 App 一直在
+/// 收），新行会插到最前面，下一页的 OFFSET 于是把**已经读过的行再返回一遍**。按 id 去重，
+/// 界面上就不会出现同一行两次。
+///
+/// ⚠ 只解决「重条」：删行期间 OFFSET 会跳过还没读的行（丢条），相同 `post_time` 的行跨页
+/// 顺序也不保证稳定 —— 那两件要键集分页才消得掉（见 docs 附录 B）。
+///
+/// 口径：
+///  - 已有行保持原位，新页按读口给的顺序追加；
+///  - id 为空的行**不参与去重**（按 id 去重会把两条不同通知并成一条 —— 与原生
+///    `HistoryCache.resolve` 同一条纪律）。
+List<T> mergePageById<T>(
+  List<T> existing,
+  List<T> page,
+  String Function(T) idOf,
+) {
+  if (page.isEmpty) return existing;
+  final seen = <String>{};
+  for (final row in existing) {
+    final id = idOf(row);
+    if (id.isNotEmpty) seen.add(id);
+  }
+  for (final row in page) {
+    final id = idOf(row);
+    if (id.isEmpty || seen.add(id)) existing.add(row);
+  }
+  return existing;
+}

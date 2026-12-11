@@ -88,4 +88,31 @@ void main() {
       expect(out, [7, 7, 1]);
     });
   });
+
+  group('按 id 去重并页（R7）', () {
+    test('翻页期间新行插到最前 ⇒ 下一页带回来的那几条不再出现第二次', () {
+      final loaded = <String>['a', 'b', 'c'];
+      // OFFSET 语义下，下一页把 a、b 又带了一遍，再给出真正的新行 d。
+      final out = mergePageById<String>(loaded, ['a', 'b', 'd'], (e) => e);
+      expect(out, ['a', 'b', 'c', 'd']);
+    });
+
+    test('新页内部自相重复也只留一条；已有行保持原位', () {
+      final out = mergePageById<String>(['a'], ['b', 'b', 'c'], (e) => e);
+      expect(out, ['a', 'b', 'c']);
+    });
+
+    test('空 id 不参与去重（两条不同通知不许被并成一条）', () {
+      final out = mergePageById<String>([''], ['', ''], (e) => e);
+      expect(out, ['', '', '']);
+    });
+
+    test('空页原样返回已有列表（不新建、不改）', () {
+      final existing = <String>['a'];
+      expect(
+        mergePageById<String>(existing, const [], (e) => e),
+        same(existing),
+      );
+    });
+  });
 }

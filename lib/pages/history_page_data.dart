@@ -157,7 +157,9 @@ extension _HistoryPageData on _HistoryPageState {
           limit: _HistoryPageState._pageSize,
           offset: coarse,
         );
-        loaded.addAll(page);
+        // R7：翻页期间新通知入库会让下一页把已读过的行再带一遍 —— 按 id 去重。
+        // 游标仍按读口回报的行数（coarseRows）前进，与去重无关。
+        mergePageById(loaded, page, (r) => r.id);
         coarse += coarseRows;
         hasMore = more;
       } while (hasMore && loaded.length < want);
