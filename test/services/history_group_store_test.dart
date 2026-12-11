@@ -139,4 +139,43 @@ void main() {
       reason: 'addRecord 没把广播里的 historyGroupId 交给组映射 ⇒ 组行永远不出现',
     );
   });
+
+  group('awaitingDelayMemberIds（R5 清扫豁免集）', () {
+    HistoryGroup group(
+      String id,
+      String kind,
+      int at,
+      List<String> memberIds,
+    ) => HistoryGroup(
+      id: id,
+      kind: kind,
+      at: at,
+      appName: '应用A',
+      title: '标题',
+      memberIds: memberIds,
+    );
+
+    test('未到点的 delay 组成员进豁免集；到点的与 merge 一律不进', () {
+      final groups = <HistoryGroup>[
+        group('delay:2000', 'delay', 2000, ['n1', 'n2']),
+        group('delay:500', 'delay', 500, ['n3']),
+        group('com.a:merge:900', 'merge', 900, ['n4']),
+      ];
+      expect(awaitingDelayMemberIds(groups, nowMs: 1000), {'n1', 'n2'});
+    });
+
+    test('恰好到点（at == nowMs）不豁免：那一刻起该由真实回执定终态', () {
+      final groups = <HistoryGroup>[
+        group('delay:1000', 'delay', 1000, ['n1']),
+      ];
+      expect(awaitingDelayMemberIds(groups, nowMs: 1000), isEmpty);
+    });
+
+    test('没有组映射 ⇒ 空集（不凭空放过任何行）', () {
+      expect(
+        awaitingDelayMemberIds(const <HistoryGroup>[], nowMs: 1000),
+        isEmpty,
+      );
+    });
+  });
 }

@@ -188,4 +188,52 @@ void main() {
       });
     });
   });
+
+  group('R5：仍在延迟队列里排队的行豁免清扫', () {
+    test('到时限的 pending 也不动：它还没到发的时候', () {
+      expect(
+        sweepStaleDelivery(
+          <String, dynamic>{
+            'chan:webhook': {'status': 'pending', 'message': ''},
+          },
+          postTimeMs: oldEnough,
+          nowMs: now,
+          olderThan: olderThan,
+          awaitingDelayedPush: true,
+        ),
+        isNull,
+      );
+    });
+
+    test('到时限的 queued（没有 202）同样不动', () {
+      expect(
+        sweepStaleDelivery(
+          <String, dynamic>{
+            'chan:fnthink': {
+              'status': 'queued',
+              'message': 'queued: 1 target(s)',
+            },
+          },
+          postTimeMs: oldEnough,
+          nowMs: now,
+          olderThan: olderThan,
+          awaitingDelayedPush: true,
+        ),
+        isNull,
+      );
+    });
+
+    test('默认不豁免：旧行为逐字保持（不传参数＝false）', () {
+      final next = sweepStaleDelivery(
+        <String, dynamic>{
+          'chan:webhook': {'status': 'pending', 'message': ''},
+        },
+        postTimeMs: oldEnough,
+        nowMs: now,
+        olderThan: olderThan,
+      );
+      expect(next, isNotNull);
+      expect(next!['chan:webhook']['status'], 'failed');
+    });
+  });
 }

@@ -191,3 +191,24 @@ class HistoryGroupStore {
     }
   }
 }
+
+/// 仍在延迟队列里排队的成员 id —— 超时清扫的**豁免集**（R5）。
+///
+/// 判据只有一条：`kind == 'delay'` 且 `at > nowMs`。`at` 是到点时刻
+/// （`HistoryGroupStore.groupTime` 从 `delay:{fireAt}` 解析），所以到点之后不再豁免
+/// —— 那时它该由真实回执定终态。merge 组一律不豁免：聚合窗口是秒级，远小于清扫阈值。
+///
+/// 读不到组映射（prefs 坏 / 没有组行）时返回空集 = 不豁免任何行，与既有「按没有组行
+/// 处理」的口径一致；宁可少豁免（退回今天的行为），也不凭空放过一条真该清扫的记录。
+Set<String> awaitingDelayMemberIds(
+  List<HistoryGroup> groups, {
+  required int nowMs,
+}) {
+  final out = <String>{};
+  for (final g in groups) {
+    if (!g.isDelay) continue;
+    if (g.at <= nowMs) continue;
+    out.addAll(g.memberIds);
+  }
+  return out;
+}

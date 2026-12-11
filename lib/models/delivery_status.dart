@@ -239,7 +239,14 @@ Map<String, dynamic>? sweepStaleDelivery(
   required int nowMs,
   required Duration olderThan,
   String reason = deliveryNoReceiptReason,
+  bool awaitingDelayedPush = false,
 }) {
+  // R5：延迟推送**入队时**就写了 pending 历史行（原生 `NotificationMonitorService`
+  // 的 `Delay` 分支），到点才真发。这条还在延迟队列里排队时不是「在路上等回执」，
+  // 是「压根还没到发的时候」——按 postTime 算超时会把它标成 failed(no-receipt)：
+  // 历史页说它没发出去，而它其实在等；进了「没发出去的」桶之后，手动补推还会在
+  // 到点时造成重复推送。豁免集由 `awaitingDelayMemberIds` 给出。
+  if (awaitingDelayedPush) return null;
   if (postTimeMs <= 0 || nowMs - postTimeMs < olderThan.inMilliseconds) {
     return null;
   }

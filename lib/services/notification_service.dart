@@ -145,6 +145,12 @@ class NotificationService {
   }) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     final cutoff = now - olderThan.inMilliseconds;
+    // R5：还在延迟队列里排队的行不算「超时未回执」——它们是「还没到发的时候」。
+    // 豁免集由组映射给出（判据在 awaitingDelayMemberIds，裁决在 sweepStaleDelivery）。
+    final awaiting = awaitingDelayMemberIds(
+      await HistoryGroupStore().list(),
+      nowMs: now,
+    );
     List<Map<String, dynamic>> rows;
     try {
       rows = await DatabaseHelper().getNotificationsWithUnsettledDelivery(
@@ -156,14 +162,18 @@ class NotificationService {
       return 0;
     }
     var changed = 0;
+    var skippedAwaitingDelay = 0;
     for (final row in rows) {
       try {
         final record = NotificationRecord.fromMap(row);
+        final isAwaitingDelay = awaiting.contains(record.id);
+        if (isAwaitingDelay) skippedAwaitingDelay++;
         final next = sweepStaleDelivery(
           record.deliveryStatus,
           postTimeMs: record.postTime,
           nowMs: now,
           olderThan: olderThan,
+          awaitingDelayedPush: isAwaitingDelay,
         );
         if (next == null) continue;
         await DatabaseHelper().updateNotificationDelivery(record.id, next);
@@ -178,6 +188,9 @@ class NotificationService {
     }
     if (changed > 0) {
       debugPrint('[delivery] 超时清扫：$changed 条记录的未终态格子已标为 no-receipt');
+    }
+    if (skippedAwaitingDelay > 0) {
+      debugPrint('[delivery] 超时清扫：$skippedAwaitingDelay 条仍在延迟队列里的记录未清扫');
     }
     return changed;
   }
