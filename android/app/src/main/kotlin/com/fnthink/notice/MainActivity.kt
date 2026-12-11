@@ -552,25 +552,12 @@ class MainActivity : FlutterActivity() {
      * 直接把 `JSONObject`/`JSONArray` 交给 `result.success` 会让 StandardMessageCodec
      * 抛 `IllegalArgumentException("Unsupported value...")`（它只认 Map/List/基本类型），
      * 且异常发生在平台线程上。`toNativeJson` 的反向配套，成对维护。
+     *
+     * ⚠ 递归转换的**唯一作者**是 [JsonPlain]：这里只做转发。
+     * 离线交接那条路（`HistoryCache.drainAll`）曾经自带一份不递归的写法，
+     * 于是 `routedChannels` 那一格把交付整发打挂 —— 两份写法迟早再漂一次。
      */
-    private fun jsonToPlain(value: Any?): Any? = when (value) {
-        JSONObject.NULL -> null
-        is JSONObject -> {
-            val m = LinkedHashMap<String, Any?>()
-            val keys = value.keys()
-            while (keys.hasNext()) {
-                val k = keys.next()
-                m[k] = jsonToPlain(value.get(k))
-            }
-            m
-        }
-        is org.json.JSONArray -> {
-            val l = ArrayList<Any?>(value.length())
-            for (i in 0 until value.length()) l.add(jsonToPlain(value.get(i)))
-            l
-        }
-        else -> value
-    }
+    private fun jsonToPlain(value: Any?): Any? = JsonPlain.of(value)
 
     internal fun getAppChannels(): List<Map<String, Any?>> {
         val rows = mutableListOf<Map<String, Any?>>()

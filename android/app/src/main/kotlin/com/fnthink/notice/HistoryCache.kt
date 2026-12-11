@@ -354,23 +354,17 @@ object HistoryCache {
             val take = records.take(limit)
             val truncated = take.size < records.size
             Log.i(TAG, "Peeked ${take.size} cached records, remaining=${records.size - take.size}, acked=${acked.size}, dropped=$dropped")
-            return OfflineDrain(take.map { it.toMap() }, dropped, truncated)
+            // ⚠ 交付给通道的那份必须是**递归转过**的纯 Kotlin 结构（[JsonPlain]）：
+            // 记录里的 `routedChannels` 是 `org.json.JSONArray`，而 `StandardMessageCodec`
+            // 不认它 —— 直接塞会让这一发在编码时抛，回包永远送不到 Dart，
+            // 离线期间的通知就永远进不了库（2026-12-11「转发历史未存入」的根因）。
+            return OfflineDrain(take.map { JsonPlain.record(it) }, dropped, truncated)
         } catch (e: Exception) {
             Log.e(TAG, "drainAll failed", e)
             return OfflineDrain(emptyList(), 0, false)
         } finally {
             lock.unlock()
         }
-    }
-
-    private fun JSONObject.toMap(): Map<String, Any?> {
-        val map = mutableMapOf<String, Any?>()
-        val keys = keys()
-        while (keys.hasNext()) {
-            val k = keys.next()
-            map[k] = get(k)
-        }
-        return map
     }
 }
 

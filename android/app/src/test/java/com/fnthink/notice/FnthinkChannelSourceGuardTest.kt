@@ -89,6 +89,27 @@ class FnthinkChannelSourceGuardTest {
         )
     }
 
+    @Test
+    fun postSuccessNeverSwallowsAReplyFailure() {
+        // 2026-12-11「转发历史未存入通知转发历史」的形状：离线交接那一发带着
+        // `org.json.JSONArray` 进了 `result.success`，StandardMessageCodec 抛
+        // IllegalArgumentException("Unsupported value…")，而这里原来是 `catch (_: Exception) {}`
+        // —— 异常被吞 ⇒ Dart 侧那一发**永远收不到回包**（不是报错，是挂死），
+        // App 关闭期间到达的通知就永远进不了 notifications 表。
+        val body = dispatcherSource
+            .substringAfter("protected fun postSuccess(")
+            .substringBefore("\n    }")
+
+        assertFalse(
+            "postSuccess 的 catch 不许再静默吞异常：回包失败必须留痕并让 Dart 知道",
+            body.contains("catch (_: Exception)"),
+        )
+        assertTrue(
+            "postSuccess 失败时必须补一发 result.error —— 让 Dart 收到错误，而不是永远等一个不会来的回包",
+            body.contains("result.error(\"reply-failed\""),
+        )
+    }
+
     private companion object {
         const val SRC = "src/main/kotlin/com/fnthink/notice/"
         const val CH = SRC + "channels/"

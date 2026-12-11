@@ -33,13 +33,30 @@ internal abstract class ChannelScope(protected val context: Context) {
             kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO,
         )
 
-    /** 切回主线程回传结果（MethodChannel.Result 必须在平台线程调用） */
+    /**
+     * 切回主线程回传结果（MethodChannel.Result 必须在平台线程调用）。
+     *
+     * ⚠ **不许静默吞异常**：这里原来写的是 `catch (_: Exception) {}`，而"编码失败"与
+     * "Activity 已销毁"都落在这一个 catch 里 —— 前者（`StandardMessageCodec` 抛
+     * `IllegalArgumentException("Unsupported value…")`）一旦被吞掉，Dart 侧那一发
+     * `invokeMethod` **永远收不到回包**：不是报错，是挂死。2026-12-11「转发历史未存入
+     * 通知转发历史」就是这条形状（离线交接那一发带 `org.json.JSONArray`）。
+     *
+     * 现在：留一行可 grep 的日志，并补一发 `result.error` 让 Dart 收到**错误**而不是永远等。
+     * 已被回过一次 / Activity 已销毁时那次 `error` 自己也抛，由 `runCatching` 吞掉 —— 那两种
+     * 情况 Dart 本来就已经拿到回包（或引擎都没了），不该再出声。
+     */
     protected fun postSuccess(result: MethodChannel.Result, value: Any?) {
         android.os.Handler(android.os.Looper.getMainLooper()).post {
             try {
                 result.success(value)
-            } catch (_: Exception) {
-                // Activity 已销毁 / 已被回过一次：忽略
+            } catch (e: Exception) {
+                android.util.Log.e(
+                    "ChannelScope",
+                    "postSuccess reply failed (value=${value?.javaClass?.name})",
+                    e,
+                )
+                runCatching { result.error("reply-failed", e.message, null) }
             }
         }
     }

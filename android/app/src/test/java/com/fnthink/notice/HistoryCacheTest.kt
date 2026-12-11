@@ -235,4 +235,86 @@ class HistoryCacheTest {
             HistoryCache.DEFAULT_DRAIN_LIMIT * 10 <= capacity,
         )
     }
+
+    // ===== 交付给通道的载荷：必须能过 StandardMessageCodec（2026-12-11「转发历史未存入」）=====
+    //
+    // 现场：主链路的每条记录都带 `routedChannels`（org.json.JSONArray，见
+    // `WebhookSender.sendBroadcast`），而 `drainAll` 曾经自带一份**不递归**的 `toMap()`
+    // ⇒ 那一格以 `org.json.JSONArray` 原样进了 `result.success` ⇒
+    // `StandardMessageCodec.writeValue` 抛 IllegalArgumentException("Unsupported value")，
+    // 异常又被 `postSuccess` 吞掉 ⇒ Dart 侧 `drainOfflineCache` 永远收不到回包（挂死），
+    // **App 关闭期间到达的通知永远进不了 notifications 表**。
+    //
+    // JVM 行为测试看不见"通道编码失败"，所以这里钉两件事：
+    //  ① [JsonPlain] 交付的树里不许再剩任何 org.json 实例（递归到底）；
+    //  ② `drainAll` 真的走了 [JsonPlain]，而不是又自己拼了一份写法。
+
+    @Test
+    fun plainPayload_carriesNoOrgJsonInstancesAtAnyDepth() {
+        val record = rec("off_1").apply {
+            // 主链路真实会带的形状：数组里还套着对象。
+            put("routedChannels", JSONArray().put("webhook").put("fnthink"))
+            put("nested", JSONObject().put("inner", JSONArray().put(1).put("x")))
+        }
+
+        val plain = JsonPlain.record(record)
+
+        assertEquals(
+            "routedChannels 必须退化成 List（StandardMessageCodec 只认 java.util.List）",
+            listOf("webhook", "fnthink"),
+            plain["routedChannels"],
+        )
+        assertTrue(
+            "交付的树里还剩 org.json 实例 ⇒ 这一发在通道编码时会抛 Unsupported value，" +
+                "而回包送不到 Dart 侧",
+            !hasOrgJson(plain),
+        )
+    }
+
+    @Test
+    fun plainPayload_keepsScalarsAndTreatsJsonNullAsNull() {
+        val record = rec("off_2").apply {
+            put("suppressSendReason", JSONObject.NULL)
+            put("historyGroupId", "grp-1")
+            put("postTime", 1_700_000_000_000L)
+        }
+
+        val plain = JsonPlain.record(record)
+
+        assertEquals("标量不许被改写", "grp-1", plain["historyGroupId"])
+        assertEquals(1_700_000_000_000L, plain["postTime"])
+        assertTrue(
+            "JSONObject.NULL 必须退化成 null，否则 Dart 侧读到的是一个假对象",
+            plain["suppressSendReason"] == null,
+        )
+    }
+
+    @Test
+    fun drainAllHandsRecordsToTheOneRecursiveConverter() {
+        // 与 MergeFailureContractTest 同一套根目录探测：Gradle 的工作目录可能是
+        // `android/app`，也可能是仓库根 —— 逐个试，不猜路径。
+        val root = listOf("../..", "..", ".").firstOrNull { rel ->
+            java.io.File("$rel/android/app/src/main/kotlin/com/fnthink/notice/HistoryCache.kt").exists()
+        } ?: throw IllegalStateException("未找到仓库根目录")
+        val source = java.io.File(
+            "$root/android/app/src/main/kotlin/com/fnthink/notice/HistoryCache.kt",
+        ).readText()
+
+        assertTrue(
+            "drainAll 必须走 [JsonPlain.record]：这里自己再拼一份 toMap()，" +
+                "就是 2026-12-11 那条'转发历史未存入'的形状（不递归 ⇒ 编码抛 ⇒ 回包永远送不到）",
+            source.contains("JsonPlain.record(it)"),
+        )
+        assertTrue(
+            "HistoryCache 里不许再留一份私有的 toMap()：两份写法迟早再漂一次",
+            !source.contains("private fun JSONObject.toMap()"),
+        )
+    }
+
+    private fun hasOrgJson(value: Any?): Boolean = when (value) {
+        is JSONObject, is JSONArray -> true
+        is Map<*, *> -> value.values.any { hasOrgJson(it) }
+        is Iterable<*> -> value.any { hasOrgJson(it) }
+        else -> false
+    }
 }

@@ -324,4 +324,26 @@ void main() {
       reason: '本次会话仍要在内存里看得见（原生那份没删，下次会再交）',
     );
   });
+
+  test('原生那一发永不回包 ⇒ 交接不挂死（超时收场），记录仍留在原生队列', () async {
+    // 2026-12-11「转发历史未存入通知转发历史」的形状：原生那一发在编码时抛
+    // （StandardMessageCodec 不认 org.json.JSONArray），异常又被吞 ⇒ 这里**永远收不到回包**。
+    // 没有超时的话 `_drainOfflineCache` 挂死，而 `_hydratingFuture` 每次启动都复用同一个
+    // 挂死的 Future —— 离线期间到达的通知就永远进不了库，连送达补偿也一起饿死。
+    final gate = Completer<void>(); // 故意永不 complete
+    drainGate = gate;
+    final service = NotificationService(
+      offlineDrainCallTimeout: const Duration(milliseconds: 50),
+    );
+
+    // 5 秒只是"别让测试自己挂死"的兜底：真挂死的话这条用例会以超时红，而不是绿。
+    await service.hydrateOfflineData().timeout(const Duration(seconds: 5));
+
+    expect(service.records, isEmpty);
+    expect(
+      drainCallLog,
+      isEmpty,
+      reason: '脚本卡在门后、连日志都没记 ⇒ 这一发是被超时掐断的，不是等到了回包',
+    );
+  });
 }

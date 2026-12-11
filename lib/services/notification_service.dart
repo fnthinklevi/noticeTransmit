@@ -26,6 +26,25 @@ class NotificationService {
   /// **余下的仍留在原生队列**，下次启动接着排 —— 这个上限不删任何东西。
   static const _maxDrainRounds = 200;
 
+  /// 一次 `drainOfflineCache` 通道调用最多等多久。
+  ///
+  /// ⚠ 这枚超时是**必需**的，不是保险：原生那一发在编码失败时（`StandardMessageCodec` 不认
+  /// `org.json.JSONArray` 之类）会把异常吞在 `postSuccess` 里 ⇒ Dart 这一侧**永远收不到回包**。
+  /// 没有这枚超时，`_drainOfflineCache` 会挂死，`hydrateOfflineData()` 每次启动都返回同一个
+  /// 挂死的 Future，连带把 `drainPendingDeliveries()` 也一起饿死（2026-12-11「转发历史未存入」）。
+  ///
+  /// 超时按"本批没交接成"处理：记录仍留在原生队列文件里，下次启动接着排 —— 什么都不丢。
+  /// 20 秒对"读一份 ≤4MB 的行文件 + 解析 + 回传"是宽裕的。
+  static const _defaultOfflineDrainCallTimeout = Duration(seconds: 20);
+
+  /// 实际生效的那一枚。生产永远走 [_defaultOfflineDrainCallTimeout]；
+  /// 测试注入一个极小的值来钉"原生永不回包时不许挂死"这条不变量。
+  final Duration _offlineDrainCallTimeout;
+
+  NotificationService({Duration? offlineDrainCallTimeout})
+    : _offlineDrainCallTimeout =
+          offlineDrainCallTimeout ?? _defaultOfflineDrainCallTimeout;
+
   final List<NotificationRecord> _records = [];
   bool _serviceRunning = false;
   bool _serviceManuallyStopped = false;
@@ -434,9 +453,9 @@ class NotificationService {
       var totalMerged = 0;
       while (rounds < _maxDrainRounds) {
         rounds++;
-        final raw = await _channel.invokeMethod<Object?>('drainOfflineCache', {
-          'ack': pendingAck,
-        });
+        final raw = await _channel
+            .invokeMethod<Object?>('drainOfflineCache', {'ack': pendingAck})
+            .timeout(_offlineDrainCallTimeout);
         pendingAck = const [];
         if (raw != null && raw is! Map) {
           // 不静默跳过：原生侧改了形状而这里没跟上时，"离线通知再也不进来"是最难查的症状
@@ -474,12 +493,16 @@ class NotificationService {
       debugPrint('拉取离线缓存失败: $e');
     } finally {
       // 最后一批（或中途失败前已落库的那部分）也要确认掉；`limit: 0` = 只确认、不取货。
+      // ⚠ 这一发同样要带超时：它挂死的话，`_hydrateOfflineDataOnce` 的 finally 永远不跑，
+      // `_hydratingFuture` 就一直非空 —— 之后的每次启动都拿到同一个挂死的 Future。
       if (pendingAck.isNotEmpty) {
         try {
-          await _channel.invokeMethod<Object?>('drainOfflineCache', {
-            'ack': pendingAck,
-            'limit': 0,
-          });
+          await _channel
+              .invokeMethod<Object?>('drainOfflineCache', {
+                'ack': pendingAck,
+                'limit': 0,
+              })
+              .timeout(_offlineDrainCallTimeout);
         } catch (e) {
           // 确认失败不影响数据：这些记录还会在下次交付时按 id 查库去重。
           debugPrint('[HistoryCache] 确认已落库记录失败（下次会去重）: $e');
