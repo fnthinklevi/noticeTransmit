@@ -18,6 +18,15 @@ class NotificationProcessorFallbackTest {
         File("src/main/kotlin/com/fnthink/notice/NotificationProcessor.kt").readText(),
     )
 
+    // 空正文条件两种写法都算命中（内联 / 委托 [DedupGate]），与 DedupOrderTest 同口径。
+    private val emptyForms = listOf(
+        "title.isEmpty() && content.isEmpty()",
+        "dedupGate.isEmptyContent(title, content)",
+    )
+
+    private fun firstEmptyIndex(): Int =
+        emptyForms.map { source.indexOf(it) }.filter { it >= 0 }.minOrNull() ?: -1
+
     @Test
     fun `兜底链补了 EXTRA_SUMMARY_TEXT 且顺序在 ticker 之前`() {
         val summaryAt = source.indexOf("EXTRA_SUMMARY_TEXT")
@@ -58,7 +67,7 @@ class NotificationProcessorFallbackTest {
     @Test
     fun `空内容丢弃前留诊断`() {
         val body = source.substring(
-            source.indexOf("if (title.isEmpty() && content.isEmpty())"),
+            firstEmptyIndex(),
             source.indexOf("if (isOngoing)"),
         )
         assertTrue(

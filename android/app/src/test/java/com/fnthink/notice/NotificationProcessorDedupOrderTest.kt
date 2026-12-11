@@ -15,19 +15,36 @@ import java.io.File
  *
  * 这是源码顺序守卫而非行为用例：`NotificationProcessor` 依赖 StatusBarNotification /
  * Bundle 等 Android 类，JVM 单测拿不到；而这条缺陷的判据就是两行的相对顺序。
+ *
+ * 空正文条件与写 key 各接受两种写法（内联表达式 / 委托 [DedupGate]），但判据不弱化：
+ * 空正文分支必须有 `return null`；去重键写入**两种写法合计恰好一处**，且位置在该
+ * `return null` 之后。出现第三种写法，或同一种行为写成两处，都会红。
  */
 class NotificationProcessorDedupOrderTest {
     private val source = stripComments(
         File("src/main/kotlin/com/fnthink/notice/NotificationProcessor.kt").readText(),
     )
 
+    private val emptyForms = listOf(
+        "title.isEmpty() && content.isEmpty()",
+        "dedupGate.isEmptyContent(title, content)",
+    )
+
+    private val writeForms = listOf(
+        "notifiedKeys.add(dedupKey)",
+        "dedupGate.markNotified(dedupKey)",
+    )
+
+    private fun firstIndexOf(forms: List<String>, from: Int = 0): Int =
+        forms.map { source.indexOf(it, from) }.filter { it >= 0 }.minOrNull() ?: -1
+
     @Test
     fun `空内容丢弃的判断在去重键写入之前`() {
         // 判空已经长成一个带诊断的块（P2-3），所以不能再找 "… return null" 这一行的字面量；
         // 找条件本身 + 它后面的第一个 return null，再看去重键是否在它之后。
-        val emptyAt = source.indexOf("title.isEmpty() && content.isEmpty()")
+        val emptyAt = firstIndexOf(emptyForms)
         val returnAt = source.indexOf("return null", emptyAt)
-        val addAt = source.indexOf("notifiedKeys.add(dedupKey)")
+        val addAt = firstIndexOf(writeForms)
         assertTrue("空内容判断消失", emptyAt >= 0)
         assertTrue("空内容分支没有 return null", returnAt > emptyAt)
         assertTrue("去重键写入消失", addAt >= 0)
@@ -39,9 +56,8 @@ class NotificationProcessorDedupOrderTest {
 
     @Test
     fun `去重键只写一处`() {
-        val count = Regex(Regex.escape("notifiedKeys.add(dedupKey)"))
-            .findAll(source)
-            .count()
+        // 两种写法合计计数 == 1：同时存在两种写法也视为多处，判据不弱化。
+        val count = writeForms.sumOf { Regex(Regex.escape(it)).findAll(source).count() }
         assertEquals("去重键出现多处 ⇒ 顺序守卫只看得到第一处", 1, count)
     }
 }

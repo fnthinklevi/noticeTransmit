@@ -19,10 +19,12 @@ import java.util.Locale
 class NotificationProcessor(private val context: Context) {
     companion object {
         private const val TAG = "NotificationProcessor"
-        private const val MAX_NOTIFIED_KEYS = 200
     }
 
     private val notifiedKeys = Collections.synchronizedSet(LinkedHashSet<String>())
+    // 去重键构造 / 空正文判定 / 容量淘汰策略收敛到纯 Kotlin 核 [DedupGate]；
+    // 表仍由本类持有（注入同一集合），对外顺序语义不变：先抽正文 → 空正文直接返回 → 再写 key。
+    private val dedupGate = DedupGate(notifiedKeys)
 
     // N9：短信兜底分发的作用域。原实现每条短信通知都新建
     // `CoroutineScope(Dispatchers.IO)`（无人管理、不受服务生命周期约束，
@@ -72,13 +74,9 @@ class NotificationProcessor(private val context: Context) {
         val tag = sbn.tag
         // 去重键必须包含 tag：同一应用可能用相同通知 id + 不同 tag 发多条常驻通知，
         // 仅用 包名:id 会把第二条误判为重复而漏读。
-        val dedupKey = if (tag.isNullOrEmpty()) {
-            "$packageName:$notificationId"
-        } else {
-            "$packageName:$tag:$notificationId"
-        }
+        val dedupKey = dedupGate.buildKey(packageName, tag, notificationId)
 
-        if (isOngoing && notifiedKeys.contains(dedupKey)) {
+        if (isOngoing && dedupGate.contains(dedupKey)) {
             return null
         }
 
@@ -117,7 +115,7 @@ class NotificationProcessor(private val context: Context) {
             content = I18n.notificationContentMasked(content.trim())
             Log.d(TAG, "Notification content masked, replaced with hint: $packageName")
         }
-        if (title.isEmpty() && content.isEmpty()) {
+        if (dedupGate.isEmptyContent(title, content)) {
             // P2-3：走到这里说明连 RemoteViews 都没提取到文本。留一条**不含正文**的
             // 诊断（只报包名与候选来源是否在场），否则用户只看到"这条没转发"，
             // 没有任何地方能回答"它到底有没有内容、卡在哪一步"。
@@ -136,17 +134,7 @@ class NotificationProcessor(private val context: Context) {
         // 会在这里 return null，却把 key 永久留在 notifiedKeys 里 —— 同一个 key 的后续更新
         // 全被当重复拦掉，直到通知被移除或进程重启。这就是"常驻通知只来第一条"的锁死。
         if (isOngoing) {
-            notifiedKeys.remove(dedupKey)
-            notifiedKeys.add(dedupKey)
-            if (notifiedKeys.size > MAX_NOTIFIED_KEYS) {
-                synchronized(notifiedKeys) {
-                    val toRemove = notifiedKeys.size - MAX_NOTIFIED_KEYS + 50
-                    val list = ArrayList(notifiedKeys)
-                    for (i in 0 until toRemove) {
-                        notifiedKeys.remove(list[i])
-                    }
-                }
-            }
+            dedupGate.markNotified(dedupKey)
         }
 
         val baseAppName = getAppNameByPackage(packageName)
@@ -298,13 +286,8 @@ class NotificationProcessor(private val context: Context) {
     }
 
     fun removeNotification(sbn: StatusBarNotification) {
-        val tag = sbn.tag
-        val dedupKey = if (tag.isNullOrEmpty()) {
-            "${sbn.packageName}:${sbn.id}"
-        } else {
-            "${sbn.packageName}:$tag:${sbn.id}"
-        }
-        notifiedKeys.remove(dedupKey)
+        val dedupKey = dedupGate.buildKey(sbn.packageName, sbn.tag, sbn.id)
+        dedupGate.forget(dedupKey)
     }
 
     /**
