@@ -19,9 +19,26 @@ object AppChannelTokenManager {
     const val ERR_INVALID_TOKEN = 40014 // 企业微信：invalid access_token
     const val ERR_TOKEN_EXPIRED = 42001 // 企业微信：access_token expired
     const val ERR_INVALID_CREDENTIAL = 40001 // 企业微信：invalid credential
-    const val ERR_FEISHU_TOKEN_INVALID = 99991661 // 飞书：invalid access token
+
+    /**
+     * 飞书：Need a token —— 鉴权头缺失 / 格式不对（官方通用错误码）。
+     * 保留在集合里：它确实属于鉴权类失败，触发一次「清缓存 + 重试」无害。
+     */
+    const val ERR_FEISHU_TOKEN_INVALID = 99991661
+
+    /**
+     * 飞书：Invalid access token for authorization —— **tenant_access_token 无效或已过期**
+     * （官方通用错误码，R23 补）。
+     *
+     * ⚠ 这一条才是飞书 token 失效的真实回码。原先集合里只有 99991661（那是「没带 token」），
+     *   于是飞书 token 被服务端判无效时 [isTokenErrorMessage] 恒为 false ⇒ 不清缓存、不重试一次，
+     *   该通道会拿同一个失效 token **持续失败**（最长到本地 2 小时缓存过期，或进程重启）。
+     */
+    const val ERR_FEISHU_TOKEN_INVALID_OR_EXPIRED = 99991663
+
     val TOKEN_ERROR_CODES = setOf(
-        ERR_INVALID_TOKEN, ERR_TOKEN_EXPIRED, ERR_INVALID_CREDENTIAL, ERR_FEISHU_TOKEN_INVALID,
+        ERR_INVALID_TOKEN, ERR_TOKEN_EXPIRED, ERR_INVALID_CREDENTIAL,
+        ERR_FEISHU_TOKEN_INVALID, ERR_FEISHU_TOKEN_INVALID_OR_EXPIRED,
     )
 
     fun isTokenError(errcode: Int): Boolean = errcode in TOKEN_ERROR_CODES

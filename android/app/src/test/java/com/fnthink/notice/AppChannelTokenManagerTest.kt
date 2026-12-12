@@ -99,4 +99,25 @@ class AppChannelTokenManagerTest {
         assertFalse(AppChannelTokenManager.isTokenErrorMessage("业务失败 errcode=81013: invalid user"))
         assertFalse(AppChannelTokenManager.isTokenErrorMessage("OK"))
     }
+
+    /**
+     * R23：飞书 token 失效的真实回码是 **99991663**（Invalid access token for authorization，
+     * tenant_access_token 无效或已过期），不是 99991661（那是「没带 token」）。
+     * 漏掉它的后果：飞书通道 token 被判无效时不清缓存、不重试一次 ⇒ 拿同一个失效 token 持续失败。
+     */
+    @Test
+    fun feishuTokenInvalidCodeIsRecognized() {
+        assertTrue(
+            AppChannelTokenManager.isTokenErrorMessage(
+                "业务失败 code=99991663: Invalid access token for authorization"
+            )
+        )
+        // 99991661（Need a token）保留在集合里：鉴权类失败，触发一次刷新重试无害
+        assertTrue(
+            AppChannelTokenManager.isTokenErrorMessage("业务失败 code=99991661: Need a token")
+        )
+        // 反证：限流 / 参数错**不得**误判成 token 失效（否则每次失败都白刷一次 token 再重试一发）
+        assertFalse(AppChannelTokenManager.isTokenErrorMessage("业务失败 code=99991672: reach rate limit"))
+        assertFalse(AppChannelTokenManager.isTokenErrorMessage("业务失败 code=230001: invalid param"))
+    }
 }
