@@ -1,7 +1,7 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/endpointintake.js
  * @fileVersion 1
- * @version     v1.6.9
+ * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    levi fnthink
  * @date        2026-11-08

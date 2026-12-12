@@ -1,7 +1,7 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/version_echo.js
  * @fileVersion 2
- * @version     v1.6.9
+ * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
  * @date        2026-12-06
