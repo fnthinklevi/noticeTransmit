@@ -793,6 +793,87 @@ describe('数字只从契约读', () => {
   });
 });
 
+describe('R44：不透明入口的干跑（unifiedpush 的探针不再恒红）', () => {
+  // 病根：不透明支那两道**载荷判**（必须是 raw Buffer、长度 ≤ maxPayloadBytes）原先不认 dryRun，
+  // 而探针按契约「一个载荷字段都不读」根本不传 opaqueBody ⇒ 任何 unifiedpush 端点的探针恒撞
+  // opaque_requires_raw_body（400）⇒ ready:false 恒成立，而同一把口令真发 raw bytes 是 202。
+  // 契约 endpoint.probe._carriesNoMessageWhy 写明「反过来红灯是确凿的（这条现在就是收不进）」，
+  // endpoint.unifiedpush.acceptsEmpty=true 写明空 bytes 必须能入队 ⇒ 默认形状对不透明入口就是空 bytes。
+  let up = null;
+  const base = () => ({
+    endpoints: ds.loadEndpoints(),
+    endpointId: up.id,
+    secret: up.secret,
+    // 与 routes.js 的 handleEndpointProbe 逐字一样：不读任何载荷字段
+    message: intake.readIngress(contract, {}, {}),
+    secure: true,
+    ip: '203.0.113.9',
+    method: 'POST',
+    now: Date.now(),
+  });
+
+  beforeAll(() => {
+    up = ds.createEndpoint(
+      contract,
+      ds.loadEndpoints(),
+      { owner: OWNER, name: '生态 App', kind: 'unifiedpush' },
+      Date.now(),
+    );
+    expect(ds.loadEndpoints()[up.id].kind).toBe('unifiedpush');
+  });
+
+  test('干跑不传 opaqueBody ⇒ 绿（status=null、logOutcome=probe_ok、opaque=true）', () => {
+    const charge = jest.fn(() => null);
+    const state = { charge, endpointCfg: ds.endpointConfigFromContract(contract) };
+    const dry = intake.decideIngress(contract, ingress, state, { ...base(), dryRun: true });
+    expect(dry.ok).toBe(true);
+    expect(dry.status).toBeNull();
+    expect(dry.logOutcome).toBe('probe_ok');
+    expect(dry.opaque).toBe(true);
+    // 干跑不带载荷 ⇒ 没有 bytes 可交（探针那一发不投递）
+    expect(dry.payload).toBeUndefined();
+    // 契约 endpoint.probe.chargesIngressQuota=false ⇒ 这一发一格额度都不花
+    expect(charge).not.toHaveBeenCalled();
+  });
+
+  test('同一输入去掉 dryRun ⇒ 400 opaque_requires_raw_body（跳过没有漏进真发）', () => {
+    const state = { charge: () => null, endpointCfg: ds.endpointConfigFromContract(contract) };
+    const real = intake.decideIngress(contract, ingress, state, base());
+    expect(real.ok).toBe(false);
+    expect(real.status).toBe(statusCode(contract, 'badRequest'));
+    expect(real.logOutcome).toBe('opaque_requires_raw_body');
+  });
+
+  test('真发带上 raw bytes ⇒ 照旧收（这两道只在干跑里跳过）', () => {
+    const state = { charge: () => null, endpointCfg: ds.endpointConfigFromContract(contract) };
+    const bytes = Buffer.from('ping');
+    const real = intake.decideIngress(contract, ingress, state, { ...base(), opaqueBody: bytes });
+    expect(real.ok).toBe(true);
+    expect(real.status).toBe(status);
+    expect(real.payload).toEqual(bytes);
+  });
+
+  test('真发超 maxPayloadBytes ⇒ 400 payload_too_large（长度那道在真发里仍生效）', () => {
+    const state = { charge: () => null, endpointCfg: ds.endpointConfigFromContract(contract) };
+    const over = Buffer.alloc(ingress.unifiedPushMaxPayloadBytes + 1, 7);
+    const real = intake.decideIngress(contract, ingress, state, { ...base(), opaqueBody: over });
+    expect(real.ok).toBe(false);
+    expect(real.status).toBe(statusCode(contract, 'badRequest'));
+    expect(real.logOutcome).toBe('payload_too_large');
+  });
+
+  test('干跑里方法那道不跳过：不透明入口只收 POST 这一条在干跑下同样成立', () => {
+    const state = { charge: () => null, endpointCfg: ds.endpointConfigFromContract(contract) };
+    const dry = intake.decideIngress(contract, ingress, state, {
+      ...base(),
+      method: 'GET',
+      dryRun: true,
+    });
+    expect(dry.ok).toBe(false);
+    expect(dry.logOutcome).toBe('rejected_method');
+  });
+});
+
 describe('端点终态查询（P0：202 只是受理）', () => {
   const statusPath = (endpointId, messageId) =>
     `/api/fnthink/p/${endpointId}/status?messageId=${encodeURIComponent(messageId)}`;

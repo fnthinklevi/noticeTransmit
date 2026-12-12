@@ -267,6 +267,78 @@ describe('路由形状：这一发打到的是探针，不是收单（注册顺�
   });
 });
 
+// R44：不透明（unifiedpush）端点的探针必须与真发同结论。
+//
+// 病根：不透明支那两道**载荷判**（必须是 raw Buffer、长度 ≤ maxPayloadBytes）原先不认 dryRun，
+// 而探针按契约「一个载荷字段都不读」根本不传 opaqueBody ⇒ 任何 unifiedpush 端点的探针恒撞
+// opaque_requires_raw_body（400）⇒ ready:false 恒成立，而同一把口令真发 raw bytes 是 202。
+// 契约 endpoint.probe._carriesNoMessageWhy 写明「反过来红灯是确凿的（这条现在就是收不进）」，
+// endpoint.unifiedpush.acceptsEmpty=true 写明空 bytes 必须能入队 ⇒ 默认形状对不透明入口就是空 bytes。
+describe('R44：不透明（unifiedpush）端点的探针与真发同结论', () => {
+  let up = null;
+
+  beforeAll(() => {
+    up = ds.createEndpoint(
+      contract,
+      ds.loadEndpoints(),
+      { owner: OWNER, name: '生态 App', kind: 'unifiedpush' },
+      Date.now(),
+    );
+    expect(ds.loadEndpoints()[up.id].kind).toBe('unifiedpush');
+  });
+
+  test('口令对 + https ⇒ 绿，且响应只有两个键、三本账一条都不多', async () => {
+    const before = counts();
+    const res = await probeRequest(up);
+    expect(res.status).toBe(200);
+    expect(Object.keys(res.body).sort()).toEqual(['serverTime', readyField].sort());
+    expect(res.body[readyField]).toBe(true);
+    const after = counts();
+    expect(after.messages).toBe(before.messages);
+    expect(after.nonces).toBe(before.nonces);
+    expect(after.calls).toBe(before.calls);
+  });
+
+  test('绿是真绿：同一把口令真发一条 raw bytes ⇒ 202（探针没在骗人）', async () => {
+    const res = await request(app)
+      .post(`/api/fnthink/p/${up.id}/${up.secret}`)
+      .set('x-forwarded-proto', 'https')
+      .set('Content-Type', 'application/octet-stream')
+      .send(Buffer.from('ping'));
+    expect(res.status).toBe(statusCode(contract, 'queued'));
+  });
+
+  test('探针承诺的「默认形状」对不透明入口就是空 bytes：真发空 bytes 也收', async () => {
+    const res = await request(app)
+      .post(`/api/fnthink/p/${up.id}/${up.secret}`)
+      .set('x-forwarded-proto', 'https')
+      .set('Content-Type', 'application/octet-stream')
+      .send(Buffer.alloc(0));
+    expect(res.status).toBe(statusCode(contract, 'queued'));
+  });
+
+  test('红是真红：口令错 ⇒ 与别的红逐字节同形', async () => {
+    const wrong = await probeRequest(up, 'X'.repeat(up.secret.length));
+    const reference = await probeRequest(good, 'wrong');
+    expect(wrong.status).toBe(200);
+    expect(wrong.body[readyField]).toBe(false);
+    expect(
+      `${wrong.status}|${Object.keys(wrong.body).sort().join(',')}|${wrong.body[readyField]}`,
+    ).toBe(
+      `${reference.status}|${Object.keys(reference.body).sort().join(',')}|${reference.body[readyField]}`,
+    );
+  });
+
+  test('干跑跳过的那两道没有漏进真发：真发 JSON ⇒ 400（不透明入口不解析 JSON）', async () => {
+    const res = await request(app)
+      .post(`/api/fnthink/p/${up.id}/${up.secret}`)
+      .set('x-forwarded-proto', 'https')
+      .send({ title: 'a', body: 'b' });
+    expect(res.status).toBe(statusCode(contract, 'badRequest'));
+    expect(JSON.stringify(res.body)).toBe('{}');
+  });
+});
+
 describe('契约不达标 ⇒ 装载就抛（可降级 SHAPE，而不是等第一条请求冒 500）', () => {
   const clone = () => JSON.parse(JSON.stringify(contract));
 

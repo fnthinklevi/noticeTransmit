@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/endpointintake.js
- * @fileVersion 2
+ * @fileVersion 3
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -428,6 +428,8 @@ function decideIngress(contract, ingress, state, input) {
   // 判定放在 ④ 之后：口令、IP、postOnly 与目标/配额仍复用同一套规则，差别只在载荷怎么读。
   const opaque = found.kind === 'unifiedpush';
   if (opaque) {
+    // 方法这道**不**跟着干跑跳过：它判的是**路由事实**（不透明入口只收 POST），而探针这一发
+    // 恰好只挂了 POST —— 留着它，探针就多一条自检；哪天探针挂上 GET，这一道立刻让红是真的。
     if (String(method).toUpperCase() !== 'POST') {
       return {
         ok: false,
@@ -438,25 +440,35 @@ function decideIngress(contract, ingress, state, input) {
         logOutcome: 'rejected_method',
       };
     }
-    if (!Buffer.isBuffer(input.opaqueBody)) {
-      return {
-        ok: false,
-        status: statusCode(contract, 'badRequest'),
-        receipt: null,
-        endpointId: found.id,
-        logEndpointId: found.id,
-        logOutcome: 'opaque_requires_raw_body',
-      };
-    }
-    if (input.opaqueBody.length > ingress.unifiedPushMaxPayloadBytes) {
-      return {
-        ok: false,
-        status: statusCode(contract, 'badRequest'),
-        receipt: null,
-        endpointId: found.id,
-        logEndpointId: found.id,
-        logOutcome: 'payload_too_large',
-      };
+    // ⚠ 下面这两道是**载荷判**，干跑整段跳过 —— 与通知面 ⑥ 同一个理由（契约
+    //    endpoint.probe._carriesNoMessageWhy：这一发一个载荷字段都不读）。
+    //    对不透明入口来说，"默认形状"就是**空 bytes**（契约 endpoint.unifiedpush.acceptsEmpty=true
+    //    明写空 bytes 必须能入队），而这两道的拒因在空 bytes 上**恒假**（`Buffer.isBuffer(空)` 为真、
+    //    `0 > 上限` 为假）⇒ 都不拒 ⇒ 跳过它们与真判这一发同结论。
+    //    反过来，若不跳过：探针按契约不传 opaqueBody ⇒ `Buffer.isBuffer(undefined)` 为假 ⇒
+    //    恒撞 opaque_requires_raw_body（400）⇒ **任何 unifiedpush 端点的探针必然恒红**，而同一把
+    //    口令真发 raw bytes 是 202 —— 绿徽标配一条收得进的入口，正是这一面最贵的错法。
+    if (!dryRun) {
+      if (!Buffer.isBuffer(input.opaqueBody)) {
+        return {
+          ok: false,
+          status: statusCode(contract, 'badRequest'),
+          receipt: null,
+          endpointId: found.id,
+          logEndpointId: found.id,
+          logOutcome: 'opaque_requires_raw_body',
+        };
+      }
+      if (input.opaqueBody.length > ingress.unifiedPushMaxPayloadBytes) {
+        return {
+          ok: false,
+          status: statusCode(contract, 'badRequest'),
+          receipt: null,
+          endpointId: found.id,
+          logEndpointId: found.id,
+          logOutcome: 'payload_too_large',
+        };
+      }
     }
   }
   // ⑤ 能力边界（T41 + T120）：端点只能产 L1。**type 与 item 交给 capabilities.decideCapability 判**
