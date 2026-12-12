@@ -553,6 +553,9 @@ object I18n {
         "email.testSent" to "测试邮件发送成功",
         "email.probeOk" to "SMTP 握手与认证通过（未发送邮件）",
         "email.authFailed" to "认证失败，请检查账号和授权码是否正确",
+        // 组 3.1 判据②：授权码读不到（加密存储不可用 / 这条通道的密码没同步过去）⇒ 拒发。
+        // 刻意不写「认证失败」：那会把人引去重填授权码，而真正该做的是重新保存通道。
+        "email.passwordMissing" to "授权码未保存或读取失败，已拒绝发送（请重新保存邮件通道）",
         "email.sslFailed" to "SSL 连接失败，请检查端口号或关闭 SSL 后重试",
         "email.connectFailed" to "无法连接 SMTP 服务器，请检查地址和端口",
         "email.timeout" to "连接超时，请检查网络或防火墙设置",
@@ -682,6 +685,7 @@ object I18n {
         "email.testSent" to "Test email sent",
         "email.probeOk" to "SMTP handshake and authentication succeeded (no email sent)",
         "email.authFailed" to "Authentication failed. Check the account and authorization code",
+        "email.passwordMissing" to "Authorization code is missing or unreadable; sending refused (re-save the email channel)",
         "email.sslFailed" to "SSL connection failed. Check the port or disable SSL and retry",
         "email.connectFailed" to "Cannot connect to the SMTP server. Check the address and port",
         "email.timeout" to "Connection timed out. Check the network or firewall settings",

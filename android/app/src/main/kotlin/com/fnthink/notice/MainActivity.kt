@@ -2209,7 +2209,10 @@ class MainActivity : FlutterActivity() {
     private fun emailConfigOf(configMap: Map<String, Any?>): EmailSender.EmailConfig =
         EmailSender.EmailConfig(
             smtpHost = configMap["smtpHost"]?.toString() ?: "",
-            smtpPort = (configMap["smtpPort"] as? Number)?.toInt() ?: 465,
+            // 缺省端口 / 传输方式取自描述符（EmailChannelSpec）：此前这里是第三处写死的
+            // 465 / true（另两处是描述符与 Dart 模型的兜底常量），改一处就出现
+            // "测试按 A 发、实发按 B 发"。
+            smtpPort = (configMap["smtpPort"] as? Number)?.toInt() ?: EmailChannelSpec.DEFAULT_PORT,
             username = configMap["username"]?.toString() ?: "",
             password = configMap["password"]?.toString() ?: "",
             fromEmail = configMap["fromEmail"]?.toString() ?: "",
@@ -2217,7 +2220,7 @@ class MainActivity : FlutterActivity() {
                 .split(",")
                 .map { it.trim() }
                 .filter { it.isNotEmpty() },
-            useSSL = configMap["useSSL"] != false
+            useSSL = configMap["useSSL"]?.let { it != false } ?: EmailChannelSpec.DEFAULT_USE_SSL
         )
 
     /**

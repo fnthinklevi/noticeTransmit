@@ -48,6 +48,19 @@ object EmailSender {
     )
 
     /**
+     * 授权码**读不到**（加密存储不可用 / 这条 id 压根没存过密码）⇒ **拒发**。
+     *
+     * 组 3.1 判据②：写侧早已 fail-closed（`EmailManager.saveChannels` 不落明文并把
+     * `secure: false` 回报给界面），但读侧一直是 `passwords[id] ?: ""` —— 拿**空密码**
+     * 去连服务器。两个后果：① 失败原因被报成「认证失败，请检查账号和授权码是否正确」，
+     * 用户会回去重填授权码，而真正的原因（加密存储坏了 / 这条通道的密码没同步过去）
+     * 被那句文案盖住；② 宽松的服务端可能放行空密码。两条都是"静默用空密码"。
+     *
+     * 放在 [sendEmail] 这一个咽喉上：实发、测试、重放三条路都从那里走。
+     */
+    class MissingPasswordException : Exception("SMTP password is unavailable")
+
+    /**
      * 发送通知邮件（失败自动重试 1 次，错误经分类后回传，供历史失败原因展示）。
      *
      * T243：回调带 [subject]/[body]（本次渲染成品）与 [retryable]（是否瞬时类失败）——
@@ -132,6 +145,8 @@ object EmailSender {
      */
     fun classifyError(e: Exception): String {
         return when (e) {
+            // 读不到授权码 ≠ 认证失败：那句「请检查账号和授权码」会把人引到错的地方。
+            is MissingPasswordException -> I18n.msg("email.passwordMissing")
             is AuthenticationFailedException -> I18n.msg("email.authFailed")
             is javax.net.ssl.SSLHandshakeException -> I18n.msg("email.sslFailed")
             is java.net.ConnectException -> I18n.msg("email.connectFailed")
@@ -263,6 +278,10 @@ object EmailSender {
     }
 
     private fun sendEmail(config: EmailConfig, subject: String, body: String) {
+        // 组 3.1 判据②：授权码读不到就拒发，绝不拿空密码去连 —— 理由见 [MissingPasswordException]。
+        // 必须在 sessionFor / Transport.send **之前**：挪到后面就等于"先连了再说"。
+        if (config.password.isEmpty()) throw MissingPasswordException()
+
         val session = sessionFor(config)
 
         val message = MimeMessage(session).apply {
