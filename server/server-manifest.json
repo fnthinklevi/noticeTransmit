@@ -1,8 +1,8 @@
 {
   "_why": "服务端版本清单（构建产物）。由 npm run server:manifest 生成；运行时由 lib/serverVersion.js 逐文件 sha256 自检，/health 报 match/drift/unknown。不要手改：改文件请重跑 stamp + manifest。",
   "version": "v1.6.10",
-  "commit": "daed5e3e",
-  "generatedAt": "2026-12-12T11:12:58.126Z",
+  "commit": "977067aa",
+  "generatedAt": "2026-12-12T11:25:32.333Z",
   "algorithm": "sha256",
   "fileCount": 42,
   "files": {
@@ -16,7 +16,7 @@
     "lib/fnthink/contract.js": "7f34c3420c4ca91122a95baf5c4af43ab0b60a2cb4343730340921a2484f388a",
     "lib/fnthink/credentials.js": "115867cf69b182083512b42ebe73c7dfd257cd41f0238e15a17e76ebe9d3d83a",
     "lib/fnthink/delivery.js": "67c55f8dc539a085077c364c0431e4f46255da14ba45cdd70fe4205b04358fd7",
-    "lib/fnthink/devicestore.js": "e1c7844460b5d3e616fbd6f3a874a7cac62d3ff5be238c18de08b6c4275950c0",
+    "lib/fnthink/devicestore.js": "efe0247b7203ed75abf24e8c754c20b55a147f761e5be8f3f9b69bbeaf6e5a4c",
     "lib/fnthink/endpointintake.js": "88903b8b86ae2744827398823ca9d9e7d3dc65c107e00ad9271225826d6835e8",
     "lib/fnthink/events.js": "a4a68ba33c9b403656d8a708b5926bb86f74de96e001d8034dbb1f19ef49dca2",
     "lib/fnthink/l2actions.js": "5bed7584b3d22e45a9ce387a71e53db5c6ea203a20f9458b45328f72ff5739a1",
@@ -25,7 +25,7 @@
     "lib/fnthink/pairing.js": "13582fddb1fd219d41dd2f72a81c5d62b9dca8380190fffed94856cda9902492",
     "lib/fnthink/pairstore.js": "6eba215f5dffe2cd7d4c73712ed6cc56eecaed3a745df9efd640e89b84ceab2a",
     "lib/fnthink/ratelimit.js": "97e1cbbdd7ea39b54468a1356ae19ccade6189fede14b2ba16ad3b37b601af22",
-    "lib/fnthink/routes.js": "aba88e3456dfe10b10ffb6435dd1d27341ad92eb02628aa81013511b1d36cc07",
+    "lib/fnthink/routes.js": "6bc78a1852bf0fa3b753bc98d67584650635e20b9783ee5c6b13bc6715bef0c5",
     "lib/fnthink/senderquota.js": "34f8abadc18962b05d516db20ac328496ba56ae03a1a0d3e85d92d488ef0b0e8",
     "lib/fnthink/streams.js": "6f292640af68f67c1585f26a11b25e9e3e5898d879ea085b81ff7b100941a251",
     "lib/fnthink/table.js": "035013d5f9ec59c536b70ca5cd3b3585ebd7b96cc156d16f5caddc84fa3b7f9d",

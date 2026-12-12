@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/routes.js
- * @fileVersion 4
+ * @fileVersion 5
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -92,6 +92,7 @@ const {
   updatePeerGrant,
   rotateEndpoint,
   saveNonces,
+  sharedRejects,
   touchDevice,
 } = require('./devicestore');
 const {
@@ -313,10 +314,15 @@ function projectForPoll(record, content) {
 
 /// 一次请求的裁决现场。nonce 由 `checkFresh` 自己落盘 ——
 /// 只在内存里记一遍，等于每次重启就重开一次重放窗口。
+///
+/// ⚠ `rejects` 是**进程内共享**的（R41）：`devices` / `nonces` 每请求从盘上重读一份是对的，
+///   而拒收留痕**落不了盘**（`devicestore` 那段「故意不落盘」），每请求新建一份就等于
+///   「记了一笔然后当场扔掉」—— 契约 `signature.onFailure.count: true` 与「正在被打的当下
+///   能看见」那句注释在生产里都落空。键数由 `REJECT_KEY_CAP` 框住，内存一样有界。
 function freshState() {
   const devices = loadDevices();
   const nonces = loadNonces();
-  return { devices, nonces, persist: () => saveNonces(nonces) };
+  return { devices, nonces, rejects: sharedRejects(), persist: () => saveNonces(nonces) };
 }
 
 function text(value) {

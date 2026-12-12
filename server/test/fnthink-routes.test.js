@@ -172,6 +172,28 @@ describe('POST /api/fnthink/message', () => {
     expect(a.body).toEqual({ receipt: 'rejected_unsigned' });
   });
 
+  test('R41：拒收留痕跨请求累积（同一个人冒充你 N 次，计数就是 N，不是永远停在 1）', async () => {
+    // 生产接线每请求 `freshState()`，而这份留痕**落不了盘**（devicestore 那段「故意不落盘」）——
+    // 没有共享的那一份时，它每条请求都从 1 起，契约 signature.onFailure.count: true 与
+    // 「正在被打的当下能看见」那句注释在生产里都落空。基线用 before 减掉，文件里前面的用例
+    // 可能已经记过几笔。
+    const before = (devicestore.sharedRejects()[SENDER] || { count: 0 }).count;
+    for (let i = 0; i < 3; i += 1) {
+      const bad = messageBody();
+      bad.signature = crypto
+        .sign(null, Buffer.from('别的' + i), keypair().privateKey)
+        .toString('base64');
+      await request(app)
+        .post('/api/fnthink/message')
+        .send(bad)
+        .expect(statusCode(contract, 'forbidden'));
+    }
+    const entry = devicestore.sharedRejects()[SENDER];
+    expect(entry).toBeDefined();
+    expect(entry.count).toBe(before + 3);
+    expect(entry.lastReason).toBe('signature');
+  });
+
   test('重复 nonce ⇒ 409（身份已证明，所以才可以说）', async () => {
     const fields = {
       version: '1',

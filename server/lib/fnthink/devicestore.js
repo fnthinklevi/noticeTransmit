@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/devicestore.js
- * @fileVersion 2
+ * @fileVersion 3
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -1159,6 +1159,21 @@ function rememberReject(map, key, nowMs, reason) {
   return map[key];
 }
 
+/// 进程内**共享**的那份拒收留痕（R41）。
+///
+/// ⚠ 为什么必须是单例：路由的 `freshState()` 每请求新建一份 state（`devices` / `nonces` 从盘上
+///   读，本来就该每请求一份），而这份留痕**落不了盘**（见上面「故意不落盘」那段）—— 每请求
+///   新建一份就等于「记了一笔然后当场扔掉」，于是契约 `signature.onFailure.count: true` 与
+///   「它的价值在"正在被打的当下能看见"」那句注释在生产里都落空：同一个人冒充你一百次，
+///   计数永远停在 1。`fnthink-verify.test.js` 那条「同一个 state 循环 30 次 ⇒ count 30」的用例
+///   断的是 `rememberReject` 这个纯函数，而生产接线从不那样接 —— 假绿。
+/// ⚠ 键数仍由 `REJECT_KEY_CAP` 框住（`rememberReject` 每次都顺手剪），所以共享之后内存一样有界；
+///   不落盘这条防线也没变：攻击者发垃圾包只涨内存，不产生磁盘写。
+const REJECTS = {};
+function sharedRejects() {
+  return REJECTS;
+}
+
 function newEndpointId() {
   return 'ep_' + crypto.randomBytes(9).toString('hex');
 }
@@ -1231,4 +1246,5 @@ module.exports = {
   REJECT_KEY_CAP,
   rejectKeyFor,
   rememberReject,
+  sharedRejects,
 };
