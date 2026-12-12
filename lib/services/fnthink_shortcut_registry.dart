@@ -50,8 +50,9 @@ const int kFnthinkShortcutTargetCap = 512;
 /// R26 之前这里只拒 `rune < 0x20 || rune == 0x7F`，于是**内部空格、全角空格、C1 控制字符**
 /// 都能存进表里，而原生一律回 false。
 bool _isNativeRejectedRune(int rune) {
-  if (rune <= 0x1F || (rune >= 0x7F && rune <= 0x9F))
+  if (rune <= 0x1F || (rune >= 0x7F && rune <= 0x9F)) {
     return true; // isISOControl
+  }
   switch (rune) {
     case 0x20: // 空格
     case 0x1680: // OGHAM SPACE MARK
