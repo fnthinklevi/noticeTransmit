@@ -333,7 +333,14 @@ class NetworkClient {
             elapsedMs = (System.currentTimeMillis() - startedAtMs).coerceAtLeast(0L).toInt()
         )
 
-        private fun sendOnce(
+        /**
+         * 发一发并判定（组 2.6 的取证口）。
+         *
+         * ⚠ `internal` 与可注入的 [httpClient] 只为让 JVM 单测能对着**本机自建接收端**打真实
+         * socket（2.6 的 B 档：200 / 202 / 4xx / 429 / 500 / 超时 / 重定向 / 超大响应体 逐条
+         * 对照 2.2 的映射）。默认仍是那把 15s 的全局 client，既有调用点一个字都没改。
+         */
+        internal fun sendOnce(
             signed: WebhookSigner.SignedRequest,
             tag: String,
             attempt: Int,
@@ -341,6 +348,7 @@ class NetworkClient {
             extraHeaders: Map<String, String> = emptyMap(),
             webhookType: WebhookPayloadBuilder.WebhookType = WebhookPayloadBuilder.WebhookType.GENERIC,
             method: String = HttpMethods.DEFAULT,
+            httpClient: OkHttpClient = client,
         ): WebhookResponseParser.ParseResult {
             return try {
                 val requestBody =
@@ -368,7 +376,7 @@ class NetworkClient {
 
                 val request = requestBuilder.build()
 
-                client.newCall(request).execute().use { response ->
+                httpClient.newCall(request).execute().use { response ->
                     // okhttp 5 起 `Response.body` 是**非空**的（4.x 是 `ResponseBody?`）⇒
                     // 这里不再需要 `?.`（留着会吃一条 "unnecessary safe call" 警告）。
                     //
