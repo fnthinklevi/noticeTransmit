@@ -478,4 +478,119 @@ void main() {
       );
     });
   });
+
+  // ── T189：execute 那一形态（notification:reply 的 RemoteInput 注入） ──────────
+  //
+  // 这一格以前**零用例**：`parseL3Item` 的 execute 分支与这里的 `execute` 都是"写好了
+  // 但没人钉"，而这一项是 L3 七项里唯一一条**替用户往别的应用里打字**的动作 ——
+  // 判据写错一格的表现不是报错，而是"回复发到了别的会话 / 什么都没发却报成功"。
+  group('L3 执行器：execute（notification:reply 的 RemoteInput 注入）', () {
+    late List<({String sbnKey, String text})> replyCalls;
+    var replyOk = true;
+    var replyThrows = false;
+
+    setUp(() {
+      replyCalls = [];
+      replyOk = true;
+      replyThrows = false;
+    });
+
+    DeviceL3Executor build({bool wired = true}) => DeviceL3Executor(
+      grantNotificationListener: () async {},
+      grantExactAlarm: () async {},
+      grantBatteryOptimization: () async {},
+      grantVendorAutoStart: () async {},
+      serviceRunning: () async => true,
+      setListenerEnabled: ({required bool enabled}) async => enabled,
+      collectInboxEnabled: () async => false,
+      setCollectInboxEnabled: (enabled) async => enabled,
+      executeReplyNotification: wired
+          ? ({required String sbnKey, required String text}) async {
+              replyCalls.add((sbnKey: sbnKey, text: text));
+              if (replyThrows) throw StateError('bridge down');
+              return replyOk;
+            }
+          : null,
+    );
+
+    /// 直接喂执行器（`parseL3Item` 的 execute 分支另有一组钉）。
+    FnthinkL3Setting replySetting(Map<String, String>? args) =>
+        FnthinkL3Setting(
+          key: 'notification:reply',
+          mode: 'execute',
+          native: 'replyNotification',
+          executeArgs: args,
+        );
+
+    test('sbnKey 与 text 原样交下去（不改写、不拼串、不 trim）', () async {
+      expect(
+        await build().execute(
+          replySetting({
+            'sbnKey': '0|com.tencent.mm|1|null|10123',
+            'text': ' 好的  ',
+          }),
+        ),
+        isTrue,
+      );
+      expect(replyCalls, [
+        (sbnKey: '0|com.tencent.mm|1|null|10123', text: ' 好的  '),
+      ]);
+    });
+
+    test('原生那边拒绝（通知已撤 / 没有 reply action）⇒ false，不假装成功', () async {
+      replyOk = false;
+      expect(
+        await build().execute(replySetting({'sbnKey': 'k', 'text': 't'})),
+        isFalse,
+        reason: '注入没成却报 true ⇒ 对面以为那条回复已经发出去了',
+      );
+    });
+
+    test('缺 sbnKey / 缺 text / 两者皆空 ⇒ false，且**一通电话都不打**', () async {
+      for (final args in <Map<String, String>?>[
+        null,
+        {'text': 't'},
+        {'sbnKey': 'k'},
+        {'sbnKey': '', 'text': 't'},
+        {'sbnKey': 'k', 'text': ''},
+        {'sbnKey': '', 'text': ''},
+      ]) {
+        expect(
+          await build().execute(replySetting(args)),
+          isFalse,
+          reason:
+              '参数不全时必须停在本地：拿一个空 sbnKey 去原生问只会得到一句含糊的 no_active_notification',
+        );
+      }
+      expect(replyCalls, isEmpty, reason: '参数不全时**不许**去调原生（那一发只会得到一个与真因无关的理由）');
+    });
+
+    test('这一台没接回复入口（`executeReplyNotification == null`）⇒ false', () async {
+      expect(
+        await build(wired: false)
+            .execute(replySetting({'sbnKey': 'k', 'text': 't'})),
+        isFalse,
+        reason: '没接入口 = 这一台压根做不了这一项，不许当成功',
+      );
+    });
+
+    test('执行器抛异常 ⇒ false（不让一条坏指令停住整轮收货）', () async {
+      replyThrows = true;
+      expect(
+        await build().execute(replySetting({'sbnKey': 'k', 'text': 't'})),
+        isFalse,
+      );
+    });
+
+    test('execute 形态但 key 不是 notification:reply ⇒ false（不是兜底成功）', () async {
+      const other = FnthinkL3Setting(
+        key: 'something:else',
+        mode: 'execute',
+        native: 'x',
+        executeArgs: {'sbnKey': 'k', 'text': 't'},
+      );
+      expect(await build().execute(other), isFalse);
+      expect(replyCalls, isEmpty);
+    });
+  });
 }

@@ -283,4 +283,117 @@ void main() {
       );
     });
   });
+
+  // ── T189：execute 形态的 argument 解析（判据⑤ 的 Dart 那一半） ───────────────
+  //
+  // 这一格以前**零用例**：`fnthink_l3_settings_test.dart` 只断言过「三种形态都有实例」
+  // （`isExecute` 非空），没有一条钉过 argument 的解析。而 `notification:reply` 是 L3
+  // 七项里唯一一条**替用户往别的应用里打字**的动作 —— 这一格写错的表现不是报错，
+  // 而是「参数被吞掉之后执行器拿到一个空 sbnKey」。
+  group('parseL3Item：execute 形态的 argument（T189）', () {
+    const key = 'notification:reply';
+
+    test('契约里确实有这一项，且它是 execute 形态', () {
+      final s = contract.l3Settings[key];
+      expect(s, isNotNull, reason: '契约里没有 $key');
+      expect(s!.isExecute, isTrue);
+    });
+
+    test('正常：JSON 对象 ⇒ executeArgs 原样解出来', () {
+      final r = parseL3Item(
+        contract,
+        key,
+        confirmedThisTime: true,
+        argument: '{"sbnKey":"0|com.tencent.mm|1|null|10123","text":"好的"}',
+      );
+      expect(r, isA<FnthinkL3Ok>());
+      expect((r as FnthinkL3Ok).setting.executeArgs, {
+        'sbnKey': '0|com.tencent.mm|1|null|10123',
+        'text': '好的',
+      });
+    });
+
+    test('没带 argument / 空串 ⇒ missing-argument:<名>（不是"参数为空也算过"）', () {
+      for (final given in [null, '']) {
+        expect(
+          parseL3Item(contract, key, confirmedThisTime: true, argument: given),
+          const FnthinkL3Rejected('missing-argument:$key'),
+        );
+      }
+    });
+
+    test('不是合法 JSON ⇒ bad-argument-json:<名>', () {
+      for (final bad in ['{', 'not json', '{"sbnKey":}']) {
+        expect(
+          parseL3Item(contract, key, confirmedThisTime: true, argument: bad),
+          const FnthinkL3Rejected('bad-argument-json:$key'),
+          reason: '坏 JSON 必须被看见，不许吞成"没参数"或"没这一项"',
+        );
+      }
+    });
+
+    test('合法 JSON 但不是对象 ⇒ bad-argument-format:<名>', () {
+      for (final notObject in ['[]', '123', '"text"', 'null', 'true']) {
+        expect(
+          parseL3Item(
+            contract,
+            key,
+            confirmedThisTime: true,
+            argument: notObject,
+          ),
+          const FnthinkL3Rejected('bad-argument-format:$key'),
+        );
+      }
+    });
+
+    test('值不是字符串的键被**丢掉**（fail-closed，不是当成空串）', () {
+      // ⚠ 这一格要防的是「非 String 值被悄悄转成 'null' / ''」——
+      //   那会让执行器拿着一个看起来合法的 sbnKey 去原生问，
+      //   而原生只会回一句与真因无关的 no_active_notification。
+      final r = parseL3Item(
+        contract,
+        key,
+        confirmedThisTime: true,
+        argument: '{"sbnKey":"k","text":123,"n":1,"b":true,"z":null}',
+      );
+      expect(r, isA<FnthinkL3Ok>());
+      expect((r as FnthinkL3Ok).setting.executeArgs, {'sbnKey': 'k'});
+    });
+
+    test('grant / toggle 形态**忽略** argument（不带参数的那些项照旧）', () {
+      for (final other in ['exact_alarm', 'monitoring']) {
+        final r = parseL3Item(
+          contract,
+          other,
+          confirmedThisTime: true,
+          argument: '{"sbnKey":"k","text":"t"}',
+        );
+        expect(r, isA<FnthinkL3Ok>());
+        expect(
+          (r as FnthinkL3Ok).setting.executeArgs,
+          isNull,
+          reason: '$other 不是 execute 形态 ⇒ 那个 argument 不该挂到它身上',
+        );
+      }
+    });
+
+    test('execute 形态也要过 confirm-required（参数齐了也不能免确认）', () {
+      expect(
+        parseL3Item(contract, key, argument: '{"sbnKey":"k","text":"t"}'),
+        const FnthinkL3Rejected('confirm-required'),
+      );
+    });
+
+    test('词表外的 execute 项 ⇒ unknown-setting（不因为带了 argument 就放行）', () {
+      expect(
+        parseL3Item(
+          contract,
+          'wipe_everything',
+          confirmedThisTime: true,
+          argument: '{"sbnKey":"k","text":"t"}',
+        ),
+        const FnthinkL3Rejected('unknown-setting:wipe_everything'),
+      );
+    });
+  });
 }
