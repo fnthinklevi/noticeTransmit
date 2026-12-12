@@ -12,6 +12,7 @@ class ChannelHealth {
     required this.probedAt,
     this.httpCode,
     this.okSuccesses = 0,
+    this.failureKind,
   });
 
   final bool reachable;
@@ -22,6 +23,14 @@ class ChannelHealth {
 
   /// webhook 探测有 HTTP 码；应用通道（换 token）与邮件（SMTP 认证）没有
   final int? httpCode;
+
+  /// 探测失败的原因分类（原生 `ChannelHealthProbe.FailureKind` 的 wire 值，
+  /// 如 `cleartext_blocked` / `timeout` / `dns` / `connect_refused` / `tls` /
+  /// `invalid_url` / `other`）。可达时为 null。
+  ///
+  /// 为什么留着而不是只留一个 bool：原来原生把异常整个吞掉，界面只能说「不可达」；
+  /// 而「明文 HTTP 被系统拒绝」与「网络抖动」完全是两回事，用户得能分辨（见 2.1 / R9）。
+  final String? failureKind;
 
   /// 这是这条通道**连续第几次**成功探测（失败那一次记 0）。
   ///
@@ -40,6 +49,10 @@ class ChannelHealth {
     httpCode: (map['httpCode'] as num?)?.toInt(),
     // 旧记录没这个字段 ⇒ 0（= 说不出连着几次，切回那一侧就当没证据）
     okSuccesses: (map['okSuccesses'] as num?)?.toInt() ?? 0,
+    // 旧记录没这个字段 ⇒ null（= 说不出为什么不可达，界面按「只是不可达」处理）
+    failureKind: map['failureKind'] is String
+        ? map['failureKind'] as String
+        : null,
   );
 
   Map<String, Object?> toMap() => {
@@ -48,6 +61,7 @@ class ChannelHealth {
     'httpCode': httpCode,
     'probedAt': probedAt,
     'okSuccesses': okSuccesses,
+    'failureKind': failureKind,
   };
 }
 
@@ -128,6 +142,7 @@ class ChannelHealthStore {
     required bool reachable,
     required int latencyMs,
     int? httpCode,
+    String? failureKind,
   }) async {
     if (id.isEmpty) return;
     final prev = of(family, id);
@@ -136,6 +151,7 @@ class ChannelHealthStore {
       latencyMs: latencyMs,
       httpCode: httpCode,
       probedAt: DateTime.now().millisecondsSinceEpoch,
+      failureKind: reachable ? null : failureKind,
       okSuccesses: !reachable
           ? 0
           // 失败那一次已经把计数写成 0 了 ⇒ 这里只需要问"有没有前一份记录"，

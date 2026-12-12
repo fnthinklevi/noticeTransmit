@@ -146,6 +146,11 @@ class ChannelProbeService {
             latencyMs:
                 (r['latencyMs'] as num?)?.toInt() ?? watch.elapsedMilliseconds,
             httpCode: (r['httpCode'] as num?)?.toInt(),
+            // R9-A-2：失败原因分类（原生 `ChannelHealthProbe.FailureKind` 的 wire 值）。
+            // 原生没给 / 给了非字符串 ⇒ null，界面按「只是不可达」处理，不猜。
+            failureKind: r['failureKind'] is String
+                ? r['failureKind'] as String
+                : null,
           );
           // 只有原生明说"这是认证失败"才进冷却 —— 判据在 Kotlin 那一侧（它看得见异常类型，
           // 这里只看得见一句中文），在 Dart 里匹配那句话的措辞就是第二份口径。

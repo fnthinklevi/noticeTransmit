@@ -248,4 +248,78 @@ void main() {
     await store.load();
     expect(store.of('webhook', 'w'), isNotNull);
   });
+
+  group('失败原因分类（R9-A-2）', () {
+    test('不可达时原因落盘，新实例读得回来', () async {
+      final store = ChannelHealthStore();
+      await store.load();
+      await store.record(
+        'webhook',
+        'wh_1',
+        reachable: false,
+        latencyMs: 12,
+        failureKind: 'cleartext_blocked',
+      );
+      expect(store.of('webhook', 'wh_1')?.failureKind, 'cleartext_blocked');
+
+      final second = ChannelHealthStore();
+      await second.load();
+      expect(
+        second.of('webhook', 'wh_1')?.failureKind,
+        'cleartext_blocked',
+        reason: '原因只存在内存里的话，重启后徽标又退回「只是不可达」',
+      );
+    });
+
+    test('可达时不带原因（即使调用方传了）', () async {
+      final store = ChannelHealthStore();
+      await store.load();
+      await store.record(
+        'webhook',
+        'wh_2',
+        reachable: true,
+        latencyMs: 3,
+        failureKind: 'timeout',
+      );
+      expect(
+        store.of('webhook', 'wh_2')?.failureKind,
+        isNull,
+        reason: '成功那一发不该挂着上一条的原因 —— 那是"上次为什么坏"，不是"这次"',
+      );
+    });
+
+    test('旧记录没这个字段 ⇒ 读成 null（不猜）', () async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'channel_health_webhook:old',
+        jsonEncode({
+          'reachable': false,
+          'latencyMs': 1,
+          'probedAt': 1,
+          'httpCode': 0,
+          'okSuccesses': 0,
+        }),
+      );
+      final store = ChannelHealthStore();
+      await store.load();
+      expect(store.of('webhook', 'old')?.reachable, isFalse);
+      expect(store.of('webhook', 'old')?.failureKind, isNull);
+    });
+
+    test('非字符串的脏值 ⇒ 读成 null，不把 int 当 wire 值', () async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'channel_health_webhook:dirty',
+        jsonEncode({
+          'reachable': false,
+          'latencyMs': 1,
+          'probedAt': 1,
+          'failureKind': 42,
+        }),
+      );
+      final store = ChannelHealthStore();
+      await store.load();
+      expect(store.of('webhook', 'dirty')?.failureKind, isNull);
+    });
+  });
 }

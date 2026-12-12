@@ -118,6 +118,44 @@ void main() {
       expect(record?.latencyMs, 8000);
     });
 
+    test('原生给的失败原因分类要如实带进记录（R9-A-2）', () async {
+      results = [
+        {
+          'reachable': false,
+          'latencyMs': 12,
+          'httpCode': 0,
+          'failureKind': 'cleartext_blocked',
+        },
+      ];
+      await service().probeStale('webhook', [target(id: 'plain')]);
+      expect(
+        health.of('webhook', 'plain')?.failureKind,
+        'cleartext_blocked',
+        reason: '原因丢在这一层的话，界面又只剩一句「不可达」，用户无从分辨明文被拒与网络抖动',
+      );
+    });
+
+    test('原生没给 / 给了非字符串 ⇒ 记 null，不猜一个原因', () async {
+      results = [
+        {'reachable': false, 'latencyMs': 9, 'failureKind': 42},
+      ];
+      await service().probeStale('webhook', [target(id: 'weird')]);
+      expect(health.of('webhook', 'weird')?.failureKind, isNull);
+    });
+
+    test('可达时不带失败原因（成功那一发不该挂着原因）', () async {
+      results = [
+        {
+          'reachable': true,
+          'latencyMs': 5,
+          'httpCode': 200,
+          'failureKind': 'timeout',
+        },
+      ];
+      await service().probeStale('webhook', [target(id: 'ok')]);
+      expect(health.of('webhook', 'ok')?.failureKind, isNull);
+    });
+
     test('探测调用本身抛异常 ⇒ 不写"不可达"（那是另一件事）', () async {
       throwOnCall = true;
       final probed = await service().probeStale('app', [target(id: 'x')]);
