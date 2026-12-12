@@ -1982,6 +1982,8 @@ class MainActivity : FlutterActivity() {
                         "reachable" to probe.reachable,
                         "latencyMs" to probe.latencyMs,
                         "httpCode" to probe.httpCode,
+                        // 失败原因分类（ASCII wire 值，Dart 侧翻成人话）；可达时为 null。
+                        "failureKind" to probe.failureKind?.wire,
                     )
                 )
             }
