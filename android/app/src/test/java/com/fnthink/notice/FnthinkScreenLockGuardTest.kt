@@ -107,6 +107,32 @@ class FnthinkScreenLockGuardTest {
         )
     }
 
+    @Test
+    fun receiveEnabledKeyMatchesDartSide() {
+        // 2026-12-12（组 7・7.4 判据③）核出来的缺口：同一把键 `flutter.fnthink.receive_enabled`
+        // 在原生侧有三个作者 —— FnthinkPresenceAlarm 的字面量（由
+        // test/architecture/fnthink_presence_guard_test.dart 钉）、FnthinkPresenceWake 的常量
+        // （由 FnthinkWakeTriggerGuardTest 钉）、以及这一份。前面两处都有跨语言守卫，
+        // 只有这一处没有：Dart 那边改名后，锁屏持锁判据会永远拿到 false ⇒ 长锁屏下 CPU 仍会睡，
+        // 而界面上开关明明开着、全场测试也都绿。
+        assertTrue(
+            "Dart 侧键名变了会静默失效：锁屏持锁会一直读到 false",
+            settings.contains("keyReceiveEnabled = 'fnthink.receive_enabled'"),
+        )
+        assertTrue(
+            "原生侧必须读带 flutter. 前缀的那一份",
+            lock.contains("KEY_RECEIVE_ENABLED = \"flutter.fnthink.receive_enabled\""),
+        )
+        assertTrue(
+            "读点必须真的用这把键（不是声明一个没人用的常量）",
+            lock.contains("getBoolean(KEY_RECEIVE_ENABLED, false)"),
+        )
+        assertTrue(
+            "持锁判据的 receiveEnabled 必须来自这个读点（改读别处就是第二个作者）",
+            lock.contains("receiveEnabled = receiveEnabled(context)"),
+        )
+    }
+
     private fun repoFile(rel: String): File {
         val candidates = listOf(File("../.."), File("."), File(".."))
         for (root in candidates) {

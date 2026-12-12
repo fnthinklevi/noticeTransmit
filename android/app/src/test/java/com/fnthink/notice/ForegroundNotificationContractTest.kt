@@ -255,6 +255,66 @@ class ForegroundNotificationContractTest {
         )
     }
 
+    @Test
+    fun `onCreate 无条件进入前台（满足 startForegroundService 的 5 秒约束）`() {
+        // 2026-12-12（组 7・7.3 判据①）补：开机广播与自愈排程都用 startForegroundService 拉起服务，
+        // 系统要求 5 秒内必须 startForeground —— 而那一刻两个开关可能都是关的。
+        // 若这一发被 foregroundWanted() 包住，onCreate 里就不会有 startForeground，
+        // 现场表现是开机后 5 秒 ForegroundServiceDidNotStartInTimeException（进程直接崩）。
+        val onCreate = extractFunction(serviceSource, "override fun onCreate()")
+        val startAt = onCreate.indexOf("startForegroundService()")
+        assertTrue("onCreate 里找不到 startForegroundService()", startAt >= 0)
+        val bodyStart = onCreate.indexOf('{')
+        var depth = 0
+        for (i in bodyStart until startAt) {
+            when (onCreate[i]) {
+                '{' -> depth++
+                '}' -> depth--
+            }
+        }
+        assertTrue(
+            "startForegroundService() 必须直接写在 onCreate 的函数体里（花括号深度 1），" +
+                "不能被任何 if 包住（实测深度 $depth）",
+            depth == 1,
+        )
+        val refreshAt = onCreate.indexOf("refreshForegroundVisibility()")
+        assertTrue(
+            "必须先进入前台、再对账显隐（对账才可能把它撤掉）",
+            refreshAt < 0 || startAt < refreshAt,
+        )
+    }
+
+    @Test
+    fun `前台服务类型：清单声明的必须盖住代码按版本选的那两档`() {
+        // 2026-12-12（组 7・7.1 判据④）补：代码按 SDK 在 specialUse（34+）/ dataSync（29+）
+        // 两档里选，清单必须同时声明这两档 + 三个权限 + specialUse 的子类型说明；
+        // 少任何一样，Android 14+ 会在 startForeground 当场抛（服务起不来）。
+        val startBlock = extractFunction(serviceSource, "private fun startForegroundService()")
+        for (needle in listOf(
+            "ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE",
+            "ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC",
+            "Build.VERSION_CODES.UPSIDE_DOWN_CAKE",
+            "Build.VERSION_CODES.Q",
+        )) {
+            assertTrue("startForegroundService 缺少 $needle", startBlock.contains(needle))
+        }
+        assertTrue(
+            "清单必须声明 dataSync|specialUse（代码按版本在这两档里选）",
+            manifestSource.contains("android:foregroundServiceType=\"dataSync|specialUse\""),
+        )
+        for (perm in listOf(
+            "android.permission.FOREGROUND_SERVICE",
+            "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+            "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+        )) {
+            assertTrue("清单缺少权限 $perm", manifestSource.contains(perm))
+        }
+        assertTrue(
+            "specialUse 在 Android 14+ 必须带 PROPERTY_SPECIAL_USE_FGS_SUBTYPE 说明",
+            manifestSource.contains("android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"),
+        )
+    }
+
     private fun extractFunction(source: String, signature: String): String {
         val start = source.indexOf(signature)
         assertTrue("未找到函数：$signature", start >= 0)
