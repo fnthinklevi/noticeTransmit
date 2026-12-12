@@ -22,6 +22,9 @@ process.env.PORT = '0';
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'nt-ver-echo-'));
 process.env.ADMIN_TOKEN_HASH = bcrypt.hashSync('test-admin-token-for-version-echo', 10);
 process.env.ENCRYPTION_KEY = 'e'.repeat(64);
+// R37 那组要真打端点收单 / 端点探针；supertest 是明文 http ⇒ 开逃生阀
+// （「没开时拒」由 fnthink-endpoint-intake.test.js 单独钉）。
+process.env.FNTHINK_ALLOW_INSECURE_ENDPOINT = '1';
 
 const request = require('supertest');
 
@@ -123,5 +126,98 @@ describe('契约版本关联键', () => {
     expect(parsed.error).toBeUndefined();
     expect(parsed.status).toBe(200);
     expect(parsed.body[healthKey]).toBeNull();
+  });
+});
+
+// ── R37：没带关联键的那一发**不许动收件箱** ────────────────────────────────
+//
+// 收件箱存的是「见过带版本的请求之后的最后一次结论」，而判据对「没带」答的是 `match`
+// —— 两句话各自都对，接上「最后一次」就成了错：任何一发不带这一格的 POST 都会把一台
+// 真机刚记下的 `mismatch` 冲成 `match`。而端点收单 / 端点探针的调用方是 NAS、curl、
+// 群晖这些**第三方**，永远不会带 `contractVersion`；App 自己的端点干跑也只发空 body。
+// 于是只要有人在用端点，这一格就恒为 `match` —— 它存在的全部意义被抹平了。
+describe('没带关联键的那一发不动收件箱（R37）', () => {
+  const OWNER = '8K3FJ6QPTM9WZ4VHNS';
+  let endpointId;
+  let endpointSecret;
+
+  beforeAll(() => {
+    const ds = require('../lib/fnthink/devicestore');
+    const crypto = require('crypto');
+    const { publicKey } = crypto.generateKeyPairSync('ed25519');
+    const der = publicKey.export({ type: 'spki', format: 'der' });
+    const devices = ds.loadDevices();
+    ds.registerDevice(
+      contract,
+      devices,
+      { addressCode: OWNER, publicKey: der.subarray(der.length - 32).toString('base64'), name: '本机' },
+      Date.now(),
+    );
+    ds.saveDevices(devices);
+    const endpoints = ds.loadEndpoints();
+    const ep = ds.createEndpoint(contract, endpoints, { owner: OWNER, name: 'NAS' }, Date.now());
+    ds.saveEndpoints(endpoints);
+    endpointId = ep.id;
+    endpointSecret = ep.secret;
+  });
+
+  test('判据：没带 / undefined / null ⇒ 不算「带了」；其余形状都算带了', () => {
+    const carries = (body) => contractModule.carriesClientContractVersion(contract, body);
+    expect(carries({})).toBe(false);
+    expect(carries(undefined)).toBe(false);
+    expect(carries(null)).toBe(false);
+    expect(carries({ [field]: undefined })).toBe(false);
+    expect(carries({ [field]: null })).toBe(false);
+    // 「带了」只问带没带，不问对不对 —— 形状不对的那些交给判据报 unreadable。
+    expect(carries({ [field]: 1 })).toBe(true);
+    expect(carries({ [field]: 99 })).toBe(true);
+    expect(carries({ [field]: '1' })).toBe(true);
+    expect(carries({ [field]: { evil: 1 } })).toBe(true);
+    expect(carries({ [field]: false })).toBe(true);
+    expect(carries({ [field]: 0 })).toBe(true);
+  });
+
+  test('开机之后来一发不带关联键的 POST ⇒ 收件箱仍是 null（不是 match）', async () => {
+    await request(app).post('/api/fnthink/poll').send({ fields: {} });
+    const res = await request(app).get('/health');
+    expect(res.body[healthKey]).toBeNull();
+  });
+
+  test('⚠ 真机记下 mismatch 之后，第三方端点收单**不许**把它冲成 match', async () => {
+    // 1. 一台带着旧版的设备来过。
+    await request(app).post('/api/fnthink/poll').send({ [field]: 99, fields: {} });
+    expect((await request(app).get('/health')).body[healthKey]).toBe('mismatch');
+
+    // 2. 一个第三方（NAS / curl / 群晖）往端点里丢了一条 —— 它永远不会带 contractVersion。
+    const ingress = await request(app)
+      .post(`/api/fnthink/p/${endpointId}/${endpointSecret}`)
+      .send({ title: 'NAS', body: '硬盘满了' });
+    expect(ingress.status).toBe(202);
+
+    // 3. 这一格必须还是 mismatch —— 冲成 match 就是本条要防的那件事。
+    expect((await request(app).get('/health')).body[healthKey]).toBe('mismatch');
+  });
+
+  test('端点探针（App 自己的干跑，body 是空的）同样不动', async () => {
+    await request(app).post('/api/fnthink/poll').send({ [field]: 99, fields: {} });
+    expect((await request(app).get('/health')).body[healthKey]).toBe('mismatch');
+
+    const probe = await request(app)
+      .post(`/api/fnthink/p/${endpointId}/probe`)
+      .set('authorization', `Bearer ${endpointSecret}`)
+      .send({});
+    expect(probe.status).toBe(200);
+    expect((await request(app).get('/health')).body[healthKey]).toBe('mismatch');
+  });
+
+  test('带了的照旧记：match / mismatch / unreadable 三档经 HTTP 各走一遍', async () => {
+    await request(app).post('/api/fnthink/poll').send({ [field]: contract.contractVersion, fields: {} });
+    expect((await request(app).get('/health')).body[healthKey]).toBe('match');
+
+    await request(app).post('/api/fnthink/poll').send({ [field]: contract.contractVersion + 7, fields: {} });
+    expect((await request(app).get('/health')).body[healthKey]).toBe('mismatch');
+
+    await request(app).post('/api/fnthink/poll').send({ [field]: '1', fields: {} });
+    expect((await request(app).get('/health')).body[healthKey]).toBe('unreadable');
   });
 });

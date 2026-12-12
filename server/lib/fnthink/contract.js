@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/contract.js
- * @fileVersion 2
+ * @fileVersion 3
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-12-06
+ * @date        2026-12-12
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -238,6 +238,35 @@ function compareClientContractVersion(contract, body) {
   return theirs === contract.contractVersion ? 'match' : 'mismatch';
 }
 
+/// 这一次请求**带没带**一枚可比的关联键。
+///
+/// 与 [compareClientContractVersion] 分开，是因为两者答的是**两件事**：判据回答
+/// 「带的那枚对不对」，这一格回答「这一发**该不该动收件箱**」。
+///
+/// ⚠ 为什么要单列一格：收件箱存的是「此刻这台服务器**见过带版本的请求**之后的最后一次
+/// 结论」，而 [compareClientContractVersion] 对「没带」答的是 `match` —— 那句话在判据里
+/// 是对的（老客户端不该算成不一致），**接上「最后一次」就成了错**：任何一发不带这一格的
+/// POST 都会把一台真机刚记下的 `mismatch` 冲成 `match`。而端点收单 / 端点探针的调用方
+/// 是 NAS、curl、群晖这些**第三方**，它们永远不会带 `contractVersion`；App 自己的端点干跑
+/// 也只发一个空 body。于是只要有人在用端点，这一格就恒为 `match` —— 它存在的全部意义
+/// （让「服务器上那份是旧的」可见）被抹平了。
+///
+/// ⚠ 判据是「**没带 ⇒ 不动**」，不是「没带 ⇒ 记一次 match」：不动与记 match 在
+/// `/health` 上长得一模一样（都是 `match` 或都还是原来的值），只有当收件箱里**已经有**
+/// 一条真结论时两者才分得开 —— 而那正是本条要保的那一格。
+///
+/// ⚠ `null` 也算「没带」（JSON 的「没有值」）：第三方 body 里带一个 `contractVersion: null`
+/// 不该替别人把结论抹掉。契约 `versionEcho._threeVerdicts` 把 `null` 归在 `unreadable`，
+/// 而 [compareClientContractVersion] 归在 `match` —— 那是另一条口径冲突（B29），本函数
+/// 绕开它而不是替它拍板：真要按 `unreadable` 办，这里把 `theirs !== null` 拿掉即可。
+function carriesClientContractVersion(contract, body) {
+  const { field } = versionEchoSpec(contract);
+  const source = body && typeof body === 'object' ? body : {};
+  if (!Object.prototype.hasOwnProperty.call(source, field)) return false;
+  const theirs = source[field];
+  return theirs !== undefined && theirs !== null;
+}
+
 /// 同步响应码表（`_` 开头的说明键与 `indistinguishable` 都不算码）。
 function statusCodes(contract) {
   const table = contract.statusCodes || {};
@@ -373,4 +402,5 @@ module.exports = {
   onlineThresholdMs,
   versionEchoSpec,
   compareClientContractVersion,
+  carriesClientContractVersion,
 };

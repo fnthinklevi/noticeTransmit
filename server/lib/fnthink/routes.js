@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/routes.js
- * @fileVersion 3
+ * @fileVersion 4
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -50,6 +50,7 @@ const {
   shapeError,
   versionEchoSpec,
   compareClientContractVersion,
+  carriesClientContractVersion,
 } = require('./contract');
 const { alphabetFromContract, normalize } = require('./credentials');
 const { acceptIncoming } = require('./verify');
@@ -198,6 +199,9 @@ const rejectIfOverQuota = createSenderQuota();
 // 散进去就会漏掉某一条路，而「漏掉的那条路恰好不打这个标记」与「没有不一致」
 // 在 `/health` 上长得一模一样 —— 那正是本条要抓的那种失效自己藏起来的形状。
 // ⚠ 挂在 `router.use` 而不是第一条路由上：漏挂的那一路照样会被这一格照到。
+// ⚠ **「照到」不等于「记一笔」**（R37）：这一格挂在整只 router 上，端点收单 / 端点探针
+//   也在里面，而它们的调用方是第三方、永远不会带关联键。所以真正动收件箱的是
+//   `carriesClientContractVersion` 那一格 —— 没带 ⇒ 不动（见下面那个函数的注释）。
 router.use((req, _res, next) => {
   if (req.method === 'POST') noteClientContractVersion(req.body);
   next();
@@ -334,6 +338,14 @@ function text(value) {
 function noteClientContractVersion(body) {
   const { field } = versionEchoSpec(contract);
   const source = body && typeof body === 'object' ? body : {};
+  // ⚠ **没带就不动**（R37）：收件箱存的是「见过带版本的请求之后的最后一次结论」，
+  //   而判据对「没带」答的是 `match` —— 接上「最后一次」之后，任何一发不带这一格的 POST
+  //   都会把一台真机刚记下的 `mismatch` 冲成 `match`。端点收单 / 端点探针的调用方是
+  //   NAS、curl、群晖这些第三方，永远不会带 `contractVersion`；App 自己的端点干跑也只发
+  //   空 body。于是只要有人在用端点，这一格就恒为 `match`，而它存在的全部意义就是让
+  //   「服务器上那份是旧的」可见。
+  //   判据取自 `contract.carriesClientContractVersion`（判据只有一位作者，这里不重写一份）。
+  if (!carriesClientContractVersion(contract, body)) return null;
   return versionEcho.note(compareClientContractVersion(contract, body), source[field]);
 }
 

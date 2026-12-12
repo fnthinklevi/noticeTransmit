@@ -160,12 +160,12 @@
     "date": "2026-10-11"
   },
   "lib/fnthink/contract.js": {
-    "fileVersion": 2,
-    "hash": "659ea6fadc433401a1b3e2bd22047717aae84e2832192690567d35657db382c4",
+    "fileVersion": 3,
+    "hash": "b4926a9fac1c39bb1f5f6d23268b714bf74f96e32638126f4d56cc801b7ca974",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-12-06"
+    "date": "2026-12-12"
   },
   "lib/fnthink/credentials.js": {
     "fileVersion": 2,
@@ -256,8 +256,8 @@
     "date": "2026-11-01"
   },
   "lib/fnthink/routes.js": {
-    "fileVersion": 3,
-    "hash": "15248dccc4e42e18654990230443c8ce26d80c2262ee3fa8b22c144fde477747",
+    "fileVersion": 4,
+    "hash": "2443f612736478b80945ade14a490a465087f78eeaae00934118a21cfe6859ee",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
