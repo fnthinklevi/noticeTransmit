@@ -246,6 +246,36 @@
       "note": "大小写不敏感，产出归一化后的值"
     },
     {
+      "id": "p-hyphen",
+      "payload": "fnthink-push://pair?v=1&to=8K3F-J6QP-TM9W-Z4VH-NS&code=7YD4-RKQP-BM8X-Z3VH-NT6J&level=L1",
+      "expect": {
+        "ok": true,
+        "reason": null,
+        "request": {
+          "v": 1,
+          "to": "8K3FJ6QPTM9WZ4VHNS",
+          "code": "7YD4RKQPBM8XZ3VHNT6J",
+          "level": "L1"
+        }
+      },
+      "note": "R28：分隔符也要被剥掉。服务端一直用 normalize() 产出 request，Dart 侧原先只 toUpperCase() ⇒ 同一份向量两端产出不同的 to/code，而向量表原先只覆盖大小写（p-lower），没有任何守卫会喊"
+    },
+    {
+      "id": "p-spaced",
+      "payload": "fnthink-push://pair?v=1&to=8K3F J6QP TM9W Z4VH NS&code=7YD4 RKQP BM8X Z3VH NT6J&level=L1",
+      "expect": {
+        "ok": true,
+        "reason": null,
+        "request": {
+          "v": 1,
+          "to": "8K3FJ6QPTM9WZ4VHNS",
+          "code": "7YD4RKQPBM8XZ3VHNT6J",
+          "level": "L1"
+        }
+      },
+      "note": "R28：空格与连字符同属分隔符（normalize 剥的是 [\\s-]）"
+    },
+    {
       "id": "p-level-l2",
       "payload": "fnthink-push://pair?v=1&to=8K3FJ6QPTM9WZ4VHNS&code=7YD4RKQPBM8XZ3VHNT6J&level=L2",
       "expect": {

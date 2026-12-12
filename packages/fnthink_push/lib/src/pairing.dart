@@ -90,10 +90,18 @@ class FnthinkPairingRequest {
     if (parsedVersion != contract.contractVersion) {
       return FnthinkPairingResult._fail('version:$parsedVersion');
     }
-    if (FnthinkAddressCode.parse(contract, fields['to'] ?? '') == null) {
+    // R28：**校验与取值必须用同一次归一化**。原先这里只判 `parse(...) == null` 就把
+    // 原始串 `.toUpperCase()` 塞进 request —— 于是「带分隔符的 to/code」能过校验
+    // （`normalize` 会剥掉 [\s-]）却**原样带进结果**，而服务端那一半（pairing.js）
+    // 一直是 `normalize` 之后才返回 request。同一份向量两端产出不同的 to/code，
+    // 表现是「本机以为配对的是 A、对端记的是 B」，而向量表原先只覆盖大小写
+    // （p-lower），分隔符这一维没有任何守卫会喊 —— 现在由 p-hyphen / p-spaced 钉住。
+    final address = FnthinkAddressCode.parse(contract, fields['to'] ?? '');
+    if (address == null) {
       return FnthinkPairingResult._fail('address-code');
     }
-    if (FnthinkPairingCode.parse(contract, fields['code'] ?? '') == null) {
+    final code = FnthinkPairingCode.parse(contract, fields['code'] ?? '');
+    if (code == null) {
       return FnthinkPairingResult._fail('pairing-code');
     }
     if (!contract.capabilityLevels.contains(fields['level'])) {
@@ -101,8 +109,8 @@ class FnthinkPairingRequest {
     }
     return FnthinkPairingResult._ok(
       FnthinkPairingRequest(
-        addressCode: (fields['to'] ?? '').toUpperCase(),
-        pairingCode: (fields['code'] ?? '').toUpperCase(),
+        addressCode: address.value,
+        pairingCode: code.value,
         level: fields['level'] ?? '',
         contractVersion: parsedVersion,
       ),
