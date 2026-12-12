@@ -88,6 +88,43 @@ class ChannelIdentityTest {
     }
 
     @Test
+    fun appChannelTokenInvalidLandsInTokenRetryBucket() {
+        // R24：应用通道传 GENERIC、靠 host 回退拿到平台判定后，**token 失效码必须落在
+        // 「BIZ_FAIL + 能被 isTokenErrorMessage 认出来」这一档** —— AppChannelSender.deliver
+        // 只在这个组合下才会清缓存并重试一次（status != BIZ_FAIL 时它根本不看 token 失效码）。
+        // 飞书：99991663 = Invalid access token for authorization（tenant_access_token 过期/不正确）
+        val feishuType = NetworkClient.resolveWebhookType(
+            generic, "https://open.feishu.cn/open-apis/im/v1/messages?receive_id_type=chat_id"
+        )
+        assertEquals(WebhookPayloadBuilder.WebhookType.FEISHU, feishuType)
+        val feishu = WebhookResponseParser.parse(
+            feishuType, 200,
+            """{"code":${AppChannelTokenManager.ERR_FEISHU_TOKEN_INVALID_OR_EXPIRED},"msg":"Invalid access token for authorization."}"""
+        )
+        assertEquals(WebhookResponseParser.DeliveryStatus.BIZ_FAIL, feishu.status)
+        assertFalse(feishu.retryable)
+        assertTrue(AppChannelTokenManager.isTokenErrorMessage(feishu.message))
+
+        // 官方限流码仍留在限流档（退避 + 入队重放），不得被当成 token 失效去白刷一次 token
+        val limited = WebhookResponseParser.parse(feishuType, 200, """{"code":230020,"msg":"freq limit"}""")
+        assertEquals(WebhookResponseParser.DeliveryStatus.RATE_LIMITED, limited.status)
+        assertTrue(limited.retryable)
+        assertFalse(AppChannelTokenManager.isTokenErrorMessage(limited.message))
+
+        // 企微应用通道同一形状（errcode=）
+        val wecomType = NetworkClient.resolveWebhookType(
+            generic, "https://qyapi.weixin.qq.com/cgi-bin/message/send?access_token=TK"
+        )
+        assertEquals(WebhookPayloadBuilder.WebhookType.WECHAT_WORK, wecomType)
+        val wecom = WebhookResponseParser.parse(
+            wecomType, 200,
+            """{"errcode":${AppChannelTokenManager.ERR_INVALID_TOKEN},"errmsg":"invalid access_token"}"""
+        )
+        assertEquals(WebhookResponseParser.DeliveryStatus.BIZ_FAIL, wecom.status)
+        assertTrue(AppChannelTokenManager.isTokenErrorMessage(wecom.message))
+    }
+
+    @Test
     fun genericVerdictReadsErrcode() {
         val failed = WebhookResponseParser.parse(
             generic, 200, """{"errcode":${AppChannelTokenManager.ERR_TOKEN_EXPIRED},"errmsg":"invalid credential"}"""

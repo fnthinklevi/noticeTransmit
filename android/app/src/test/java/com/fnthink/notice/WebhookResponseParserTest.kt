@@ -281,10 +281,22 @@ class WebhookResponseParserTest {
     }
 
     @Test
-    fun feishu_rateLimitCode_rateLimited() {
-        val r = parse(WebhookType.FEISHU, 200, """{"code":99991663,"msg":"busy"}""")
-        assertEquals(DeliveryStatus.RATE_LIMITED, r.status)
-        assertTrue(r.retryable)
+    fun feishu_tokenInvalidCode_isBizFailNotRateLimited() {
+        // R24：99991663 = Invalid access token for authorization（官方排查文档：tenant_access_token
+        // 已过期或不正确），99991664 = invalid app token —— **都不是限流**。它们原先与 230020
+        // 并列在限流档里，导致应用通道的「token 失效 ⇒ 清缓存 + 重试一次」永远不触发。
+        val r = parse(
+            WebhookType.FEISHU, 200,
+            """{"code":99991663,"msg":"Invalid access token for authorization."}"""
+        )
+        assertEquals(DeliveryStatus.BIZ_FAIL, r.status)
+        assertFalse(r.retryable)
+        // 判定消息必须带 code=<值>：AppChannelTokenManager.isTokenErrorMessage 靠它认出 token 失效
+        assertTrue(AppChannelTokenManager.isTokenErrorMessage(r.message))
+
+        val appToken = parse(WebhookType.FEISHU, 200, """{"code":99991664,"msg":"invalid app token"}""")
+        assertEquals(DeliveryStatus.BIZ_FAIL, appToken.status)
+        assertFalse(appToken.retryable)
     }
 
     @Test

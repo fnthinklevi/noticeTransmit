@@ -116,8 +116,15 @@ class AppChannelTokenManagerTest {
         assertTrue(
             AppChannelTokenManager.isTokenErrorMessage("业务失败 code=99991661: Need a token")
         )
-        // 反证：限流 / 参数错**不得**误判成 token 失效（否则每次失败都白刷一次 token 再重试一发）
-        assertFalse(AppChannelTokenManager.isTokenErrorMessage("业务失败 code=99991672: reach rate limit"))
+        // 反证：权限不足 / 参数错**不得**误判成 token 失效（否则每次失败都白刷一次 token 再重试一发）。
+        // ⚠ 99991672 的官方语义是「Access denied. One of the following scopes is required」
+        //   （应用未申请 API 权限），**不是限流** —— R24 核对官方通用错误码时更正了这条措辞
+        //   （结论不变：它同样不该触发刷新重试）。
+        assertFalse(
+            AppChannelTokenManager.isTokenErrorMessage(
+                "业务失败 code=99991672: Access denied. One of the following scopes is required"
+            )
+        )
         assertFalse(AppChannelTokenManager.isTokenErrorMessage("业务失败 code=230001: invalid param"))
     }
 }

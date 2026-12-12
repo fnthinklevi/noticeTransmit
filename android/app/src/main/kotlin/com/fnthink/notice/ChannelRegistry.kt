@@ -650,11 +650,20 @@ internal object ChannelRegistry {
                         WebhookResponseParser.DeliveryStatus.SUCCESS, httpCode,
                         if (msg.isNotEmpty()) msg else "OK", false
                     )
-                    code == 99991663 || code == 99991664 ||
-                        // T250：自建应用 im/v1/messages 的官方频率限制码（create 文档 230020）——
-                        // 应用通道复用本管线按 host 回退到本判定。11232 归企微自定义机器人
-                        // （errcode），不在这里认。
-                        code == 230020 -> WebhookResponseParser.ParseResult(
+                    // T250：自建应用 im/v1/messages 的官方频率限制码（create 文档 230020）——
+                    // 应用通道复用本管线按 host 回退到本判定。11232 归企微自定义机器人
+                    // （errcode），不在这里认。
+                    //
+                    // R24：**99991663 / 99991664 不是限流**，它们原先与 230020 并列在限流档里。
+                    //   99991663 = Invalid access token for authorization（官方排查文档：
+                    //   tenant_access_token 已过期或不正确）；99991664 = invalid app token
+                    //   （app_access_token 非法）。判成 RATE_LIMITED 的后果：应用通道
+                    //   「token 失效 ⇒ 清缓存 + 重试一次」永远不触发（AppChannelSender.deliver
+                    //   只在 status == BIZ_FAIL 时才去认 token 失效码）⇒ 拿同一个失效 token
+                    //   内联重试 3 次、再入队重放（重放也只是 getToken 命中本地缓存），通道一直
+                    //   失败到本地 2 小时缓存自然过期或进程重启。改判 BIZ_FAIL 后由
+                    //   AppChannelTokenManager.isTokenErrorMessage 接手（见 R23）。
+                    code == 230020 -> WebhookResponseParser.ParseResult(
                         WebhookResponseParser.DeliveryStatus.RATE_LIMITED, httpCode,
                         I18n.msgf("err.rateLimitCode", code, msg), true
                     )
