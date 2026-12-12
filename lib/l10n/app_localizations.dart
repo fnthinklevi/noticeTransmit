@@ -10523,12 +10523,6 @@ abstract class AppLocalizations {
   /// **'取消仅对尚未开始执行的记录有效；已开始执行的记录不受此窗口影响。'**
   String get remoteHistoryCancelNote;
 
-  /// No description provided for @remoteHistoryRemoved.
-  ///
-  /// In zh, this message translates to:
-  /// **'此条已从本机历史中删除。'**
-  String get remoteHistoryRemoved;
-
   /// No description provided for @remoteHistoryBoundary.
   ///
   /// In zh, this message translates to:

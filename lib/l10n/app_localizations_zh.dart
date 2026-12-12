@@ -5900,9 +5900,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get remoteHistoryCancelNote => '取消仅对尚未开始执行的记录有效；已开始执行的记录不受此窗口影响。';
 
   @override
-  String get remoteHistoryRemoved => '此条已从本机历史中删除。';
-
-  @override
   String get remoteHistoryBoundary =>
       '远程执行历史仅记录本机这一份：收到的与发出的指令均予记录。凭据与指令正文不进入本层，而是随该消息的密文正文传递；回执与留痕各自保存。';
 

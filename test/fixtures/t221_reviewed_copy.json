@@ -2016,10 +2016,6 @@
       "zh": "取消仅对尚未开始执行的记录有效；已开始执行的记录不受此窗口影响。",
       "en": "Cancelling only applies before execution starts; a record already running is past this window."
     },
-    "remoteHistoryRemoved": {
-      "zh": "此条已从本机历史中删除。",
-      "en": "This entry has been removed from this device's history."
-    },
     "remoteHistoryEmpty": {
       "zh": "暂无远程执行记录。",
       "en": "No remote execution records yet."

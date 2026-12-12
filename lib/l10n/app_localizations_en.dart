@@ -6254,10 +6254,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Cancelling only applies before execution starts; a record already running is past this window.';
 
   @override
-  String get remoteHistoryRemoved =>
-      'This entry has been removed from this device\'s history.';
-
-  @override
   String get remoteHistoryBoundary =>
       'This history records only this device\'s own copy: both received and sent commands. Credentials and command text never enter this layer; they travel inside that message\'s encrypted body, while receipts and audit rows each keep their own copy.';
 

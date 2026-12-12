@@ -141,9 +141,12 @@ void main() {
     // 2026-12-12 探测失败原因分类（R9-A-2b）：+6（明文 HTTP 被拒 / 连接超时 / 域名解析失败 /
     // 连接被拒 / 证书校验失败 / 地址无效）⇒ 1806。
     // 2026-12-12 保存页明文 HTTP 警告（R9-B）：+1（webhookCleartextWarning）⇒ 1807。
+    // 2026-12-12 R34 的漏网之鱼：−1（remoteHistoryRemoved —— 历史页「取消此条」改走执行链
+    //   唯一咽喉之后不再删库，那句「此条已从本机历史中删除。」失去唯一调用点，由 ARB 死词条
+    //   棘轮抓出来并删掉）⇒ 1806。
     // 这条守的仍是「T221 自己只改值、不偷偷加 key」：跨任务加词条时在这里同步基线。
-    expect(keys(zh).length, 1807, reason: '本任务只改值，不新增/删除词条');
-    expect(keys(en).length, 1807);
+    expect(keys(zh).length, 1806, reason: '本任务只改值，不新增/删除词条');
+    expect(keys(en).length, 1806);
     expect(keys(zh).difference(keys(en)), isEmpty);
     expect(keys(en).difference(keys(zh)), isEmpty);
   });
