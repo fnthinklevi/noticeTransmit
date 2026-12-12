@@ -371,7 +371,11 @@ class NetworkClient {
                 client.newCall(request).execute().use { response ->
                     // okhttp 5 起 `Response.body` 是**非空**的（4.x 是 `ResponseBody?`）⇒
                     // 这里不再需要 `?.`（留着会吃一条 "unnecessary safe call" 警告）。
-                    val respBody = response.body.string()
+                    //
+                    // R10：原来是 `response.body.string()` —— 整份读进内存，一个回 200 +
+                    // 几百 MB 的端点就能把进程撑爆。现在封顶读，并把「被截断」如实交给解析器
+                    // （2xx 被截断 ⇒ 无法确认送达，不再判成功）。
+                    val (respBody, bodyTruncated) = ResponseBodyReader.readCapped(response.body)
                     // T248：限流退避遵循对端官方语义——Slack/Discord 的 Retry-After 头
                     // （Telegram 的 parameters.retry_after 在体里，由解析器读）
                     val retryAfter = response.header("Retry-After")?.trim()?.toIntOrNull()
@@ -381,6 +385,7 @@ class NetworkClient {
                         response.code,
                         respBody,
                         retryAfter,
+                        bodyTruncated,
                     )
                     Log.d(TAG, "$tag HTTP ${response.code} (attempt ${attempt + 1}): ${parser.message}")
                     parser

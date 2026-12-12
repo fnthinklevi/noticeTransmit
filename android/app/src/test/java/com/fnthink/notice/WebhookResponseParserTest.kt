@@ -86,6 +86,55 @@ class WebhookResponseParserTest {
         assertEquals(DeliveryStatus.QUEUED, r.status)
     }
 
+    // ===== 响应体被读取上限截断（R10：2xx 的正文已不可信，不许判成功） =====
+
+    @Test
+    fun truncated2xx_isHttpFailNotSuccess_forEveryPlatform() {
+        // 截断的 2xx：不管平台业务码写的是什么、也不管是不是 202 —— 正文已经读不全了，
+        // 没有「已送达」可言（202 截断同样判失败：messageId 没了，回执查不了）。
+        for (type in listOf(
+            WebhookType.GENERIC, WebhookType.WECHAT_WORK, WebhookType.FNTHINK
+        )) {
+            for (code in listOf(200, 202, 204)) {
+                val r = WebhookResponseParser.parse(type, code, """{"errcode":0}""", null, true)
+                assertEquals(
+                    "$type HTTP $code 被截断却判成 ${r.status}",
+                    DeliveryStatus.HTTP_FAIL, r.status
+                )
+                assertFalse("同一端点再发一次还是同样的超大响应体", r.retryable)
+                assertNull(r.messageId)
+            }
+        }
+    }
+
+    @Test
+    fun truncatedErrorCodes_keepTheirOwnVerdict() {
+        // 4xx / 5xx / 429 只用前 200 字，截断不改变它们的结论（别把真因改写成「响应体过大」）。
+        val big = "x".repeat(5000)
+        val s5 = WebhookResponseParser.parse(WebhookType.GENERIC, 502, big, null, true)
+        assertEquals(DeliveryStatus.HTTP_FAIL, s5.status)
+        assertTrue(s5.retryable)
+
+        val s4 = WebhookResponseParser.parse(WebhookType.GENERIC, 404, big, null, true)
+        assertEquals(DeliveryStatus.HTTP_FAIL, s4.status)
+        assertFalse(s4.retryable)
+
+        val s429 = WebhookResponseParser.parse(WebhookType.GENERIC, 429, big, null, true)
+        assertEquals(DeliveryStatus.RATE_LIMITED, s429.status)
+        assertTrue(s429.retryable)
+    }
+
+    @Test
+    fun notTruncated_keepsExistingVerdicts() {
+        // 反面对手：默认 false 时行为一个字都不能变（正常回执仍判成功 / 已受理）。
+        val ok = WebhookResponseParser.parse(WebhookType.GENERIC, 200, "ok")
+        assertEquals(DeliveryStatus.SUCCESS, ok.status)
+        val queued = WebhookResponseParser.parse(WebhookType.GENERIC, 202, "")
+        assertEquals(DeliveryStatus.QUEUED, queued.status)
+        val biz = WebhookResponseParser.parse(WebhookType.WECHAT_WORK, 200, "not json")
+        assertEquals(DeliveryStatus.BIZ_FAIL, biz.status)
+    }
+
     @Test
     fun http2xxEmptyBody_isSuccess() {
         val r = parse(WebhookType.WECHAT_WORK, 200, "  ")

@@ -13,7 +13,8 @@ import org.json.JSONObject
  * - 钉钉群机器人：errcode == 0 为成功；errcode==130101 限流
  * - 飞书群机器人：code == 0 / StatusCode == 0 / FalconCode == 0 为成功
  * - Bark：code == 200 为成功
- * - 通用：HTTP 2xx 即成功（202 = 已受理不算送达；3xx = 未送达，见 parseBySpec 的 3xx 分支）
+ * - 通用：HTTP 2xx 即成功（202 = 已受理不算送达；3xx = 未送达，见 parseBySpec 的 3xx 分支；
+ *   响应体被读取上限截断的 2xx = 无法确认送达，见 R10 分支）
  */
 object WebhookResponseParser {
     enum class DeliveryStatus {
@@ -51,7 +52,10 @@ object WebhookResponseParser {
         httpCode: Int,
         responseBody: String,
         retryAfterHeader: Int? = null,
-    ): ParseResult = parseBySpec(ChannelRegistry.spec(type), type, httpCode, responseBody, retryAfterHeader)
+        bodyTruncated: Boolean = false,
+    ): ParseResult = parseBySpec(
+        ChannelRegistry.spec(type), type, httpCode, responseBody, retryAfterHeader, bodyTruncated
+    )
 
     /**
      * T248：429 响应体里的 Telegram 官方语义 `parameters.retry_after`（秒）。
@@ -69,6 +73,8 @@ object WebhookResponseParser {
      * [type] 仅用于给业务码判定回传原始类型（parse lambda 的既有签名），可为 null。
      * [retryAfterHeader]：HTTP `Retry-After` 头的秒数（T248，Slack/Discord 官方语义）——
      * 仅在 429 终点回传时挂到结果上。
+     * [bodyTruncated]：响应体是否因超过读取上限被截断（R10，由 [ResponseBodyReader] 给出）。
+     * 只影响 2xx 的判定：4xx / 5xx / 429 只用前 200 字，截断不改变它们的结论。
      */
     internal fun parseBySpec(
         spec: ChannelSpec,
@@ -76,6 +82,7 @@ object WebhookResponseParser {
         httpCode: Int,
         responseBody: String,
         retryAfterHeader: Int? = null,
+        bodyTruncated: Boolean = false,
     ): ParseResult {
         // HTTP 5xx → 可重试
         if (httpCode in 500..599) {
@@ -114,6 +121,17 @@ object WebhookResponseParser {
             return ParseResult(
                 DeliveryStatus.HTTP_FAIL, httpCode,
                 I18n.msgf("err.httpRedirect", httpCode, responseBody.take(200)), false
+            )
+        }
+
+        // R10：响应体超过读取上限被截断 ⇒ 2xx 的正文已经不可信（可能是被截断的 JSON，
+        // 也可能是几百 MB 的错误页）。4xx / 5xx / 429 上面已经判完（它们只用前 200 字，
+        // 截断不改变结论），所以这里只拦 2xx —— 宁可报失败，也不给一条「已送达」发出去。
+        //
+        // 不重试：同一个端点再发一次还是同样的超大响应体。
+        if (bodyTruncated) {
+            return ParseResult(
+                DeliveryStatus.HTTP_FAIL, httpCode, I18n.msg("err.bodyTooLarge"), false
             )
         }
 
