@@ -8,7 +8,6 @@ import '../l10n/app_localizations_enum_helpers.dart';
 import '../models/notification_rule.dart';
 import '../services/app_quick_select.dart';
 import '../services/installed_apps_service.dart';
-import '../services/platform_channel.dart';
 import '../widgets/app_card_style.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_input_style.dart';
@@ -783,8 +782,6 @@ class _AppScopePickerPage extends StatefulWidget {
 
 class _AppScopePickerPageState extends State<_AppScopePickerPage>
     with WidgetsBindingObserver {
-  static const _channel = AppChannels.notification;
-
   /// 应用清单读取走服务层（原生方法名不下沉到 widget 层）
   InstalledAppsService get _apps => GetIt.instance<InstalledAppsService>();
 
@@ -828,16 +825,11 @@ class _AppScopePickerPageState extends State<_AppScopePickerPage>
     }
   }
 
-  Future<bool> _checkPermission() async {
-    try {
-      final result =
-          await _channel.invokeMethod('canQueryAllPackages') as bool?;
-      return result ?? true;
-    } catch (e) {
-      debugPrint('检查应用列表权限失败: $e');
-      return true;
-    }
-  }
+  /// `canQueryAllPackages` 的原生语义是「允许去枚举」，不是「已授予」：
+  /// 只有拿到明确拒绝信号才返回 false。取不到结果时**按不允许处理**——
+  /// R25：这一页原先自己裸调通道且 `?? true` / `catch → true`，是 `InstalledAppsService`
+  /// 类注释点名的「第二个 fail-open」漏网的那一份（另两页 T153 片1 已收进服务）。
+  Future<bool> _checkPermission() => _apps.canQueryPackages();
 
   /// 无权限进入页面时的提醒弹窗：允许 → 跳系统设置申请；拒绝 → 仅显示提示文案
   /// （与应用筛选页 _showPermissionDialog 相同）
@@ -853,7 +845,7 @@ class _AppScopePickerPageState extends State<_AppScopePickerPage>
       allowText: l10n.allow,
     );
     if (allowed) {
-      _channel.invokeMethod('requestQueryAllPackagesPermission');
+      _apps.requestQueryAllPackages();
     }
   }
 

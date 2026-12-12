@@ -17,8 +17,9 @@ import '../support/source_guards.dart';
 /// 迁移存量调用时数字只会变小；**变大**说明又新增了页面直连原生，
 /// 应改为 service 方法（确有理由才允许下调本常量）。
 ///
-/// 基准：v1.62 抽出 `InstalledAppsService` 前为 33，抽出后 25（棘轮值）。
-const int _ratchet = 25;
+/// 基准：v1.62 抽出 `InstalledAppsService` 前为 33，抽出后 25；R25 把规则「适用应用」页
+/// 剩余的两发（`canQueryAllPackages` / `requestQueryAllPackagesPermission`）也收进服务后为 20。
+const int _ratchet = 20;
 
 void main() {
   final root = projectRoot();
@@ -58,6 +59,30 @@ void main() {
         );
       }
     });
+
+    test('应用列表权限那两发不得回到 widget 层（R25）', () {
+      // `canQueryAllPackages` / `requestQueryAllPackagesPermission` 不在上面的
+      // guarded 里（`permission_service` 也合法地调后者），所以单钉一层：
+      // 页面一旦自己裸调，就等于把「取不到读数时按不允许处理」这条 fail-closed 判据
+      // 交回给页面自己写 —— `rule_edit_page` 的 `_AppScopePickerPage` 曾照抄
+      // `?? true` / `catch → true`，于是规则「适用应用」页在通道异常时显示
+      // 「没有找到应用」而不是授权引导（另两页 T153 片1 已收进服务）。
+      const guarded = [
+        'canQueryAllPackages',
+        'requestQueryAllPackagesPermission',
+      ];
+      for (final m in guarded) {
+        final hits = _widgetFilesContaining(root, m);
+        expect(
+          hits,
+          isEmpty,
+          reason:
+              '$m 出现在 widget 层：$hits。请改调 '
+              '`InstalledAppsService.canQueryPackages()` / '
+              '`requestQueryAllPackages()`（fail-closed 判据只有服务层一份）。',
+        );
+      }
+    });
   });
 }
 
@@ -86,6 +111,22 @@ List<String> _libFilesContaining(String root, String needle) {
     if (!f.path.endsWith('.dart')) continue;
     if (stripComments(f.readAsStringSync()).contains(needle)) {
       hits.add(_relToLib(root, f.path));
+    }
+  }
+  return hits..sort();
+}
+
+/// 只在 widget 层（lib/pages + lib/widgets）里找 [needle]。
+List<String> _widgetFilesContaining(String root, String needle) {
+  final hits = <String>[];
+  for (final dir in const ['lib/pages', 'lib/widgets']) {
+    final d = Directory('$root/$dir');
+    if (!d.existsSync()) throw StateError('目录不存在：${d.path}');
+    for (final f in d.listSync(recursive: true).whereType<File>()) {
+      if (!f.path.endsWith('.dart')) continue;
+      if (stripComments(f.readAsStringSync()).contains(needle)) {
+        hits.add(_relToLib(root, f.path));
+      }
     }
   }
   return hits..sort();

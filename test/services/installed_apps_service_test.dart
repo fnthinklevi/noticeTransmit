@@ -74,4 +74,41 @@ void main() {
       expect(service.load(), throwsA(isA<PlatformException>()));
     });
   });
+
+  /// R25：`canQueryPackages` 的原生语义是「允许去枚举」（只有明确拒绝才 false），
+  /// 但**取不到读数时必须按不允许处理**——旧写法 `?? true` / `catch → true` 是
+  /// `InstalledAppsService` 类注释点名的「第二个 fail-open」，而规则「适用应用」页
+  /// （`rule_edit_page` 的 `_AppScopePickerPage`）正是漏网的那一份。
+  group('应用列表权限：fail-closed（R25）', () {
+    test('原生回 true / false 原样透传', () async {
+      respond = (_) => true;
+      expect(await service.canQueryPackages(), isTrue);
+      expect(calls.single.method, 'canQueryAllPackages');
+
+      calls.clear();
+      respond = (_) => false;
+      expect(await service.canQueryPackages(), isFalse);
+    });
+
+    test('原生不回值（null）⇒ 按不允许处理，不得当已授予', () async {
+      respond = (_) => null;
+      expect(await service.canQueryPackages(), isFalse);
+    });
+
+    test('通道本身抛异常（引擎 detach / Activity 被回收）⇒ 按不允许处理', () async {
+      respond = (_) => throw PlatformException(code: 'unavailable');
+      expect(await service.canQueryPackages(), isFalse);
+    });
+
+    test('申请那一发只负责跳转，且吞掉异常（页面不因跳转失败而崩）', () async {
+      respond = (_) => true;
+      await service.requestQueryAllPackages();
+      expect(calls.single.method, 'requestQueryAllPackagesPermission');
+
+      calls.clear();
+      respond = (_) => throw PlatformException(code: 'unavailable');
+      await service.requestQueryAllPackages(); // 不抛
+      expect(calls.single.method, 'requestQueryAllPackagesPermission');
+    });
+  });
 }
