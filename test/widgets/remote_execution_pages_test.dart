@@ -120,7 +120,8 @@ void main() {
     WidgetTester tester, {
     required Future<List<FnthinkRemoteExecutionRecord>?> Function(String?)
     loadRecords,
-    Future<bool> Function(String)? remove,
+    Future<bool> Function(String)? cancel,
+    bool cancelUnavailable = false,
     Future<FnthinkContract> Function()? contractOf,
     Listenable? Function()? events,
   }) async {
@@ -135,8 +136,11 @@ void main() {
         home: RemoteHistoryPage(
           deps: RemoteHistoryDeps(
             loadRecords: loadRecords,
-            removeRecord: remove ?? (id) async => true,
             contractOf: contractOf ?? () async => contract,
+            // `cancelUnavailable` = 执行链不在本机注册 ⇒ 那一枚按钮**不画**
+            // （画出来就是一个点了没反应的）。
+            cancelExecution: () =>
+                cancelUnavailable ? null : (cancel ?? (id) async => true),
             executionEvents: events,
           ),
         ),
@@ -1122,6 +1126,114 @@ void main() {
         findsOneWidget,
         reason: '不给出口的同时，那一行本身要看得见（"发"那一档不再恒空就是本片的目的）',
       );
+    });
+
+    // ── R34：这一枚以前是**假撤销**（删库，不碰执行链） ──────────────────────────
+    // 实测（探针）：点完「取消此条」+ 二次确认 + 界面回"已从本机历史中删除"，
+    // 那条指令**照样执行**（`l2.calls=[setListener(true)]`），而且那一行以终态复活回库。
+    // 撤销的唯一咽喉是 `RemoteCommandRunner.cancel`（状态栏与横幅都只经它）——
+    // 这一组钉的就是"页面也走那一个咽喉"，不是"页面自己另写一份"。
+    group('R34：取消这一枚走撤销咽喉，不是删库', () {
+      testWidgets('点下去调的是 `cancelExecution(execId)`，一次、就这一条的码', (tester) async {
+        final cancelCalls = <String>[];
+        await pumpHistory(
+          tester,
+          loadRecords: (_) async => [
+            record('x0000001', state: 'pending'),
+            record('x0000002', state: 'pending'),
+          ],
+          cancel: (id) async {
+            cancelCalls.add(id);
+            return true;
+          },
+        );
+        final cancel = find.byKey(
+          const ValueKey('remote-history-cancel-x0000001'),
+        );
+        await tester.ensureVisible(cancel);
+        await tester.tap(cancel);
+        await tester.pumpAndSettle();
+        // 二次确认还在（撤一条指令不许点一下就没了）。
+        expect(cancelCalls, isEmpty, reason: '确认框还没答，那一发不该已经出去');
+        await tester.tap(find.text(zhL10n.confirm));
+        await tester.pumpAndSettle();
+        expect(
+          cancelCalls,
+          ['x0000001'],
+          reason:
+              '这一枚必须把「撤不撤」交给执行链（唯一咽喉）——'
+              '自己删库就是 R34：指令照样执行，而用户以为撤掉了',
+        );
+      });
+
+      testWidgets('执行链不在本机（`cancelExecution` 为空）⇒ 那一枚**不画**', (tester) async {
+        // 没注册 runner 时这一页照样能从库里读出未决行，而那时本机手里没有任何可撤的东西 ——
+        // 画出来就是一个点了没反应的按钮（正是这一格要防的那种形状）。
+        await pumpHistory(
+          tester,
+          loadRecords: (_) async => [record('x0000001', state: 'pending')],
+          cancelUnavailable: true,
+        );
+        expect(
+          find.byKey(const ValueKey('remote-history-cancel-x0000001')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('remote-history-row-x0000001')),
+          findsOneWidget,
+          reason: '不给出口的同时那一行本身要看得见',
+        );
+      });
+
+      testWidgets('咽喉回 false（已经动手了）⇒ 说"撤不回来"，不假装成功', (tester) async {
+        await pumpHistory(
+          tester,
+          loadRecords: (_) async => [record('x0000001', state: 'pending')],
+          cancel: (_) async => false,
+        );
+        final cancel = find.byKey(
+          const ValueKey('remote-history-cancel-x0000001'),
+        );
+        await tester.ensureVisible(cancel);
+        await tester.tap(cancel);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(zhL10n.confirm));
+        await tester.pumpAndSettle();
+        expect(
+          find.text(zhL10n.remoteExecCancelTooLate),
+          findsOneWidget,
+          reason: '撤不回来就说撤不回来 —— 报成功等于骗用户那条已经停了',
+        );
+      });
+
+      testWidgets('咽喉回 true ⇒ 说"已取消"，且那一行留在库里（不删）', (tester) async {
+        // 横幅那条路留下的就是一行 `cancelled`；这一页删库就是两处口径不一致，
+        // 而"谁让这台做了什么"（契约 `execution.fieldsWhy`）本来就该留着这一行。
+        var loadCount = 0;
+        await pumpHistory(
+          tester,
+          loadRecords: (_) async {
+            loadCount++;
+            return [record('x0000001', state: 'pending')];
+          },
+          cancel: (_) async => true,
+        );
+        final cancel = find.byKey(
+          const ValueKey('remote-history-cancel-x0000001'),
+        );
+        await tester.ensureVisible(cancel);
+        await tester.tap(cancel);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(zhL10n.confirm));
+        await tester.pumpAndSettle();
+        expect(find.text(zhL10n.remoteExecCancelled), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('remote-history-row-x0000001')),
+          findsOneWidget,
+          reason: '撤掉的那一行必须留痕（由执行链改写成 cancelled），不许这一页自己删掉',
+        );
+        expect(loadCount, greaterThan(1), reason: '撤完要重取一次');
+      });
     });
 
     testWidgets('状态词在词表外 ⇒ 说"不认得"，不当它等于某个已知状态', (tester) async {

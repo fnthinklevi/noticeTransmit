@@ -39,8 +39,8 @@ class RemoteHistoryPage extends StatefulWidget {
 class RemoteHistoryDeps {
   const RemoteHistoryDeps({
     required this.loadRecords,
-    required this.removeRecord,
     required this.contractOf,
+    this.cancelExecution,
     this.executionEvents,
   });
 
@@ -49,8 +49,16 @@ class RemoteHistoryDeps {
   final Future<List<FnthinkRemoteExecutionRecord>?> Function(String? direction)
   loadRecords;
 
-  /// 用户自己删掉一条（撤回发出的那条）。回 false = 本来就没有这一行。
-  final Future<bool> Function(String execId) removeRecord;
+  /// 撤销一条**还在窗口里**的执行 —— 唯一咽喉是 `RemoteCommandRunner.cancel`，
+  /// 与状态栏通知、界面顶端横幅共用同一个实现（不许各写一份）。
+  ///
+  /// ⚠ **惰性**（一个函数，而不是一个实例），理由与 [executionEvents] 同一句：runner 的
+  ///   注册闭包里读 `contract cached!`，在装配 deps 那一刻就去取它，契约还没读到就会当场崩。
+  /// ⚠ **回 null 就不画那一枚按钮**（见 [_row]）：runner 没注册时这一页照样能从库里读出
+  ///   未决行，而那时本机手里没有任何可撤的东西 —— 画出来就是一个点了没反应的按钮。
+  /// ⚠ 拿到的那一枚回 false = 这一条已经不在未决里（已动手 / 已终态 / 根本不是这条指令），
+  ///   调用方据此给一句「撤不回来」而不是假装成功。
+  final Future<bool> Function(String execId)? Function()? cancelExecution;
 
   final Future<FnthinkContract> Function() contractOf;
 
@@ -81,6 +89,11 @@ class _RemoteHistoryPageState extends State<RemoteHistoryPage>
   /// 执行链那一步的事件源（来自 [RemoteHistoryDeps.executionEvents]，只取一次）。
   Listenable? _events;
 
+  /// 撤销那一枚的咽喉（来自 [RemoteHistoryDeps.cancelExecution]，同样只取一次）。
+  ///
+  /// ⚠ null = 执行链不在本机注册 ⇒ **那一枚按钮不画**（不是画一个点了没反应的）。
+  Future<bool> Function(String execId)? _cancelExecution;
+
   /// 一次读还没落回来时又来了事件：记一笔"欠一次重取"，读完补上。
   /// 不这么判的话，"执行完成"那一条会连着点出好几次 DB 往返（窗口开始、迁 executing、
   /// 终态、清横幅，每一步都 notify），而那几次读出来的可能是同一份。
@@ -104,6 +117,7 @@ class _RemoteHistoryPageState extends State<RemoteHistoryPage>
     WidgetsBinding.instance.addObserver(this);
     _events = widget.deps?.executionEvents?.call();
     _events?.addListener(_onExecutionEvent);
+    _cancelExecution = widget.deps?.cancelExecution?.call();
     unawaited(_load());
   }
 
@@ -188,9 +202,9 @@ class _RemoteHistoryPageState extends State<RemoteHistoryPage>
   }
 
   Future<void> _cancel(FnthinkRemoteExecutionRecord row) async {
-    final deps = widget.deps;
     final contract = _contract;
-    if (deps == null || contract == null || _busy) return;
+    final cancel = _cancelExecution;
+    if (contract == null || cancel == null || _busy) return;
     final l10n = AppLocalizations.of(context);
     // 迁移判据只有一处：不在允许表里的那一跳由内核拒，界面不自己写一份规则。
     final move = advanceRemoteExecution(
@@ -212,12 +226,20 @@ class _RemoteHistoryPageState extends State<RemoteHistoryPage>
     );
     if (!ok || !mounted) return;
     setState(() => _busy = true);
-    await deps.removeRecord(row.execId);
+    // ⚠⚠ **真撤，不是删库**：这一发原先调的是 `removeRecord`（纯 DB delete），
+    //   而执行链的工作集与那颗 Timer 都不知道 —— 到点照样动手，撤完那一行还会以终态复活
+    //   （实测：`l2.calls=[setListener(true)]` + 一行 `state=done`）。现在走唯一咽喉
+    //   `RemoteCommandRunner.cancel`（与状态栏、横幅同一实现），由它撤 Timer、落 `cancelled`、
+    //   发第二段回执；**不再删那一行** —— 一条被撤掉的指令也是"谁让这台做了什么"的一部分
+    //   （契约 `execution.fieldsWhy`），而横幅那条路留下的就是 `cancelled` 行，两处口径必须一致。
+    final cancelled = await cancel(row.execId);
     await _load();
     if (!mounted) return;
     setState(() {
       _busy = false;
-      _note = l10n.remoteHistoryRemoved;
+      _note = cancelled
+          ? l10n.remoteExecCancelled
+          : l10n.remoteExecCancelTooLate;
     });
   }
 
@@ -396,7 +418,9 @@ class _RemoteHistoryPageState extends State<RemoteHistoryPage>
         // ⚠ **发起端那一行也不给**（T143 片1 带出来的新形状）：out 的 `pending` 说的是
         //   "我已经交出去了、还没收到对面的回执"，本机手里没有窗口、也没有可撤的东西 ——
         //   给这一下等于把一条已经上路的东西标成"我收回了"，而对面照不照做没人知道。
-        if (row.unsettled && row.incoming)
+        // ⚠ **没接撤销咽喉也不给**：`cancelExecution` 为空 = 执行链不在（本页照样能从库里
+        //   读出未决行），而那时本机手里没有可撤的东西 —— 画出来同样是一个点了没反应的按钮。
+        if (row.unsettled && row.incoming && _cancelExecution != null)
           Align(
             alignment: Alignment.centerLeft,
             // T148 片11（差异⑧ 在 remote 这一页的那一格）：这一枚以前是页面自搭的

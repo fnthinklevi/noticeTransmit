@@ -126,9 +126,14 @@ class _FnthinkRemotePageState extends State<FnthinkRemotePage> {
         builder: (_) => RemoteHistoryPage(
           deps: RemoteHistoryDeps(
             loadRecords: (direction) async => await loader?.call(direction),
-            removeRecord: (id) async =>
-                await coordinator.forgetRemoteExecution?.call(id) ?? false,
             contractOf: () => widget.deps.contracts.load(),
+            // 撤销走唯一咽喉（与状态栏、横幅同一实现）。⚠ 同样**惰性**：runner 的注册
+            // 闭包里读 `contract cached!`，装配 deps 那一刻就去取会崩（同 `executionEvents`
+            // 那条注释）。没注册 ⇒ 回 null ⇒ 页面不画那一枚按钮，而不是画一个点了没反应的。
+            cancelExecution: () =>
+                GetIt.instance.isRegistered<RemoteCommandRunner>()
+                ? (id) => GetIt.instance<RemoteCommandRunner>().cancel(id)
+                : null,
             // 打开这一页才取那一个 runner：它的注册闭包里读 `contract cached!`，
             // 在装配 deps 那一刻取，契约还没读到就会当场崩（同 main_page 那两条注释的理由）。
             // 没注册 = 这一路没有事件源，页面只是回落到"回前台重取"那一半，不报错。
