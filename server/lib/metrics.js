@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/metrics.js
- * @fileVersion 1
+ * @fileVersion 2
  * @version     v1.6.10
  * @author      fnthinklevi
- * @modifier    levi fnthink
- * @date        2026-11-01
+ * @modifier    fnthinklevi
+ * @date        2026-12-12
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -361,7 +361,8 @@ const seriesOverflow = counter('notice_metrics_series_overflow_total', {
 // ========== 业务面（T187 片2）==========
 //
 // 幻念协议面的计数只加"结果"这一维，不加设备/端点/地址码：标签基数必须由代码里那份
-// 封闭词表说了算（状态取自契约 `delivery.states`，限流档只有 ip/device 与 minute/day）。
+// 封闭词表说了算（状态取自契约 `delivery.states`，限流档只有 ip/device/endpoint 与 minute/day ——
+// 与 `anomaly.REQUIRED_SUBJECT_KINDS` 同一份三档 principal，R45 把缺的那一档补齐）。
 // 队列深度与连接数这类"此刻"的量走 gauge，由 `fnthink/business_metrics.js` 注册。
 const fnthinkDeliveryTransitions = counter('notice_fnthink_delivery_transitions_total', {
   help: 'Messages that advanced to a new delivery state (contract delivery.states), by target state.',
@@ -369,7 +370,7 @@ const fnthinkDeliveryTransitions = counter('notice_fnthink_delivery_transitions_
 });
 
 const fnthinkRatelimitDenied = counter('notice_fnthink_ratelimit_denied_total', {
-  help: 'Requests refused by fnthink throttles, by layer (ip / device) and quota window.',
+  help: 'Requests refused by fnthink throttles, by layer (ip / device / endpoint) and quota window.',
   labelNames: ['layer', 'window'],
 });
 

@@ -36,6 +36,7 @@ const ms = require('../lib/fnthink/messagestore');
 const intake = require('../lib/fnthink/endpointintake');
 const capabilities = require('../lib/fnthink/capabilities');
 const { endpointKindOf } = require('../lib/fnthink/ratelimit');
+const metrics = require('../lib/metrics');
 
 const contract = assertSupported(loadContract());
 const ingress = intake.ingressFromContract(contract);
@@ -402,6 +403,89 @@ describe('同形与配额（T40）', () => {
     expect(src).toContain('res.set(quotaWindowHeader, verdict.quotaWindow)');
     // 头名不许在实现里写第二遍字面量
     expect(src).not.toMatch(/x-fnthink-quota-window/);
+  });
+
+  // R45：端点这一档的 429 必须在业务指标里留下与另两档同一形状的读数。
+  // 背景：T187 片2（8be48cef，2026-11-01）建 `notice_fnthink_ratelimit_denied_total` 时只给
+  // 按 IP（ratelimit.js）与按设备地址（senderquota.js）两档接了计数，而按端点这一档
+  // （af5e72b1，2026-09-29）早就存在 —— 那次没碰这个文件。于是表现是：告警面板
+  // `/api/admin/fnthink/alerts` 里有 subjectKind=endpoint 的 denied 条目（anomaly 的
+  // REQUIRED_SUBJECT_KINDS 强制它），指标面却永远没有 layer="endpoint" 这一条序列，
+  // 运维照着指标看"今天有没有人被限流"会把端点档的 429 整个漏掉。
+  const deniedSeries = (layer, windowName) => {
+    const hit = new RegExp(
+      `notice_fnthink_ratelimit_denied_total\\{layer="${layer}",window="${windowName}"\\} (\\d+)`,
+    ).exec(metrics.render());
+    return hit ? Number(hit[1]) : null;
+  };
+  const quotaState = (cfg) => ({
+    ingress: cfg,
+    charge: intake.createEndpointQuota(cfg, () => {}),
+    endpointCfg: ds.endpointConfigFromContract(contract),
+  });
+  const ingressBase = (endpoints) => ({
+    endpoints,
+    message: { title: 't', body: 'b', type: 'notice', level: '', item: '', dedupeId: '' },
+    secure: true,
+    ip: '203.0.113.9',
+    method: 'POST',
+    now: Date.now(),
+    endpointId: endpoint.id,
+    secret: endpoint.secret,
+  });
+
+  test('R45：端点分钟档拦下时记 layer="endpoint",window="minute"；放行的那几发一次都不记', () => {
+    const endpoints = ds.loadEndpoints();
+    const cfg = { ...ingress, perMinute: 2, perDay: 100 };
+    const state = quotaState(cfg);
+    const base = ingressBase(endpoints);
+    const before = deniedSeries('endpoint', 'minute');
+    expect(intake.decideIngress(contract, cfg, state, base).ok).toBe(true);
+    expect(intake.decideIngress(contract, cfg, state, base).ok).toBe(true);
+    // 两发都放行 ⇒ 这一族一次都不该动（它只记"被拒"，与告警面板的 near 那一档无关）
+    expect(deniedSeries('endpoint', 'minute')).toBe(before);
+    const over = intake.decideIngress(contract, cfg, state, base);
+    expect(over.ok).toBe(false);
+    expect(over.quotaWindow).toBe('minute');
+    expect(deniedSeries('endpoint', 'minute')).toBe(before === null ? 1 : before + 1);
+  });
+
+  test('R45：端点日档拦下时记 layer="endpoint",window="day"（两档各记各的）', () => {
+    const endpoints = ds.loadEndpoints();
+    const cfg = { ...ingress, perMinute: 100, perDay: 1 };
+    const state = quotaState(cfg);
+    const base = ingressBase(endpoints);
+    const beforeDay = deniedSeries('endpoint', 'day');
+    const beforeMinute = deniedSeries('endpoint', 'minute');
+    expect(intake.decideIngress(contract, cfg, state, base).ok).toBe(true);
+    expect(deniedSeries('endpoint', 'day')).toBe(beforeDay);
+    const over = intake.decideIngress(contract, cfg, state, base);
+    expect(over.ok).toBe(false);
+    expect(over.quotaWindow).toBe('day');
+    expect(deniedSeries('endpoint', 'day')).toBe(beforeDay === null ? 1 : beforeDay + 1);
+    // 分钟档没到顶 ⇒ 分钟那条序列不许跟着动（否则两档会互相冒名）
+    expect(deniedSeries('endpoint', 'minute')).toBe(beforeMinute);
+  });
+
+  test('R45：这一档的标签只有 layer / window 两枚常量 —— 端点 id 与口令都不许进指标文本', () => {
+    const endpoints = ds.loadEndpoints();
+    const cfg = { ...ingress, perMinute: 1, perDay: 100 };
+    const state = quotaState(cfg);
+    const base = ingressBase(endpoints);
+    expect(intake.decideIngress(contract, cfg, state, base).ok).toBe(true);
+    expect(intake.decideIngress(contract, cfg, state, base).ok).toBe(false);
+    const lines = metrics
+      .render()
+      .split('\n')
+      .filter((line) => line.startsWith('notice_fnthink_ratelimit_denied_total'));
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) {
+      expect(line).toMatch(
+        /^notice_fnthink_ratelimit_denied_total\{layer="(ip|device|endpoint)",window="(minute|day)"\} /,
+      );
+      expect(line).not.toContain(endpoint.id);
+      expect(line).not.toContain(endpoint.secret);
+    }
   });
 
   // R43 的路由层那一半：真打满端点的分钟额度，确认 429 的响应头里有契约那枚「哪一档额度」。

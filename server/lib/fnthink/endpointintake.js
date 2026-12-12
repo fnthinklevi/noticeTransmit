@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/endpointintake.js
- * @fileVersion 3
+ * @fileVersion 4
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -44,6 +44,7 @@ const { isValidAddressCode } = require('./credentials');
 const capabilities = require('./capabilities');
 const ds = require('./devicestore');
 const { sharedTracker } = require('./anomaly');
+const metrics = require('../metrics');
 
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -350,6 +351,15 @@ function createEndpointQuota(ingress, observe) {
         at: now,
       });
       if (denied) {
+        // T187 片2 的漏项（R45）：按端点这一档与按 IP（ratelimit.js）/ 按设备地址（senderquota.js）
+        // 那两档一样是"被限流拒了"，三档必须在同一个业务指标里留下同一份读数。
+        // ⚠ 为什么这一档原先缺席：指标族是 2026-11-01（8be48cef）建的，而端点配额 2026-09-29
+        //   （af5e72b1）就在了 —— 那次只给两档接了计数，没碰这个文件。于是表现是：告警面板里
+        //   subjectKind=endpoint 的 denied 条目有（anomaly 的 REQUIRED_SUBJECT_KINDS 强制它），
+        //   notice_fnthink_ratelimit_denied_total 里却永远没有 layer="endpoint" 这一条序列，
+        //   运维照着指标看「今天有没有人被限流」会把端点档的 429 整个漏掉。
+        // ⚠ 标签只有 layer / window 两枚**常量**：不带 endpointId（基数与隐私纪律见 lib/metrics.js）。
+        metrics.fnthink.ratelimitDenied.inc({ layer: 'endpoint', window: name });
         return {
           retryAfter: Math.ceil((span - (now - hit.windowStart)) / 1000),
           window: name,

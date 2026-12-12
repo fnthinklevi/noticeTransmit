@@ -16,12 +16,12 @@
     "date": "2026-12-06"
   },
   "lib/metrics.js": {
-    "fileVersion": 1,
-    "hash": "b052c40bc2d59cdcd6b6e1fd267d552b441d128919d17c2ed8d52665630313bf",
+    "fileVersion": 2,
+    "hash": "a2552d66cde6f9d4f2d76d48216f34c2b13c725b4ceb88cc1b160db71535a481",
     "version": "v1.6.10",
     "author": "fnthinklevi",
-    "modifier": "levi fnthink",
-    "date": "2026-11-01"
+    "modifier": "fnthinklevi",
+    "date": "2026-12-12"
   },
   "lib/middleware.js": {
     "fileVersion": 1,
@@ -192,8 +192,8 @@
     "date": "2026-12-12"
   },
   "lib/fnthink/endpointintake.js": {
-    "fileVersion": 3,
-    "hash": "3bd026af7b39df50e1d6bf44d7af26aec653f7c7a7e8c8c5140480db4993ece4",
+    "fileVersion": 4,
+    "hash": "ca159e04d7c27f731c216398923ee5d0a2c719326cf1b3f146cacb91daffe102",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
