@@ -790,6 +790,60 @@ void main() {
     });
   });
 
+  group('详情页 – 明文 HTTP 要说真话（R9-B）', () {
+    // 2.1 查出来的三层各说各话：配置层允许 http、传输层（系统）禁止明文、失败原因原先被吞。
+    // 前两层已经由 R9-A 补上了「探测失败时说得出口」，这一组守的是**保存那一刻**就得说，
+    // 而不是等用户存完、探完、看着一片「连接失败」才猜。
+    testWidgets('填明文 http ⇒ 给出警告，但仍然存得进去（不丢配置）', (tester) async {
+      await openDetail(tester, const []);
+      await tester.enterText(fieldAt(1), 'http://ntfy.lan:8080/topic');
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('webhook-cleartext-warning')),
+        findsOneWidget,
+        reason: '配置层允许 http、传输层禁止明文 ⇒ 这句真话必须由保存页说出来',
+      );
+      expect(find.textContaining('明文 HTTP 会被系统拒绝'), findsOneWidget);
+
+      await tapSave(tester);
+      expect(
+        store.savedBatches,
+        isNotEmpty,
+        reason: '警告不是拦截：已有的 http 通道不能因为一句提示就存不回去（备份恢复也收 http）',
+      );
+    });
+
+    testWidgets('https 与空地址不弹警告（只对明文那一格说）', (tester) async {
+      await openDetail(tester, const []);
+      expect(
+        find.byKey(const ValueKey('webhook-cleartext-warning')),
+        findsNothing,
+        reason: '还没填地址就立个牌子 = 没事找事',
+      );
+
+      await tester.enterText(fieldAt(1), 'https://ntfy.sh/topic');
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('webhook-cleartext-warning')),
+        findsNothing,
+        reason: 'https 是系统放行的那一格，不该被警告',
+      );
+    });
+
+    testWidgets('编辑一条已存明文通道 ⇒ 一打开就看得见警告', (tester) async {
+      await openDetail(tester, [
+        uiRow('gt', '本机 Gotify', 'http://push.example.com/message', 'gotify'),
+      ], channelId: 'gt');
+
+      expect(
+        find.byKey(const ValueKey('webhook-cleartext-warning')),
+        findsOneWidget,
+        reason: '存量 http 通道正是「配得进、发不出」的那一类，打开页面就得说',
+      );
+    });
+  });
+
   group('详情页 – 仅测试与测试并保存（T04/T07-B）', () {
     testWidgets('「仅测试」落单点但一个字节都不写库', (tester) async {
       await openDetail(tester, [

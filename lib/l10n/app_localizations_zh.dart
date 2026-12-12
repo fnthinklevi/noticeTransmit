@@ -977,6 +977,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get webhookErrUrlInvalid => '保存失败：Webhook 地址必须以 http(s):// 开头';
 
   @override
+  String get webhookCleartextWarning =>
+      '明文 HTTP 会被系统拒绝：本应用禁止明文传输，这条通道的推送与探测都会失败。请改用 https:// 地址。';
+
+  @override
   String get webhookErrSecretRequired =>
       '保存失败：该平台必需的凭据（签名密钥或 Token）不能为空，缺失将被服务端直接拒收';
 

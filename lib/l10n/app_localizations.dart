@@ -1855,6 +1855,12 @@ abstract class AppLocalizations {
   /// **'保存失败：Webhook 地址必须以 http(s):// 开头'**
   String get webhookErrUrlInvalid;
 
+  /// No description provided for @webhookCleartextWarning.
+  ///
+  /// In zh, this message translates to:
+  /// **'明文 HTTP 会被系统拒绝：本应用禁止明文传输，这条通道的推送与探测都会失败。请改用 https:// 地址。'**
+  String get webhookCleartextWarning;
+
   /// No description provided for @webhookErrSecretRequired.
   ///
   /// In zh, this message translates to:

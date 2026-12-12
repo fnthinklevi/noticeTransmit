@@ -82,6 +82,12 @@ extension _WebhookFormMethods on _WebhookSettingsPageState {
                 setState(() {});
               },
             ),
+            // R9-B：地址是明文 HTTP 时说真话 —— 存得进去（不丢已有配置），但系统会拒绝
+            // 明文，推送与探测一条都发不出去。形状与下面飞书那条降级提示是同一枚。
+            if (_isCleartextUrl) ...[
+              const SizedBox(height: 6),
+              _buildCleartextWarning(context),
+            ],
             const SizedBox(height: 12),
             Row(
               children: [
@@ -431,6 +437,49 @@ extension _WebhookFormMethods on _WebhookSettingsPageState {
           color: AppColors.secondaryLabel(context),
           fontWeight: FontWeight.w500,
         ),
+      ),
+    );
+  }
+
+  /// 当前地址是不是**明文** HTTP（R9-B）。
+  ///
+  /// 判据只看 scheme：`ChannelUrlPolicy` 认的是「绝对 URL + http/https 两种 scheme」，
+  /// 而系统这一侧只放行 https（`network_security_config.xml` 的
+  /// `cleartextTrafficPermitted="false"`，OkHttp 从 API 24 起就按它拒）。两边的差集就是
+  /// "配得进、发不出"的那一格 —— 保存页必须把这句话说出来，不能静默通过。
+  ///
+  /// 这句断言的**真值来源**由 `cleartext_warning_truth_test` 钉住：配置哪天为了自建
+  /// ntfy / Gotify 放开了明文（挂账 B10），这条守卫会红，迫使警告跟着改或删。
+  bool get _isCleartextUrl =>
+      _urlController.text.trim().toLowerCase().startsWith('http://');
+
+  /// 明文 HTTP 警示条（与飞书 markdown 降级提示同一枚形状：橙色底 + 警示图标）。
+  Widget _buildCleartextWarning(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Container(
+      key: const ValueKey('webhook-cleartext-warning'),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppColors.orange.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.orange.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.warning_amber_rounded,
+            size: 14,
+            color: AppColors.orange,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              l10n.webhookCleartextWarning,
+              style: const TextStyle(fontSize: 11, color: AppColors.orange),
+            ),
+          ),
+        ],
       ),
     );
   }

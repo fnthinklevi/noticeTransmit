@@ -1020,6 +1020,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Save failed: the Webhook URL must start with http(s)://';
 
   @override
+  String get webhookCleartextWarning =>
+      'Cleartext HTTP is blocked by the system: this app forbids cleartext traffic, so pushes and probes on this channel will fail. Use an https:// address instead.';
+
+  @override
   String get webhookErrSecretRequired =>
       'Save failed: this platform requires a credential (signing secret or token); requests without it are rejected';
 

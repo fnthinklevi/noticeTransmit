@@ -543,6 +543,7 @@
   "saveFailedPrefix": "保存失败：",
   "webhookErrUrlRequired": "保存失败：Webhook 地址不能为空",
   "webhookErrUrlInvalid": "保存失败：Webhook 地址必须以 http(s):// 开头",
+  "webhookCleartextWarning": "明文 HTTP 会被系统拒绝：本应用禁止明文传输，这条通道的推送与探测都会失败。请改用 https:// 地址。",
   "webhookErrSecretRequired": "保存失败：该平台必需的凭据（签名密钥或 Token）不能为空，缺失将被服务端直接拒收",
   "addChannel": "添加通道",
   "webhookDesc1": "支持同时配置多个 Webhook 通道，每个通道均可独立开关",

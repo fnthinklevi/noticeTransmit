@@ -543,6 +543,7 @@
   "saveFailedPrefix": "Save failed: ",
   "webhookErrUrlRequired": "Save failed: a Webhook URL is required",
   "webhookErrUrlInvalid": "Save failed: the Webhook URL must start with http(s)://",
+  "webhookCleartextWarning": "Cleartext HTTP is blocked by the system: this app forbids cleartext traffic, so pushes and probes on this channel will fail. Use an https:// address instead.",
   "webhookErrSecretRequired": "Save failed: this platform requires a credential (signing secret or token); requests without it are rejected",
   "addChannel": "Add Channel",
   "webhookDesc1": "Multiple Webhook channels can be configured at once, each with its own switch",
