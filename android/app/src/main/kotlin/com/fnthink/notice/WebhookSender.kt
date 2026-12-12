@@ -99,13 +99,7 @@ class WebhookSender(private val context: Context) {
 
         // 单通道（最常见）直接透传，不做计数包装
         if (targets.size == 1) {
-            sendToSingleUrl(
-                targets[0],
-                info,
-                force,
-                viaBackup = viaBackup,
-                onResultDone = onAllComplete,
-            )
+            sendToSingleUrlSafely(targets[0], info, force, viaBackup, onAllComplete)
             return
         }
 
@@ -121,13 +115,7 @@ class WebhookSender(private val context: Context) {
         val lock = Any()
         val aggregated = java.util.concurrent.atomic.AtomicBoolean(false)
         for (cfg in targets) {
-            sendToSingleUrl(cfg, info, force, viaBackup = viaBackup) { result ->
-                // 可用性记账（T12）：只有真实发送结果会进这张表，测试按钮不记账，
-                // 否则"手动能通"会掩盖"实际一直在失败"。
-                ChannelAvailability.noteResult(
-                    context, "webhook", cfg.id,
-                    status = result.status,
-                )
+            sendToSingleUrlSafely(cfg, info, force, viaBackup) { result ->
                 val done = synchronized(lock) {
                     results.add(result)
                     // 多调用防御：同一通道重复回结果时，计数不超过 total，避免提前汇总
@@ -141,6 +129,57 @@ class WebhookSender(private val context: Context) {
                     onAllComplete?.invoke(worst)
                 }
             }
+        }
+    }
+
+    /**
+     * 单通道发送的**唯一**入口（R12 / R13）：记账 + 异常隔离 + 终态回传。
+     *
+     * 原先两条路径（单通道直透 / 多通道循环）各自直接调 [sendToSingleUrl]，于是：
+     *
+     * - **R12**：可用性记账只写在多通道那条回调里 ⇒ 单通道（最常见配置）**永远不记账**
+     *   ⇒ [ChannelAvailability] 的发送侧连续失败计数恒为 0 ⇒ `available` 不会因发送失败
+     *   变 false ⇒ 主备路由的「主通道不可用 → 切备用」在单 webhook 配置下**永不触发**
+     *   （路由是四族合成的设备级决策，webhook 那一票永远投"可用"）；
+     * - **R13**：两条路径都没有异常边界 ⇒ 一条通道在「取原料 / 造计划 / 造载荷」阶段抛
+     *   异常（这些都在调用线程上、还没进网络层）时，后面的通道一条都不发、异常冒泡出
+     *   `ChannelFanout.dispatchToChannels` 让另外三族这一轮全跳过、且这一条通道**不回传
+     *   任何终态**（历史那一格停在「在途」等清扫）。其余三族都有这一层：应用通道
+     *   `sendSafely`、幻念 hook 的 try/catch + 回传、邮件的族级 try/catch。
+     *
+     * 现在两条路径都走这一处，三件事都在这里做：记账、回传终态、让调用方的汇总收尾。
+     */
+    private fun sendToSingleUrlSafely(
+        cfg: ConfigManager.WebhookChannelConfig,
+        info: NotificationInfo,
+        force: Boolean,
+        viaBackup: Boolean,
+        onResultDone: ((WebhookResponseParser.ParseResult) -> Unit)?,
+    ) {
+        try {
+            sendToSingleUrl(cfg, info, force, viaBackup = viaBackup) { result ->
+                // 可用性记账（T12）：只有真实发送结果会进这张表，测试按钮不记账，
+                // 否则"手动能通"会掩盖"实际一直在失败"。
+                ChannelAvailability.noteResult(
+                    context, "webhook", cfg.id,
+                    status = result.status,
+                )
+                onResultDone?.invoke(result)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "webhook channel exception id=${cfg.id} type=${cfg.type}", e)
+            val failed = WebhookResponseParser.ParseResult(
+                WebhookResponseParser.DeliveryStatus.NETWORK_FAIL,
+                0, "webhook channel exception: ${e.message}", false
+            )
+            // 三件都要做：记账（这条通道确实坏了）、回传终态（历史那一格不能停在
+            // 「在途」）、让调用方的汇总收尾（否则聚合组永远等不到结果）。
+            ChannelAvailability.noteResult(
+                context, "webhook", cfg.id,
+                status = failed.status,
+            )
+            notifyDeliveryResult(info.id, cfg.type, failed, cfg.url, viaBackup)
+            onResultDone?.invoke(failed)
         }
     }
 
