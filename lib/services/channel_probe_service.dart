@@ -39,14 +39,31 @@ class ChannelProbeService {
     ChannelHealthStore? health,
     MethodChannel? channel,
     DateTime Function()? clock,
+    Duration? budget,
   }) : _health = health ?? GetIt.instance<ChannelHealthStore>(),
        _channel = channel ?? AppChannels.notification,
-       _clock = clock ?? DateTime.now;
+       _clock = clock ?? DateTime.now,
+       _budget = budget ?? kProbeBudget;
 
   final ChannelHealthStore _health;
   final MethodChannel _channel;
   final DateTime Function() _clock;
+  final Duration _budget;
   bool _running = false;
+
+  /// 单次探测调用的上限（R15-B）。
+  ///
+  /// 为什么必须有：原生那一发跑在 `requestScope` 上（R15-A 之后不再随 Activity 一起死），
+  /// 但引擎 detach 时回包会被 `FlutterJNI` 就地丢弃 —— Dart 的 `await` 既不完成也不抛。
+  /// 而本类用 [_running] 保证「同一时刻只跑一轮」：**那一轮不结束，此后所有探测被静默
+  /// 跳过**（首页徽标永久停在旧读数、下拉刷新没反应、全程没有任何报错）。
+  ///
+  /// 超时按不变量 3 处理（与「调用抛异常」同档）：不写「不可达」—— 那是"这次没探到"，
+  /// 不是"配置坏了"。
+  ///
+  /// 上限取 60 秒是**宽过**原生三族探测的上界（webhook HEAD 8s / 应用通道换 token ≤30s /
+  /// SMTP 连接·读·写各 15s ≈ 45s）：掐太紧会把"其实还在探"的那条判成没探到。
+  static const Duration kProbeBudget = Duration(seconds: 60);
 
   /// 认证失败之后不再**自动**探这一条的时长（T115 护栏②）。
   ///
@@ -134,7 +151,9 @@ class ChannelProbeService {
       for (final t in wanted) {
         final watch = Stopwatch()..start();
         try {
-          final r = await _channel.invokeMethod<Object?>(t.method, t.args);
+          final r = await _channel
+              .invokeMethod<Object?>(t.method, t.args)
+              .timeout(_budget);
           if (r is! Map) {
             // 原生没给 Map（缺桩/版本错配）：与"调用抛异常"同处理，不写不可达
             continue;

@@ -197,6 +197,46 @@ void main() {
       expect(calls.length, 1, reason: '只该有第一条的调用；第二条被在飞保护挡住');
     });
 
+    test('那一发永不回话时本轮照常收尾，后续探测不被静默跳过（R15-B）', () async {
+      // 原生那一发跑在 requestScope 上（R15-A），但引擎 detach 时回包会被 FlutterJNI 就地
+      // 丢弃 —— Dart 的 await 既不完成也不抛。没有上限的话 `_running` 永远为 true，
+      // 此后**所有**探测被静默跳过：首页徽标永久停在旧读数、下拉刷新没反应、全程无报错。
+      final hang = Completer<Object?>();
+      var hungOnce = false;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(AppChannels.notification, (call) async {
+            calls.add(call);
+            if (!hungOnce) {
+              hungOnce = true;
+              return hang.future; // 永不完成
+            }
+            return results[0];
+          });
+      final prober = ChannelProbeService(
+        health: health,
+        channel: AppChannels.notification,
+        budget: const Duration(milliseconds: 50),
+      );
+
+      final probed = await prober.probeNow('webhook', [
+        target(id: 'hung'),
+        target(id: 'ok'),
+      ]);
+      expect(probed, 1, reason: '悬挂的那一条不算探到，但也不该把同一轮后面的都拖死');
+      expect(
+        health.of('webhook', 'hung'),
+        isNull,
+        reason: '超时按「调用抛异常」处理（不变量 3）：不写不可达 —— 那是"这次没探到"',
+      );
+      expect(health.of('webhook', 'ok')?.reachable, isTrue);
+
+      calls.clear();
+      final again = await prober.probeNow('webhook', [target(id: 'ok2')]);
+      expect(again, 1, reason: '上一轮悬挂后这一轮被静默跳过 ⇒ _running 没有复位，探测功能整体失效');
+      expect(calls, hasLength(1));
+      hang.complete(null);
+    });
+
     test('每写回一条结论回调一次 onUpdated（页面据此 setState）', () async {
       results = [
         {'reachable': true, 'latencyMs': 1},
