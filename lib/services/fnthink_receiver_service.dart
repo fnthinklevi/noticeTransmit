@@ -32,6 +32,7 @@ class FnthinkReceiverService {
     String Function()? nonceFactory,
     this.pollIntervalSeconds,
     this.timeout = const Duration(seconds: 15),
+    this.bodyTimeout = const Duration(seconds: 15),
   }) : _client = client ?? http.Client(),
        _nonce = nonceFactory ?? _secureNonce {
     // 装配期就把"能不能发出第一发"判掉，而不是等第一次轮询：https 与 apiPaths 都是
@@ -94,6 +95,23 @@ class FnthinkReceiverService {
   final http.Client _client;
   final String Function() _nonce;
   final Duration timeout;
+
+  /// **读响应体**那一段的 deadline（2026-12-12 延迟修复变更②）。
+  ///
+  /// 原来它与 `_client.send` 共用同一枚 `effectiveTimeout`（长轮询 hold 时 = 契约
+  /// `clientTimeoutSeconds`，线上 55s）。但这两段等的是**两件不同的事**：
+  ///  - `send` 等的是**服务端 hold**（25~45s 是常态，55s 是上限）；
+  ///  - `fromStream` 等的是**已经到手的响应头之后的 body**。服务端是 hold **结束后**才
+  ///    `res.status(200).json(...)`，响应头与 body 一起写、body 是单批上限内的单个 JSON
+  ///    （KB 级），实测 ack 延迟 0.27~0.66s ⇒ body 传输在几十毫秒量级。
+  ///
+  /// 共用 55s 的代价是：body 真的悬空时（反代"先回头再慢慢吐"、移动网络切换、NAT 悬空），
+  /// 这一发要挂满 55 秒才判超时，而服务端那一侧同样要等它的回收窗 —— 端到端延迟被这一段
+  /// 钉在"接近一分钟"。拆出来之后是 15s，与非 poll 请求的默认 `timeout` 同口径。
+  ///
+  /// ⚠ 只改**读 body** 这一枚：`send` 的 55s 与非 hold 分支（`_client.post(...).timeout(...)`，
+  /// 本来就是 15s）一个都不动 —— 动 send 就等于把长轮询的 hold 掐短，那是另一回事。
+  final Duration bodyTimeout;
 
   /// 这一次 poll 要不要让服务端 hold（T185）。只有收货循环会置 true：
   /// 手动「立即收取」必须立刻看到结果，不能被 25 秒的 hold 拖住。
@@ -237,7 +255,7 @@ class FnthinkReceiverService {
                 );
               },
             );
-        // ⚠ 读响应体同样要挂同一枚 deadline（2026-12-11「通知栏常驻更新、却收不到幻念通知」）。
+        // ⚠ 读响应体同样要挂 deadline（2026-12-11「通知栏常驻更新、却收不到幻念通知」）。
         //
         // 原来只有 `_client.send` 带超时：它一拿到**响应头**就返回了，而服务端/反代
         // "先回响应头、再慢慢吐 body"、或移动网络切换 / NAT 悬空时，读 body 会**永久挂住**
@@ -249,14 +267,19 @@ class FnthinkReceiverService {
         // 请求在"已拿到响应、正在流式读"时会把 `RequestAbortedException` 注入响应流并取消
         // 底层订阅（http 1.6.0 `io_client.dart`）—— 不 abort 的话这枚超时只会让本函数返回，
         // 那条 socket 与订阅会一直挂着。
+        //
+        // 2026-12-12 变更②：这一枚从 `effectiveTimeout`（55s）拆成 [bodyTimeout]（默认 15s），
+        // 口径见该字段的注释 —— `send` 那一枚仍然是 55s，hold 不会被掐短。
+        //
+        // 抛的是 [FnthinkBodyReadTimeout] 而不是 `TimeoutException`：内核把传输异常统一记成
+        // `reason = 'transport:${e.runtimeType}'`（`receive_kernel.dart`），所以这两个类型在
+        // 报告里**本来是分不开的**（都是 `transport:TimeoutException`）。分开之后收货循环才
+        // 能对"响应头到了、body 没来"这一档立刻补一发（变更③），而 send 超时仍走退避表。
         response = await http.Response.fromStream(streamed).timeout(
-          effectiveTimeout,
+          bodyTimeout,
           onTimeout: () {
             if (!abort.isCompleted) abort.complete();
-            throw TimeoutException(
-              '长轮询读响应体超过 ${effectiveTimeout.inSeconds}s',
-              effectiveTimeout,
-            );
+            throw FnthinkBodyReadTimeout(bodyTimeout);
           },
         );
       } finally {
@@ -951,4 +974,27 @@ class _AbortableRequest extends http.Request with http.Abortable {
 
   @override
   final Future<void>? abortTrigger;
+}
+
+/// **响应头到了、body 迟迟不来**（读 body 那一段超时）。
+///
+/// 2026-12-12 延迟修复变更②/③：内核把传输异常统一记成
+/// `reason = 'transport:${e.runtimeType}'`（`receive_kernel.dart` 的 `poll()` / `pullReceipts()`），
+/// 所以在加这个类型之前，**send 超时与读 body 超时在报告里是同一个字符串**
+/// （`transport:TimeoutException`），收货循环无从分辨。
+///
+/// 分开之后 `FnthinkReceiveLoop._tick` 才认得出这一档：
+/// 「响应头到了、body 没来」几乎只有一种解释 —— 服务端那一发已经把货交出去并在等 ack，
+/// 而这批字节没落地；此时**立刻补一发**是对的（服务端侧由变更①的 5s 回收窗兜底）。
+/// 而 send 超时（服务端连响应头都没回）仍然按 5/15/30/60 退避表走，不能变成热循环。
+///
+/// ⚠ 只在"读 body 那一枚 deadline 到点"时抛；`send` 的 55s 超时仍抛 `TimeoutException`。
+class FnthinkBodyReadTimeout implements Exception {
+  const FnthinkBodyReadTimeout(this.limit);
+
+  /// 当时挂的那枚 body deadline。
+  final Duration limit;
+
+  @override
+  String toString() => '长轮询读响应体超过 ${limit.inSeconds}s';
 }

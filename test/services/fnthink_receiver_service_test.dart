@@ -1094,7 +1094,7 @@ void main() {
     });
   });
 
-  // ── 判据③：读响应体与拿响应头挂**同一枚** deadline（2026-12-11）────────────
+  // ── 判据③：读响应体也要挂 deadline（2026-12-11）─────────────────────────────
   //
   // 病根：`_client.send` 一拿到**响应头**就返回了。服务端/反代「先回响应头、再慢慢吐
   // body」，或移动网络切换 / NAT 悬空时，读 body 会**永久挂住**（`dart:io` 对进行中的
@@ -1102,9 +1102,11 @@ void main() {
   // `skipped: round-in-progress`，而原生只看心跳 ⇒ 循环永远不再取货；
   // 打开 App 时 UI 是另一颗 isolate，新建循环立刻 poll，才一次性取回积压。
   //
-  // 这条用例演的就是「响应头立刻到、body 永不结束」。它挂的必须是**契约派生**的那枚
-  // deadline（`clientTimeoutSeconds`，线上是 55s），所以这里把契约那一段按比例缩成
-  // 1/1/2 秒 —— 走的是同一条代码路径，只是等得短。
+  // 2026-12-12 变更②：这一枚从 `effectiveTimeout`（hold 时 = 契约 clientTimeoutSeconds，
+  // 线上 55s）拆成独立的 `bodyTimeout`（默认 15s）。这两段等的是两件事 ——
+  // `send` 等服务端 hold（25~45s 是常态），`fromStream` 等已经到手的响应头之后的 body
+  // （服务端是 hold **结束后**才 json()，响应头与 body 一起写，body 是 KB 级单个 JSON）。
+  // 共用 55s 的代价是 body 真悬空时端到端延迟被钉在"接近一分钟"。
   group('读响应体也挂 deadline', () {
     test('响应头到了、body 永不结束 ⇒ 到点判传输异常，不是永久挂住', () async {
       final fast = FnthinkContract(
@@ -1125,6 +1127,8 @@ void main() {
         signer: _Signer(),
         addressCode: address,
         client: client,
+        // 走的是同一条代码路径，只是等得短（默认 15s 会把这条用例拖成 15 秒）。
+        bodyTimeout: const Duration(seconds: 1),
       );
 
       final outcome = await service
@@ -1137,10 +1141,51 @@ void main() {
 
       expect(client.sends, 1, reason: '响应头必须**已经**到 —— 否则这条用例演的不是那个形状');
       expect(outcome.status, FnthinkPollStatus.transportError);
+      // 变更②：抛的是专用类型而不是 `TimeoutException` —— 内核把传输异常记成
+      // `transport:${e.runtimeType}`，收货循环要靠这一格分辨"响应头到了、body 没来"
+      // （该立刻补一发）与"服务端连响应头都没回"（该走退避表）。
       expect(
         outcome.reason,
-        contains('TimeoutException'),
-        reason: '必须是超时收场；判成别的就说明这枚 deadline 接错了地方',
+        contains('FnthinkBodyReadTimeout'),
+        reason: '必须是 body 读超时收场；判成别的就说明这枚 deadline 接错了地方',
+      );
+    });
+
+    test('hold 睡满再回 body ⇒ 不被 body deadline 误伤（body 那枚只管读 body 那一段）', () async {
+      final fast = FnthinkContract(
+        jsonDecode(jsonEncode(contract.raw)) as Map<String, Object?>,
+      );
+      final node =
+          (fast.raw['presence']! as Map<String, Object?>)['longPoll']!
+              as Map<String, Object?>;
+      node['waitSeconds'] = 1;
+      node['maxWaitSeconds'] = 1;
+      // send 那一枚的上限：hold 2 秒必须落在它里面。
+      node['clientTimeoutSeconds'] = 5;
+
+      final client = _HoldThenBodyClient(
+        const Duration(seconds: 2),
+        '{"messages":[],"receipts":[],"pending":0}',
+      );
+      final service = FnthinkReceiverService(
+        contract: fast,
+        baseUri: Uri.parse(base),
+        signer: _Signer(),
+        addressCode: address,
+        client: client,
+        // 故意比 hold 还短：它必须在**响应头到手之后**才开始计时，否则长轮询会被掐短。
+        bodyTimeout: const Duration(milliseconds: 300),
+      );
+
+      final outcome = await service.pollOnce(hold: true);
+
+      expect(client.sends, 1);
+      expect(
+        outcome.status,
+        FnthinkPollStatus.ok,
+        reason:
+            'hold 2s < send 上限 5s、body 立刻写完 < body deadline 300ms ⇒ 不该判超时；'
+            '判成超时就是 body 那枚被接到了 send 那一段上，长轮询会被它掐短',
       );
     });
   });
@@ -1209,6 +1254,32 @@ class _HangingBodyClient extends http.BaseClient {
     }
     return http.StreamedResponse(
       controller.stream,
+      200,
+      headers: const {'content-type': 'application/json'},
+      request: request,
+    );
+  }
+}
+
+/// `send` 先睡一会儿（演服务端 hold），响应头到手之后 body **立刻**写完。
+///
+/// 钉的是"body deadline 只管**读 body 那一段**，不掐 hold"：hold 睡多久都不该被它误伤，
+/// `send` 那一枚（契约 `clientTimeoutSeconds`）才是 hold 的上限。
+/// 少了这条，变更②就可能把长轮询悄悄掐短 —— 而那种回归的表现是"通知偶尔收不到"，
+/// 与网络抖动在界面上分不开。
+class _HoldThenBodyClient extends http.BaseClient {
+  _HoldThenBodyClient(this.hold, this.body);
+
+  final Duration hold;
+  final String body;
+  int sends = 0;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    sends++;
+    await Future<void>.delayed(hold);
+    return http.StreamedResponse(
+      Stream<List<int>>.value(utf8.encode(body)),
       200,
       headers: const {'content-type': 'application/json'},
       request: request,
