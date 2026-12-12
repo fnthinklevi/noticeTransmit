@@ -214,7 +214,14 @@ Future<({bool ok, String message})> _checkEmail(ActiveChannel channel) async {
   }
   final result = await service.testEmail(model);
   final ok = result?['success'] as bool? ?? false;
-  return (ok: ok, message: result?['message']?.toString() ?? '');
+  // 测试邮件的三个终态（3.4 判据①）：原生回话给 message；原生没回话（超时 / 抛异常）
+  // 走 exception；原生没给 Map 则两者都没有 —— 与别的族同一档口径（'no-answer'）。
+  // 只读 message 的话，「原生没回话」那一档在自检链上会显示成空原因。
+  final reason =
+      result?['message']?.toString() ??
+      result?['exception']?.toString() ??
+      (ok ? '' : 'no-answer');
+  return (ok: ok, message: reason);
 }
 
 /// 幻念那一格只认**这一轮写下的**结论：探针没问成时健康单点里可能还留着上一次的值，
