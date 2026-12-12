@@ -8,6 +8,7 @@ import '../database/database_helper.dart';
 import '../models/email_channel.dart';
 import 'channel_health_store.dart';
 import 'channel_probe_service.dart';
+import 'channel_test_budget.dart';
 import 'platform_channel.dart';
 
 /// 邮件通道持久化服务
@@ -179,12 +180,16 @@ class EmailService {
   }
 
   /// 测试邮件发送，返回 {success: bool, message: String}
+  ///
+  /// R15-C：这一发带上限（[kChannelTestBudget]）—— 原生可能永不回话（Activity 被回收 /
+  /// 引擎 detach 时回包被丢弃），不带上限的话调用方永远等在 `await` 上，界面停在
+  /// 「发送中」。超时走既有的 catch：返回 `{success: false, exception: ...}`，页面照样
+  /// 有话可说、状态照样复位（三处调用点与自检链都不必各自再包一层）。
   Future<Map<String, dynamic>?> testEmail(EmailChannel channel) async {
     try {
-      final result = await AppChannels.notification.invokeMethod(
-        'testEmail',
-        channel.toMap(includePassword: true),
-      );
+      final result = await AppChannels.notification
+          .invokeMethod('testEmail', channel.toMap(includePassword: true))
+          .timeout(kChannelTestBudget);
       if (result is Map) {
         final message = result['message']?.toString();
         return {

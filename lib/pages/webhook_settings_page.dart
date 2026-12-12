@@ -8,6 +8,7 @@ import '../models/webhook_channel.dart';
 import '../services/channel_config_codec.dart';
 import '../services/channel_descriptor_service.dart';
 import '../services/channel_health_store.dart';
+import '../services/channel_test_budget.dart';
 import '../services/channel_url_policy.dart';
 import '../services/fnthink_settings.dart';
 import '../services/platform_channel.dart';
@@ -26,12 +27,14 @@ part 'webhook_settings_item.dart';
 
 /// 「测试这条通道」那一下的**本机上限**（T112 ①）。
 ///
+/// 值由 `services/channel_test_budget.dart` 的 [kChannelTestBudget] 给出（R15-C 起三族测试
+/// 按钮共用那一份）；这里保留旧名字只是为了让既有引用（页面 + widget 测试）不必跟着改。
 /// 90 秒不是随手一个大数：原生单次 HTTP 是 15s（connect/read/write 都是）、最多 3 次，
 /// 中间还有 2s／4s 退避 ⇒ 顺利情形约 50s。留一倍余量是因为**掐太紧会把"其实还在发"的
 /// 通道判成失败** —— 那等于用一个新谎换掉"永远停在发送中"这个旧谎。要防的是另一种形状：
 /// 原生整发跑在 activity 的生命周期上，activity 一没就永远没人回话（base.md（83）：
 /// 平台通道没有"永不回复"这个选项，所以每一发都得自己带上限）。
-const Duration kTestWebhookBudget = Duration(seconds: 90);
+const Duration kTestWebhookBudget = kChannelTestBudget;
 
 /// Webhook **单通道详情页**（T07-B：「列表页 → 单通道详情页」）。
 ///

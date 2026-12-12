@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
@@ -7,6 +9,7 @@ import '../services/app_channel_service.dart';
 import '../services/channel_config_codec.dart';
 import '../services/channel_descriptor_service.dart';
 import '../services/channel_health_store.dart';
+import '../services/channel_test_budget.dart';
 import '../services/platform_channel.dart';
 import '../widgets/app_card_style.dart';
 import '../theme/app_colors.dart';
@@ -796,10 +799,14 @@ class _AppChannelSettingsPageState extends State<AppChannelSettingsPage> {
     setState(() => _testingId = id);
     final watch = Stopwatch()..start();
     try {
-      final result = await _channel.invokeMethod('testAppChannel', {
-        ..._channelPayload(index, forTest: true),
-        'appType': c['appType'],
-      });
+      // R15-C：原生那一发可能永不回话（Activity 被回收 / 引擎 detach 时回包被丢弃），
+      // 不带上限的话 `finally` 永远等不到，按钮就停在转圈上。与 webhook 页同一个值。
+      final result = await _channel
+          .invokeMethod('testAppChannel', {
+            ..._channelPayload(index, forTest: true),
+            'appType': c['appType'],
+          })
+          .timeout(kChannelTestBudget);
       final success = result['success'] as bool? ?? false;
       final message = result['message'] as String? ?? '';
       await _recordHealth(
@@ -811,6 +818,11 @@ class _AppChannelSettingsPageState extends State<AppChannelSettingsPage> {
         '${success ? l10n.test : l10n.testFailedMsg(message)} $message',
         success,
       );
+    } on TimeoutException catch (e) {
+      // 原生没回话 ≠ 这条通道不可达：这一档**不写健康单点** —— 写了会被原生
+      // `ChannelAvailability.reasonOf` 读成 FRESH_FAILURE，主备路由会因此把主通道判成
+      // 不可用（与探测侧的不变量 3 同一口径）。
+      _showToast('${l10n.appChannelTestFailed}$e', false);
     } catch (e) {
       await _recordHealth(
         id,

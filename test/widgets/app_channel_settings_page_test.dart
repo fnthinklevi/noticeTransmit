@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import 'package:get_it/get_it.dart';
 import 'package:notice_transmit/pages/app_channel_settings_page.dart';
 import 'package:notice_transmit/database/database_helper.dart';
 import 'package:notice_transmit/services/app_channel_service.dart';
+import 'package:notice_transmit/services/channel_test_budget.dart';
 import 'package:notice_transmit/widgets/app_root.dart';
 import 'package:notice_transmit/services/channel_health_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -734,6 +736,62 @@ void main() {
         isFalse,
         reason: '失败必须留痕，否则首页的三态永远是 unknown',
       );
+    });
+
+    // R15-C：这一发原先**没有上限**。原生那一发可能永不回话（Activity 被回收 / 引擎
+    // detach 时回包被丢弃），Dart 的 await 既不完成也不抛 ⇒ `finally` 永远等不到，
+    // 「仅测试」从此点不动。这一条钉的是"页面自己有没有兜住"，不去替原生解释为什么没回。
+    testWidgets('原生不回话 ⇒ 到上限就复位，且不把这条通道记成不可达（R15-C）', (tester) async {
+      tester.view.physicalSize = const Size(1200, 3600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final calls = <String>[];
+      final hang = Completer<Object?>();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel(channelName), (
+            call,
+          ) async {
+            calls.add(call.method);
+            if (call.method == 'testAppChannel') return hang.future; // 永不回话
+            if (call.method == 'getChannelDescriptors') {
+              return descriptorCallResponse(call);
+            }
+            return null;
+          });
+      await seedOneChannel();
+      await tester.pumpWidget(buildApp());
+      await tester.pumpAndSettle();
+      calls.clear();
+
+      await tester.tap(find.widgetWithText(FnthinkInlineAction, '仅测试'));
+      await tester.pump();
+      expect(
+        calls,
+        contains('testAppChannel'),
+        reason: '连发都没发出去 ⇒ 下面那条"到点复位"验的就不是同一件事',
+      );
+
+      // 假时钟推过上限（不是墙钟）：这条用例要钉的是"上限到了会怎样"，不是真等 90 秒。
+      await tester.pump(kChannelTestBudget + const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+
+      expect(
+        GetIt.instance<ChannelHealthStore>().of('app', 'app-1'),
+        isNull,
+        reason:
+            '原生没回话 ≠ 这条通道不可达：写了会被原生 ChannelAvailability.reasonOf '
+            '读成 FRESH_FAILURE，主备路由会因此把主通道判成不可用',
+      );
+      expect(
+        tester
+            .widget<FnthinkInlineAction>(
+              find.widgetWithText(FnthinkInlineAction, '仅测试'),
+            )
+            .onPressed,
+        isNotNull,
+        reason: '「发送中」没复位 ⇒ 这一页从此点不动，而它唯一能做的事就是再测一次',
+      );
+      hang.complete(null);
     });
   });
 
