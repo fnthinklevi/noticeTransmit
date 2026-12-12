@@ -34,15 +34,50 @@ const String kFnthinkShortcutsKey = 'fnthink.shortcuts';
 /// 名称上限（与契约 `reports.app:launch.maxChars` 同值：对面能带过来的名字最长这么长）。
 const int kFnthinkShortcutNameCap = 32;
 
+/// 目标上限（**与原生 `AppLaunch.MAX_TARGET_CHARS` 同值**）。
+///
+/// 原生那一侧才是「能不能打开」的裁决者（`AppLaunch.parseTarget` → `launch`）：
+/// Dart 这里放行的串必须原生也认，否则就是「页面存得下、永远打不开」，
+/// 而远程那一发只会收到 `app-launch-refused`，用户看不出为什么。
+const int kFnthinkShortcutTargetCap = 512;
+
+/// 原生 `AppLaunch.parseTarget` 逐字拒掉的那两类字符。
+///
+/// ⚠ 这**不是** Dart 的空白/控制字符判定，而是 Kotlin 那两把尺子：
+///   * `Char.isISOControl()` = `Character.isISOControl` ⇒ U+0000–U+001F 与 U+007F–U+009F；
+///   * `Char.isWhitespace()` = `Character.isWhitespace` ⇒ U+0009–U+000D、U+001C–U+001F、
+///     U+0020、U+1680、U+2000–U+200A、U+2028、U+2029、U+205F、U+3000。
+/// R26 之前这里只拒 `rune < 0x20 || rune == 0x7F`，于是**内部空格、全角空格、C1 控制字符**
+/// 都能存进表里，而原生一律回 false。
+bool _isNativeRejectedRune(int rune) {
+  if (rune <= 0x1F || (rune >= 0x7F && rune <= 0x9F))
+    return true; // isISOControl
+  switch (rune) {
+    case 0x20: // 空格
+    case 0x1680: // OGHAM SPACE MARK
+    case 0x2028: // LINE SEPARATOR
+    case 0x2029: // PARAGRAPH SEPARATOR
+    case 0x205F: // MEDIUM MATHEMATICAL SPACE
+    case 0x3000: // 全角空格
+      return true;
+    default:
+      return rune >= 0x2000 && rune <= 0x200A; // EN QUAD … HAIR SPACE
+  }
+}
+
 /// 目标校验（纯函数）：只有两种合法形态 —— `<包名>/<类名>` 或一条**带 scheme 的 URI**。
 ///
 /// 这两种正是维护者裁定的两条合法路（那枚 App 自己公开的 deeplink，或本机登记的组件名）；
 /// 别的一律拒 —— 放行一个"看着像"的串，点下去才知道系统不认，而那时指令已经执行过了。
+///
+/// ⚠ 判据必须与原生 `AppLaunch.parseTarget` 逐条对齐（长度 / 字符 / 两种形态的切分），
+/// 见 [kFnthinkShortcutTargetCap] 与 [_isNativeRejectedRune]。
 String? validateFnthinkShortcutTarget(String target) {
   final t = target.trim();
   if (t.isEmpty) return 'empty';
+  if (t.length > kFnthinkShortcutTargetCap) return 'too-long';
   for (final rune in t.runes) {
-    if (rune < 0x20 || rune == 0x7F) return 'control-char';
+    if (_isNativeRejectedRune(rune)) return 'control-char';
   }
   final slash = t.indexOf('/');
   final colon = t.indexOf(':');

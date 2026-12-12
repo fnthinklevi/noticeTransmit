@@ -29,6 +29,52 @@ void main() {
       expect(validateFnthinkShortcutTarget('a\nb'), 'control-char');
     });
 
+    /// R25/R26：原生 `AppLaunch.parseTarget` 逐字拒「内部空白 / C1 控制字符 / 超长」，
+    /// 而这一层原先只拒 `rune < 0x20 || rune == 0x7F` ⇒ 页面存得下、原生永远打不开
+    /// （远程那一发只回 `app-launch-refused`，用户看不出为什么）。
+    test('原生逐字拒掉的字符与长度，这一层也必须拒（R26）', () {
+      // 内部空格（0x20）：原生 `Char.isWhitespace()` 命中
+      expect(
+        validateFnthinkShortcutTarget('com.tencent.mm / .ui.LauncherUI'),
+        'control-char',
+      );
+      expect(
+        validateFnthinkShortcutTarget('weixin:// dl/scan'),
+        'control-char',
+      );
+      // 全角空格（U+3000）与 U+2000–U+200A：同属 Character.isWhitespace
+      expect(
+        validateFnthinkShortcutTarget('com.tencent.mm\u3000/.ui.LauncherUI'),
+        'control-char',
+      );
+      expect(
+        validateFnthinkShortcutTarget('com.tencent.mm\u2003/.ui.LauncherUI'),
+        'control-char',
+      );
+      // C1 控制字符（U+0080–U+009F）：Character.isISOControl 命中，Dart 的
+      // `rune < 0x20 || rune == 0x7F` 判不到
+      expect(
+        validateFnthinkShortcutTarget('com.tencent.mm\u0085/.A'),
+        'control-char',
+      );
+      expect(
+        validateFnthinkShortcutTarget('weixin://dl/sca\u009Fn'),
+        'control-char',
+      );
+      // 超长：原生 MAX_TARGET_CHARS = 512（Dart 的 String.length 与 Kotlin 同为 UTF-16 单元）
+      final exact =
+          'https://example.com/${'a' * (kFnthinkShortcutTargetCap - 20)}';
+      expect(exact.length, kFnthinkShortcutTargetCap);
+      expect(validateFnthinkShortcutTarget(exact), isNull);
+      expect(
+        validateFnthinkShortcutTarget(
+          '$exact'
+          'a',
+        ),
+        'too-long',
+      );
+    });
+
     test('名字校验：1–32 字、无控制字符', () {
       expect(validateFnthinkShortcutName('开门'), isNull);
       expect(validateFnthinkShortcutName(''), 'empty');
