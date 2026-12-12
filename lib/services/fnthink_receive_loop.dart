@@ -310,7 +310,21 @@ class FnthinkReceiveLoop {
               next = Duration.zero;
             } else if (_isNetworkFailure(report.status)) {
               _failureStreak += 1;
-              next = failureBackoff(_failureStreak);
+              // 2026-12-12 延迟修复变更③：读 body 超时（**响应头到了、body 没来**）⇒ 立刻补一发。
+              //
+              // 这一档与"服务端连响应头都没回"（send 超时）是两件事：响应头都到手了，说明
+              // 服务端那一发已经把货交出去并在等 ack（变更①的 5s 回收窗在服务端侧兜底），
+              // 而这批字节没落地 —— 此时立刻补一发是对的，等 5/15/30/60 秒只是在拖。
+              //
+              // ⚠ **每段连续失败只补一次**：第二次同因失败 `_failureStreak` 已经是 2，
+              // 回退到退避表。断网 / 服务端 502 不会被变成热循环 —— 那正是 5/15/30/60
+              // 存在的理由。`serverBackoff`（429 / ackSkipped）那一档同样不动。
+              if (_failureStreak == 1 &&
+                  report.reason == _bodyReadTimeoutReason) {
+                next = Duration.zero;
+              } else {
+                next = failureBackoff(_failureStreak);
+              }
             } else {
               _failureStreak = 0;
               // 服务端给的退避（poll 429 或 ack 全被 429 挡住）原样放行，
@@ -372,6 +386,17 @@ class FnthinkReceiveLoop {
   /// T215 片2：连续网络/网关失败的退避表。5 秒只是第一档，别让长轮询把
   /// 一次边缘故障放大成每 5 秒一次的撞墙。
   static const List<int> failureBackoffSeconds = [5, 15, 30, 60];
+
+  /// 内核给「读 body 超时」那一档的 reason（`transport:${e.runtimeType}`）。
+  ///
+  /// 与 `transport:RequestAbortedException`（手动「立即收取」叫停）一样是**按 reason 分支**，
+  /// 不按 status 分 —— 两者的 status 都是 `transportError`，只有 reason 能把它们分开。
+  ///
+  /// ⚠ 用类型字面量插值而不是手写字符串：手写的话，哪天把 `FnthinkBodyReadTimeout` 改了名，
+  /// 这里**不会编译不过**，只会在运行时永远匹配不上 —— 而那种回归的表现是"补一发悄悄失效、
+  /// 延迟回到一分钟"，与网络抖动在界面上分不开。
+  static final String _bodyReadTimeoutReason =
+      'transport:$FnthinkBodyReadTimeout';
 
   static Duration failureBackoff(int consecutiveFailures) {
     var index = consecutiveFailures - 1;

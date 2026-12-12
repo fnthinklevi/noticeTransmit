@@ -625,6 +625,50 @@ void main() {
       loop.stop();
     });
 
+    // ── 2026-12-12 延迟修复变更③：读 body 超时立刻补一发（每段连续失败只补一次）──
+    //
+    // 「响应头到了、body 没来」与「服务端连响应头都没回」在 status 上是同一个
+    // （transportError），只有 reason 分得开。前者立刻补一发是对的：服务端那一发已经把货
+    // 交出去并在等 ack（变更①的 5s 回收窗兜底），这批字节没落地，等 5/15/30/60 只是拖。
+    test('body 读超时：第一次立刻补一发；第二次同因失败回到退避表', () async {
+      final h = _Harness();
+      final loop = h.loop(
+        pollScript: [
+          fail('transport:FnthinkBodyReadTimeout'),
+          fail('transport:FnthinkBodyReadTimeout'),
+        ],
+      );
+      loop.start();
+      await Future<void>.delayed(Duration.zero);
+      expect(h.scheduled, [
+        Duration.zero,
+      ], reason: '响应头都到手了，货已经在服务端等 ack —— 立刻补一发');
+
+      h.callbacks.last();
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        h.scheduled.last,
+        const Duration(seconds: 15),
+        reason:
+            '第二次同因失败 `_failureStreak` 已是 2 ⇒ 回退到退避表；'
+            '不设这一格就会变成对着坏连接狂敲的热循环',
+      );
+      loop.stop();
+    });
+
+    test('body 读超时不污染其它失败：send 超时仍走退避表第一档', () async {
+      final h = _Harness();
+      final loop = h.loop(pollScript: [fail('transport:TimeoutException')]);
+      loop.start();
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        h.scheduled.single,
+        const Duration(seconds: 5),
+        reason: 'send 超时 = 服务端连响应头都没回，那是网络/服务端的事，必须照常退避',
+      );
+      loop.stop();
+    });
+
     test('429 的 Retry-After 优先于本退避', () async {
       final h = _Harness();
       final loop = h.loop(
