@@ -334,7 +334,9 @@ extension _HistoryPageDetails on _HistoryPageState {
       color: chipColor,
       submarks: submarks,
     );
-    // 推送失败/被拦截：原因内联显示在 chip 下方（长按 chip 仍可查看完整信息）。
+    // 推送失败/被拦截：原因内联显示在 chip 下方。完整原文在详情弹层的「详细信息」与
+    // 「送达记录」里 —— chip 本体按守卫（`history_chip_family_test` ②）不许长出点击，
+    // 所以"看全文"的入口不在这一枚上（此前这里写的是"长按 chip 可查看完整信息"，与实现不符）。
     // 拦截原因由原生生成，如"黑名单（命中: xxx）"/"应用过滤"
     // ⚠ 两行、可折行：这一句是**状态原话**（不是成段说明文字），截成一行的话
     //   "HTTP 502 …"与"SMTP connect timeout"就长得一样，等于没写。
@@ -799,40 +801,8 @@ extension _HistoryPageDetails on _HistoryPageState {
                           ),
                         )
                       else
-                        for (final log in deliveryLogs)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 6),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Container(
-                                  width: 8,
-                                  height: 8,
-                                  margin: const EdgeInsets.only(top: 5),
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: log['status'] == 'success'
-                                        ? AppColors.green
-                                        : AppColors.red,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    '${channelTypeDisplayName(log['tag']?.toString() ?? '')}'
-                                    ' · HTTP ${log['http_code'] ?? '-'}'
-                                    ' · ${log['message'] ?? ''}',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.primaryLabel(
-                                        sheetContext,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+                        for (final (i, log) in deliveryLogs.indexed)
+                          _buildDeliveryLogRow(sheetContext, l10n, i, log),
                     ],
                   ),
                 ),
@@ -876,6 +846,64 @@ extension _HistoryPageDetails on _HistoryPageState {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// 「送达记录」的一行（R18）。
+  ///
+  /// ⚠ 点色与状态词都走 `delivery_display.dart` 那**一个**作者（`deliveryStatusColor` /
+  /// `deliveryStatusText`）。这一行此前自己写死「`success` 绿、其余一律红」——
+  /// `delivered` / `displayed`（对端已取走 / 已显示）、`queued`（已受理）、
+  /// `intercepted`（未推送）因此**全被画成失败红点**，而同一条记录上的 chip 说的是另一句
+  /// （2.5 判据③ 要防的正是这种"读数与事实打架"，只是方向相反：这里不是假成功，是假失败）。
+  ///
+  /// ⚠ 同一行的「HTTP 0」是同一个毛病的另一头：根本没拿到 HTTP 响应的失败
+  /// （网络超时 / DNS / 连接被拒）不该印出一个状态码 —— 那一格只在真拿到码（> 0）时才画。
+  Widget _buildDeliveryLogRow(
+    BuildContext sheetContext,
+    AppLocalizations l10n,
+    int index,
+    Map<String, dynamic> log,
+  ) {
+    final status = log['status']?.toString() ?? '';
+    final message = log['message']?.toString() ?? '';
+    final code = (log['http_code'] as num?)?.toInt() ?? 0;
+    final parts = <String>[
+      channelTypeDisplayName(log['tag']?.toString() ?? ''),
+      deliveryStatusText(l10n, status, message: message),
+      if (code > 0) 'HTTP $code',
+      if (message.isNotEmpty) message,
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            // 稳定锚点：用例按行号找点色，不断文案
+            key: ValueKey('delivery-log-dot-$index'),
+            width: 8,
+            height: 8,
+            margin: const EdgeInsets.only(top: 5),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: deliveryStatusColor(sheetContext, status),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              parts.join(' · '),
+              // 稳定锚点：用例按行号找这一句，不断文案
+              key: ValueKey('delivery-log-text-$index'),
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.primaryLabel(sheetContext),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
