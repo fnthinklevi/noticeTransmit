@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:notice_transmit/services/channel_display.dart';
+import 'package:notice_transmit/widgets/channel_visuals.dart';
 
 import '../support/source_guards.dart';
 
@@ -22,6 +24,11 @@ import '../support/source_guards.dart';
 ///    于是被降级成 GENERIC 判定，平台业务码规则失效。
 /// 5. **token 失效识别必须同时认企微 `errcode` 与飞书 `code`**，只认一种会让飞书 token
 ///    过期后永不刷新、此后每次推送都带旧 token 失败。
+/// 6. **应用通道族的身份也必须跨语言对齐**（R14）。webhook 那一族由第 3 条直接读原生
+///    `ChannelRegistry.kt` 的活源码对账；应用通道族此前只靠 `channel_descriptors.json`
+///    那份**导出快照**间接覆盖 —— 快照不重跑导出测试就不会变，于是「原生加了一个应用
+///    通道类型、Dart 别名表没跟上」可以一路绿着走：送达结果落进 `channelKey` 的
+///    `generic` 兜底，新通道那一格永远停在「在途」，还污染通用 webhook 那一格。
 void main() {
   final root = projectRoot();
   final libDir = Directory('$root/lib');
@@ -462,6 +469,134 @@ void main() {
         display,
         contains("case 'pending':"),
         reason: '「发送中」必须仍挂在 pending 一个词上（不许把在途那一档一起删了）',
+      );
+    });
+  });
+
+  // ── R14（组 2.3 第 ④ 条）：应用通道族此前没有跨语言身份守卫 ──────────────────
+  // 与上面「通道序号表跨端一致」同构，区别是**读活源码**：`channel_descriptors.json`
+  // 那份导出快照不重跑 `ChannelDescriptorExportTest` 就不会变，所以它挡不住
+  // 「原生加了一个应用通道类型、Dart 别名表没跟上」。
+  group('应用通道族身份跨端一致（R14）', () {
+    final appSpec = stripComments(
+      File(
+        '$root/android/app/src/main/kotlin/com/fnthink/notice/AppChannelSpec.kt',
+      ).readAsStringSync(),
+    );
+    final dartDisplay = stripComments(
+      File('$root/lib/services/channel_display.dart').readAsStringSync(),
+    );
+    final aliasBlock = blockAfter(
+      dartDisplay,
+      'const Map<String, String> _slugAliases = {',
+    );
+
+    /// 原生 `AppChannelTypes` 里**slug 形状**的常量（`https://…` 的基址不是通道身份）。
+    Map<String, String> declaredTypes() {
+      final block = blockAfter(appSpec, 'object AppChannelTypes {');
+      final out = <String, String>{};
+      for (final m in RegExp(
+        r'const val (\w+)\s*=\s*"([^"]*)"',
+      ).allMatches(block)) {
+        final value = m.group(2)!;
+        if (!RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(value)) continue;
+        out[m.group(1)!] = value;
+      }
+      return out;
+    }
+
+    /// 别名表里缺恒等条目（`'<slug>': '<slug>',`）的类型。
+    List<String> missingIdentities(Iterable<String> types) => [
+      for (final t in types)
+        if (!RegExp("'$t': '$t',").hasMatch(aliasBlock)) t,
+    ];
+
+    test('原生类型常量解析得到（否则整组守卫空转）', () {
+      final declared = declaredTypes();
+      expect(
+        declared.length,
+        greaterThanOrEqualTo(2),
+        reason: 'AppChannelTypes 里一个 slug 形常量都没解析到 ⇒ 下面几条全部空对空',
+      );
+      expect(
+        declared.values.toSet(),
+        hasLength(declared.length),
+        reason: '两个常量用了同一个类型串：身份不再唯一',
+      );
+    });
+
+    test('SPECS 的 type 只能引用 AppChannelTypes 常量，且与声明集合双向相等', () {
+      final declared = declaredTypes();
+      final used = RegExp(r'type = AppChannelTypes\.(\w+)')
+          .allMatches(appSpec)
+          .map((m) => m.group(1)!)
+          .toSet();
+      final rawLiterals = RegExp(r'type = "([^"]*)"')
+          .allMatches(appSpec)
+          .map((m) => m.group(1)!)
+          .toList();
+
+      expect(
+        rawLiterals,
+        isEmpty,
+        reason:
+            'spec 又手打了类型字面量：常量表与注册表从此是两处真相，'
+            '新增通道时漏改一侧就会被读成别的通道',
+      );
+      expect(
+        used,
+        declared.keys.toSet(),
+        reason: '声明了却没有任何 spec 用的类型常量 / spec 引用了未声明的常量',
+      );
+    });
+
+    test('每个原生类型在 Dart 侧有恒等别名、显示名与视觉条目', () {
+      final types = declaredTypes().values;
+      expect(
+        missingIdentities(types),
+        isEmpty,
+        reason:
+            'channel_display.dart 的 _slugAliases 缺恒等条目：原生回传的 cfg.type '
+            '会被 channelKey 兜底成 generic —— 该通道的送达格永远停在「在途」，'
+            '还污染通用 webhook 那一格',
+      );
+      for (final t in types) {
+        expect(channelKey(t), t, reason: 'channelKey($t) 没有原样返回它自己');
+        expect(
+          channelTypeDisplayName(t),
+          isNot(t),
+          reason: '_channelNames 缺 $t：显示层会原样吐出 token',
+        );
+        expect(
+          hasChannelVisual(t),
+          isTrue,
+          reason: 'channel_visuals.dart 缺 $t：列表页会把它标成「未知」',
+        );
+      }
+      // 反证自检：判据必须点得着「缺别名」这种形状，否则上面那条空列表毫无意义
+      expect(
+        missingIdentities(const ['dingtalk_app']),
+        isNotEmpty,
+        reason: '判据对「缺别名」的样本不敏感 ⇒ 这条守卫可能永远绿',
+      );
+    });
+
+    test('Dart 侧 _app 结尾的 slug 必须都是原生已登记的类型', () {
+      final declared = declaredTypes().values.toSet();
+      final dartAppSlugs = <String>{};
+      for (final m in RegExp(
+        r"'([a-z0-9_]+)': '([a-z0-9_]+)'",
+      ).allMatches(aliasBlock)) {
+        if (m.group(1)!.endsWith('_app')) dartAppSlugs.add(m.group(1)!);
+        if (m.group(2)!.endsWith('_app')) dartAppSlugs.add(m.group(2)!);
+      }
+      expect(dartAppSlugs, isNotEmpty, reason: '别名表里一个 _app 都没解析到 ⇒ 本条空转');
+      expect(
+        dartAppSlugs.difference(declared),
+        isEmpty,
+        reason:
+            'Dart 身份表里有原生不认识的应用通道 slug：旧配置/导入数据仍会被归一成它，'
+            '而原生 spec() 查不到模板 ⇒ 每次发送都是 BIZ_FAIL，用户看不出根因',
       );
     });
   });
