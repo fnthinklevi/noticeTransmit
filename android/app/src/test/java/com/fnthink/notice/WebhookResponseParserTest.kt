@@ -459,4 +459,90 @@ class WebhookResponseParserTest {
         assertEquals(DeliveryStatus.BIZ_FAIL, r.status)
         assertFalse(r.retryable)
     }
+
+    // ===== R27：4xx 先给平台业务码一个机会（B 档真机实测逼出来的）=====
+
+    @Test
+    fun feishuTokenInvalid_overHttp400_landsInBizFail() {
+        // 真机实测：飞书 token 失效回的是 **HTTP 400** + code=99991663（不是 200）。
+        // 修之前这里被 4xx 短路成 HTTP_FAIL ⇒ AppChannelSender 的 token 失效分支
+        // （要求 status == BIZ_FAIL）永远进不去 ⇒ R23/R24 在真机路径上完全无效。
+        val r = parse(
+            WebhookType.FEISHU, 400,
+            """{"code":99991663,"msg":"Invalid access token for authorization. Please make a request with token attached."}"""
+        )
+        assertEquals(DeliveryStatus.BIZ_FAIL, r.status)
+        assertFalse(r.retryable)
+        // 文案必须走 err.bizFailCodeStatus 模板（code=NNN 形态），isTokenErrorMessage 才认得出
+        assertTrue(r.message.contains("code=99991663"))
+        assertTrue(
+            "R23 补的码必须能被 token 管理器认出",
+            AppChannelTokenManager.isTokenErrorMessage(r.message)
+        )
+    }
+
+    @Test
+    fun feishuRateLimitCode_overHttp400_staysRetryable() {
+        // 飞书真限流码 230020 同样可能挂在 4xx 上；修之前被吞成 HTTP_FAIL 终态、不入队。
+        val r = parse(WebhookType.FEISHU, 400, """{"code":230020,"msg":"freq limit"}""")
+        assertEquals(DeliveryStatus.RATE_LIMITED, r.status)
+        assertTrue(r.retryable)
+    }
+
+    @Test
+    fun feishuMissingToken_overHttp400_landsInBizFail() {
+        // 99991661（Missing access token）同样是 400；R23 保留的码之一。
+        val r = parse(
+            WebhookType.FEISHU, 400,
+            """{"code":99991661,"msg":"Missing access token for authorization."}"""
+        )
+        assertEquals(DeliveryStatus.BIZ_FAIL, r.status)
+        assertTrue(AppChannelTokenManager.isTokenErrorMessage(r.message))
+    }
+
+    @Test
+    fun generic4xx_withoutCodeField_neverBecomesFalseSuccess() {
+        // 第③道闸：GENERIC 的 parse 对「既无 code 也无 errcode」的 body 判 SUCCESS，
+        // 而 4xx 判成功就是幽灵消息 —— 必须挡掉，仍回 HTTP_FAIL 终态。
+        val r = parse(WebhookType.GENERIC, 400, """{"error":"denied"}""")
+        assertEquals(DeliveryStatus.HTTP_FAIL, r.status)
+        assertFalse(r.retryable)
+        assertEquals(
+            I18n.msgf("err.httpClient", 400, """{"error":"denied"}"""),
+            r.message
+        )
+    }
+
+    @Test
+    fun channelWithoutParse_keepsHttpFailOn4xxEvenWithJson() {
+        // 第①道闸：parse == null 的通道（ntfy / Gotify / Slack / Discord）不能被兜底判成成功。
+        val slack = parse(WebhookType.SLACK, 400, """{"ok":false,"error":"invalid_payload"}""")
+        assertEquals(DeliveryStatus.HTTP_FAIL, slack.status)
+        assertFalse(slack.retryable)
+
+        val ntfy = parse(WebhookType.NTFY, 403, """{"code":40301,"http":403,"error":"forbidden"}""")
+        assertEquals(DeliveryStatus.HTTP_FAIL, ntfy.status)
+        assertFalse(ntfy.retryable)
+    }
+
+    @Test
+    fun nonJson4xx_keepsHttpFail() {
+        // 第②道闸：反代 / 认证门户 / 风控网关的 4xx 常是 HTML 错误页或纯文本。
+        val html = parse(WebhookType.FEISHU, 401, "<html><body>401 Unauthorized</body></html>")
+        assertEquals(DeliveryStatus.HTTP_FAIL, html.status)
+        assertFalse(html.retryable)
+
+        val plain = parse(WebhookType.GENERIC, 403, "Forbidden")
+        assertEquals(DeliveryStatus.HTTP_FAIL, plain.status)
+        assertFalse(plain.retryable)
+    }
+
+    @Test
+    fun wechatWorkTokenExpired_overHttp401_landsInBizFail() {
+        // 企微 42001（access_token expired）在私有化部署 / 代理网关上可能挂 4xx，
+        // 修之前同样拿不到 token 失效判定。
+        val r = parse(WebhookType.WECHAT_WORK, 401, """{"errcode":42001,"errmsg":"access_token expired"}""")
+        assertEquals(DeliveryStatus.BIZ_FAIL, r.status)
+        assertTrue(AppChannelTokenManager.isTokenErrorMessage(r.message))
+    }
 }

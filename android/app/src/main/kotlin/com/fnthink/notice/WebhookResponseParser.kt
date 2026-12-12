@@ -100,7 +100,17 @@ object WebhookResponseParser {
             )
         }
         // HTTP 4xx → 业务失败不重试（除 429）
+        //
+        // R27：这里**先给平台业务码一个机会**，解析不出更有信息量的结论才回 HTTP_FAIL。
+        //   真机实测（B 档，2026-12-12）：飞书自建应用 token 失效回的是
+        //   **HTTP 400 + {"code":99991663,"msg":"Invalid access token for authorization"}**，
+        //   不是 200。原来这里在解析 body 之前就短路成 HTTP_FAIL ⇒
+        //   `AppChannelSender.deliver` 的 token 失效分支（要求 status == BIZ_FAIL）永远进不去
+        //   ⇒ 不清缓存、不重试、不入队，通道一直失败到本地缓存自然过期（实测 expire=5763s
+        //   ≈ 96 分钟）或进程重启。**R23（补码）与 R24（移出限流档）因此在真机路径上完全无效。**
         if (httpCode in 400..499) {
+            val business = parseBusinessCodeOnClientError(spec, httpCode, responseBody)
+            if (business != null) return business
             return ParseResult(
                 DeliveryStatus.HTTP_FAIL, httpCode,
                 I18n.msgf("err.httpClient", httpCode, responseBody.take(200)), false
@@ -225,4 +235,42 @@ object WebhookResponseParser {
         rawBody: String
     ): ParseResult = spec.parse?.invoke(httpCode, json, rawBody)
         ?: ParseResult(DeliveryStatus.SUCCESS, httpCode, rawBody.take(200), false)
+
+    /**
+     * R27：HTTP 4xx 上**先问一次平台业务码**，返回 null 表示「没有比 4xx 终态更有信息量的结论」。
+     *
+     * 三道闸，缺一不可：
+     * ① `spec.parse == null` 直接返回 null —— ntfy / Gotify / Slack / Discord 都没有平台判定，
+     *    `parseBusinessCode` 的兜底会把它们的 4xx 判成 **SUCCESS（假成功）**。
+     * ② body 不是合法 JSON 就返回 null —— 私有化部署 / 代理网关的 4xx 常是 HTML 错误页
+     *    或 `invalid_payload` 这类纯文本，喂给 `parse` 只会抛或误判。
+     * ③ 只采信 BIZ_FAIL / RATE_LIMITED，**SUCCESS 一律不采信** —— 4xx 判成功就是幽灵消息；
+     *    没带 code/errcode 的 `{"error":"denied"}` 会被 GENERIC 的 parse 判成 SUCCESS，必须挡掉。
+     *
+     * 采信后的收益：
+     * - 飞书 400 + 99991663 ⇒ BIZ_FAIL ⇒ `AppChannelTokenManager.isTokenErrorMessage` 认得出
+     *   ⇒ 清缓存 + 换新 token 重试一次（R23/R24 终于在真机路径上生效）。
+     * - 飞书 400 + 230020（官方限流码）⇒ RATE_LIMITED ⇒ 可重试 + 入队，不再被吞成终态。
+     * - 企微/钉钉 4xx + 42001/130101 等 ⇒ 由各自 parse 给出真实判定
+     *   （私有化部署 host 匹配不上、只能回退到 GENERIC 判定时同享）。
+     */
+    private fun parseBusinessCodeOnClientError(
+        spec: ChannelSpec,
+        httpCode: Int,
+        responseBody: String,
+    ): ParseResult? {
+        val parse = spec.parse ?: return null
+        val body = responseBody.trim()
+        if (body.isEmpty()) return null
+        val json = try {
+            JSONObject(body)
+        } catch (_: Exception) {
+            return null
+        }
+        val result = parse.invoke(httpCode, json, responseBody)
+        return when (result.status) {
+            DeliveryStatus.BIZ_FAIL, DeliveryStatus.RATE_LIMITED -> result
+            else -> null
+        }
+    }
 }
