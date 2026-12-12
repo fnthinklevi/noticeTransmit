@@ -588,6 +588,58 @@ describe('重试与 poll 取货', () => {
     expect(b.trail.map((e) => e.event)).not.toContain('no_ack');
   });
 
+  test('R42：一次 poll 最多取走契约 maxBatchPerPoll 条，剩下的原封不动', () => {
+    // 契约 clientEvents.poll._maxBatchPerPollWhy：「设备离线七天积压到 200 条上限时，不设上限
+    // 等于让它一次把整段历史拉下来」；端侧 receive_kernel.dart 也是按「服务端会截断」写的。
+    // 此前这一格只传给了 receiptsForSender / sentFor，消息这一面没传 ⇒ 200 条一次全取走。
+    const max = contract.clientEvents.poll.maxBatchPerPoll;
+    const messages = fresh();
+    const ids = [];
+    for (let i = 0; i < max + 5; i += 1) {
+      ids.push(
+        store.enqueue(
+          contract,
+          messages,
+          { device: 'DEV-1', type: 'notice', body: 'b' + i },
+          T0 + i,
+          KEY,
+        ).message.messageId,
+      );
+    }
+    const r = store.dispatchForDevice(contract, messages, 'DEV-1', T0 + 1000);
+    expect(r.taken).toHaveLength(max);
+    // 取走的是排队最旧的那 max 条（先进先出那条判据不变）
+    expect(r.taken.map((x) => x.messageId)).toEqual(ids.slice(0, max));
+    // 剩下的既没被推进（不能写成 delivering 却没交给设备），也没进 skipped
+    for (const id of ids.slice(max)) {
+      expect(messages[id].state).toBe(contract.delivery.initialState);
+      expect(messages[id].attempts).toBe(0);
+    }
+    expect(r.skipped).toEqual([]);
+    // 响应里的 pending 就是「后面还有货」的信号（端侧按它提频）
+    expect(store.pendingCountFor(contract, messages, 'DEV-1')).toBe(5);
+    expect(store.inflightCountFor(contract, messages, 'DEV-1')).toBe(max);
+    // 第二轮把剩下的取走
+    const second = store.dispatchForDevice(contract, messages, 'DEV-1', T0 + 2000);
+    expect(second.taken.map((x) => x.messageId)).toEqual(ids.slice(max));
+    expect(store.pendingCountFor(contract, messages, 'DEV-1')).toBe(0);
+  });
+
+  test('R42：契约缺 maxBatchPerPoll（或给了非正整数）就抛，不静默变成"不截断"', () => {
+    const broken = JSON.parse(JSON.stringify(contract));
+    delete broken.clientEvents.poll.maxBatchPerPoll;
+    const messages = fresh();
+    store.enqueue(contract, messages, { device: 'DEV-1', type: 'notice', body: 'b' }, T0, KEY);
+    expect(() => store.dispatchForDevice(broken, messages, 'DEV-1', T0 + 1)).toThrow(
+      /maxBatchPerPoll/,
+    );
+    const zero = JSON.parse(JSON.stringify(contract));
+    zero.clientEvents.poll.maxBatchPerPoll = 0;
+    expect(() => store.dispatchForDevice(zero, messages, 'DEV-1', T0 + 1)).toThrow(
+      /maxBatchPerPoll/,
+    );
+  });
+
   test('按排队顺序取走（先进先出，不是按 id）', () => {
     const messages = fresh();
     const late = store.enqueue(

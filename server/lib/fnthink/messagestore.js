@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/messagestore.js
- * @fileVersion 2
+ * @fileVersion 3
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -146,6 +146,26 @@ function auditTrailConfig(contract) {
     throw new Error(
       `retention.auditTrail.maxPerMessage 必须是正整数（实际 ${trail && trail.maxPerMessage}）：` +
         '投递时间线要么有界，要么就别记',
+    );
+  }
+  return max;
+}
+
+/// 一次 poll 最多取走几条（契约 `clientEvents.poll.maxBatchPerPoll`，实测 50）。
+///
+/// ⚠ 这一格此前**只管回执与「我发起的配对」那一面**（`receiptsForSender` / `sentFor` 都被传了它），
+///   消息这一面**根本没传** —— 而契约 `clientEvents.poll._maxBatchPerPollWhy` 写的是
+///   「一次 poll 最多取走这么多条：设备离线七天积压到 200 条上限时，不设上限等于让它一次把
+///   整段历史拉下来（响应体大小与设备侧渲染都会出问题）」，端侧 `receive_kernel.dart` 那句
+///   「取满一整批 = 服务端按 `maxBatchPerPoll` 截断过」也是按这个前提写的（R42）。
+///   缺这一格就**抛**、不退回默认值：不截断正是契约点名的那个形状。
+function maxBatchPerPoll(contract) {
+  const poll = ((contract || {}).clientEvents || {}).poll || {};
+  const max = Number(poll.maxBatchPerPoll);
+  if (!Number.isInteger(max) || max <= 0) {
+    throw new Error(
+      `clientEvents.poll.maxBatchPerPoll 必须是正整数（实际 ${poll.maxBatchPerPoll}）：` +
+        '没有它就不截断，一次 poll 能把 pendingPerDeviceMax 整段取走',
     );
   }
   return max;
@@ -421,14 +441,24 @@ function advanceMessage(contract, messages, messageId, event, options) {
 ///
 /// "该不该把这条交出去"不靠比较状态名，靠**推进结果**：dispatch / peer_online 成功时
 /// 尝试数一定 +1（见 delivery 的迁移语义），所以"尝试数变了没有"就是"发出去了没有"。
+///
+/// ⚠ 一次最多交 `clientEvents.poll.maxBatchPerPoll` 条（R42）：契约 `_maxBatchPerPollWhy`
+///   点名的形状是「设备离线七天积压到 200 条，一次把整段历史拉下来」—— 实测 200 条 ×
+///   每条 400 字正文时 messages 数组约 258 KiB，而响应侧没有 `requestBodyMaxBytes` 那一格兜着。
+///   剩下的一条都不动（既不推进、也不进 `taken`），它们仍留在可投递状态里，
+///   响应里的 `pending` 就是「后面还有货」的信号 —— 端侧 `receive_kernel.dart` 正是按
+///   `pending > 0 || messages.length >= maxBatchPerPoll` 提频的，两条判据指向同一件事。
 function dispatchForDevice(contract, messages, device, now) {
   const taken = [];
   const skipped = [];
   const initial = contract.delivery.initialState;
+  const maxBatch = maxBatchPerPoll(contract);
   const candidates = Object.values(messages)
     .filter((m) => m.device === device && isPollable(contract, m.state))
     .sort((a, b) => a.queuedAt - b.queuedAt || (a.messageId < b.messageId ? -1 : 1));
   for (const message of candidates) {
+    // 取满就停：再往下推会把「没交给设备」的消息写成 delivering，那正是这条链最贵的错法。
+    if (taken.length >= maxBatch) break;
     if (!message.body) {
       // 可投递的状态却没有正文 = 不变量被破坏（比如某处把正文提前删了）。
       // **在推进之前**就抛：否则状态已经改了一半，而调用方因为异常不会落盘。

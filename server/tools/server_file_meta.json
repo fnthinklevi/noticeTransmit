@@ -224,8 +224,8 @@
     "date": "2026-10-05"
   },
   "lib/fnthink/messagestore.js": {
-    "fileVersion": 2,
-    "hash": "c53c79ab7509ab882487e97f0bf7df700288fa06ebf35ea329148a505f98ebbc",
+    "fileVersion": 3,
+    "hash": "bdbad028442ddb9bfe91366109bc534ce97d2f754536b75f238f1a632afbadfe",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
