@@ -1735,6 +1735,12 @@
     }
   },
   "healthUnreachable": "Connection failed",
+  "healthFailureCleartextBlocked": "Cleartext HTTP blocked",
+  "healthFailureTimeout": "Connection timed out",
+  "healthFailureDns": "DNS lookup failed",
+  "healthFailureConnectRefused": "Connection refused",
+  "healthFailureTls": "Certificate check failed",
+  "healthFailureInvalidUrl": "Invalid address",
   "healthProbedMinutes": "probed {n} min ago",
   "@healthProbedMinutes": {
     "placeholders": {

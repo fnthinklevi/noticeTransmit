@@ -5755,6 +5755,42 @@ abstract class AppLocalizations {
   /// **'连接失败'**
   String get healthUnreachable;
 
+  /// No description provided for @healthFailureCleartextBlocked.
+  ///
+  /// In zh, this message translates to:
+  /// **'明文 HTTP 被拒'**
+  String get healthFailureCleartextBlocked;
+
+  /// No description provided for @healthFailureTimeout.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接超时'**
+  String get healthFailureTimeout;
+
+  /// No description provided for @healthFailureDns.
+  ///
+  /// In zh, this message translates to:
+  /// **'域名解析失败'**
+  String get healthFailureDns;
+
+  /// No description provided for @healthFailureConnectRefused.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接被拒'**
+  String get healthFailureConnectRefused;
+
+  /// No description provided for @healthFailureTls.
+  ///
+  /// In zh, this message translates to:
+  /// **'证书校验失败'**
+  String get healthFailureTls;
+
+  /// No description provided for @healthFailureInvalidUrl.
+  ///
+  /// In zh, this message translates to:
+  /// **'地址无效'**
+  String get healthFailureInvalidUrl;
+
   /// No description provided for @healthProbedMinutes.
   ///
   /// In zh, this message translates to:

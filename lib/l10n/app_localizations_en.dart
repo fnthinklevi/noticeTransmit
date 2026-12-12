@@ -3255,6 +3255,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get healthUnreachable => 'Connection failed';
 
   @override
+  String get healthFailureCleartextBlocked => 'Cleartext HTTP blocked';
+
+  @override
+  String get healthFailureTimeout => 'Connection timed out';
+
+  @override
+  String get healthFailureDns => 'DNS lookup failed';
+
+  @override
+  String get healthFailureConnectRefused => 'Connection refused';
+
+  @override
+  String get healthFailureTls => 'Certificate check failed';
+
+  @override
+  String get healthFailureInvalidUrl => 'Invalid address';
+
+  @override
   String healthProbedMinutes(int n) {
     return 'probed $n min ago';
   }

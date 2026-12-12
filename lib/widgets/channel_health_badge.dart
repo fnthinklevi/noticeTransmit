@@ -66,6 +66,38 @@ String? channelHealthAgoLabel(AppLocalizations l10n, int? probedAt) {
       : l10n.healthProbedMinutes(span.value);
 }
 
+/// 探测失败原因的**人话**（R9-A-2b）：原生 `ChannelHealthProbe.FailureKind` 的 wire 值
+/// → 一句用户能据此动手的话。
+///
+/// 为什么由这一侧翻：原生那一侧受 CJK 棘轮约束（wire 值只能 ASCII），而两套语言的词条
+/// 本来就住在 arb 里；徽标、状态页任何一处要画原因都得走这**一个**映射，否则同一条记录
+/// 会在不同页面说不同的话（T115 那类"两份抄本"的病根）。
+///
+/// 返回 null 的三种情况都是**不许猜**：没给原因（老原生 / 旧记录 / 非 webhook 族的探测）、
+/// `other`（原生自己说"认不出"）、wire 值不认识（原生以后加了新分类而这一侧还没接）。
+/// 调用方一律退回 `healthUnreachable` —— 那句话永远是真的。
+///
+/// 文案刻意短：这条徽标挂在列表行副标题里，可用宽度只有 ~170dp（见 build 里的注释），
+/// 原因和「多久之前探测」得一起放得下。完整的解释归 R9-B（保存页对 http 地址说真话）。
+String? channelHealthFailureLabel(AppLocalizations l10n, String? failureKind) {
+  switch (failureKind) {
+    case 'cleartext_blocked':
+      return l10n.healthFailureCleartextBlocked;
+    case 'timeout':
+      return l10n.healthFailureTimeout;
+    case 'dns':
+      return l10n.healthFailureDns;
+    case 'connect_refused':
+      return l10n.healthFailureConnectRefused;
+    case 'tls':
+      return l10n.healthFailureTls;
+    case 'invalid_url':
+      return l10n.healthFailureInvalidUrl;
+    default:
+      return null;
+  }
+}
+
 /// 通道卡上的健康徽标：✓ 可达（含耗时）/ ✗ 不可达 / 上次的正常结论 + 多久之前 / ? 状态未知。
 ///
 /// 此前这里是**两份抄本**（自建应用页与 webhook 页各一份），并且都只看 `reachable`
@@ -133,9 +165,12 @@ class ChannelHealthBadge extends StatelessWidget {
         l10n.healthReachable(h.latencyMs),
         AppColors.green,
       ),
+      // 失败那一格能说原因就说原因（红叉已经表达了"不可达"，这句负责说"为什么"）——
+      // 拿不出原因（见 [channelHealthFailureLabel]）才退回那句永远为真的话。
       ChannelHealthState.error => (
         Icons.cancel,
-        l10n.healthUnreachable,
+        channelHealthFailureLabel(l10n, h.failureKind) ??
+            l10n.healthUnreachable,
         AppColors.red,
       ),
       // 上次是通的，但那已经过了时效：敢说"正常"是因为旁边就写着"上次探测于 X 前"。

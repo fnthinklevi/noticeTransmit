@@ -1734,6 +1734,12 @@
     }
   },
   "healthUnreachable": "连接失败",
+  "healthFailureCleartextBlocked": "明文 HTTP 被拒",
+  "healthFailureTimeout": "连接超时",
+  "healthFailureDns": "域名解析失败",
+  "healthFailureConnectRefused": "连接被拒",
+  "healthFailureTls": "证书校验失败",
+  "healthFailureInvalidUrl": "地址无效",
   "healthProbedMinutes": "{n} 分钟前探测",
   "@healthProbedMinutes": {
     "placeholders": {

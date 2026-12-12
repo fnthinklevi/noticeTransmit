@@ -3115,6 +3115,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get healthUnreachable => '连接失败';
 
   @override
+  String get healthFailureCleartextBlocked => '明文 HTTP 被拒';
+
+  @override
+  String get healthFailureTimeout => '连接超时';
+
+  @override
+  String get healthFailureDns => '域名解析失败';
+
+  @override
+  String get healthFailureConnectRefused => '连接被拒';
+
+  @override
+  String get healthFailureTls => '证书校验失败';
+
+  @override
+  String get healthFailureInvalidUrl => '地址无效';
+
+  @override
   String healthProbedMinutes(int n) {
     return '$n 分钟前探测';
   }

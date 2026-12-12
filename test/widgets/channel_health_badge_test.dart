@@ -15,6 +15,7 @@ void main() {
     required bool reachable,
     int latencyMs = 42,
     int? probedAt,
+    String? failureKind,
   }) => ChannelHealth.fromMap(
     jsonDecode(
       jsonEncode({
@@ -22,6 +23,7 @@ void main() {
         'latencyMs': latencyMs,
         'httpCode': reachable ? 200 : 0,
         'probedAt': probedAt ?? DateTime.now().millisecondsSinceEpoch,
+        'failureKind': ?failureKind,
       }),
     ) as Map<String, dynamic>,
   );
@@ -81,6 +83,55 @@ void main() {
 
       await show(tester, health(reachable: false));
       expect(find.text('连接失败'), findsOneWidget);
+    });
+
+    testWidgets('失败原因分类说人话（R9-A-2b：不再只有一句「连接失败」）', (tester) async {
+      // 这一格是 2.1 查出来的真缺陷的最后一层：原生把原因吞掉时，界面只剩「连接失败」，
+      // 而「明文 HTTP 被系统拒绝」与「网络抖动」要用户动手的方向完全相反。
+      const labels = <String, String>{
+        'cleartext_blocked': '明文 HTTP 被拒',
+        'timeout': '连接超时',
+        'dns': '域名解析失败',
+        'connect_refused': '连接被拒',
+        'tls': '证书校验失败',
+        'invalid_url': '地址无效',
+      };
+      for (final entry in labels.entries) {
+        await show(tester, health(reachable: false, failureKind: entry.key));
+        expect(
+          find.text(entry.value),
+          findsOneWidget,
+          reason: '${entry.key} 没有对应的人话 ⇒ 用户又只看到「连接失败」',
+        );
+      }
+    });
+
+    testWidgets('拿不出原因 / other / 不认识的 wire 值 ⇒ 退回「连接失败」（不猜）', (tester) async {
+      for (final kind in <String?>[null, 'other', 'brand_new_kind']) {
+        await show(tester, health(reachable: false, failureKind: kind));
+        expect(
+          find.text('连接失败'),
+          findsOneWidget,
+          reason: 'kind=$kind 不该编一个原因出来（那句话永远是真的，那句就够）',
+        );
+      }
+    });
+
+    testWidgets('可达那一格不画原因（成功不该挂着上一条的原因）', (tester) async {
+      // 脏数据反例：记录里带着原因但 reachable 为真 ⇒ 徽标只说连通，不说原因。
+      await show(tester, health(reachable: true, failureKind: 'timeout'));
+      expect(find.textContaining('连通'), findsOneWidget);
+      expect(find.text('连接超时'), findsNothing);
+    });
+
+    testWidgets('带原因时在窄约束（列表行副标题 ~170dp）下也不溢出', (tester) async {
+      await show(
+        tester,
+        health(reachable: false, failureKind: 'cleartext_blocked'),
+        width: 170,
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('明文 HTTP 被拒'), findsOneWidget);
     });
 
     testWidgets('有记录但已过期 ⇒ 画上次结论 + 多久之前（T115 决定一）', (tester) async {
