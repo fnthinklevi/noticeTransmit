@@ -172,6 +172,87 @@ void main() {
     });
   });
 
+  group('字段形状错也收成同一种异常（R39）', () {
+    test('锚点：这两处形状错确实会让 unsupportedReason / validate 抛原生类型错误', () {
+      // 不先钉这一条，下面两条就可能变成"测空气"（哪天取值口改成不抛了，它们照样绿）。
+      final wrongTop = mutate((raw) => raw['contractVersion'] = '1');
+      expect(
+        () => FnthinkContract.parse(wrongTop).unsupportedReason(),
+        throwsA(isA<TypeError>()),
+        reason: '契约顶层那枚是字符串 ⇒ intOf 的 `as num?` 当场抛',
+      );
+      final wrongLeaf = mutate(
+        (raw) =>
+            ((raw['presence'] as Map<String, Object?>)['gatewayTimeouts']
+                    as Map<String, Object?>)['edgeoneSeconds'] =
+                '60',
+      );
+      expect(
+        () => FnthinkContract.parse(wrongLeaf).validate(),
+        throwsA(isA<TypeError>()),
+        reason: '叶子是字符串 ⇒ validate() 整条诊断链在第一个取值口就抛',
+      );
+    });
+
+    test('顶层那枚形状错（contractVersion 是字符串）⇒ 抛契约不可用，不是 TypeError', () async {
+      final loader = FnthinkContractLoader(
+        readAsset: _BundleShim(mutate((raw) => raw['contractVersion'] = '1'))
+            .load,
+      );
+      await expectLater(
+        loader.load(),
+        throwsA(
+          isA<FnthinkContractUnavailable>().having(
+            (e) => e.reason,
+            'reason',
+            // 只断"形状不对"那一句：原生类型错误的消息里**没有字段名**（它只说
+            // `type 'String' is not a subtype of type 'num?'`），所以这一层报不出是哪一格。
+            contains('形状不对'),
+          ),
+        ),
+      );
+    });
+
+    test('叶子形状错（edgeoneSeconds 是字符串）⇒ 同一种异常', () async {
+      final loader = FnthinkContractLoader(
+        readAsset: _BundleShim(
+          mutate(
+            (raw) =>
+                ((raw['presence'] as Map<String, Object?>)['gatewayTimeouts']
+                        as Map<String, Object?>)['edgeoneSeconds'] =
+                    '60',
+          ),
+        ).load,
+      );
+      await expectLater(
+        loader.load(),
+        throwsA(
+          isA<FnthinkContractUnavailable>().having(
+            (e) => e.reason,
+            'reason',
+            contains('形状不对'),
+          ),
+        ),
+      );
+    });
+
+    test('形状错的契约不许进缓存（否则下一次 load() 直接把坏表当成好的返回）', () async {
+      final shim = _BundleShim(mutate((raw) => raw['contractVersion'] = '1'));
+      final loader = FnthinkContractLoader(readAsset: shim.load);
+      await expectLater(
+        loader.load(),
+        throwsA(isA<FnthinkContractUnavailable>()),
+      );
+      expect(loader.cached, isNull);
+      // 再来一次仍然要真的读一遍 asset：缓存里没有东西可拿。
+      await expectLater(
+        loader.load(),
+        throwsA(isA<FnthinkContractUnavailable>()),
+      );
+      expect(shim.calls, 2);
+    });
+  });
+
   group('来源只有一个（跨文件守卫）', () {
     test('pubspec 的 assets 里真的有这个键', () {
       final pubspec = stripComments(

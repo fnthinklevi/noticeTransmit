@@ -62,15 +62,33 @@ class FnthinkContractLoader {
       throw FnthinkContractUnavailable('契约的顶层形状不对（要一个 JSON 对象）：$e');
     }
 
-    // 这道闸与下面的 validate **今天是重叠的**（validate 的第一条就是 `unsupportedReason() == null`），
-    // 所以把这里摘掉不会让任何用例变红 —— 摘掉之后失败仍然发生，只是原因变成笼统的"表不自洽"。
-    // 留着它有两层用处：① 报出来的是"本包只实现到 v1"这种可操作的句子，而不是抄了一整条 validate 结果；
-    // ② 协议真升 v2 时，这一行是明确要动的地方，而"藏在 validate 里的那条"不是。
+    // ⚠ 形状错（键在、类型不对）与缺失（键不在）在读口是**两件事**，验过的读法也分开：
+    //   缺失 ⇒ `str/intOf/boolOf/strings/map` 回 null / 空表，由 validate() 逐条报「契约缺 X」；
+    //   形状错 ⇒ 那五个取值口是 `as` 强转，**当场抛原生 `_TypeError`**。
+    //   第二种在这一层必须收成同一种失败：本类只允许抛 [FnthinkContractUnavailable]，
+    //   而调用方（收货 / 发送 / 配对 / 端点页 / 远程历史页…）清一色是
+    //   `on FnthinkContractUnavailable catch` —— 漏出去的原生类型错误会让「契约文件坏了」
+    //   变成一次没人接的崩溃，与上面 parse 那道 catch 想拦的是同一件事（见 :59-63）。
+    //   实测（5.6 判据③）：`contractVersion: "1"` 让 unsupportedReason() 与 validate() 双双抛，
+    //   `presence.gatewayTimeouts.edgeoneSeconds: "60"` 让 validate() 抛。
+    //
+    // 下面这道版本闸与 validate **今天是重叠的**（validate 的第一条就是
+    // `unsupportedReason() == null`），所以把这里摘掉不会让任何用例变红 —— 摘掉之后失败仍然
+    // 发生，只是原因变成笼统的"表不自洽"。留着它有两层用处：① 报出来的是"本包只实现到 v1"
+    // 这种可操作的句子，而不是抄了一整条 validate 结果；② 协议真升 v2 时，这一行是明确要动的
+    // 地方，而"藏在 validate 里的那条"不是。
     // ⚠ 它可观察的那一半在测试里：用例断的是 reason **只**含版本那句、不含"不自洽"。
-    final unsupported = contract.unsupportedReason();
+    final String? unsupported;
+    final List<String> problems;
+    try {
+      unsupported = contract.unsupportedReason();
+      // 上一道闸拦住时不再往下走，否则报出来的是 validate 那条重叠的笼统句子。
+      problems = unsupported == null ? contract.validate() : const <String>[];
+    } catch (e) {
+      throw FnthinkContractUnavailable('契约里有字段的形状不对（不是这一包认的类型）：$e');
+    }
     if (unsupported != null) throw FnthinkContractUnavailable(unsupported);
 
-    final problems = contract.validate();
     if (problems.isNotEmpty) {
       // 只点名第一条：整表贴进日志会把这份表里所有数字都抄进日志（而日志会离开这台机）。
       throw FnthinkContractUnavailable(
