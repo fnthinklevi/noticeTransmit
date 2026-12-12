@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/senderquota.js
- * @fileVersion 1
+ * @fileVersion 2
  * @version     v1.6.10
  * @author      fnthinklevi
- * @modifier    levi fnthink
- * @date        2026-11-01
+ * @modifier    fnthinklevi
+ * @date        2026-12-12
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -31,7 +31,7 @@
 'use strict';
 
 const { statusCode, loadContract, assertSupported } = require('./contract');
-const { windowsFor } = require('./ratelimit');
+const { windowsFor, quotaWindowHeaderName } = require('./ratelimit');
 const { sharedTracker } = require('./anomaly');
 const metrics = require('../metrics');
 
@@ -53,6 +53,10 @@ function createSenderQuota(overrideWindows, options = {}) {
   //   会把一个永远不可能成功的请求重试三遍（A3 刚为同一个形状付过代价）。
   const tracker = sharedTracker();
   const observe = options.observe || ((event) => tracker.observe(event));
+  // T180：429 上那枚「哪一档额度」的头。头名只从契约读，且与按 IP 的那一档共用同一个取值函数
+  // （ratelimit.quotaWindowHeaderName）—— 两处各写一份字面量就是第二份真值，设备端读到的就是错的那份。
+  // ⚠ 与 tracker 一样在**构造期**取：契约缺这一格必须在这里抛，才能被 lib/app.js 的降级 catch 接住。
+  const quotaWindowHeader = quotaWindowHeaderName(contract);
   const counters = new Map();
 
   function windowEntry(key, now, windowMs) {
@@ -134,6 +138,11 @@ function createSenderQuota(overrideWindows, options = {}) {
     const over = charge(kind, sender, now);
     if (!over) return false;
     res.set('Retry-After', String(over.retryAfter));
+    // T180：把「哪一档额度」说出来（minute / day）。`charge` 早就把它算出来了，
+    // 这一层原先只用了 retryAfter 就把 window 丢了 ⇒ 设备端 `fnthink_receiver_service.dart`
+    // 读不到这枚头时按「分钟档」的老说法处理，于是「今日额度用完」被当成「这一分钟再来」，
+    // 设备会拿分钟节奏去重试一个十几小时后才恢复的额度。
+    res.set(quotaWindowHeader, over.window);
     // body 为空：契约 `receipts` 那八个词全是投递结论，没有哪一个能表示"被你自己的配额拦了"。
     res.status(over.status).json({});
     return true;

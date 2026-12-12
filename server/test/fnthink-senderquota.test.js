@@ -105,6 +105,44 @@ describe('按发送方计的配额（#130-A2）', () => {
     expect(calls).toContainEqual(['json', {}]);
   });
 
+  // R43：`charge` 早就把 `window` 算出来了，而 `rejectIfOverQuota` 原先只用 `retryAfter` 就把它丢了
+  // ⇒ 按设备地址这一档的 429 不带契约那枚「哪一档额度」的头，设备端
+  // （`fnthink_receiver_service.dart` 读不到时按分钟档处理）会把「今日额度用完」当成「这一分钟再来」。
+  test('分钟档与日档的 429 都要带契约那枚 quotaWindowHeader（值是 minute / day）', () => {
+    const header = contract.limits.quotaWindowHeader;
+    const calls = [];
+    const res = {
+      set: (k, v) => calls.push(['set', k, v]),
+      status() {
+        return this;
+      },
+      json() {},
+    };
+    // 分钟档
+    const minute = createSenderQuota(tiny([['ack', { perMinute: 1, perDay: null }]]));
+    expect(minute(res, 'ack', 'AAAA', 1_000_000)).toBe(false);
+    expect(minute(res, 'ack', 'AAAA', 1_000_000)).toBe(true);
+    expect(calls).toContainEqual(['set', header, 'minute']);
+    // 日档（分钟档放宽到打不满，只让日档响）
+    calls.length = 0;
+    const day = createSenderQuota(tiny([['message', { perMinute: 100, perDay: 1 }]]));
+    expect(day(res, 'message', 'AAAA', 1_000_000)).toBe(false);
+    expect(day(res, 'message', 'AAAA', 1_000_000)).toBe(true);
+    expect(calls).toContainEqual(['set', header, 'day']);
+    // 没被拦的那几发不许带这枚头（它只说明「哪一档拦了你」）
+    calls.length = 0;
+    const fresh = createSenderQuota(tiny([['ack', { perMinute: 5, perDay: null }]]));
+    expect(fresh(res, 'ack', 'BBBB', 1_000_000)).toBe(false);
+    expect(calls.some((c) => c[0] === 'set' && c[1] === header)).toBe(false);
+  });
+
+  test('头名只从契约读：实现里不许出现第二个字面量', () => {
+    const src = fs.readFileSync(path.join(__dirname, '../lib/fnthink/senderquota.js'), 'utf8');
+    expect(src).toContain('quotaWindowHeaderName');
+    // 与按 IP 的那一档共用 ratelimit 里那个取值函数，而不是自己再写一遍
+    expect(src).not.toMatch(/x-fnthink-quota-window/);
+  });
+
   test('每个按发送方计的端点都必须在 routes.js 里有计额点（漏接＝静默只剩面闸门）', () => {
     const src = fs.readFileSync(path.join(__dirname, '../lib/fnthink/routes.js'), 'utf8');
     for (const kind of windows.senderWindows.keys()) {

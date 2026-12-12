@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/routes.js
- * @fileVersion 5
+ * @fileVersion 7
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -55,6 +55,7 @@ const {
 const { alphabetFromContract, normalize } = require('./credentials');
 const { acceptIncoming } = require('./verify');
 const { createSenderQuota } = require('./senderquota');
+const { quotaWindowHeaderName } = require('./ratelimit');
 const {
   authorizeClientEvent,
   authorizeRegister,
@@ -195,6 +196,10 @@ function streamTicketTtlMs() {
 // 把受害者顶到 429）。所以它出现在下面每条路由的 `auth.ok` 之后、业务副作用之前。
 // 数字与名单全部来自契约（经 ratelimit.windowsFor），这里不写第二个数。
 const rejectIfOverQuota = createSenderQuota();
+// T180：429 上那枚「哪一档额度」的头名（minute / day）。按 IP 的那一档在 ratelimit.js 里设，
+// 按设备地址的那一档在 senderquota.js 里设，端点收单这一档在下面 `handleEndpointIngress` 里设 ——
+// 三处都从同一个取值函数拿名字，任何一处自己写一遍字面量都是第二份真值。
+const quotaWindowHeader = quotaWindowHeaderName(contract);
 
 // 关联键只在这里记一次，**不散进 13 个 handler**：
 // 散进去就会漏掉某一条路，而「漏掉的那条路恰好不打这个标记」与「没有不一致」
@@ -673,9 +678,7 @@ router.post(
           // 这一发与"入队之后叫醒目标设备"是同一个动作（见本文件 enqueue 那一处）。
           wakeDevice(normalize(alphabetFromContract(contract), auth.sender));
         } catch (e) {
-          console.error(
-            `[fnthink:poll] 写完后短窗回收失败 device=${auth.sender}: ${e.message}`,
-          );
+          console.error(`[fnthink:poll] 写完后短窗回收失败 device=${auth.sender}: ${e.message}`);
         }
       }, RESPONSE_WRITTEN_ACK_WINDOW_MS);
       // 不吊住事件循环：进程要退时别等这一枚。
@@ -1466,6 +1469,8 @@ function handleEndpointIngress(req, res, endpointId, secret, method) {
       );
     }
     if (verdict.retryAfter) res.set('Retry-After', String(verdict.retryAfter));
+    // T180：端点收单这一档被配额拦下时，同样要把「哪一档」说出来（与按 IP / 按设备地址那两档一致）。
+    if (verdict.quotaWindow) res.set(quotaWindowHeader, verdict.quotaWindow);
     // 失败响应最多一个 receipt（能力被拒那种"对方必须知道该改什么"的），其余空 body：
     // 这一面同时开着"这把口令对不对"的探测面，能少说一个字就少说一个字。
     return res.status(verdict.status).json(verdict.receipt ? { receipt: verdict.receipt } : {});

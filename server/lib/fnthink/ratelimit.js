@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/ratelimit.js
- * @fileVersion 1
+ * @fileVersion 2
  * @version     v1.6.10
  * @author      fnthinklevi
- * @modifier    levi fnthink
- * @date        2026-11-01
+ * @modifier    fnthinklevi
+ * @date        2026-12-12
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -363,6 +363,9 @@ module.exports = {
   windowsFor,
   endpointKindOf,
   describeKind,
+  // T180：按 IP 的那一档与按设备地址 / 按端点的那两档都要在 429 上说清「哪一档额度」。
+  // 三处共用这一个取头名的函数，任何一处自己写一遍字面量都是第二份真值。
+  quotaWindowHeaderName,
   MAX_KEYS,
   DAY_MS,
   WINDOW_MS,

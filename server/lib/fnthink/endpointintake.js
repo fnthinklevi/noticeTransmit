@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/endpointintake.js
- * @fileVersion 1
+ * @fileVersion 2
  * @version     v1.6.10
  * @author      fnthinklevi
- * @modifier    levi fnthink
- * @date        2026-11-08
+ * @modifier    fnthinklevi
+ * @date        2026-12-12
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -555,6 +555,10 @@ function decideIngress(contract, ingress, state, input) {
         status: statusCode(contract, 'rateLimited'),
         receipt: null,
         retryAfter: over.retryAfter,
+        // T180：把「哪一档额度」一并带出去（minute / day）。`createEndpointQuota.charge`
+        // 早就返回了 window，原先在这里被丢掉 ⇒ 路由只设 Retry-After，设备端读不到那枚头时
+        // 按「分钟档」处理，端点的 500/天 额度用完会被当成「这一分钟再来」。
+        quotaWindow: over.window,
         endpointId: found.id,
         logEndpointId: found.id,
         logOutcome: 'rate_limited',

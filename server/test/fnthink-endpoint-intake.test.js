@@ -329,6 +329,110 @@ describe('同形与配额（T40）', () => {
     }
   });
 
+  // R43：`createEndpointQuota.charge` 早就返回了 `window`（minute / day），而 `decideIngress`
+  // 原先只带 `retryAfter` 就把它丢了 ⇒ 路由只设 Retry-After，设备端读不到契约那枚
+  // `limits.quotaWindowHeader` 时按「分钟档」处理，端点的日额度用完会被当成「这一分钟再来」。
+  test('配额拦下时 verdict 带 quotaWindow（minute / day），供路由设契约那枚头', () => {
+    const endpoints = ds.loadEndpoints();
+    const cfg = { ...ingress, perMinute: 1, perDay: 100 };
+    const state = {
+      ingress: cfg,
+      charge: intake.createEndpointQuota(cfg, () => {}),
+      endpointCfg: ds.endpointConfigFromContract(contract),
+    };
+    const base = {
+      endpoints,
+      message: { title: 't', body: 'b', type: 'notice', level: '', item: '', dedupeId: '' },
+      secure: true,
+      ip: '203.0.113.9',
+      method: 'POST',
+      now: Date.now(),
+      endpointId: endpoint.id,
+      secret: endpoint.secret,
+    };
+    expect(intake.decideIngress(contract, cfg, state, base).ok).toBe(true);
+    const over = intake.decideIngress(contract, cfg, state, base);
+    expect(over.ok).toBe(false);
+    expect(over.status).toBe(statusCode(contract, 'rateLimited'));
+    expect(over.retryAfter).toBeGreaterThan(0);
+    expect(over.quotaWindow).toBe('minute');
+    // 放行的那一发不带这一格（它只说明「哪一档拦了你」）
+    const fresh = intake.decideIngress(
+      contract,
+      cfg,
+      {
+        ingress: cfg,
+        charge: intake.createEndpointQuota(cfg, () => {}),
+        endpointCfg: ds.endpointConfigFromContract(contract),
+      },
+      base,
+    );
+    expect(fresh.ok).toBe(true);
+    expect(fresh.quotaWindow).toBeUndefined();
+  });
+
+  test('日档拦下时 quotaWindow 是 day（Retry-After 按天窗口算）', () => {
+    const endpoints = ds.loadEndpoints();
+    const cfg = { ...ingress, perMinute: 100, perDay: 1 };
+    const state = {
+      ingress: cfg,
+      charge: intake.createEndpointQuota(cfg, () => {}),
+      endpointCfg: ds.endpointConfigFromContract(contract),
+    };
+    const base = {
+      endpoints,
+      message: { title: 't', body: 'b', type: 'notice', level: '', item: '', dedupeId: '' },
+      secure: true,
+      ip: '203.0.113.9',
+      method: 'POST',
+      now: Date.now(),
+      endpointId: endpoint.id,
+      secret: endpoint.secret,
+    };
+    expect(intake.decideIngress(contract, cfg, state, base).ok).toBe(true);
+    const over = intake.decideIngress(contract, cfg, state, base);
+    expect(over.ok).toBe(false);
+    expect(over.quotaWindow).toBe('day');
+    expect(over.retryAfter).toBeGreaterThan(60);
+  });
+
+  test('路由把 verdict.quotaWindow 写成契约那枚头（三档共用同一个取值函数）', () => {
+    const src = fs.readFileSync(path.join(__dirname, '../lib/fnthink/routes.js'), 'utf8');
+    expect(src).toContain('quotaWindowHeaderName');
+    expect(src).toContain('res.set(quotaWindowHeader, verdict.quotaWindow)');
+    // 头名不许在实现里写第二遍字面量
+    expect(src).not.toMatch(/x-fnthink-quota-window/);
+  });
+
+  // R43 的路由层那一半：真打满端点的分钟额度，确认 429 的响应头里有契约那枚「哪一档额度」。
+  // （上面两条只钉 decideIngress / createEndpointQuota 的返回值，这一发钉的是「路由真的把它写出去了」。）
+  test('真打满端点分钟额度 ⇒ 429 的响应头带契约那枚 quotaWindowHeader', async () => {
+    const fresh = ds.createEndpoint(
+      contract,
+      ds.loadEndpoints(),
+      { owner: OWNER, name: 'R43 专用' },
+      Date.now(),
+    );
+    const path = `/api/fnthink/p/${fresh.id}`;
+    const auth = { Authorization: `Bearer ${fresh.secret}` };
+    const per = contract.endpoint.ingress.quota.perMinute;
+    let over = null;
+    for (let i = 0; i <= per; i++) {
+      const res = await request(app)
+        .post(path)
+        .set(auth)
+        .send({ title: '压', body: String(i) });
+      if (res.status === statusCode(contract, 'rateLimited')) {
+        over = res;
+        break;
+      }
+    }
+    expect(over).not.toBeNull();
+    expect(JSON.stringify(over.body)).toBe('{}');
+    expect(Number(over.headers['retry-after'])).toBeGreaterThan(0);
+    expect(over.headers[contract.limits.quotaWindowHeader]).toBe('minute');
+  });
+
   test('postOnly 的端点拒 GET ⇒ 码来自契约（405），POST 照旧收；缺省就是只收 POST', async () => {
     const viaGet = await request(app).get(strictGetPath('?title=a&body=b'));
     expect(viaGet.status).toBe(ingress.methodStatus);
