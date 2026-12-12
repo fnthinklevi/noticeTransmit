@@ -40,6 +40,52 @@ class WebhookResponseParserTest {
         assertFalse(r.retryable)
     }
 
+    // ===== HTTP 3xx（R11-A：3xx 落到解析器 = 一个字节都没投递，不许判成功） =====
+
+    @Test
+    fun http3xx_neverSuccess_forGeneric() {
+        // 修之前的实测（临时取证用例）：GENERIC 304 空体 / 302 HTML / 301 `{"code":0}`
+        // 全部判 SUCCESS —— 3xx 落进了「2xx 解析」分支。
+        for (code in listOf(300, 301, 302, 303, 304, 307, 308)) {
+            for (body in listOf("", "<html>moved</html>", """{"code":0}""")) {
+                val r = parse(WebhookType.GENERIC, code, body)
+                // 注意：JUnit 的消息在**第一个**参数（Kotlin 不会自动挑重载）
+                assertEquals(
+                    "HTTP $code + body=[$body] 被判成 ${r.status}",
+                    DeliveryStatus.HTTP_FAIL, r.status
+                )
+                assertFalse("同一个 URL 再发一次还是同一个重定向", r.retryable)
+            }
+        }
+    }
+
+    @Test
+    fun http3xx_platformBusinessCode_doesNotRescueIt() {
+        // 企微 301 + errcode 0：平台业务码说"成功"，但这一发根本没到平台。
+        val r = parse(WebhookType.WECHAT_WORK, 301, """{"errcode":0,"errmsg":"ok"}""")
+        assertEquals(DeliveryStatus.HTTP_FAIL, r.status)
+        assertFalse(r.retryable)
+
+        // 企微 302 + 非 JSON：原来落 BIZ_FAIL（"响应非 JSON"），真因是重定向。
+        val nonJson = parse(WebhookType.WECHAT_WORK, 302, "Moved Permanently")
+        assertEquals(DeliveryStatus.HTTP_FAIL, nonJson.status)
+    }
+
+    @Test
+    fun http3xx_fnthinkWithMessageId_isNeitherSuccessNorQueued() {
+        // 幻念端点 307 带 messageId：原来判 SUCCESS（连 202 的「不许停在 SUCCESS」都绕过了）。
+        val r = parse(WebhookType.FNTHINK, 307, """{"messageId":"m1"}""")
+        assertEquals(DeliveryStatus.HTTP_FAIL, r.status)
+        assertNull("没送达的一发不该带着 messageId 去查回执", r.messageId)
+    }
+
+    @Test
+    fun http202_stillQueued_after3xxBranch() {
+        // 反面对手：3xx 分支不许把 202 一起吃掉（202 仍走「已受理」那一档）。
+        val r = parse(WebhookType.GENERIC, 202, "")
+        assertEquals(DeliveryStatus.QUEUED, r.status)
+    }
+
     @Test
     fun http2xxEmptyBody_isSuccess() {
         val r = parse(WebhookType.WECHAT_WORK, 200, "  ")

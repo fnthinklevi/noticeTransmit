@@ -13,7 +13,7 @@ import org.json.JSONObject
  * - 钉钉群机器人：errcode == 0 为成功；errcode==130101 限流
  * - 飞书群机器人：code == 0 / StatusCode == 0 / FalconCode == 0 为成功
  * - Bark：code == 200 为成功
- * - 通用：HTTP 2xx 即成功
+ * - 通用：HTTP 2xx 即成功（202 = 已受理不算送达；3xx = 未送达，见 parseBySpec 的 3xx 分支）
  */
 object WebhookResponseParser {
     enum class DeliveryStatus {
@@ -97,6 +97,23 @@ object WebhookResponseParser {
             return ParseResult(
                 DeliveryStatus.HTTP_FAIL, httpCode,
                 I18n.msgf("err.httpClient", httpCode, responseBody.take(200)), false
+            )
+        }
+        // HTTP 3xx → 未送达，不重试（R11-A）。
+        //
+        // OkHttp 默认跟随重定向（`followRedirects` 缺省 true），所以走到这里的只剩它**不跟**
+        // 的那些：304 Not Modified、Location 缺失/不可用、协议不支持。它们一个字节的投递都
+        // 没发生，而原来这里没有 3xx 分支 —— 3xx 直接落进下面的「2xx 解析」：
+        // 实测（临时取证用例）GENERIC 304 空体 / 302 HTML / 301 `{"code":0}`、企微 301
+        // `{"errcode":0}`、幻念 307 带 messageId **全部判 SUCCESS**；202 那条「不许停在
+        // SUCCESS」的纪律在 3xx 上完全没生效。
+        //
+        // 不重试：同一个 URL 再发一次还是同一个重定向（跟随重定向本身会不会丢正文是另一件事，
+        // 见附录 B 的 B14）。
+        if (httpCode in 300..399) {
+            return ParseResult(
+                DeliveryStatus.HTTP_FAIL, httpCode,
+                I18n.msgf("err.httpRedirect", httpCode, responseBody.take(200)), false
             )
         }
 
