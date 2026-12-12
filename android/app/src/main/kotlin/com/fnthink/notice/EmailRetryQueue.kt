@@ -1,6 +1,7 @@
 package com.fnthink.notice
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.PowerManager
 import android.util.Log
 import org.json.JSONArray
@@ -130,7 +131,22 @@ object EmailRetryQueue {
         }
     }
 
-    private fun prefs(context: Context) = SecurePrefs.get(context)
+    /**
+     * 队列落盘的**唯一**入口，且**加密不可用就不给**（组 3.3 / R21）。
+     *
+     * `SecurePrefs.get` 在 `EncryptedSharedPreferences.create` 抛异常（API < 23 / KeyStore 异常）时
+     * 会**降级成普通 SharedPreferences**（同一个文件名），而 `putString` 在那条路上照样"成功" ——
+     * 于是通知正文会落成明文，而且**把此前加密写好的那份整份覆盖掉**。项目对授权码早已是
+     * fail-closed（`EmailManager.writeEncryptedPasswords` 先问 `isEncrypted`），队列同一纪律：
+     * 加密不可用 ⇒ 不入队、不重写、不重放（调用方回传原失败原因，界面照常有话可说）。
+     */
+    private fun securePrefsOrNull(context: Context): SharedPreferences? {
+        if (!SecurePrefs.isEncrypted(context)) {
+            Log.e(TAG, "email retry queue refused: secure storage unavailable")
+            return null
+        }
+        return SecurePrefs.get(context)
+    }
 
     /** 入队：去重按 configId+recordId，上限 20 保留最新。返回 true = 已写盘。 */
     fun enqueue(
@@ -144,6 +160,8 @@ object EmailRetryQueue {
             return false
         }
         if (configId.isEmpty() || subject.isEmpty() || body.isEmpty()) return false
+        // R21：加密存储不可用 ⇒ 不入队（正文含通知内容，落明文违背项目加密原则）。
+        val prefs = securePrefsOrNull(context) ?: return false
         val now = System.currentTimeMillis()
         val item = EmailRetryItem(
             id = "email_retry_${now}_${(configId.hashCode().toLong() and 0xFFFFL)}",
@@ -156,7 +174,6 @@ object EmailRetryQueue {
             createdAt = now,
         )
         synchronized(lock) {
-            val prefs = prefs(context)
             val items = EmailRetryQueueLogic.parse(
                 prefs.getString(SECURE_KEY, "[]") ?: "[]"
             ).filterNot { it.configId == configId && it.recordId == recordId } + item
@@ -173,9 +190,10 @@ object EmailRetryQueue {
     /** T239：最早到期时间（供重放闹钟排程）。无待重放条目返回 0。 */
     fun earliestDueAt(now: Long): Long {
         val context = appContext ?: return 0L
+        val prefs = securePrefsOrNull(context) ?: return 0L
         return synchronized(lock) {
             EmailRetryQueueLogic.parse(
-                prefs(context).getString(SECURE_KEY, "[]") ?: "[]"
+                prefs.getString(SECURE_KEY, "[]") ?: "[]"
             )
                 .filter {
                     it.attempts < EmailRetryQueueLogic.MAX_ATTEMPTS &&
@@ -191,6 +209,8 @@ object EmailRetryQueue {
      */
     fun replayIfEligible() {
         val context = appContext ?: return
+        // R21：加密存储不可用 ⇒ 不清扫、不重写、不重放（重写会把密文那份覆盖成明文）。
+        val prefs = securePrefsOrNull(context) ?: return
         if (ChannelMirrorInvalidator.isPending(context)) return
         if (!PushToggleManager.isPushActive()) {
             Log.d(TAG, "推送暂停中，邮件重试队列保持不动")
@@ -208,7 +228,6 @@ object EmailRetryQueue {
         }
         val now = System.currentTimeMillis()
         val (replayable, rest) = synchronized(lock) {
-            val prefs = prefs(context)
             val items = EmailRetryQueueLogic.parse(
                 prefs.getString(SECURE_KEY, "[]") ?: "[]"
             )
@@ -242,7 +261,7 @@ object EmailRetryQueue {
 
     /** 成功后从队列移除（供 sendOne 与调用方共用） */
     fun removeSuccess(context: Context, itemId: String) {
-        val prefs = prefs(context)
+        val prefs = securePrefsOrNull(context) ?: return
         synchronized(lock) {
             val items = EmailRetryQueueLogic.parse(
                 prefs.getString(SECURE_KEY, "[]") ?: "[]"
