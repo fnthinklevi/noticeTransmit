@@ -88,6 +88,9 @@ class ChannelHealthStore {
   /// #183 按维护者口径从 6h 缩到 30min：徽标上挂着六小时前的"成功"不是状态，是历史。
   /// ⚠ 这一个数同时是**时效与主动周期**两件事（`main_page` 的定时器读的就是它）——
   ///    别再长出第二个「30 分钟」字面量，那会让"过期了但还没到下一轮"的空档回来。
+  /// ⚠ 原生另有一把**更长**的尺（`ChannelAvailability.STALENESS_MS` = 6 小时，管"一条旧的
+  ///    成功还能不能让这条通道继续参选"），它**不是**这一把 —— 两把尺的关系（原生不得更短、
+  ///    两数不等时不许谎称一致）由 `test/architecture/channel_health_staleness_pair_test.dart` 钉住。
   static const staleness = Duration(minutes: 30);
 
   final Map<String, ChannelHealth> _entries = {};

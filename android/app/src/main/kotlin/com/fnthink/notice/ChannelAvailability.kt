@@ -30,7 +30,19 @@ import org.json.JSONObject
  */
 object ChannelAvailability {
 
-    /** 与 Dart `ChannelHealthStore.staleness` 同口径：超过 6 小时的成功不能证明现在通 */
+    /**
+     * 路由记忆的时效：**6 小时**。它与 Dart `ChannelHealthStore.staleness`（30 分钟，#183 缩的）
+     * **不是同一把尺** —— 那一把管「界面多久要重探、过期了徽标怎么说」，这一把管
+     * 「一条旧的成功还能不能让这条通道继续参选」。
+     *
+     * 为什么刻意更长：重探只有 Dart 侧在跑（前台定时器 + 进页 / 回前台），进程退到后台后
+     * 探针就停了。把这一把也缩到 30 分钟，后台转发会在半小时后把所有通道判成
+     * [Reason.STALE_SUCCESS]（不可用）⇒ 一条都不发。宁可多记一会儿旧成功：真有失败时，
+     * 发送侧的连续失败计数（[FAILURE_THRESHOLD]）照样优先把它换下去。
+     *
+     * ⚠ 两把尺的关系由 `test/architecture/channel_health_staleness_pair_test.dart` 钉住：
+     * 这一把**不得短于** Dart 那一把；只有两数真的相等时，才许在注释里声称它们一致。
+     */
     const val STALENESS_MS = 6L * 60L * 60L * 1000L
 
     /** 连续失败到这个数就判不可用（roadmap T12 定的阈值） */
