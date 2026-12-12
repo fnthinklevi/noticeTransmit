@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/devicestore.js
- * @fileVersion 1
+ * @fileVersion 2
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-10-31
+ * @date        2026-12-12
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -207,15 +207,23 @@ function registerDevice(contract, devices, input, now) {
   // T180：同一地址码 + 同一把公钥 + 同一个名字 = 一次冷启动重放，返回旧行**不落盘**。
   // 内容本来就不变；每次重写一遍设备表会让"一次开机"变成一次磁盘写，而调用方
   // 收到的东西与真写了逐字节相同。owner 只在管理面显式设置时出现，带它就不走这条。
+  //
+  // ⚠ 短路**只在"这一行已经是升级后的形状"时成立**（R40）：#131 第三片之前写出来的行
+  //   **总是**带着 `name`（老代码写的是 `input.name.slice(0, 60)`，没报名字就是 ''），于是
+  //   "名字逐字相等"对它们恒真 —— 短路会把下面那段「清掉老行里那份没人读的 `grant`、
+  //   补上空的 `grantsBy`」整段跳过，而那两件事只有落盘那一支会做。表现是盘上那份假权威的
+  //   `grant` 永久留着、`grantsBy` 那一列永远缺（收单读不到关系 ⇒ 拒，方向是对的；可形状与
+  //   "设备表形状就是任务书那一行"那条用例断的不一样，而那份 `grant` 正是函数头说"比缺字段
+  //   更贵"的那一类）。现有那条「覆盖升级」用例的夹具**没有 name 字段**，恰好绕开了短路。
   const normalizedName = clampPeerName(contract, input.name);
-  if (
-    existing &&
+  const coldReplay =
+    !!existing &&
     existing.publicKey === publicKey &&
     existing.name === normalizedName &&
-    input.owner === undefined
-  ) {
-    return existing;
-  }
+    input.owner === undefined;
+  // `isUpgradedRow` 排在后面：契约缺 `pairing.relationshipField` 时它会抛，而"这一发行不行"
+  // 不该由一条本可以早退的路径替契约报错 —— 先按老口径判完，命中了才问形状。
+  if (coldReplay && isUpgradedRow(contract, existing)) return existing;
   const record = existing || {
     createdAt: now,
     // 新登记的记录落在"允许投递"那一档，与解冻是同一个来源（以前这里写死一个字符串，
@@ -251,6 +259,21 @@ function relationshipField(contract) {
     );
   }
   return field;
+}
+
+/// 这一行是不是**已经**是 #131 第三片之后的形状：有契约命名的那一列（对象、非数组），
+/// 且没有那份没人读的 `grant`。
+///
+/// ⚠ 唯一的读者是 T180 的冷启动重放短路（R40）：那一支存在的理由是"内容不变 ⇒ 不必落盘"，
+///   而老行**内容还没升上来**（多一份假权威的 `grant`、少一列关系表）—— 那两件事只有落盘
+///   那一支会做，所以短路必须先问这一句。不问的话，老行只要 `name` 与这一发逐字相等就永远
+///   升不上来，而老服务端写出来的行**总是**有 `name`。
+/// ⚠ 这里用 `hasOwnProperty` 判 `grant`：`delete record.grant` 之后它必须真的不在了才算升级完。
+function isUpgradedRow(contract, record) {
+  if (!record || typeof record !== 'object') return false;
+  if (Object.prototype.hasOwnProperty.call(record, 'grant')) return false;
+  const by = record[relationshipField(contract)];
+  return !!by && typeof by === 'object' && !Array.isArray(by);
 }
 
 /// 读「A 允许 B 投到哪一档」这一条关系。**读不到就返回 null** —— 由调用方按

@@ -119,6 +119,74 @@ describe('fnthink 服务端存储（T27）', () => {
     expect(reloaded[ADDR].grantsBy).toEqual({});
   });
 
+  // ── R40：T180 的冷启动重放短路不许把「老行升级」那一段跳过 ──
+  // #131 第三片之前写出来的行**总是**带着 `name`（老代码是 `input.name.slice(0, 60)`，
+  // 没报名字就是 ''），所以"名字逐字相等"对它们恒真 ⇒ 短路会命中；而清掉那份没人读的
+  // `grant`、补上空的 `grantsBy` 只有落盘那一支会做。上面那条「覆盖升级」的夹具**没有
+  // `name` 字段**，恰好绕开了短路 —— 它断的保证在真实老行上并不成立。
+  describe('冷启动重放短路 vs 老行升级（R40）', () => {
+    const legacyRow = (name) => ({
+      createdAt: NOW,
+      status: 'active',
+      lastSeenAt: null,
+      owner: null,
+      publicKey: PUB,
+      name,
+      grant: { maxLevel: 'L3', items: ['app:a/b'], revision: 4, grantedAt: NOW },
+    });
+
+    test('老行带 name 且 App 带同名重放 ⇒ 照样升级（grant 清掉、grantsBy 补上）并真落盘', () => {
+      const devices = { [ADDR]: legacyRow('NAS') };
+      const rec = store.registerDevice(
+        contract,
+        devices,
+        { addressCode: ADDR, publicKey: PUB, name: 'NAS' },
+        NOW + 1,
+      );
+      expect(rec.grant).toBeUndefined();
+      expect(rec.grantsBy).toEqual({});
+      // 走一次真读盘才算数：内存里清了、盘上没清，下次读回来又是一份假权威。
+      const reloaded = store.loadDevices();
+      expect(reloaded[ADDR].grant).toBeUndefined();
+      expect(reloaded[ADDR].grantsBy).toEqual({});
+    });
+
+    test('老行 name 是空串（那台从没报过名字）且 App 不带 name ⇒ 同样升级', () => {
+      const devices = { [ADDR]: legacyRow('') };
+      const rec = store.registerDevice(
+        contract,
+        devices,
+        { addressCode: ADDR, publicKey: PUB },
+        NOW + 1,
+      );
+      expect(rec.grant).toBeUndefined();
+      expect(rec.grantsBy).toEqual({});
+    });
+
+    test('升级过的行上短路照旧成立：一次开机仍然不是一次磁盘写（T180 没被 R40 顺手废掉）', () => {
+      const devices = {};
+      store.registerDevice(
+        contract,
+        devices,
+        { addressCode: ADDR, publicKey: PUB, name: 'NAS' },
+        NOW,
+      );
+      const spy = jest.spyOn(fs, 'writeFileSync');
+      try {
+        const again = store.registerDevice(
+          contract,
+          devices,
+          { addressCode: ADDR, publicKey: PUB, name: 'NAS' },
+          NOW + 1000,
+        );
+        expect(spy).not.toHaveBeenCalled();
+        expect(again.createdAt).toBe(NOW);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+  });
+
   test('重复登记同一把公钥是幂等，换公钥必须拒绝（换身份要走 T31）', () => {
     const devices = {};
     store.registerDevice(contract, devices, { addressCode: ADDR, publicKey: PUB }, NOW);
