@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -1092,6 +1093,57 @@ void main() {
       );
     });
   });
+
+  // ── 判据③：读响应体与拿响应头挂**同一枚** deadline（2026-12-11）────────────
+  //
+  // 病根：`_client.send` 一拿到**响应头**就返回了。服务端/反代「先回响应头、再慢慢吐
+  // body」，或移动网络切换 / NAT 悬空时，读 body 会**永久挂住**（`dart:io` 对进行中的
+  // 响应流没有读超时）。挂住之后上层 `runOnce` 的在途保护让每一拍都
+  // `skipped: round-in-progress`，而原生只看心跳 ⇒ 循环永远不再取货；
+  // 打开 App 时 UI 是另一颗 isolate，新建循环立刻 poll，才一次性取回积压。
+  //
+  // 这条用例演的就是「响应头立刻到、body 永不结束」。它挂的必须是**契约派生**的那枚
+  // deadline（`clientTimeoutSeconds`，线上是 55s），所以这里把契约那一段按比例缩成
+  // 1/1/2 秒 —— 走的是同一条代码路径，只是等得短。
+  group('读响应体也挂 deadline', () {
+    test('响应头到了、body 永不结束 ⇒ 到点判传输异常，不是永久挂住', () async {
+      final fast = FnthinkContract(
+        jsonDecode(jsonEncode(contract.raw)) as Map<String, Object?>,
+      );
+      final node =
+          (fast.raw['presence']! as Map<String, Object?>)['longPoll']!
+              as Map<String, Object?>;
+      // longPollSpec 的自洽条件：wait > 0、max >= wait、clientTimeout > max。
+      node['waitSeconds'] = 1;
+      node['maxWaitSeconds'] = 1;
+      node['clientTimeoutSeconds'] = 2;
+
+      final client = _HangingBodyClient();
+      final service = FnthinkReceiverService(
+        contract: fast,
+        baseUri: Uri.parse(base),
+        signer: _Signer(),
+        addressCode: address,
+        client: client,
+      );
+
+      final outcome = await service
+          .pollOnce(hold: true)
+          .timeout(
+            const Duration(seconds: 20),
+            onTimeout: () =>
+                fail('20 秒还没回来 = 读响应体没有挂 deadline，那条 socket 与订阅会一直挂着'),
+          );
+
+      expect(client.sends, 1, reason: '响应头必须**已经**到 —— 否则这条用例演的不是那个形状');
+      expect(outcome.status, FnthinkPollStatus.transportError);
+      expect(
+        outcome.reason,
+        contains('TimeoutException'),
+        reason: '必须是超时收场；判成别的就说明这枚 deadline 接错了地方',
+      );
+    });
+  });
 }
 
 /// 记下每一次请求，并按脚本回响应。
@@ -1132,6 +1184,36 @@ class _Recorder {
     }
     return http.Response(scripts[index], code, headers: headers);
   });
+}
+
+/// 响应头**立刻**到、body 永不结束 —— 服务端/反代「先回响应头、再慢慢吐 body」，
+/// 或移动网络切换 / NAT 悬空时的形状。
+///
+/// ⚠ `send` 必须**立刻**返回：这样 `_client.send(...).timeout(...)` 那一枚根本不会响，
+/// 能把这一轮救回来的只有读 body 那一枚。少挂一枚，这条用例就是永挂。
+class _HangingBodyClient extends http.BaseClient {
+  int sends = 0;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    sends++;
+    final controller = StreamController<List<int>>();
+    // IOClient 收到 abort 时会取消底层订阅；这里演同一种收场，免得留一条活订阅。
+    final trigger = request is http.Abortable ? request.abortTrigger : null;
+    if (trigger != null) {
+      unawaited(
+        trigger.then((_) {
+          if (!controller.isClosed) controller.close();
+        }),
+      );
+    }
+    return http.StreamedResponse(
+      controller.stream,
+      200,
+      headers: const {'content-type': 'application/json'},
+      request: request,
+    );
+  }
 }
 
 /// 假的签名注入点：既能演"签得出来"，也能演"这台机器的 Keystore 用不了"。
