@@ -7,10 +7,15 @@ import java.util.concurrent.TimeUnit
 /**
  * 通道健康探测（P2）。
  *
- * 对用户配置的 Webhook URL 发起轻量 GET 请求：**任何 HTTP 响应（含 4xx/405）都视为
- * 连通**——各平台的 webhook 端点对 GET 的合法响应不同（Slack 405 / Discord 401 /
+ * 对用户配置的 Webhook URL 发起轻量 HEAD 请求：**任何 HTTP 响应（含 4xx/405）都视为
+ * 连通**——各平台的 webhook 端点对 HEAD 的合法响应不同（Slack 405 / Discord 401 /
  * ntfy 200 JSON feed），无法也无需按业务码判定；只有超时 / DNS 失败 / 连接拒绝
  * 才判定为「连接失败」。业务层健康由最近一次真实推送的送达结果（delivery log）反映。
+ *
+ * ⚠ 探测因此**不能**证明"推送能送达"：凭据填错时端点照样回 401，这一发仍算连通。
+ * 而 `MainActivity.probeChannelHealth` 会在「可达」时清掉发送侧的连续失败计数
+ * （`ChannelAvailability.resetWebhookFailuresForUrl`）—— 两件事的口径冲突见
+ * `docs/core_paths_verification.md` 附录 B 的 B15。
  *
  * 结果不落盘：Flutter 端触发探测时携带 channelId，结果即时回传并由 Dart 持久化
  * （SharedPreferences），与通道卡片徽标共用一份数据源。

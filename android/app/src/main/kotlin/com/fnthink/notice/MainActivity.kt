@@ -84,15 +84,20 @@ class MainActivity : FlutterActivity() {
     private val activityScope = CoroutineScope(activityJob + Dispatchers.Main)
 
     /**
-     * 「用户点了一下、正在等回话」那一类请求跑在这里，**不**跟着 Activity 一起死（T112 ①）。
+     * 「用户点了一下、正在等回话」以及「探测那一发在等回话」都跑在这里，**不**跟着 Activity
+     * 一起死（T112 ①；R15-A 把应用/邮件两族的测试与三个探测方法也搬了上来）。
      *
      * 为什么必须另开一个：`activityJob` 一被取消（离开前台／系统回收／重建），飞行中的请求连同
      * `MethodChannel.Result` 一起消失，回包一个都发不出去 —— 而 Dart 的 `await` 既不完成也不抛，
      * 界面就永远停在「发送中」。引擎此时若已 detach，回包会被 `FlutterJNI` 就地丢弃并只写一条日志
-     * （不是崩溃），那一发由 Dart 侧的 `kTestWebhookBudget` 上限复位。
+     * （不是崩溃），那一发由 Dart 侧的 `kTestWebhookBudget` / `kProbeBudget` 上限复位。
      *
-     * ⚠ 刻意不在 `onDestroy` 里 cancel：请求的寿命由网络层超时决定（≈50s 上界），不由屏幕决定。
-     * 需要随 UI 取消的那些仍在 [activityScope] 上，两者不许混用。
+     * 探测为什么也在这一档：它的结论要写进 Dart 的健康单点（首页徽标读它），而 Dart 侧的调度
+     * 是「同一时刻只跑一轮」（`ChannelProbeService._running`）—— 回包丢了不只是少一条读数，
+     * 那一轮永远不结束，此后所有探测被静默跳过。
+     *
+     * ⚠ 刻意不在 `onDestroy` 里 cancel：请求的寿命由网络层超时决定（探测 ≤45s、测试 ≤50s 上界），
+     * 不由屏幕决定。需要随 UI 取消的那些仍在 [activityScope] 上，两者不许混用。
      */
     private val requestScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     internal val prefs: SharedPreferences by lazy {
@@ -650,7 +655,7 @@ class MainActivity : FlutterActivity() {
         configMap: Map<String, Any?>,
         result: MethodChannel.Result
     ) {
-        activityScope.launch(Dispatchers.IO) {
+        requestScope.launch(Dispatchers.IO) {
             val start = System.currentTimeMillis()
             val target = appChannelTarget(configMap)
             // 空串 = 探测通过；非空 = 失败原因（与 verifySmtp 同一口径）
@@ -688,7 +693,7 @@ class MainActivity : FlutterActivity() {
      * 没反应"）。原先四个出口各自 success、且都在 IO 线程上，现收敛成一个出口一次回复。
      */
     internal fun testAppChannel(configMap: Map<String, Any?>, result: MethodChannel.Result) {
-        activityScope.launch(Dispatchers.IO) {
+        requestScope.launch(Dispatchers.IO) {
             val outcome = try {
                 val target = appChannelTarget(configMap)
                 if (target == null) {
@@ -1969,7 +1974,7 @@ class MainActivity : FlutterActivity() {
 
     /** 通道健康探测（P2）：轻量 HEAD，任何 HTTP 响应 = 连通；网络失败 = 不可达 */
     internal fun probeChannelHealth(url: String, result: MethodChannel.Result) {
-        activityScope.launch(Dispatchers.IO) {
+        requestScope.launch(Dispatchers.IO) {
             val probe = ChannelHealthProbe.probe(url)
             // 探测成功 = 这条通道现在可达：把原生那份"连续失败"计数清掉。
             // 否则失败计数 >=3 后路由会永久跳过它，而探测徽标仍显示"状态正常"。
@@ -2208,7 +2213,7 @@ class MainActivity : FlutterActivity() {
      * 冷却（`ChannelProbeService.authCooldown`），免得密码错着被反复前后台撞到厂商封禁。
      */
     internal fun verifySmtp(configMap: Map<String, Any?>, result: MethodChannel.Result) {
-        activityScope.launch(Dispatchers.IO) {
+        requestScope.launch(Dispatchers.IO) {
             val config = emailConfigOf(configMap)
             val start = System.currentTimeMillis()
             val outcome = EmailSender.verifyConnection(config)
@@ -2228,7 +2233,7 @@ class MainActivity : FlutterActivity() {
     }
 
     internal fun testEmail(configMap: Map<String, Any?>, result: MethodChannel.Result) {
-        activityScope.launch(Dispatchers.IO) {
+        requestScope.launch(Dispatchers.IO) {
             try {
                 val config = emailConfigOf(configMap)
 
