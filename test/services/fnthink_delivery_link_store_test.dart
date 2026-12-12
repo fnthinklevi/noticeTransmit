@@ -76,6 +76,92 @@ void main() {
       await store.link(messageId: 'm_1', recordId: 'rec_1');
       expect(await store.takeRecordId('m_1'), 'rec_1');
     });
+
+    // ── R30：link 与 forget 各写各的账（实测：旧实现会把 m_new 整个丢掉）──────────
+    group('R30 两本账：link 与结清互不覆盖', () {
+      test('link 与 forget 并发 ⇒ 两笔都在，谁也不抹谁', () async {
+        final writer = FnthinkDeliveryLinkStore();
+        final settler = FnthinkDeliveryLinkStore();
+        await writer.link(messageId: 'm_old', recordId: 'rec_old');
+
+        // 转发那一路在 link 新映射，收货那一路同时在结清旧映射。
+        // 旧实现两者写的是**同一个键的整表**，后写的那本把对方那一笔抹掉。
+        await Future.wait([
+          writer.link(messageId: 'm_new', recordId: 'rec_new'),
+          settler.forgetRecordId('m_old'),
+        ]);
+
+        final probe = FnthinkDeliveryLinkStore();
+        expect(
+          await probe.peekRecordId('m_new'),
+          'rec_new',
+          reason:
+              '旧实现下这一格是 null：结清那一路写回的整表把 m_new 抹掉了，'
+              '而服务端回执只给一次（receiptSentAt 在响应写出前就落盘）⇒ '
+              '那条消息的送达格永久停在 queued，而对面早已收下',
+        );
+        expect(
+          await probe.peekRecordId('m_old'),
+          isNull,
+          reason: '结清那一笔同样不许被 link 抹掉',
+        );
+      });
+
+      test('两本账各自分开：link 只碰映射本，结清只碰结清本', () async {
+        final store = FnthinkDeliveryLinkStore();
+        await store.link(messageId: 'm_1', recordId: 'rec_1');
+
+        await store.forgetRecordId('m_1');
+        final prefs = await SharedPreferences.getInstance();
+
+        expect(
+          prefs.getString(FnthinkDeliveryLinkStore.settledKey),
+          contains('m_1'),
+          reason: '结清必须落在自己的账上',
+        );
+        expect(
+          prefs.getString(FnthinkDeliveryLinkStore.prefsKey),
+          contains('m_1'),
+          reason: '映射那一本一个字节都不许被结清改掉 —— 这就是不再丢映射的原因',
+        );
+      });
+
+      test('重新 link 之后再结清 ⇒ 映射清掉（结清时刻不许沿用旧的）', () async {
+        // 注入时钟：两本账的先后是**毫秒**时刻判的，走墙钟时这条守卫时绿时红。
+        var clock = 1000;
+        final store = FnthinkDeliveryLinkStore(nowMs: () => clock);
+        await store.link(messageId: 'm_1', recordId: 'rec_1'); // at=1000
+        clock = 2000;
+        await store.forgetRecordId('m_1'); // settled=2000
+        clock = 3000;
+        await store.link(messageId: 'm_1', recordId: 'rec_1'); // at=3000
+        clock = 4000;
+        await store.forgetRecordId('m_1'); // settled=4000
+        expect(
+          await store.peekRecordId('m_1'),
+          isNull,
+          reason:
+              '第二次结清若沿用旧时刻（"已经结清过就短路"），2000 < 3000 '
+              '⇒ 映射复活，而那一格其实已经结清过了',
+        );
+      });
+
+      test('旧设备（只有映射本、没有结清本）行为与过去一致（零迁移）', () async {
+        SharedPreferences.setMockInitialValues({
+          FnthinkDeliveryLinkStore.prefsKey:
+              '[{"m":"m_legacy","r":"rec_legacy","t":1780000000000}]',
+        });
+        final store = FnthinkDeliveryLinkStore();
+
+        expect(
+          await store.peekRecordId('m_legacy'),
+          'rec_legacy',
+          reason: '存量映射读得到 ⇒ 升级不会把在途消息的映射清掉',
+        );
+        await store.forgetRecordId('m_legacy');
+        expect(await store.peekRecordId('m_legacy'), isNull);
+      });
+    });
   });
 
   group('回执 → 送达格（纯函数）', () {
