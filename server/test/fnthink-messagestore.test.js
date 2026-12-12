@@ -551,6 +551,43 @@ describe('重试与 poll 取货', () => {
     expect(d.state).toBe('delivering');
   });
 
+  // ── 写完后 5s 没 ack 的回收窗（RESPONSE_WRITTEN_ACK_WINDOW_MS）──────────────
+  //
+  // 判据本身不在本模块：路由侧在 `res.on('finish')` 里 arm 定时器，到点调 `requeueDispatched`
+  // （那一条在 fnthink-routes.test.js 里用真实等待钉住）。这里钉两件事：窗的常量被导出、
+  // 且与 2s 那一格看的是两个不同时刻；以及"到点时仍停在 delivering ⇒ 退回并留一条 no_ack
+  // 留痕；窗口内已 ack ⇒ ignored、一个字都不写盘"。
+  test('写完后 5s 仍 delivering ⇒ 退回 queued 并留 no_ack 留痕；窗口内已 ack ⇒ ignored 不写盘', () => {
+    expect(store.RESPONSE_WRITTEN_ACK_WINDOW_MS).toBe(5000);
+    // 两格是同一条证据链上的两个时刻：2s 看**连接**、5s 看 **ack**，所以后者必须更长。
+    expect(store.FAST_RETURN_WINDOW_MS).toBeLessThan(store.RESPONSE_WRITTEN_ACK_WINDOW_MS);
+
+    const messages = fresh();
+    const a = put(messages, 'DEV-1', 1, T0 + 1).message;
+    const b = put(messages, 'DEV-1', 2, T0 + 2).message;
+    store.dispatchForDevice(contract, messages, 'DEV-1', T0 + 5);
+    expect(a.state).toBe('delivering');
+    expect(b.state).toBe('delivering');
+
+    // b 在窗口内 ack 了，a 没有 —— 定时器那一格对两条的处置必须不同。
+    store.advanceMessage(contract, messages, b.messageId, 'ack_ok', { now: T0 + 6 });
+    expect(b.state).toBe('delivered');
+
+    const requeued = store.requeueDispatched(
+      contract,
+      messages,
+      'DEV-1',
+      [a.messageId, b.messageId],
+      T0 + 5 + store.RESPONSE_WRITTEN_ACK_WINDOW_MS,
+    );
+    expect(requeued.map((x) => x.messageId)).toEqual([a.messageId]);
+    expect(a.state).toBe(contract.delivery.initialState);
+    // 留痕：这一档退回必须看得见（ignored 的那一步什么都不记 —— 那是"什么都没发生"）。
+    expect(a.trail.map((e) => e.event)).toContain('no_ack');
+    expect(b.state).toBe('delivered');
+    expect(b.trail.map((e) => e.event)).not.toContain('no_ack');
+  });
+
   test('按排队顺序取走（先进先出，不是按 id）', () => {
     const messages = fresh();
     const late = store.enqueue(

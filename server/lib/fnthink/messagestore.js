@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/messagestore.js
- * @fileVersion 1
+ * @fileVersion 2
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-11-29
+ * @date        2026-12-12
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -506,6 +506,31 @@ function requeueDispatched(contract, messages, device, messageIds, now) {
 /// 因此"写完 ≤2s 就 close 且这些消息还停在 delivering"几乎只有一种解释：**这批字节没落地**。
 const FAST_RETURN_WINDOW_MS = 2000;
 
+/// 「响应已完整写出、但 5 秒内没等到 ack」时由路由侧主动退回的回收窗。
+///
+/// 与 [FAST_RETURN_WINDOW_MS] 是**同一条证据链上的两个时刻**，不是两套判据：
+/// 2 秒那一格看的是**连接**（写完之后连接在极短窗口里就断了 ⇒ 这批字节很可能没落地），
+/// 5 秒这一格看的是 **ack**（字节明明落地了，设备却一直不报 ⇒ 那条消息卡在 `delivering`）。
+///
+/// 为什么必须有它：退回原本只由两条路负责 —— close 处理器（连接断了）与
+/// [requeueUnackedStale]（poll 时顺手扫，60s/180s 两档）。后者**只在 poll 进来时才跑**，
+/// 于是「取走了、ack 丢了、但连接一直好好的」这一档的延迟 = 客户端下一发 poll 什么时候来。
+/// 2026-12-12 的现场量出来是 **76.8 秒**（60s 短窗是地板不是原因：真正的地板是"下一发 poll"）。
+///
+/// 5 秒的依据：实测 ack 延迟 0.27~0.66s（当天 25 条里 24 条）；服务端是 hold **结束后**才
+/// `res.status(200).json(...)`，响应头与 body 一起写、body 是单批上限内的单个 JSON（KB 级），
+/// 所以"写完 5 秒还没 ack"几乎只有一种解释：设备这一发没把消息落库。
+///
+/// ⚠ 只对「响应已完整写出」那一档生效，且只在路由侧真的交给了设备货（`lastTaken.length > 0`）
+/// 时才 arm —— 空闲 poll 零开销。定时器随进程重启丢失，长窗（`requeueUnackedStale`）仍是兜底。
+///
+/// 退回走的是同一条咽喉 `advanceMessage(no_ack)`（见 [requeueDispatched]）：仍停在 `delivering`
+/// 的才会动，已 ack 成 `delivered` 的、已被 close 处理器退回 `queued` 的都会被 `ignored` 跳过，
+/// 因此与现有两条退回路径**幂等共存**。`delivering` 不在契约的 `pollableStates` 里
+/// （只有 `queued` / `waiting_online`），所以到点时看到的必然是**同一次**投递，不存在
+/// "把一个刚开始的新尝试误退回去"。
+const RESPONSE_WRITTEN_ACK_WINDOW_MS = 5000;
+
 /// 响应已经完整写出（`res.writableFinished === true`）时的退回判据。
 ///
 /// 历史（T217-A）：写完了就**不退回** —— 那个边界之后的丢失交给回收窗（180 秒）负责。
@@ -597,6 +622,8 @@ function expireDueMessages(contract, messages, now) {
 
 module.exports = {
   MESSAGE_FILE,
+  FAST_RETURN_WINDOW_MS,
+  RESPONSE_WRITTEN_ACK_WINDOW_MS,
   advanceMessage,
   evictOverflow,
   dedupeDigest,

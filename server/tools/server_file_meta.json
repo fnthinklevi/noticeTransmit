@@ -224,12 +224,12 @@
     "date": "2026-10-05"
   },
   "lib/fnthink/messagestore.js": {
-    "fileVersion": 1,
-    "hash": "988e609859e45bd9d28ca2240d1cc511aa12a99a169f8676b3ef3957896aa9d7",
+    "fileVersion": 2,
+    "hash": "c53c79ab7509ab882487e97f0bf7df700288fa06ebf35ea329148a505f98ebbc",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-11-29"
+    "date": "2026-12-12"
   },
   "lib/fnthink/pairing.js": {
     "fileVersion": 1,
@@ -256,12 +256,12 @@
     "date": "2026-11-01"
   },
   "lib/fnthink/routes.js": {
-    "fileVersion": 2,
-    "hash": "bbe938426356a3a98e540b92b3bd853b7f79a2715c1815b80cc44a08b6c0c3c6",
+    "fileVersion": 3,
+    "hash": "15248dccc4e42e18654990230443c8ce26d80c2262ee3fa8b22c144fde477747",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-12-06"
+    "date": "2026-12-12"
   },
   "lib/fnthink/senderquota.js": {
     "fileVersion": 1,

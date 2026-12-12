@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/routes.js
- * @fileVersion 2
+ * @fileVersion 3
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-12-06
+ * @date        2026-12-12
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -115,10 +115,12 @@ const {
   pendingCountFor,
   inflightCountFor,
   receiptsForSender,
+  requeueDispatched,
   requeueOnAbortedResponse,
   unmarkReceiptsOnAbortedResponse,
   requeueUnackedStale,
   saveMessages,
+  RESPONSE_WRITTEN_ACK_WINDOW_MS,
 } = require('./messagestore');
 const { createEndpointIngress, readIngress, insecureAllowed } = require('./endpointintake');
 const versionEcho = require('./version_echo');
@@ -633,6 +635,33 @@ router.post(
     // 比在 json() 之后取时间准：json() 只是发起写，finish 才是写完。
     res.on('finish', () => {
       respondedAt = Date.now();
+      // 写完后 5s 仍没等到 ack ⇒ 主动退回（口径见 messagestore.RESPONSE_WRITTEN_ACK_WINDOW_MS）。
+      //
+      // 退回原本只有两条路：close 处理器（连接断了）与 `requeueUnackedStale`（poll 时顺手扫，
+      // 60s/180s 两档）。后者**只在 poll 进来时才跑**，所以「取走了、ack 丢了、连接却一直好好的」
+      // 这一档的延迟 = 客户端下一发 poll 什么时候来（2026-12-12 现场量到 76.8 秒）。
+      //
+      // ⚠ 只在本轮真的交了货时 arm —— 空闲 poll 零开销。
+      if (lastTaken.length === 0) return;
+      // 先复制一份 id：后续 collect 会改同一个数组，而定时器要到 5 秒后才读它。
+      const taken = lastTaken.slice();
+      const timer = setTimeout(() => {
+        try {
+          const messages = loadMessages();
+          const requeued = requeueDispatched(contract, messages, auth.sender, taken, Date.now());
+          if (requeued.length === 0) return;
+          saveMessages(messages);
+          // 设备没卡死、只是 ack 丢了：叫醒它立刻补取（它可能正 hold 在下一发 poll 上）。
+          // 这一发与"入队之后叫醒目标设备"是同一个动作（见本文件 enqueue 那一处）。
+          wakeDevice(normalize(alphabetFromContract(contract), auth.sender));
+        } catch (e) {
+          console.error(
+            `[fnthink:poll] 写完后短窗回收失败 device=${auth.sender}: ${e.message}`,
+          );
+        }
+      }, RESPONSE_WRITTEN_ACK_WINDOW_MS);
+      // 不吊住事件循环：进程要退时别等这一枚。
+      timer.unref?.();
     });
     res.status(200).json({
       messages: payload.messages,

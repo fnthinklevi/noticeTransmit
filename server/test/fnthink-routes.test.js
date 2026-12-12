@@ -2763,3 +2763,79 @@ describe('T190 UnifiedPush 不透明端点', () => {
     expect(res.body).toEqual({ receipt: 'rejected_capability' });
   });
 });
+
+// ── 写完后 5s 没 ack ⇒ 主动退回（RESPONSE_WRITTEN_ACK_WINDOW_MS）─────────────
+//
+// 病根：退回原本只有两条路 —— close 处理器（连接断了）与 `requeueUnackedStale`
+// （poll 时顺手扫，60s/180s 两档）。后者**只在 poll 进来时才跑**，所以「取走了、ack 丢了、
+// 连接却一直好好的」这一档的延迟 = 客户端下一发 poll 什么时候来（2026-12-12 现场量到 76.8 秒）。
+//
+// ⚠ 放在**文件最后**是刻意的：每一发取到货的 poll 都会 arm 一枚 5 秒定时器，把前面那些
+// 用例留下的定时器都压进这一段的等待里；这一段自己那一枚则在文件收尾时还没到点
+// （`unref` 过，不会吊住进程）。
+//
+// ⚠ 用真实等待而不是 fake timers：supertest 走的是真 HTTP，fake timers 会把 socket 的
+// keep-alive / 超时那一圈一起假掉，量出来的就不是这条链了。
+describe('POST /api/fnthink/poll 写完后 5s 回收窗', () => {
+  const settle = () =>
+    new Promise((resolve) =>
+      setTimeout(resolve, messagestore.RESPONSE_WRITTEN_ACK_WINDOW_MS + 300),
+    );
+
+  test('取货后不 ack ⇒ 5s 到点主动退回 queued，下一发 poll 取到同一条且 attempts=2', async () => {
+    const posted = await request(app).post('/api/fnthink/message').send(messageBody()).expect(202);
+    const messageId = posted.body.messageId;
+
+    const first = await request(app)
+      .post('/api/fnthink/poll')
+      .send(eventBody('poll', targetKey, TARGET))
+      .expect(200);
+    expect(first.body.messages.map((m) => m.messageId)).toContain(messageId);
+    const taken = messagestore.loadMessages()[messageId];
+    expect(taken.state).toBe('delivering');
+    expect(taken.attempts).toBe(1);
+
+    await settle();
+
+    // 退回发生在**没有新 poll 进来**的情况下 —— 这正是这一档要消灭的形状。
+    expect(messagestore.loadMessages()[messageId].state).toBe(contract.delivery.initialState);
+
+    // 同一轮重新投递：这一条又被取走，attempts 记到 2
+    // （重试预算 `limits.deliveryRetryTotal = 2` ⇒ 总共 3 次；烧满转 waiting_online，
+    //  而 waiting_online 在 pollableStates 里 ⇒ 下一发 poll 以 peer_online 重新投递，
+    //  所以烧预算不会丢消息，最坏多重投一次。）
+    const second = await request(app)
+      .post('/api/fnthink/poll')
+      .send(eventBody('poll', targetKey, TARGET))
+      .expect(200);
+    expect(second.body.messages.map((m) => m.messageId)).toContain(messageId);
+    expect(messagestore.loadMessages()[messageId].attempts).toBe(2);
+  }, 20000);
+
+  test('5s 内 ack ⇒ 定时器到点什么都不做（已 ack 的消息不会被重复退回）', async () => {
+    const posted = await request(app).post('/api/fnthink/message').send(messageBody()).expect(202);
+    const messageId = posted.body.messageId;
+    await request(app)
+      .post('/api/fnthink/poll')
+      .send(eventBody('poll', targetKey, TARGET))
+      .expect(200);
+    const ack = await request(app)
+      .post('/api/fnthink/ack')
+      .send(
+        eventBody('ack', targetKey, TARGET, {
+          body: JSON.stringify({ messageId, result: 'displayed' }),
+        }),
+      )
+      .expect(200);
+    expect(ack.body.state).toBe('delivered');
+
+    await settle();
+
+    // 定时器那一格走的是同一个咽喉 `advanceMessage(no_ack)`：终态没有 no_ack 出边 ⇒ ignored，
+    // 一个字都不写盘（与「已被 close 处理器退回 queued」那一档是同一种幂等）。
+    const after = messagestore.loadMessages()[messageId];
+    expect(after.state).toBe('delivered');
+    expect(after.attempts).toBe(1);
+    expect(after.receipt).toBe('displayed');
+  }, 20000);
+});
