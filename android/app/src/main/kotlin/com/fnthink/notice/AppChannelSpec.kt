@@ -4,6 +4,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.ResponseBody
 import org.json.JSONObject
 
 /**
@@ -122,7 +123,7 @@ object AppChannelRegistry {
                 "&corpsecret=" + AppChannelTokenHelper.urlEncode(config.secret)
             val request = Request.Builder().url(url).build()
             client.newCall(request).execute().use { response ->
-                AppChannelsTokenParsers.parseWecomToken(response.body.string())
+                AppChannelsTokenParsers.parseWecomToken(AppChannelsTokenParsers.tokenBodyOf(response.body))
             }
         },
         sendTarget = { config, base, token ->
@@ -177,7 +178,7 @@ object AppChannelRegistry {
                 .toRequestBody("application/json; charset=utf-8".toMediaType())
             val request = Request.Builder().url(url).post(body).build()
             client.newCall(request).execute().use { response ->
-                AppChannelsTokenParsers.parseFeishuToken(response.body.string())
+                AppChannelsTokenParsers.parseFeishuToken(AppChannelsTokenParsers.tokenBodyOf(response.body))
             }
         },
         sendTarget = { config, base, token ->
@@ -229,6 +230,27 @@ object AppChannelRegistry {
 
 /** 各平台 token 响应解析（含错误码语义） */
 object AppChannelsTokenParsers {
+
+    /**
+     * 换 token 的响应体**唯一**入口（R16-B）：封顶读 + 被截断即失败。
+     *
+     * 与真实推送那一路同口径（R10 / [ResponseBodyReader]）：token 端点的正常响应只有
+     * 几十字节，但 `baseUrl` 是用户自己填的（[AppChannelTokenHelper.normalizeBase] 只校验
+     * http/https 前缀）—— 一个回 200 + 几百 MB 的"token 端点"（或被反代 / 认证门户接管后
+     * 回一整页错误 HTML）就能在点一下「仅测试」、进页自动探测、或真发一条消息时把进程撑爆。
+     *
+     * 被截断 ⇒ 一律判失败（抛 [AppChannelTokenManager.TokenFetchException]，即调用链既有
+     * 的失败约定）：截断后的正文不可信 —— 它可能是被拦腰切断的 JSON，也可能是一整页错误页，
+     * 恰好"前 1 MiB 是一段合法 JSON"时更不能当凭据用。宁可报"拿不到 token"，也不发一条
+     * 带假 token 的消息出去。
+     */
+    fun tokenBodyOf(body: ResponseBody): String {
+        val (text, truncated) = ResponseBodyReader.readCapped(body)
+        if (truncated) {
+            throw AppChannelTokenManager.TokenFetchException(-1, I18n.msg("err.bodyTooLarge"))
+        }
+        return text
+    }
 
     /** 企业微信：{"errcode":0,"access_token":"...","expires_in":7200} */
     fun parseWecomToken(body: String): Pair<String, Int> {

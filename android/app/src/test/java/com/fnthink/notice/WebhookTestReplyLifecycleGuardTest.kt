@@ -38,7 +38,9 @@ class WebhookTestReplyLifecycleGuardTest {
     fun theTestRequestDoesNotRideTheUiLifecycleScope() {
         assertTrue(
             "提取器没拿到 testWebhook 的正文 —— 这条守卫会在下面几条里空转，先报这里",
-            webhookBody.contains("WebhookResponseParser.parse"),
+            // R16-A 之后解析那一步收进了 MainActivity.parseTestResponse（封顶读响应体），
+            // 所以判据改钉本方法自己的标记：测试成功与否的裁定仍在正文里。
+            webhookBody.contains("WebhookResponseParser.isTestSuccess("),
         )
         assertTrue(
             "testWebhook 必须挂在 requestScope 上：挂在 activityScope 上时，activityJob 一取消，" +

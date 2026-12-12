@@ -50,6 +50,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -723,11 +724,8 @@ class MainActivity : FlutterActivity() {
                         .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
                     for ((k, v) in headers) request.addHeader(k, v)
                     okHttpClient.newCall(request.build()).execute().use { response ->
-                        val responseBody = response.body.string()
                         // 响应按 host 解析：qyapi→errcode 语义、open.feishu.cn→code 语义
-                        val parseResult = WebhookResponseParser.parse(
-                            WebhookPayloadBuilder.detectType(url), response.code, responseBody
-                        )
+                        val parseResult = parseTestResponse(WebhookPayloadBuilder.detectType(url), response)
                         (WebhookResponseParser.isTestSuccess(parseResult.status)) to
                             parseResult.message
                     }
@@ -1995,6 +1993,28 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /**
+     * 手动测试路径读响应体的**唯一**入口（R16）。
+     *
+     * R10 只给真实推送那一路（`NetworkClient.sendOnce`）加了封顶读取；「测试这条通道」
+     * 这一路原先是 `response.body.string()` —— OkHttp 会把**整份**响应体读进一个 String。
+     * 端点地址是用户自己配的：一个回 200 + 几百 MB 的端点（或被反代 / 认证门户接管后回
+     * 一整页错误 HTML）就能在点一下测试按钮时把进程撑爆，而且界面在那之前不会有任何提示。
+     *
+     * 这里与真实推送同口径：封顶读 1 MiB（[ResponseBodyReader.readCapped]），并把
+     * 「被截断」如实交给解析器（2xx 被截断 ⇒ 无法确认送达，不再判成功）。
+     * 六个调用点（`testWebhook` 5 处 + `testAppChannel` 1 处）都走这一份，不各自读体。
+     */
+    private fun parseTestResponse(
+        type: WebhookPayloadBuilder.WebhookType,
+        response: Response,
+    ): WebhookResponseParser.ParseResult {
+        val (body, bodyTruncated) = ResponseBodyReader.readCapped(response.body)
+        return WebhookResponseParser.parse(
+            type, response.code, body, bodyTruncated = bodyTruncated
+        )
+    }
+
     internal fun testWebhook(
         url: String,
         secret: String?,
@@ -2036,8 +2056,7 @@ class MainActivity : FlutterActivity() {
                     }
                     val request = requestBuilder.build()
                     okHttpClient.newCall(request).execute().use { response ->
-                        val responseBody = response.body.string()
-                        val parseResult = WebhookResponseParser.parse(webhookType, response.code, responseBody)
+                        val parseResult = parseTestResponse(webhookType, response)
                         Triple(
                             WebhookResponseParser.isTestSuccess(parseResult.status),
                             parseResult.message,
@@ -2054,8 +2073,7 @@ class MainActivity : FlutterActivity() {
                         .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
                         .build()
                     okHttpClient.newCall(request).execute().use { response ->
-                        val responseBody = response.body.string()
-                        val parseResult = WebhookResponseParser.parse(webhookType, response.code, responseBody)
+                        val parseResult = parseTestResponse(webhookType, response)
                         Triple(
                             WebhookResponseParser.isTestSuccess(parseResult.status),
                             parseResult.message,
@@ -2075,8 +2093,7 @@ class MainActivity : FlutterActivity() {
                         .addHeader("User-Agent", "NotificationMonitor/1.0")
                         .build()
                     okHttpClient.newCall(request).execute().use { response ->
-                        val responseBody = response.body.string()
-                        val parseResult = WebhookResponseParser.parse(webhookType, response.code, responseBody)
+                        val parseResult = parseTestResponse(webhookType, response)
                         Triple(
                             WebhookResponseParser.isTestSuccess(parseResult.status),
                             parseResult.message,
@@ -2102,8 +2119,7 @@ class MainActivity : FlutterActivity() {
                             .addHeader("User-Agent", "NotificationMonitor/1.0")
                             .build()
                         okHttpClient.newCall(request).execute().use { response ->
-                            val responseBody = response.body.string()
-                            val parseResult = WebhookResponseParser.parse(webhookType, response.code, responseBody)
+                            val parseResult = parseTestResponse(webhookType, response)
                             Triple(
                                 WebhookResponseParser.isTestSuccess(parseResult.status),
                                 parseResult.message,
@@ -2148,8 +2164,7 @@ class MainActivity : FlutterActivity() {
                     val request = requestBuilder.build()
 
                     okHttpClient.newCall(request).execute().use { response ->
-                        val responseBody = response.body.string()
-                        val parseResult = WebhookResponseParser.parse(webhookType, response.code, responseBody)
+                        val parseResult = parseTestResponse(webhookType, response)
 
                         val signedLabel = if (!secret.isNullOrEmpty()) I18n.msg("test.signedLabel") else ""
                         val detail = "$typeLabel$signedLabel HTTP ${response.code} · ${parseResult.status.name}"
