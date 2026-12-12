@@ -465,6 +465,8 @@ describe('POST /api/fnthink/poll 长轮询（T185）', () => {
     const ticket = issueTicket(LONG, 5000);
     const server = app.listen(0);
     let sseReq = null;
+    let streamStatus = null;
+    let streamHeaders = null;
     try {
       const port = server.address().port;
       let connectedSeen = false;
@@ -484,8 +486,10 @@ describe('POST /api/fnthink/poll 长轮询（T185）', () => {
           headers: { [spec.ticketHeader]: ticket },
         },
         (res) => {
-          expect(res.statusCode).toBe(200);
-          expect(String(res.headers['content-type'])).toContain('text/event-stream');
+          // 状态与响应头先存下来，等连接收干净（finally）之后再断言：写在回调里时一旦变红，
+          // 这条 SSE 连接就没人收，jest 会挂住不退（2026-12-12 变异自检时实测到）。
+          streamStatus = res.statusCode;
+          streamHeaders = res.headers;
           let buf = '';
           res.on('data', (chunk) => {
             buf += chunk.toString('utf8');
@@ -525,7 +529,30 @@ describe('POST /api/fnthink/poll 长轮询（T185）', () => {
       if (sseReq) sseReq.destroy();
       server.close();
     }
+    expect(streamStatus).toBe(200);
+    expect(String(streamHeaders['content-type'])).toContain('text/event-stream');
+    // 组 7・7.7 判据②：反代缓冲头。少了 X-Accel-Buffering: no，nginx 会把整条流攒在
+    // 缓冲区里（客户端一个 event 都收不到）；no-transform 则是给会改写响应体的边缘用的。
+    // 这个用例**直连 app**，测不出"反代缓冲"那一档，所以把头钉在这里。
+    expect(streamHeaders['x-accel-buffering']).toBe('no');
+    expect(String(streamHeaders['cache-control'])).toContain('no-cache');
+    expect(String(streamHeaders['cache-control'])).toContain('no-transform');
   }, 15000);
+
+  test('SSE 建流必须先 flushHeaders（响应头不必等第一个 event）', () => {
+    // 组 7・7.7 判据② 的另一半：反代与边缘是**看到响应头**才决定"这条流不缓冲"的，
+    // 而 `: connected` 那一发紧跟在后面 —— 头若被 Node 攒到第一次 write 才发，边缘就可能
+    // 先按普通响应处理。行为用例测不出这一档（头与首帧几乎同时到），所以按源码钉。
+    const src = fs.readFileSync(
+      path.join(__dirname, '..', 'lib', 'fnthink', 'routes.js'),
+      'utf8',
+    );
+    const at = src.indexOf("'X-Accel-Buffering': 'no'");
+    expect(at).toBeGreaterThan(0);
+    const block = src.slice(at, at + 400);
+    expect(block).toContain('res.flushHeaders()');
+    expect(block).toContain("res.write(': connected");
+  });
 
   test('请求一到就刷新 lastSeenAt（不能等 hold 结束才算心跳）', async () => {
     const before = devicestore.loadDevices()[LONG].lastSeenAt;
