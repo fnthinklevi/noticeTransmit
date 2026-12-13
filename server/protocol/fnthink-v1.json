@@ -1,7 +1,7 @@
 {
   "_file": {
     "file": "server/protocol/fnthink-v1.json",
-    "fileVersion": 5,
+    "fileVersion": 6,
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
@@ -877,6 +877,7 @@
     "transitions": {
       "queued": [
         "delivering",
+        "waiting_online",
         "expired",
         "dropped"
       ],
@@ -903,6 +904,7 @@
       "ttl_elapsed",
       "evicted"
     ],
+    "_queuedToWaitingWhy": "B40：`queued --dispatch--> waiting_online` 是**预算用满**的那条出口 —— dispatch 时 `attempts >= limits.deliveryRetryTotal + 1`（默认 3）就不再投，直接转 waiting_online 等对方上线补发。这张表原来漏了它：实现在 attempts ∈ {3,4} 时会走出表外，而 B40 的可达性 BFS 证明今天最多只到 attempts 2 ⇒ 不可达、从没被红过。补进表里不是改行为，是让「实现走出的每条边都在表里」这件事第一次成立；同时 `delivery.js` 的 `step()` 加了 `canTransition` 断言，漏边从此当场抛，不再靠穷举才发现。",
     "_retryEdgeWhy": "失败后是**回到 queued 等下一次 poll**，不是在 delivering 里自环：服务端不能主动推，只有设备来取才有第二次机会。自环看着像「还在重试」，实际没有任何事件能再触发它（dispatch 只认 queued），消息就卡在那儿直到 7 天到期。",
     "_retryTotalMeans": "limits.deliveryRetryTotal 是**首次投递之外**的重试次数，所以总尝试数 = 1 + deliveryRetryTotal。这句不写清就会一边按 2 次、另一边按 3 次发，而它的表现是「偶尔多推一条」——最难查的那种。",
     "resendDecisionFrom": "waitingOnline",

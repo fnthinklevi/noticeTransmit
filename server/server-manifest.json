@@ -15,7 +15,7 @@
     "lib/fnthink/capabilities.js": "ca87116de5502c6b0e61e86e8435b402be0863e3ed7508c49d00ab7e9b264b09",
     "lib/fnthink/contract.js": "bb7c4aa97e9eebbea9ccd18fe9c34874304770f1da5768e66f8eafe993a5fd20",
     "lib/fnthink/credentials.js": "115867cf69b182083512b42ebe73c7dfd257cd41f0238e15a17e76ebe9d3d83a",
-    "lib/fnthink/delivery.js": "67c55f8dc539a085077c364c0431e4f46255da14ba45cdd70fe4205b04358fd7",
+    "lib/fnthink/delivery.js": "1f11c097f5f0d4dd60b502761f8c9a30beb46d1c1d6ad3b4b638e965b47dc8ad",
     "lib/fnthink/devicestore.js": "c7363573050314e6d482417d66f91f0c143dca53618fb486f8122884cadb1ad6",
     "lib/fnthink/endpointintake.js": "55565ffce5df90fefea5cc3f28c152c06ac95ebadb8c89b336d8c6048cfac58e",
     "lib/fnthink/events.js": "b9a87a6c91920c5f2eca076ee2770c02f9b464600d9baba5e0f7cbb4182912f9",
@@ -46,7 +46,7 @@
     "lib/token_compare.js": "9db82b3c2fe0e655a63b667e691ed519a0dbdc782562c899d57d667c605610b3",
     "package-lock.json": "349cda8e40a83df78272fab6ceed0131849d2cf6556560379ddd77a32af8fda7",
     "package.json": "1a9abae386859f061348de8c7c8c957eb2b50a84dac3ded0a8cef321e094048a",
-    "protocol/fnthink-v1.json": "7f7a90d4bb3e84ce3ed858991c71e2ae176f358b4e285a2f090a334e7c2d70b1",
+    "protocol/fnthink-v1.json": "880d1cd8cfdb80ebc724e1b7a1eb090989179b2fb317c2966528855c6b0763b6",
     "server.js": "d84b2ba0645b5092019f05508c56100f8b5756e360a312a9194446aee7c90117"
   }
 }

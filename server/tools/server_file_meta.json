@@ -176,12 +176,12 @@
     "date": "2026-12-06"
   },
   "lib/fnthink/delivery.js": {
-    "fileVersion": 1,
-    "hash": "6b49cc97b45de11a17a3bb72aabf3ca33efe76b8b4da4002a6f423743eaa4534",
+    "fileVersion": 2,
+    "hash": "0d44869198e6bd29849f1e6a3007e730746b6ee3b526ee59101d952325b5299b",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-11-28"
+    "date": "2026-12-13"
   },
   "lib/fnthink/devicestore.js": {
     "fileVersion": 8,
@@ -328,8 +328,8 @@
     "date": "2026-10-19"
   },
   "protocol/fnthink-v1.json": {
-    "fileVersion": 4,
-    "hash": "7a5f1d8727183736f032225970b94022a047370721115dcaf1476704ae72577f",
+    "fileVersion": 6,
+    "hash": "a2f652211a926d917fbe25629a2d3bdce33fdf6c4fb94a871115e973a2626caf",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",

@@ -62,6 +62,42 @@ describe('投递状态机向量（Node 侧，T34-A）', () => {
     expect(missing).toEqual([]);
   });
 
+  test('反向覆盖（B40）：枚举全部输入，实现走出的每条边都必须在契约表里', () => {
+    // 原来只有正向那一条（表里每条边都被走到），查不出「实现走出了表外的一条」——
+    // B40 就是这样漏掉 `queued --dispatch--> waiting_online` 的。这里把输入空间穷举一遍：
+    // 6 状态 × 7 事件 × attempts 0..4 × hasBackupChannel 两种 = 420 格。
+    const budget = ((contract.limits || {}).deliveryRetryTotal || 0) + 1;
+    const outOfTable = [];
+    for (const state of contract.delivery.states) {
+      for (const event of contract.delivery.events) {
+        for (let attempts = 0; attempts <= budget + 2; attempts++) {
+          for (const hasBackupChannel of [false, true]) {
+            const got = delivery.advance(contract, { state, event, attempts, hasBackupChannel });
+            if (got.ignored) continue;
+            const t = contract.delivery.transitions[state] || [];
+            if (!t.includes(got.state)) outOfTable.push(`${state} --${event}--> ${got.state}`);
+          }
+        }
+      }
+    }
+    expect(outOfTable).toEqual([]);
+  });
+
+  test('B40：`step()` 自己拒表外边（不再只靠穷举 —— 库存在漏边时当场抛）', () => {
+    // 把 queued 的出口从契约里临时摘掉一条，dispatch 用满预算那一格必须抛
+    // `FNTHINK_CONTRACT_SHAPE`，而不是照旧吐出 waiting_online。
+    const budget = ((contract.limits || {}).deliveryRetryTotal || 0) + 1;
+    const broken = JSON.parse(JSON.stringify(contract));
+    broken.delivery.transitions.queued = ['delivering', 'expired', 'dropped'];
+    let code = null;
+    try {
+      delivery.advance(broken, { state: 'queued', event: 'dispatch', attempts: budget });
+    } catch (e) {
+      code = e.code;
+    }
+    expect(code).toBe('FNTHINK_CONTRACT_SHAPE');
+  });
+
   test('乱序与迟到：状态、尝试数、回执都不动，且没有副作用', () => {
     for (const c of cases.filter((x) => x.expect.ignored)) {
       const got = delivery.advance(contract, c.given);

@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/delivery.js
- * @fileVersion 1
+ * @fileVersion 2
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-11-28
+ * @date        2026-12-13
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -20,6 +20,8 @@
 // 而中间态意味着正文一直删不掉 —— 所以这张表在契约里，不在任何一边的代码里。
 
 'use strict';
+
+const { shapeError } = require('./contract');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -161,8 +163,16 @@ function advance(contract, input) {
   const hasBackupChannel = input.hasBackupChannel === true;
   requireKnown(contract, state, event);
   const budget = maxAttempts(contract);
-  const step = (next, extra) =>
-    Object.assign(
+  const step = (next, extra) => {
+    // B40：实现走出的每一条边都必须在契约表里。漏一条边的症状不是"报错"，而是那条消息
+    // 永远停在中间态（正文一直留着直到过期）—— 只有人想起来跑穷举才会发现。断言摆在
+    // 唯一出口上：库存在契约漏边时当场抛（fail-closed，按契约形状错），不再静默走表外。
+    if (next !== state && !canTransition(contract, state, next)) {
+      throw shapeError(
+        `实现走出的迁移不在契约 delivery.transitions 里：${state} --${event}--> ${next}`,
+      );
+    }
+    return Object.assign(
       {
         state: next,
         // 步里带上**是哪个事件**推进的：留痕要能回答"这条是被什么挪走的"，
@@ -177,6 +187,8 @@ function advance(contract, input) {
       },
       extra || {},
     );
+  };
+
   const ignore = () => step(state, { ignored: `ignored:${state}+${event}` });
   const toWaiting = () =>
     step('waiting_online', {
