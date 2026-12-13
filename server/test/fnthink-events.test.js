@@ -1010,6 +1010,60 @@ describe('clientEvents（poll / ack）裁决', () => {
       expect(userErr.reason).toBe('bad-report-count:abc');
     });
 
+    // 同一族的另一支：`l2.channelTargetShape` 残缺同样只可能是契约坏（客户端发不出那种形状），
+    // 必须与「用户把通道目标拼错了」分开 —— 前者 503，后者仍是 400。
+    test('通道目标形状残缺 ⇒ 同样抛可降级的标签错（走 503）；拼错仍是 400', () => {
+      const confirm = contract.clientEvents.pairConfirm;
+      const family = contract.capabilities.l2.channelTargetShape.families[0];
+      const broken = JSON.parse(JSON.stringify(contract));
+      broken.capabilities.l2.channelTargetShape.targetWords = ['on'];
+
+      let contractErr;
+      try {
+        events.authorizePairConfirm(
+          broken,
+          stateFor(kpA),
+          signable(
+            kpA,
+            confirmFields({
+              body: JSON.stringify({
+                requestId: 'pr_0a1b',
+                decision: confirm.approveDecision,
+                level: 'L2',
+                items: [`channel:toggle/${family}:acme:off`],
+              }),
+            }),
+          ),
+        );
+      } catch (e) {
+        contractErr = e;
+      }
+      expect(contractErr).toBeTruthy();
+      expect(isContractAvailabilityError(contractErr)).toBe(true);
+      expect(contractErr.code).toBe('FNTHINK_CONTRACT_SHAPE');
+      expect(String(contractErr.message)).toMatch(/^contract-shape:channel:toggle\./);
+
+      // 用户拼错（族不在名单里）照旧 400、理由串逐字不变。
+      const userErr = events.authorizePairConfirm(
+        contract,
+        stateFor(kpA),
+        signable(
+          kpA,
+          confirmFields({
+            body: JSON.stringify({
+              requestId: 'pr_0a1b',
+              decision: confirm.approveDecision,
+              level: 'L2',
+              items: ['channel:toggle/sms:acme:off'],
+            }),
+          }),
+        ),
+      );
+      expect(userErr.ok).toBe(false);
+      expect(userErr.status).toBe(statusCode(contract, confirm.unknownItemStatus));
+      expect(userErr.reason).toBe('bad-channel-argument:sms:acme:off');
+    });
+
     test('拒绝时带清单 ⇒ 整发拒（设备侧签出去之前也抛一次，两端同判）', () => {
       const confirm = contract.clientEvents.pairConfirm;
       const deniedWord = confirm.decisions.find((d) => d !== confirm.approveDecision);

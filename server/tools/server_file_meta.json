@@ -152,8 +152,8 @@
     "date": "2026-11-01"
   },
   "lib/fnthink/capabilities.js": {
-    "fileVersion": 3,
-    "hash": "a80945a4adb3ae2c4c67383de65aa41238465a589584c1605036d562f499dfde",
+    "fileVersion": 4,
+    "hash": "20d0db53b7c0c0d654828c26c7af91650db1881abd7b41bf1a0820db2a31c55b",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",

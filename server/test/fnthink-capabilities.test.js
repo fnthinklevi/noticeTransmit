@@ -336,6 +336,48 @@ describe('整串语法（T134 片4：itemGrammar / requiresArgumentFrom / report
     ).toEqual({ reason: `bad-channel-argument:${family}:acme:extra:${word}` });
   });
 
+  // B38 补充（与上下界那一族同一条口径）：形状声明残缺只可能是**契约坏** ——
+  // 客户端发不出「分隔符不是单字符 / families 空 / targetWords 不是两个 / segments 不是 ≥2」这种形状。
+  // 必须与「用户拼错了」分开：前者事件层答 503，后者仍是 `bad-channel-argument` 的 400。
+  test('通道目标形状残缺 ⇒ contract-shape 信号（可降级）；用户拼错仍是 bad-channel-argument', () => {
+    const family = contract.capabilities.l2.channelTargetShape.families[0];
+    const arg = `channel:toggle/${family}:acme:off`;
+    const mutations = [
+      (s) => {
+        s.segmentSeparator = '::';
+      },
+      (s) => {
+        s.segmentSeparator = 7;
+      },
+      (s) => {
+        s.families = [];
+      },
+      (s) => {
+        s.targetWords = ['on'];
+      },
+      (s) => {
+        s.segments = 1;
+      },
+      (s) => {
+        delete s.segments;
+      },
+    ];
+    for (const mutate of mutations) {
+      const broken = JSON.parse(JSON.stringify(contract));
+      mutate(broken.capabilities.l2.channelTargetShape);
+      const out = normalizeConfirmItems(broken, [arg]);
+      expect(isContractReason(out.reason)).toBe(true);
+      expect(out.reason).toMatch(/^contract-shape:channel:toggle\.channelTargetShape 形状残缺/);
+      // 不许再与用户错共用同一个前缀 —— 共用就等于没分开。
+      expect(out.reason).not.toMatch(/^bad-/);
+    }
+
+    // 用户拼错（族不在名单里）照旧 400 语义、理由串逐字不变。
+    const userBad = normalizeConfirmItems(contract, ['channel:toggle/sms:acme:off']);
+    expect(userBad).toEqual({ reason: 'bad-channel-argument:sms:acme:off' });
+    expect(isContractReason(userBad.reason)).toBe(false);
+  });
+
   test('L3 那两枚 toggle：目标词只认契约那两个，grant 型那几项不许带参数', () => {
     const words = contract.capabilities.l3.itemTargetWords;
     expect(words).toEqual(['on', 'off']);

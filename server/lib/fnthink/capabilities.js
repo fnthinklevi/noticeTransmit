@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/capabilities.js
- * @fileVersion 3
+ * @fileVersion 4
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -296,7 +296,17 @@ function grantItemShapeProblem(contract, base, kind, argument) {
       !(typeof shape.segments === 'number' && shape.segments >= 2)
     ) {
       // 形状声明本身残缺：**不能**"当没参数收下"，那是把一格没人核对过的串签出去。
-      return `bad-channel-argument:${argument}`;
+      // ⚠ 这一格只可能是**契约坏**：客户端发不出「分隔符不是单字符 / families 空 / targetWords
+      //   不是两个 / segments 不是 ≥2 的数」这种形状 ⇒ 走 `contract-shape:` 前缀，事件层据此
+      //   答 503（B38 补充），而不是与「用户拼错了」共用的 `bad-channel-argument`（400）。
+      //   全仓只有这一处读 `l2.channelTargetShape`（`server/lib` 下搜过），所以改这一条就够。
+      return (
+        `${CONTRACT_REASON_PREFIX}${base}.channelTargetShape 形状残缺` +
+        `（segmentSeparator=${JSON.stringify(shape.segmentSeparator)} / ` +
+        `targetWords=${JSON.stringify(shape.targetWords)} / ` +
+        `families=${JSON.stringify(shape.families)} / ` +
+        `segments=${JSON.stringify(shape.segments)}）`
+      );
     }
     const parts = argument.split(separator);
     // ⚠ `!== segments` 而不是 `< segments`：多一段也要拒（静默取前三段的话，
