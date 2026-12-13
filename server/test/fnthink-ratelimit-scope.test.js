@@ -378,4 +378,37 @@ describe('fnthink 限流的适用范围（#130-A1）', () => {
     // app.js 必须把那枚"重复登记"判据接进限流器；只在 ratelimit.js 里声明等于没人用。
     expect(appSrc).toContain('isIdempotentRegister');
   });
+
+  test('B50：/stream 在契约里明写归控制类按 IP —— 不再落进「不在名单里」的点名', async () => {
+    // 契约显式声明，而不是靠「实现里恰好落进未登记分支」。
+    expect(Array.isArray(contract.limits.controlByIp)).toBe(true);
+    expect(contract.limits.controlByIp).toContain('stream');
+    expect(windows.controlKinds.has('stream')).toBe(true);
+    expect(windows.controlKindsByIp.has('stream')).toBe(true);
+
+    // 横幅要分清两种「按 IP」的来由：register 是身份未证明，stream 是票在限流之后才验。
+    const { describeKind } = require('../lib/fnthink/ratelimit');
+    expect(describeKind('stream')).toContain('按 IP');
+    expect(describeKind('stream')).toContain('限流之后');
+    expect(describeKind('stream')).not.toContain('未登记');
+    expect(describeKind('register')).toContain('身份未证明');
+
+    // 行为零变化：没票照样 403，但第 31 发被控制类额度拦下；且全程不该再点名「不在名单里」。
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const from = IP(41);
+      const per = windows.controlWindow.perMinute;
+      for (let i = 0; i < per; i++) {
+        const r = await request(app).get('/api/fnthink/stream').set('X-Forwarded-For', from);
+        expect(r.status).toBe(FORBIDDEN);
+      }
+      const over = await request(app).get('/api/fnthink/stream').set('X-Forwarded-For', from);
+      expect(over.status).toBe(RATE_LIMITED);
+      expect(over.body).toEqual({});
+      const named = warnSpy.mock.calls.filter((c) => String(c[0]).includes('不在 limits 的名单里'));
+      expect(named).toEqual([]);
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
 });

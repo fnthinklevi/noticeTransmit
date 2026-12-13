@@ -1,7 +1,7 @@
 {
   "_file": {
     "file": "server/protocol/fnthink-v1.json",
-    "fileVersion": 3,
+    "fileVersion": 4,
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
@@ -504,6 +504,10 @@
     "perSenderPerDay": 5000,
     "_perSenderPerDayWhy": "5000/天：正常发送方一天几百条（转发通知本来就是高频事），而一台跑飞的设备一晚上能撞出几十万条。留 5000 是为了让「今天用得多」和「今天坏了」在日志里分得开。",
     "_perSenderOnlyWhy": "这一组按 IP 计会误伤真实设备：手机 + 手表 + 家里三台在 Nginx 之后是同一个源，共用 6 次/分意味着「同时配对两台」被当成攻击 —— 这不是推演，本仓 7 条配对路由用例第一次跑就是这么红的。/message 同属这一类（正常发送方一天投几千条，按 IP 卡它等于把整栋楼判成一个攻击者）。真正的按发送方（已证明身份的设备地址）配额是后续片的活；在那之前这一组只受「整个面按 IP 的总量闸门」管。为什么列成名单而不是在实现里写 if (path === '/message')：漏登记的端点会被按最紧的一档拦下并留痕点名，而写死的分支只会静默地不受任何专项限流。",
+  "controlByIp": [
+    "stream"
+  ],
+  "_controlByIpWhy": "stream（SSE 唤醒流）的票在**限流之后**才被 consumeTicket 消费 —— 限流器挂在路由之前，这一刻请求里还没有设备地址，只能按 IP 计。额度取控制类那一档（按 IP 的未认证档）：它量的是「连接」而不是「身份」，票只是准入、不改变这一档的主键。列进这份名单的意义是它**确实在契约的名单里**，不再落进「不在 limits 的名单里」的点名；哪天把验票挪到限流之前，这一格应改列进 perSenderOnly。",
     "pollBurstSlack": 2,
     "_endpointScopeWhy": "这两个数原先只写了大小，没写「量谁」，实现于是整个绕开它们改用环境变量 ⇒ 两份真值。现在把三档 principal 写明：perEndpoint＝**提交者还没有身份**的那一类（目前只有 register），只能按 IP 计，取 unauthenticatedPerMinute / unauthenticatedPerDay；cadenceGoverned＝轮询与回执，分钟额度**从 presence 的节奏参数推导**，日额度故意不设；perSenderOnly＝签名已能证明是谁的操作与产品主路径，必须按发送方设备地址计。⚠ 定名跟着改了：原先叫 endpointPerMinute，读起来像「所有端点共用一把尺」，而那正是错的读法 —— 名字错了的下场是下一个人照错的读法实现。",
     "_pollBurstSlackWhy": "轮询侧的分钟额度 = 60 ÷ burstWhenPending.intervalSeconds + 这份余量。余量不是慷慨：设备在提频与常态之间切换的那一分钟里，两种节奏会重叠计数，零余量的实现会把「用户刚点了一条通知」判成攻击。⚠ 日额度对轮询故意不设 —— 常态 20 秒一次就是 4320 次/天，那恰是设计值，给节奏类端点配日额度只会把「今天用得多」判成洪水。",

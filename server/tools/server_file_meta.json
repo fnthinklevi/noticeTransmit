@@ -248,8 +248,8 @@
     "date": "2026-10-11"
   },
   "lib/fnthink/ratelimit.js": {
-    "fileVersion": 7,
-    "hash": "053c84ad9a7f448d537d6f5ea0d8d3982d7c93a591f315ca28925df14412a505",
+    "fileVersion": 9,
+    "hash": "8918b87fdec1e98b1fac897afae7779a734cf935089b11af4f2917ba6e64ddf7",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
@@ -328,8 +328,8 @@
     "date": "2026-10-19"
   },
   "protocol/fnthink-v1.json": {
-    "fileVersion": 3,
-    "hash": "2a1a611251e8d1f167475338759403c11ebee2b382b96eaf45daefda17562319",
+    "fileVersion": 4,
+    "hash": "7a5f1d8727183736f032225970b94022a047370721115dcaf1476704ae72577f",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",

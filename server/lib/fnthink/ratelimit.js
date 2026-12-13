@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/ratelimit.js
- * @fileVersion 7
+ * @fileVersion 9
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -132,6 +132,11 @@ function windowsFor(src) {
   const control = listOf(['limits', 'perEndpoint']);
   const cadence = listOf(['limits', 'cadenceGoverned']);
   const senderOnly = listOf(['limits', 'perSenderOnly']);
+  // B50：`stream` 这类「票/签名在限流之后才验」的端点，此刻拿不到设备地址，只能按 IP 计。
+  // 它在契约里显式归这一档 ⇒ 不再落进「不在 limits 的名单里」的点名，额度口径也写在契约上。
+  // 老契约没有这一格时按空名单处理（协议版本不变，只加不改）。
+  const controlByIp =
+    pickAt(src, ['limits', 'controlByIp']) === undefined ? [] : listOf(['limits', 'controlByIp']);
   if (!control.length) {
     throw shapeError('limits.perEndpoint 不能为空：那两个数字总得有一组端点归它管');
   }
@@ -141,6 +146,7 @@ function windowsFor(src) {
     perEndpoint: control,
     cadenceGoverned: cadence,
     perSenderOnly: senderOnly,
+    controlByIp,
   })) {
     for (const k of keys) {
       if (seen.has(k)) clash.push(`${k}（${seen.get(k)} 与 ${name}）`);
@@ -177,7 +183,9 @@ function windowsFor(src) {
     );
   }
   return {
-    controlKinds: new Set(control),
+    controlKinds: new Set([...control, ...controlByIp]),
+    // 与上面分开留一份：describeKind 要说清「为什么只能按 IP」—— 身份未证明 vs 验票在限流之后。
+    controlKindsByIp: new Set(controlByIp),
     cadenceKinds: new Set(cadence),
     senderOnlyKinds: new Set(senderOnly),
     controlWindow: { perMinute, perDay },
@@ -404,6 +412,11 @@ function describeKind(kind) {
     return `按设备地址 ${sender.perMinute}/分钟${day}（${from}，验签后计）`;
   }
   if (contractWindows.controlKinds.has(kind)) {
+    // B50：同一个「按 IP」有两种来由 —— 身份还没证明（register），或票/签名在限流之后
+    // 才验（stream）。运维要能一眼看出自己该去动哪一头，所以两种说法分开。
+    if (contractWindows.controlKindsByIp.has(kind)) {
+      return `按 IP ${contractWindows.controlWindow.perMinute}/分钟 · ${contractWindows.controlWindow.perDay}/天（票/签名在限流之后才验，此刻拿不到设备地址）`;
+    }
     return `按 IP ${contractWindows.controlWindow.perMinute}/分钟 · ${contractWindows.controlWindow.perDay}/天（身份未证明，只能按 IP）`;
   }
   // 第四类：端点形态。它不在上面任何一份名单里，因为"量谁"这件事对它来说是**端点**（一把口令），
