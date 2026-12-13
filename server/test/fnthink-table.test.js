@@ -100,4 +100,15 @@ describe('B60：表头 version 要读', () => {
       expect.objectContaining({ code: table.TABLE_VERSION_CODE }),
     );
   });
+
+  test('B60-O4：isIdempotentRegister 不把表版本错误咽成「不幂等」', () => {
+    const src = fs.readFileSync(path.join(__dirname, '../lib/app.js'), 'utf8');
+    const body = src.slice(
+      src.indexOf('const isIdempotentRegister'),
+      src.indexOf('const fnthinkLimiter'),
+    );
+    expect(body).toContain('TABLE_VERSION_CODE');
+    expect(body).toContain('if (e && e.code === TABLE_VERSION_CODE) throw e;');
+    expect(body).not.toMatch(/catch\s*\(_\)\s*\{\s*return false;/);
+  });
 });

@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/app.js
- * @fileVersion 2
+ * @fileVersion 3
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-12-06
+ * @date        2026-12-13
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -25,6 +25,7 @@ const path = require('path');
 
 const store = require('./store');
 const { isContractAvailabilityError, CONTRACT_SHAPE } = require('./fnthink/contract');
+const { TABLE_VERSION_CODE } = require('./fnthink/table');
 const metrics = require('./metrics');
 const middleware = require('./middleware');
 const authRoutes = require('./routes/auth');
@@ -139,7 +140,11 @@ try {
       if (address === '' || publicKey === '') return false;
       const record = fnthinkStore.loadDevices()[address];
       return !!record && record.publicKey === publicKey;
-    } catch (_) {
+    } catch (e) {
+      // B60-O4：表版本不兼容是部署/代码错，不许咽成「这次注册不幂等」——
+      // 咽掉的后果是先白记一次日额度、路由再 500，日志里还看不出原因。
+      // 原样抛给 errorMiddleware（同步 throw 会被 Express 接住）。
+      if (e && e.code === TABLE_VERSION_CODE) throw e;
       return false;
     }
   };

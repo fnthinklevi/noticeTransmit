@@ -1,12 +1,12 @@
 {
   "_why": "服务端版本清单（构建产物）。由 npm run server:manifest 生成；运行时由 lib/serverVersion.js 逐文件 sha256 自检，/health 报 match/drift/unknown。不要手改：改文件请重跑 stamp + manifest。",
   "version": "v1.6.10",
-  "commit": "977159a6",
-  "generatedAt": "2026-12-13T07:58:26.051Z",
+  "commit": "5f5e0693",
+  "generatedAt": "2026-12-13T08:03:00.571Z",
   "algorithm": "sha256",
   "fileCount": 42,
   "files": {
-    "lib/app.js": "b856b52a08d7ef1899354a498b0959d043e712b479cbc15246fa5d5424cffaa4",
+    "lib/app.js": "ed3e24625a7a181ea07df96c7635948c3843c89826c1b021a537659d57d87ec7",
     "lib/fnthink/anomaly.js": "f6a3e2245df92b43adcb7f01869985719b1853717cef8aa3f30c538dc46ac67f",
     "lib/fnthink/backupReplay.js": "acd2539af60f31a0d592505bbe8d7f1f98c1b61833bde63b33bf995a00e330b5",
     "lib/fnthink/bodycrypto.js": "f69c6680fece4fabad83e96dd52f86d58d6ec5fd8e278b98dc3ed7ecf9fd381c",
