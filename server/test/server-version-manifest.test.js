@@ -15,6 +15,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { execFileSync } = require('child_process');
 const bcrypt = require('bcryptjs');
 
 process.env.NODE_ENV = 'test';
@@ -70,5 +71,80 @@ describe('服务端版本清单（T-SV）', () => {
     expect(res.body.serverVersionStatus).toBe('match');
     expect(res.body.serverVersionFiles).toBe(set.files.length);
     expect(res.body.serverVersionDrifted).toEqual([]);
+  });
+
+  // R95 修了「头块没变但 meta 落后却不落盘」；R97 补它的两个可读性缺口：
+  //   ① `--check` 只报「过期」不点名 ⇒ 运维只能全量重盖章去猜是哪一格；
+  //   ② 补写路径打印「已写 0 个文件的头块」⇒ 读起来像什么都没干，而补的其实是 meta。
+  // 这一例对**真脚本**跑一遍（在临时副本里把某一格的 `version` 改旧，头块文本保持正确）：
+  // 只有「meta 的这一格旧了、头块已经是对的」才能落在「changes 为空、meta 过期」那条路径上
+  // —— 改 hash 不行，那会让 fileVersion +1、头块跟着变，落进另一条路。
+  test('R97：--check 报 meta 落后要点名是哪一格；补写路径说清补的是 meta', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nt-stamp-'));
+    const copy = path.join(tmp, 'server');
+    const copyFile = (rel) => {
+      const dst = path.join(copy, rel);
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.copyFileSync(path.join(SERVER_ROOT, rel), dst);
+      return dst;
+    };
+    for (const rel of set.files) copyFile(rel);
+    for (const rel of [
+      'tools/stamp_server_headers.mjs',
+      'tools/server_file_set.json',
+      'tools/server_file_meta.json',
+      'server-manifest.json',
+    ]) {
+      copyFile(rel);
+    }
+
+    // 先让副本从工作区现状归一：工作区可能有别的队列在途的改动（头块还没盖章），
+    // 那不是本例要测的东西，归一之后「头块都对、只有 meta 落后」这条路才干净。
+    const script = path.join(copy, 'tools', 'stamp_server_headers.mjs');
+    const run = (args) => {
+      try {
+        return {
+          ok: true,
+          out: execFileSync(process.execPath, [script, ...args], { encoding: 'utf8' }),
+        };
+      } catch (e) {
+        return { ok: false, out: `${e.stdout || ''}${e.stderr || ''}` };
+      }
+    };
+    expect(run([]).ok).toBe(true);
+    expect(run(['--check']).ok).toBe(true);
+
+    const metaPath = path.join(copy, 'tools', 'server_file_meta.json');
+    const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+    const rel = 'lib/app.js';
+    // 只把这一格的 version 改旧：头块里写的是当前版本（对的）⇒ 头块不用动，只有 meta 落后。
+    meta[rel] = { ...meta[rel], version: 'v1.6.9' };
+    fs.writeFileSync(metaPath, `${JSON.stringify(meta, null, 2)}\n`, 'utf8');
+
+    const check = run(['--check']);
+    expect(check.ok).toBe(false);
+    // ① 必须点名那一格，且明确说是 meta 而不是头块
+    expect(check.out).toContain('tools/server_file_meta.json 与正文不符');
+    expect(check.out).toContain(rel);
+    expect(check.out).not.toContain('个文件的头块缺失或过期');
+
+    // ② 写盘时不许说「已写 0 个文件的头块」
+    const write = run([]);
+    expect(write.ok).toBe(true);
+    expect(write.out).toContain('头块无变化；已补写 tools/server_file_meta.json');
+    expect(write.out).not.toContain('已写 0 个文件的头块');
+    // 补写后同一份副本必须回到绿（否则这条修复只是换了个说法）
+    expect(run(['--check']).ok).toBe(true);
+
+    // ③ 只差「序列化形态」（键序 / 缩进）时不许编一个格名出来：内容等价、重写即一致。
+    //    必须从盘上重新读 —— 上一步写回的是修好的那份，内存里那份还带着刚才的篡改。
+    const repaired = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+    fs.writeFileSync(metaPath, `${JSON.stringify(repaired, null, 4)}\n`, 'utf8');
+    const shape = run(['--check']);
+    expect(shape.ok).toBe(false);
+    expect(shape.out).toContain('序列化形态不一致');
+    expect(shape.out).not.toContain('与正文不符');
+    expect(run([]).ok).toBe(true);
+    expect(run(['--check']).ok).toBe(true);
   });
 });

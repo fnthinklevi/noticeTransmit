@@ -216,23 +216,54 @@ for (const rel of files) {
 // ⚠ 头块文本没变 ≠ 记录没变：如果上一次写文件成功、写 meta 失败（或 meta 被回滚、手改），
 // 这次会算出与 meta 不同的 nextMeta，却因为 changes 为空而不落盘 —— fileVersion 从此卡住，
 // 而 --check 只看头块文本，照样报绿。所以 changes 为空时还要把 meta 比一遍。
+//
+// ⚠ 报错要**指名是哪一格**落后（R97）：只说「meta 过期」而不说是哪个文件，运维只能全量
+// 重盖章去猜；而这条路径恰好只会在「头块都对、meta 不对」时触发，恰恰是最需要点名的那一格。
 const metaText = `${JSON.stringify(nextMeta, null, 2)}\n`;
-const metaStale =
-  !fs.existsSync(META_FILE) || fs.readFileSync(META_FILE, 'utf8') !== metaText;
+const metaStale = !fs.existsSync(META_FILE) || fs.readFileSync(META_FILE, 'utf8') !== metaText;
+// 点名要覆盖两个方向：名单里的格对不上，以及 meta 里留着名单外的格（后者会被 nextMeta 丢弃，
+// 但它是真实发生过的一种「meta 落后」—— 文件删了、记录没删）。
+const staleMetaKeys = [
+  ...files.filter(
+    (rel) => !meta[rel] || JSON.stringify(meta[rel]) !== JSON.stringify(nextMeta[rel]),
+  ),
+  ...Object.keys(meta).filter((rel) => !nextMeta[rel]),
+];
 
-if (changes.length === 0 && !metaStale) {
+if (changes.length === 0 && staleMetaKeys.length === 0 && !metaStale) {
   console.log(`✓ ${files.length} 个文件的头块已是最新（${version}）`);
 } else if (CHECK_ONLY) {
-  const stale = changes.length === 0 ? 'tools/server_file_meta.json' : `${changes.length} 个文件的头块`;
-  console.error(`✗ ${stale} 缺失或过期（${version}）：`);
-  for (const c of changes) console.error(`  - ${c}`);
+  if (changes.length > 0) {
+    console.error(`✗ ${changes.length} 个文件的头块缺失或过期（${version}）：`);
+    for (const c of changes) console.error(`  - ${c}`);
+  }
+  if (staleMetaKeys.length > 0) {
+    console.error(
+      `✗ tools/server_file_meta.json 与正文不符（${staleMetaKeys.length} 格，${version}）：`,
+    );
+    for (const c of staleMetaKeys) console.error(`  - ${c}`);
+  } else if (metaStale) {
+    // 内容等价、只是键序/缩进不同：没有哪一格「落后」，不许编一个名字出来。
+    console.error(
+      `✗ tools/server_file_meta.json 的序列化形态不一致（${version}）：内容等价，重写即一致`,
+    );
+  }
   process.exit(1);
 } else {
   fs.writeFileSync(META_FILE, metaText, 'utf8');
-  console.log(
-    `✓ 已写 ${changes.length} 个文件的头块（${version}），状态：tools/server_file_meta.json`,
-  );
-  for (const c of changes) console.log(`  ~ ${c}`);
+  // 措辞分开：头块没动时别说「已写 0 个文件的头块」—— 那句话读起来像什么都没做，
+  // 而实际补的是 meta（fileVersion 卡死的正是这一格）。
+  if (changes.length > 0) {
+    console.log(
+      `✓ 已写 ${changes.length} 个文件的头块（${version}），状态：tools/server_file_meta.json`,
+    );
+    for (const c of changes) console.log(`  ~ ${c}`);
+  } else {
+    console.log(
+      `✓ 头块无变化；已补写 tools/server_file_meta.json（${staleMetaKeys.length} 格落后，${version}）`,
+    );
+    for (const c of staleMetaKeys) console.log(`  ~ ${c}`);
+  }
 }
 
 if (GIT_EMAIL && !GIT_USER) {
