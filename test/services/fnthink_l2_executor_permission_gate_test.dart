@@ -27,49 +27,52 @@ void main() {
 
   String bodyOf(String fn) => blockAfter(src, '$fn(');
 
-  const cases = <({
-    String fn,
-    String channel,
-    String disabled,
-    String refused,
-    String failed,
-  })>[
-    (
-      fn: '_fnthinkSearchSmsOnce',
-      channel: "'searchFnthinkSms'",
-      disabled: 'sms-search-disabled',
-      refused: 'sms-search-refused',
-      failed: 'sms-search-failed',
-    ),
-    (
-      fn: '_fnthinkSearchCallsOnce',
-      channel: "'searchFnthinkCallLog'",
-      disabled: 'calls-search-disabled',
-      refused: 'calls-search-refused',
-      failed: 'calls-search-failed',
-    ),
-    (
-      fn: '_fnthinkGetLocationOnce',
-      channel: "'getFnthinkLocation'",
-      disabled: 'location-disabled',
-      refused: 'location-refused',
-      failed: 'location-failed',
-    ),
-    (
-      fn: '_fnthinkSnapPhotoOnce',
-      channel: "'snapFnthinkPhoto'",
-      disabled: 'camera-snap-disabled',
-      refused: 'camera-snap-refused',
-      failed: 'camera-snap-failed',
-    ),
-    (
-      fn: '_fnthinkSearchContactsOnce',
-      channel: "'searchFnthinkContacts'",
-      disabled: 'contacts-search-disabled',
-      refused: 'contacts-search-refused',
-      failed: 'contacts-search-failed',
-    ),
-  ];
+  const cases =
+      <
+        ({
+          String fn,
+          String channel,
+          String disabled,
+          String refused,
+          String failed,
+        })
+      >[
+        (
+          fn: '_fnthinkSearchSmsOnce',
+          channel: "'searchFnthinkSms'",
+          disabled: 'sms-search-disabled',
+          refused: 'sms-search-refused',
+          failed: 'sms-search-failed',
+        ),
+        (
+          fn: '_fnthinkSearchCallsOnce',
+          channel: "'searchFnthinkCallLog'",
+          disabled: 'calls-search-disabled',
+          refused: 'calls-search-refused',
+          failed: 'calls-search-failed',
+        ),
+        (
+          fn: '_fnthinkGetLocationOnce',
+          channel: "'getFnthinkLocation'",
+          disabled: 'location-disabled',
+          refused: 'location-refused',
+          failed: 'location-failed',
+        ),
+        (
+          fn: '_fnthinkSnapPhotoOnce',
+          channel: "'snapFnthinkPhoto'",
+          disabled: 'camera-snap-disabled',
+          refused: 'camera-snap-refused',
+          failed: 'camera-snap-failed',
+        ),
+        (
+          fn: '_fnthinkSearchContactsOnce',
+          channel: "'searchFnthinkContacts'",
+          disabled: 'contacts-search-disabled',
+          refused: 'contacts-search-refused',
+          failed: 'contacts-search-failed',
+        ),
+      ];
 
   group('先本机开关、后系统权限（开关关着时连系统库都不碰）', () {
     for (final c in cases) {
@@ -100,9 +103,9 @@ void main() {
           greaterThanOrEqualTo(0),
           reason: '找不到 null 判据 —— 没权限与空表就分不开了',
         );
-        final firstReason = RegExp(
-          r"reason: '([^']+)'",
-        ).firstMatch(body.substring(nullAt))?.group(1);
+        final firstReason = RegExp(r"reason: '([^']+)'")
+            .firstMatch(body.substring(nullAt))
+            ?.group(1);
         expect(
           firstReason,
           c.refused,
