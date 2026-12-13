@@ -800,8 +800,18 @@ class _AppFilterPageState extends State<AppFilterPage>
     final unselectedApps = _filteredApps
         .where((a) => !_selectedPackages.contains(a['packageName'] as String))
         .toList();
-    if (selectedApps.isNotEmpty) {
-      items.add(_AppListItem.header(l10n.selectedCount(selectedApps.length)));
+    // B68：分组标题与顶部 chip 必须是同一件事的两个视图 —— chip 报的是真实选中集合
+    // （`_selectedPackages.length`），标题却只数得到「经系统应用开关 / 搜索过滤后可见的行」。
+    // 两数不等时（选中项里有被隐藏的，如「网络共享服务」「计步器」这两个系统应用）标题写成
+    // 「已选择 3 / 共 5」，让读的人知道下面少的那两行去哪了，而不是对着一屏两句话自己猜。
+    if (_selectedPackages.isNotEmpty) {
+      final selectedHeader = selectedApps.length == _selectedPackages.length
+          ? l10n.selectedCount(selectedApps.length)
+          : l10n.selectedCountTotal(
+              selectedApps.length,
+              _selectedPackages.length,
+            );
+      items.add(_AppListItem.header(selectedHeader));
       addApps(selectedApps);
     }
     if (unselectedApps.isNotEmpty) {

@@ -1090,6 +1090,17 @@
       }
     }
   },
+  "selectedCountTotal": "已选择 {visible} / 共 {total}",
+  "@selectedCountTotal": {
+    "placeholders": {
+      "visible": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "unselectedCount": "未选择 {n}",
   "@unselectedCount": {
     "placeholders": {

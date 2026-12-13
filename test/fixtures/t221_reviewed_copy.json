@@ -1965,6 +1965,10 @@
     "unselectedCount": {
       "zh": "未选择 {n}",
       "en": "Unselected {n}"
+    },
+    "selectedCountTotal": {
+      "zh": "已选择 {visible} / 共 {total}",
+      "en": "Selected {visible} / {total} total"
     }
   },
   "lib/pages/more_page.dart": {

@@ -1091,6 +1091,17 @@
       }
     }
   },
+  "selectedCountTotal": "Selected {visible} / {total} total",
+  "@selectedCountTotal": {
+    "placeholders": {
+      "visible": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "unselectedCount": "Unselected {n}",
   "@unselectedCount": {
     "placeholders": {

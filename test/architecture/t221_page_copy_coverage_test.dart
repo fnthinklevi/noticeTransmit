@@ -150,9 +150,11 @@ void main() {
     //   网络那五类**没有**新开词条 —— 复用探测侧 R9-A-2b 已经加的 healthFailure*。
     // 2026-12-13 B24 快捷入口坏行保留并标红（R91）：+2（fnthinkShortcutsBrokenTag /
     //   fnthinkShortcutsBrokenExplain）⇒ 1811。
+    // 2026-12-13 B68 应用筛选页双数标题（R110）：+1（selectedCountTotal，只在「可见行数 ≠
+    //   真实选中数」时出现）⇒ 1812。
     // 这条守的仍是「T221 自己只改值、不偷偷加 key」：跨任务加词条时在这里同步基线。
-    expect(keys(zh).length, 1811, reason: '本任务只改值，不新增/删除词条');
-    expect(keys(en).length, 1811);
+    expect(keys(zh).length, 1812, reason: '本任务只改值，不新增/删除词条');
+    expect(keys(en).length, 1812);
     expect(keys(zh).difference(keys(en)), isEmpty);
     expect(keys(en).difference(keys(zh)), isEmpty);
   });

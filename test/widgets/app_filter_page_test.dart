@@ -1,4 +1,5 @@
-import 'package:flutter/cupertino.dart' show CupertinoAlertDialog;
+import 'package:flutter/cupertino.dart'
+    show CupertinoAlertDialog, CupertinoSwitch;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -99,6 +100,46 @@ void main() {
       final betaTop = tester.getTopLeft(find.text('Beta')).dy;
       expect(alphaTop, lessThan(betaTop));
       expect(gammaTop, lessThan(betaTop));
+    });
+
+    testWidgets('B68：选中项被「系统应用」开关隐藏时，分组标题写「已选择 1 / 共 2」', (tester) async {
+      // 真机现场（魅族）：chip 写「已选择 5」，分组只有 3 行 —— 差的正是两个系统应用
+      // （网络共享服务 / 计步器）。两个数测的不是同一个集合：chip 取真实选中集合，
+      // 分组标题取「过滤后可见的行」。两数不等时标题必须把总数也写出来。
+      final apps = [
+        {
+          'packageName': 'com.alpha.app',
+          'appName': 'Alpha',
+          'isSystemApp': false,
+        },
+        {
+          'packageName': 'com.sys.pedometer',
+          'appName': '计步器',
+          'isSystemApp': true,
+        },
+      ];
+      _mockChannel(apps);
+      await tester.pumpWidget(
+        _buildApp(
+          const AppFilterPage(
+            installedApps: [],
+            enabledPackages: ['com.alpha.app', 'com.sys.pedometer'],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 顶部 chip 报真实选中集合（2），分组里只看得见 Alpha 这一行
+      expect(find.text('已选择 2'), findsOneWidget);
+      expect(find.text('已选择 1 / 共 2'), findsOneWidget);
+      expect(find.text('计步器'), findsNothing);
+
+      // 打开「显示系统应用」⇒ 两行都在，标题回到单数（不再出现「/ 共」）
+      await tester.tap(find.byType(CupertinoSwitch));
+      await tester.pumpAndSettle();
+      expect(find.text('已选择 1 / 共 2'), findsNothing);
+      expect(find.text('已选择 2'), findsNWidgets(2));
+      expect(find.text('计步器'), findsOneWidget);
     });
 
     testWidgets('取消全部选择后恢复平铺（分组头消失）', (tester) async {

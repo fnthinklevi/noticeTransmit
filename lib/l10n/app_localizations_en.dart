@@ -2132,6 +2132,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String selectedCountTotal(int visible, int total) {
+    return 'Selected $visible / $total total';
+  }
+
+  @override
   String unselectedCount(int n) {
     return 'Unselected $n';
   }

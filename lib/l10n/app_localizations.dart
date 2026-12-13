@@ -3841,6 +3841,12 @@ abstract class AppLocalizations {
   /// **'已选择 {n}'**
   String selectedCount(int n);
 
+  /// No description provided for @selectedCountTotal.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选择 {visible} / 共 {total}'**
+  String selectedCountTotal(int visible, int total);
+
   /// No description provided for @unselectedCount.
   ///
   /// In zh, this message translates to:

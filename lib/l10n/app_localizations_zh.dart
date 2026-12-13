@@ -2041,6 +2041,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String selectedCountTotal(int visible, int total) {
+    return '已选择 $visible / 共 $total';
+  }
+
+  @override
   String unselectedCount(int n) {
     return '未选择 $n';
   }
