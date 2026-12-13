@@ -1379,23 +1379,29 @@ class DatabaseHelper
 
     if (oldVersion < 31) {
       // v31 / B70：这一条向用户呈现过的时刻（毫秒）。
-      await _addColumnIfMissing(
-        db,
-        FnthinkInboxMessage.table,
-        'displayed_at',
-        'INTEGER NOT NULL DEFAULT 0',
-      );
-      // 存量行**按已呈现**回填：升级前一行都没有这一列，分不清「弹过」与「补库没弹」；
-      // 沿用 B55 的旧行为（已知行不重弹）最安全 —— 若写 0，升级前已执行过、只是 ack
-      // 丢了的远程指令会在下一次重投时**再执行一遍**。B70 真正要修的
-      // 「drain 补库 / 落库后显示前被杀」只发生在升级之后：那些新行从 DEFAULT 0 起算。
-      // 用 received_at 而不是字面 1：保留「什么时候算呈现过」的可读痕迹；
-      // received_at 异常为 0 的行补 1，保证非 0（0 是「没呈现过」的唯一值）。
-      await db.execute(
-        'UPDATE ${FnthinkInboxMessage.table} '
-        'SET displayed_at = CASE WHEN received_at > 0 THEN received_at ELSE 1 END '
-        'WHERE displayed_at = 0',
-      );
+      // 整段必须挂在「收件表真的存在」上：升级链会从**任意旧版本**起跑，
+      // 而迁移矩阵/单表用例会拿只建了目标表的空库来跑同一段链路；此时收件表
+      // 还不存在，`ALTER` 会静默跳过，后面那句 `UPDATE` 却会直接报
+      // `no such table: fnthink_messages`，把整条升级链打断。
+      if (await _tableExists(db, FnthinkInboxMessage.table)) {
+        await _addColumnIfMissing(
+          db,
+          FnthinkInboxMessage.table,
+          'displayed_at',
+          'INTEGER NOT NULL DEFAULT 0',
+        );
+        // 存量行**按已呈现**回填：升级前一行都没有这一列，分不清「弹过」与「补库没弹」；
+        // 沿用 B55 的旧行为（已知行不重弹）最安全 —— 若写 0，升级前已执行过、只是 ack
+        // 丢了的远程指令会在下一次重投时**再执行一遍**。B70 真正要修的
+        // 「drain 补库 / 落库后显示前被杀」只发生在升级之后：那些新行从 DEFAULT 0 起算。
+        // 用 received_at 而不是字面 1：保留「什么时候算呈现过」的可读痕迹；
+        // received_at 异常为 0 的行补 1，保证非 0（0 是「没呈现过」的唯一值）。
+        await db.execute(
+          'UPDATE ${FnthinkInboxMessage.table} '
+          'SET displayed_at = CASE WHEN received_at > 0 THEN received_at ELSE 1 END '
+          'WHERE displayed_at = 0',
+        );
+      }
     }
 
     if (oldVersion < 29) {
