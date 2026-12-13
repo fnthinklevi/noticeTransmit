@@ -3027,6 +3027,25 @@ class FnthinkContract {
       '（实际 $epUsable / $epRevoked）：判定"这个端点还能不能用"必须是白名单式（是不是 usable），'
       '枚举「被停用的状态」就是 T31 那次写反的那个形状 —— 加一档时它静默放行',
     );
+    // endpoint 段的数字必须是**整数**（B35）：Dart `intOf` 会把 `3.5` 静默截成 3，而服务端
+    // `endpointConfigFromContract` 按 `Number.isInteger` 判 SHAPE；`Number("3")` / `Number(true)`
+    // 又把数字串与布尔收成数字 —— 同一份契约必须同一套口径（R68 ② / B35）。
+    for (final path in const [
+      ['endpoint', 'perDeviceMax'],
+      ['endpoint', 'globalMax'],
+      ['endpoint', 'rotation', 'graceSeconds'],
+      ['endpoint', 'postOnlyMethodStatus'],
+      ['endpoint', 'callLog', 'maxPerEndpoint'],
+      ['endpoint', 'unifiedpush', 'maxPayloadBytes'],
+      ['endpoint', 'ingress', 'maxBodyChars'],
+    ]) {
+      final raw = at(path);
+      need(
+        raw is int,
+        '${path.join('.')} 必须是整数（实为 $raw）：intOf 会把小数静默截断，'
+        '而服务端读口按 Number.isInteger 判契约形状 —— 两端对同一份契约必须同一套口径',
+      );
+    }
     final perDeviceMax = intOf(const ['endpoint', 'perDeviceMax']);
     final endpointGlobalMax = intOf(const ['endpoint', 'globalMax']);
     need(

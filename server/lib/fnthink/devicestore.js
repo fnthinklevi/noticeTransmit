@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/devicestore.js
- * @fileVersion 5
+ * @fileVersion 6
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -805,13 +805,20 @@ function endpointConfigFromContract(contract) {
     throw shapeError('契约缺 endpoint 段：端点的上限、轮换宽限与调用日志形状没有第二个来源');
   }
   const intOf = (value, name, max) => {
-    const n = Number(value);
-    if (!Number.isInteger(n) || n <= 0 || (max !== undefined && n > max)) {
+    // 只认真正的数字整数（B35）：`Number(value)` 会把 `"3"` 收成 3、`true` 收成 1，
+    // 而 Dart 侧 `intOf` 是 `(at(path) as num?)?.toInt()` —— 同一份契约，一端抛、一端照收。
+    // 契约坏了就该两端都拒绝，不能一端替另一端把类型抹平。
+    if (
+      typeof value !== 'number' ||
+      !Number.isInteger(value) ||
+      value <= 0 ||
+      (max !== undefined && value > max)
+    ) {
       throw shapeError(
         `endpoint.${name} 必须是正整数${max !== undefined ? `且 ≤ ${max}` : ''}（实际 ${value}）`,
       );
     }
-    return n;
+    return value;
   };
   const statuses = Array.isArray(src.statuses) ? src.statuses.map(String) : [];
   if (
@@ -837,8 +844,13 @@ function endpointConfigFromContract(contract) {
         '"哪个来源 IP 被哪个端点允许"的探针',
     );
   }
-  const methodStatus = Number(src.postOnlyMethodStatus);
-  if (!(methodStatus >= 400 && methodStatus < 500)) {
+  // B35：`Number("403")` 会照收一个字符串型状态码；只认数字整数。
+  const methodStatus = src.postOnlyMethodStatus;
+  if (
+    typeof methodStatus !== 'number' ||
+    !Number.isInteger(methodStatus) ||
+    !(methodStatus >= 400 && methodStatus < 500)
+  ) {
     throw shapeError(
       `endpoint.postOnlyMethodStatus 必须是 4xx（实际 ${src.postOnlyMethodStatus}）`,
     );
@@ -868,15 +880,15 @@ function endpointConfigFromContract(contract) {
     );
   }
   const up = src.unifiedpush || {};
-  const upMax = Number(up.maxPayloadBytes);
-  const bodyChars = Number((src.ingress || {}).maxBodyChars);
-  if (!Number.isInteger(upMax) || upMax <= 0) {
+  const upMax = up.maxPayloadBytes;
+  const bodyChars = (src.ingress || {}).maxBodyChars;
+  if (typeof upMax !== 'number' || !Number.isInteger(upMax) || upMax <= 0) {
     throw shapeError(
       `endpoint.unifiedpush.maxPayloadBytes 必须是正整数（实际 ${up.maxPayloadBytes}）：` +
         '不透明入口没有长度上限时，一发大载荷就能把队列撑成攻击者驱动的存储',
     );
   }
-  if (!Number.isInteger(bodyChars) || bodyChars <= 0) {
+  if (typeof bodyChars !== 'number' || !Number.isInteger(bodyChars) || bodyChars <= 0) {
     throw shapeError(
       'endpoint.ingress.maxBodyChars 必须是正整数：unifiedpush 的 base64 承载长度由它兜底',
     );

@@ -104,6 +104,35 @@ void main() {
       expect(c.validate(), isEmpty);
     });
 
+    test('endpoint 段的七个数字同样必须是整数（B35：服务端不再替 Dart 抹平类型）', () {
+      bool reports(FnthinkContract broken, String needle) =>
+          broken.validate().any((p) => p.contains(needle));
+
+      // 服务端读口（`endpointConfigFromContract`）此前走 `Number(value)`：`"3"` 收成 3、
+      // `true` 收成 1 —— 同一份契约 Dart 抛、服务端照收。服务端已改成只认 `typeof === 'number'`
+      // 的整数（`fnthink-endpoint.test.js` 那 8 条钉住），这里补上 Dart 侧的同口径判据：
+      // 小数不许被 `intOf` 静默截断。
+      for (final entry in const [
+        ['endpoint', 'perDeviceMax', 3.5],
+        ['endpoint', 'globalMax', 7.5],
+        ['endpoint', 'rotation', 'graceSeconds', 120.5],
+        ['endpoint', 'postOnlyMethodStatus', 403.5],
+        ['endpoint', 'callLog', 'maxPerEndpoint', 5.5],
+        ['endpoint', 'unifiedpush', 'maxPayloadBytes', 60.5],
+        ['endpoint', 'ingress', 'maxBodyChars', 7000.5],
+      ]) {
+        final path = entry.sublist(0, entry.length - 1).cast<String>();
+        expect(
+          reports(edited(path, entry.last), path.last),
+          isTrue,
+          reason: '${path.join('.')} 的小数会被 intOf 截断，而服务端读口按 SHAPE 拒绝',
+        );
+      }
+
+      // 正向：真契约这七格本来就是整数，不许误伤
+      expect(c.validate(), isEmpty);
+    });
+
     test('同步状态码表与"同一形状"的声明', () {
       expect(c.statusCodes['queued'], 202);
       expect(c.statusCodes['unauthorized'], 401);

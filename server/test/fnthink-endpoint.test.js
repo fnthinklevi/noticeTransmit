@@ -99,6 +99,28 @@ describe('端点存储层（T38）', () => {
       },
     ],
     ['perDeviceMax=0', { perDeviceMax: 0 }],
+    // B35：`Number(value)` 会把数字串收成数、把 `true` 收成 1 —— 同一份契约，Dart 侧 `intOf`
+    // （`as num?`）会抛，服务端却照收。下面七条钉住「只认真正的整数」这一口径。
+    ['perDeviceMax 是数字串（Number 会静默收下）', { perDeviceMax: '3' }],
+    ['globalMax 是布尔（Number(true)=1 会被当成上限 1）', { globalMax: true }],
+    [
+      'rotation.graceSeconds 是数字串',
+      { rotation: { ...contract.endpoint.rotation, graceSeconds: '120' } },
+    ],
+    ['postOnlyMethodStatus 是数字串', { postOnlyMethodStatus: '403' }],
+    [
+      'unifiedpush.maxPayloadBytes 是数字串',
+      { unifiedpush: { ...contract.endpoint.unifiedpush, maxPayloadBytes: '60' } },
+    ],
+    [
+      'ingress.maxBodyChars 是数字串',
+      { ingress: { ...contract.endpoint.ingress, maxBodyChars: '7000' } },
+    ],
+    [
+      'callLog.maxPerEndpoint 是数字串',
+      { callLog: { ...contract.endpoint.callLog, maxPerEndpoint: '5' } },
+    ],
+    ['perDeviceMax 是小数（3.5）', { perDeviceMax: 3.5 }],
     ['口令长度被改短（比配对口令还短，长期凭证更弱）', null],
     ['轮换宽限为 0', { rotation: { graceSeconds: 0 } }],
     ['轮换宽限超过一天', { rotation: { graceSeconds: 86401 } }],
