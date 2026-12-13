@@ -73,6 +73,25 @@ class LocationFixTest {
         )
     }
 
+    @Test
+    fun `没权限回 null 没有最近定位回空表 两件事不许混`() {
+        // Dart 侧据此分两档：null ⇒ location-refused（该去给权限），空表 ⇒ location-unavailable
+        // （这台现在没有可读的定位）。两档对读的人完全不同 —— 混了就是把"你没给权限"
+        // 说成"这台没有定位"，而这两件事的修法完全不一样。
+        // ⚠ 上面那条只钉了"两枚权限名都在、且是 ||"，没钉"判完之后各自回什么"。
+        val source = stripComments(
+            appFile("src/main/kotlin/com/fnthink/notice/LocationFix.kt").readText(),
+        )
+        assertTrue(
+            "没权限必须回 null（不是空表）",
+            source.contains("if (!isGranted(context)) return null"),
+        )
+        assertTrue(
+            "有权限但没有任何最近定位必须回空表（不是 null）",
+            source.contains("if (best < 0) return emptyMap()"),
+        )
+    }
+
     /** 剥掉块注释与整行注释（源码守卫的标配件，见上面那条用例的注释）。 */
     private fun stripComments(src: String): String =
         src
