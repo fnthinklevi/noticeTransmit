@@ -430,7 +430,7 @@ class _FnthinkSettingsPageState extends State<FnthinkSettingsPage> {
       if (verdict == null) return;
       final text = '$verdict';
       _hostVerdicts[host] = text;
-      _contractVerdict = _worseVerdict(_contractVerdict, text);
+      _contractVerdict = worseContractVerdict(_contractVerdict, text);
     }
 
     try {
@@ -499,23 +499,6 @@ class _FnthinkSettingsPageState extends State<FnthinkSettingsPage> {
     } finally {
       if (mounted) setState(() => _probingHost = false);
     }
-  }
-
-  /// 两档合并成**更坏**的那一档（T155，纯函数）。
-  ///
-  /// ⚠ 顺序有讲究：`unreadable` 比 `mismatch` 更坏吗？—— **更坏**。
-  /// `mismatch` 说的是"确知不一致"（用户能照它做事：等运维上传新契约）；
-  /// `unreadable` 说的是"连它是什么都读不出来"（连这句话都不可信）。
-  /// ⚠ `null` 是"还没见过"，比两者都轻 —— 它不该把已知的结论抹掉。
-  /// ⚠ 同档返回 `a`（输入顺序不影响结果）—— 免得"探的顺序"变成一个隐形维度。
-  String? _worseVerdict(String? current, String incoming) {
-    // ⚠ `match` 与 `null` 都不在表里：`match` 是"没事"（不该覆盖已知的坏消息），
-    //   `null` 是"还没见过"（同上，且比"没事"更轻）。
-    const rank = {'unreadable': 2, 'mismatch': 1};
-    final mine = rank.containsKey(current ?? '') ? rank[current!]! : 0;
-    final theirs = rank[incoming];
-    if (theirs == null || mine >= theirs) return current;
-    return incoming;
   }
 
   /// 「切换服务」选项上那一句「这一台今天能不能用」—— T157 起它只回答**可达性**
@@ -1009,4 +992,26 @@ class _FnthinkSettingsPageState extends State<FnthinkSettingsPage> {
       ),
     );
   }
+}
+
+/// 契约版本结论合并成**更坏**的那一档（T155；B58 起从页面私有方法抽成顶层纯函数，
+/// 让三个分支各自能被钉住）。
+///
+/// ⚠ 顺序有讲究：`unreadable` 比 `mismatch` **更坏**。
+/// `mismatch` 说的是"确知不一致"（用户能照它做事：等运维上传新契约）；
+/// `unreadable` 说的是"连它是什么都读不出来"（连这句话都不可信）。
+/// ⚠ `null` 是"还没见过"，比两者都轻 —— 它不该把已知的结论抹掉。
+/// ⚠ 同档返回 `current`（输入顺序不影响结果）—— 免得"探的顺序"变成一个隐形维度。
+/// ⚠ **词表外的结论按 `unreadable` 处理，不许静默丢弃**（B58）：服务端将来加第四档、
+///   或回了契约里没有的字符串时，丢掉它会让「有一台说了不认识的话」在界面上整行消失
+///   —— 与 `readClientContractVerdict`（`fnthink_endpoint_probe.dart`）把形状变化
+///   翻成 `unreadable` 同一取向。
+///   `match` 是合法的零档（"没事"），不在此列：它不该覆盖已知的坏消息，也不该凭它造读数。
+String? worseContractVerdict(String? current, String incoming) {
+  const rank = {'match': 0, 'mismatch': 1, 'unreadable': 2};
+  final theirsWord = rank.containsKey(incoming) ? incoming : 'unreadable';
+  final theirs = rank[theirsWord]!;
+  final mine = rank[current ?? ''] ?? 0;
+  if (mine >= theirs) return current;
+  return theirsWord;
 }
