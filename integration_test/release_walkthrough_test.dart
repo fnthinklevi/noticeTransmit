@@ -31,6 +31,7 @@ import 'package:notice_transmit/pages/fnthink_peers_page.dart';
 import 'package:notice_transmit/pages/fnthink_send_page.dart';
 import 'package:notice_transmit/pages/fnthink_settings_page.dart';
 import 'package:notice_transmit/widgets/fnthink_card.dart';
+import 'package:notice_transmit/widgets/app_glass.dart';
 import 'package:notice_transmit/widgets/primary_action_button.dart';
 import 'package:notice_transmit/pages/history_page.dart';
 import 'package:notice_transmit/pages/keywords_page.dart';
@@ -68,7 +69,8 @@ import 'package:workmanager/workmanager.dart';
 
 import 'support/native_payload_stubs.dart';
 
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
+    hide GlassDialog;
 
 /// ㊻ 发版硬闸门：**所有**用户可达页面各点一遍 + 每条 CRUD 各走一次 +
 /// 备份**真的**导出成文件再导回来。与 `smoke_test.dart`（7 步主链路）互补，不重复它。
@@ -1200,22 +1202,10 @@ void main() {
         '温度→添加规则',
       );
       await _settle(tester);
-      // T90 片14：这枚阈值框换成了共享外壳 `IosFormDialog`（Cupertino 那件）⇒ 本步里
-      // **等/点/断言的每一处引用一起换**（片12 只改了「点」漏了「等」，闸门当场红）。
-      // ⚠ 下面温度**试跑**结果框那一处曾长期**不换**（它还是 Material 那件）；
-      //   T90 片28 把它收进 `IosDialogActions.showExplainer` ⇒ **那一处现在也换成
-      //   `CupertinoAlertDialog` 了**，本文件里已无 `_in(AlertDialog, …)`。
-      //   ⚠ 这条注释留着：当初"照着一起改就会把闸门改红"是对的，改之前先确认那一枚真的迁了。
-      await _tap(
-        tester,
-        _in(CupertinoAlertDialog, find.text('电池温度')),
-        '温度规则类型 chip',
-      );
-      await _tap(
-        tester,
-        _in(CupertinoAlertDialog, find.text('添加')),
-        '温度→添加(确认)',
-      );
+      // T90 片14：这枚阈值框换成了共享外壳 `IosFormDialog`；玻璃化之后它的实现是
+      // `GlassDialog`，不再是 `CupertinoAlertDialog` ⇒ 本步里等/点/断言的每一处引用一起换。
+      await _tap(tester, _in(GlassDialog, find.text('电池温度')), '温度规则类型 chip');
+      await _tap(tester, _in(GlassDialog, find.text('添加')), '温度→添加(确认)');
       await _settle(tester, seconds: 1);
       // 启停开关是**每条规则一行**的尾控件，规则没建成就是 0 个 ⇒ 直接查服务更准
       expect(
@@ -1271,24 +1261,16 @@ void main() {
           '设备状态→添加(亮度)',
         );
         await _settle(tester);
-        // T90 片14：设备状态的阈值框同样换成了 `IosFormDialog` ⇒ 这一节的每一处
-        // `_in(AlertDialog, …)` 一起跟着换（同一个步骤里等、点、输入都指着同一枚弹层）。
-        await _tap(
-          tester,
-          _in(CupertinoAlertDialog, find.text('亮度低于')),
-          '亮度规则类型 chip',
-        );
+        // T90 片14：设备状态的阈值框同样换成了 `IosFormDialog`；玻璃化后实现是
+        // `GlassDialog` ⇒ 这一节的每一处引用一起跟着换。
+        await _tap(tester, _in(GlassDialog, find.text('亮度低于')), '亮度规则类型 chip');
         await _type(
           tester,
-          _in(CupertinoAlertDialog, find.byType(TextField)),
+          _in(GlassDialog, find.byType(TextField)),
           '闸门亮度规则',
           '亮度规则标题输入框',
         );
-        await _tap(
-          tester,
-          _in(CupertinoAlertDialog, find.text('确定')),
-          '设备状态→确定(亮度)',
-        );
+        await _tap(tester, _in(GlassDialog, find.text('确定')), '设备状态→确定(亮度)');
         await _settle(tester, seconds: 1);
 
         // 网络型：没有阈值可填 ⇒ 这一条专测"没有滑杆也要能存下来"
@@ -1298,23 +1280,15 @@ void main() {
           '设备状态→添加(网络)',
         );
         await _settle(tester);
-        await _tap(
-          tester,
-          _in(CupertinoAlertDialog, find.text('网络断开时')),
-          '网络规则类型 chip',
-        );
+        await _tap(tester, _in(GlassDialog, find.text('网络断开时')), '网络规则类型 chip');
         // 标题留空 → 列表按类型名显示，就找不回这一条了 ⇒ 给它一个可定位的标题
         await _type(
           tester,
-          _in(CupertinoAlertDialog, find.byType(TextField)),
+          _in(GlassDialog, find.byType(TextField)),
           '闸门断网规则',
           '断网规则标题输入框',
         );
-        await _tap(
-          tester,
-          _in(CupertinoAlertDialog, find.text('确定')),
-          '设备状态→确定(网络)',
-        );
+        await _tap(tester, _in(GlassDialog, find.text('确定')), '设备状态→确定(网络)');
         await _settle(tester, seconds: 1);
 
         expect(
@@ -1526,26 +1500,22 @@ void main() {
           reason: '规则编辑页没出现「添加条件 / 添加动作」两个按钮',
         );
         await _tap(tester, addButtons, '规则编辑→添加条件(按钮)');
-        // T90 片12：这枚表单弹层换成了共享外壳 `IosFormDialog`（Cupertino 那件）⇒ 等的那一层跟着换。
-        // ⚠ 上一轮只改了下面那处 `_tap` 的定位、漏了这一处 `_waitUntil` ⇒ 闸门 3/4 当场红在 5.7
-        //   （`Found 0 widgets with type "AlertDialog"`）。**同一枚弹层在一个步骤里被两处引用时，
-        //   换件必须一次改全**，只改"点的那处"会让等待先超时，后面的断言根本没跑到。
+        // T90 片12：这枚表单弹层换成了共享外壳 `IosFormDialog`；玻璃化后实现是
+        // `GlassDialog` ⇒ 等的那一层跟着换。
         await _waitUntil(
           tester,
-          find.byType(CupertinoAlertDialog),
+          find.byType(GlassDialog),
           '条件类型对话框',
           seconds: 10,
         );
         // 条件类型是"点开再选"的 iOS 选择器，快照证实选完**连条件对话框也一起关了**
         // （dialog=false）⇒ 不再追这层嵌套弹层，改为断言对话框三要素齐备后取消；
         // 条件能否真落盘由桌面 widget 用例守（跑得快、可断言到控件级）。
-        // T90 片12：这枚表单弹层换成了共享外壳 `IosFormDialog`（Cupertino 那件）⇒ 定位跟着换。
-        // ⚠ 同文件里上面那处「温度规则对话框」的定位（T90 片12 起）早已换成 `CupertinoAlertDialog`；
-        //   本句原写的是「那一处不换」，T90 片28 把温度页最后一枚也迁完之后**本文件再无
-        //   Material `AlertDialog` 引用** —— 留着是为了让下一个人改定位前先确认那一枚真的迁了。
+        // T90 片12：这枚表单弹层换成了共享外壳 `IosFormDialog`；玻璃化后实现是
+        // `GlassDialog` ⇒ 定位跟着换。
         await _tap(
           tester,
-          _in(CupertinoAlertDialog, find.text('条件类型')),
+          _in(GlassDialog, find.text('条件类型')),
           '条件对话框→条件类型选择器',
         );
         await _settle(tester);
@@ -1628,8 +1598,9 @@ void main() {
       await _backToHomeQuietly(tester);
       await _openMoreRow(tester, '设备名称');
       await _settle(tester);
-      // T90 片7：设备名那枚弹层换成了共享的输入弹层 ⇒ 输入框与外壳都改成 Cupertino 那一件。
-      // 这里仍按"外壳 + 文案"定位而不是拿 key：闸门要验的就是"用户看得见『保存』那颗"。
+      // T90 片7：设备名那枚弹层换成了共享的输入弹层；玻璃化后外壳是 `GlassDialog`，
+      // 输入控件仍是 `CupertinoTextField`。这里按"外壳 + 文案"定位而不是拿 key：
+      // 闸门要验的就是"用户看得见『保存』那颗"。
       if (find.byType(CupertinoTextField).evaluate().isEmpty) {
         _diagnose(tester, '设备名称弹层未出现');
         fail('设备名称弹层里没有输入框（见上一条 GATE-DIAG 的 pages/texts）');
@@ -1637,7 +1608,7 @@ void main() {
       await _type(tester, find.byType(CupertinoTextField), '闸门改名', '设备名称输入框');
       // 确认按钮的文案是 l10n.save（"保存"），不是"确定" —— 出处是 `_showDeviceNameDialog`
       // 里那句 confirmText，别照旧行号找（改完文件行号就漂）。
-      await _tap(tester, _in(CupertinoAlertDialog, find.text('保存')), '设备名称→保存');
+      await _tap(tester, _in(GlassDialog, find.text('保存')), '设备名称→保存');
       await _settle(tester, seconds: 1);
       expect(
         GetIt.instance<DeviceInfoService>().deviceName,
@@ -2579,6 +2550,9 @@ bool _modalUp(WidgetTester t) =>
     // **不是 `Dialog` 的子类**，`byType` 又是精确匹配 ⇒ 不加这一条，"有没有模态盖着"
     // 会在弹层还开着的时候答"没有"，下一节就在弹层底下找控件（第 16、17 轮那种红）。
     find.byType(CupertinoAlertDialog).evaluate().isNotEmpty ||
+    // 玻璃化之后表单/输入/选择/进度弹层的实现统一是 `GlassDialog`，同样不是 `Dialog`
+    // 子类；漏掉它会让 `_backToHomeQuietly` 在弹层仍开着时误判"已回主界面"。
+    find.byType(GlassDialog).evaluate().isNotEmpty ||
     find.byType(SimpleDialog).evaluate().isNotEmpty ||
     find.byType(Dialog).evaluate().isNotEmpty ||
     find.byType(BottomSheet).evaluate().isNotEmpty;
