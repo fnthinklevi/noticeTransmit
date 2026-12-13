@@ -248,12 +248,12 @@
     "date": "2026-10-11"
   },
   "lib/fnthink/ratelimit.js": {
-    "fileVersion": 2,
-    "hash": "aeb7b08216786392820f1782346a2b29252d650960a5fdf023d35d2e928f0381",
+    "fileVersion": 3,
+    "hash": "fdae14c68b657278a49bc857dee68e69221ba9fb9f5ccdc91ab5592916119de8",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-12-12"
+    "date": "2026-12-13"
   },
   "lib/fnthink/routes.js": {
     "fileVersion": 7,

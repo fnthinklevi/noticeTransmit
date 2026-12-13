@@ -144,4 +144,19 @@ describe('fnthink 独立限流', () => {
     expect(middleware).not.toMatch(/\/api\/fnthink/); // 前缀不许在中间件里再抄一份
     expect(storeSrc).toContain('DEDICATED_RATE_LIMIT_PREFIXES');
   });
+
+  test('源码守卫：层 1 的桶名必须喂完整路径（req.originalUrl），不许喂被剥掉挂载前缀的 req.path', () => {
+    // B47：`store.rateLimitBucket` 判的是 `startsWith('/api/fnthink')`，而限流器挂在
+    // `app.use('/api/fnthink', …)` 上 ⇒ 中间件看到的 `req.path` 已经没了前缀（`/poll` /
+    // `/p/e_x/secret`），喂进去会让 fnthink 面**每一条**路径都落进 `'static'` 桶。今天无害
+    // （counters 是私有的 Map、fnthink 面所有路径又都落进同一个桶名 ⇒ 计数行为完全一样），
+    // 但这行读起来像在按面分桶，一旦限流表与全局限流器共用就会与 `/`、`/public/...` 串桶 ——
+    // 而这种缺陷不报错，只会静默地错。
+    const src = fs.readFileSync(path.join(__dirname, '../lib/fnthink/ratelimit.js'), 'utf8');
+    expect(src).toContain('store.rateLimitBucket(req.originalUrl)');
+    expect(src).not.toContain('store.rateLimitBucket(req.path)');
+    // kind 那一格喂的**仍是** req.path（endpointKindOf 认任意位置的 `p` 段 + 尾段，两种形状都算
+    // 出同一个 kind）—— 别顺手把它一起改掉。
+    expect(src).toContain('endpointKindOf(req.path)');
+  });
 });

@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/ratelimit.js
- * @fileVersion 2
+ * @fileVersion 3
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-12-12
+ * @date        2026-12-13
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -247,10 +247,20 @@ function createFnthinkRateLimiter(maxRequests, overrideWindows, options = {}) {
   const limiter = (req, res, next) => {
     const ip = store.getClientIp(req);
     const now = Date.now();
+    // ⚠ 两处取路径的口径不同，都是有意的：
+    //   · `kind` 喂 `req.path`（已被 Express 剥掉挂载前缀的 `/poll` / `/p/e_x/secret`）——
+    //     `endpointKindOf` 认的是**任意位置的 `p` 段** + 尾段，剥前缀与带前缀两种形状都能
+    //     算出同一个 kind（见它上面那段注释）。
+    //   · 桶名喂 `req.originalUrl`（带 `/api/fnthink` 前缀的完整路径）—— `store.rateLimitBucket`
+    //     判的是 `startsWith('/api/fnthink')`，喂剥掉前缀的 `req.path` 会让 fnthink 面的**每一条**
+    //     路径都落进 `'static'` 桶（B47）。**今天无害**：`counters` 是本函数私有的 Map，与
+    //     `store.js` 那套全局限流表不共用，而 fnthink 面所有路径又都落进同一个桶名 ⇒ 计数行为与
+    //     「按面分桶」完全一样。但喂 `req.path` 时这行读起来像在按面分桶，一旦限流表与全局限流器
+    //     共用就会与 `/`、`/public/...` 串桶。
     const kind = endpointKindOf(req.path);
 
     // 层 1：整个 fnthink 面按 IP 的总量闸门（原来那把，行为不变）。
-    const faceKey = `${ip}:${store.rateLimitBucket(req.path)}`;
+    const faceKey = `${ip}:${store.rateLimitBucket(req.originalUrl)}`;
     const face = windowEntry(faceKey, now, WINDOW_MS);
     if (face) {
       face.count += 1;
