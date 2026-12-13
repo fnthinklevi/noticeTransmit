@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/contract.js
- * @fileVersion 11
+ * @fileVersion 12
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -490,9 +490,8 @@ function compareClientContractVersion(contract, body) {
 /// 一条真结论时两者才分得开 —— 而那正是本条要保的那一格。
 ///
 /// ⚠ `null` 也算「没带」（JSON 的「没有值」）：第三方 body 里带一个 `contractVersion: null`
-/// 不该替别人把结论抹掉。契约 `versionEcho._threeVerdicts` 把 `null` 归在 `unreadable`，
-/// 而 [compareClientContractVersion] 归在 `match` —— 那是另一条口径冲突（B29），本函数
-/// 绕开它而不是替它拍板：真要按 `unreadable` 办，这里把 `theirs !== null` 拿掉即可。
+/// 不该替别人把结论抹掉。R96 已把契约 `versionEcho._threeVerdicts` 的措辞改齐（null 归
+/// `match`，与 [compareClientContractVersion] 同一口径），本函数保留这道判断是为了「不动收件箱」。
 function carriesClientContractVersion(contract, body) {
   const { field } = versionEchoSpec(contract);
   const source = body && typeof body === 'object' ? body : {};

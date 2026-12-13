@@ -83,6 +83,19 @@ describe('契约版本关联键', () => {
     expect(contractModule.compareClientContractVersion(contract, {})).toBe('match');
     expect(contractModule.compareClientContractVersion(contract, undefined)).toBe('match');
     expect(contractModule.compareClientContractVersion(contract, { [field]: null })).toBe('match');
+    // R96：`null` 归 match 已是契约口径（见下一条）。与 `carries` 配对 —— 后者回答的是
+    // 「这一发该不该动收件箱」，两者都判「没带」才不会把真机记下的 mismatch 冲掉。
+    expect(contractModule.carriesClientContractVersion(contract, {})).toBe(false);
+    expect(contractModule.carriesClientContractVersion(contract, { [field]: null })).toBe(false);
+    expect(contractModule.carriesClientContractVersion(contract, { [field]: 1 })).toBe(true);
+  });
+
+  // B29 的墓碑：契约文句说 null 是 unreadable、实现判 match、用例钉实现 —— 三处两套口径。
+  // 定稿是实现那一侧（JSON 的 null 就是「没有值」）。这条钉住文句，防止下一次改契约时又漂回去。
+  test('契约文句把 null 归在 match（与实现同一口径，不许再分叉）', () => {
+    const why = contract.versionEcho._threeVerdicts;
+    expect(why).toMatch(/null 归 match/);
+    expect(why).not.toMatch(/字符串、null、对象/);
   });
 
   test('收件箱只回 verdict，不把客户端自报的值原样吐出去', () => {

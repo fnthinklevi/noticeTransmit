@@ -1,8 +1,8 @@
 {
   "_why": "服务端版本清单（构建产物）。由 npm run server:manifest 生成；运行时由 lib/serverVersion.js 逐文件 sha256 自检，/health 报 match/drift/unknown。不要手改：改文件请重跑 stamp + manifest。",
   "version": "v1.6.10",
-  "commit": "d50dbdf4",
-  "generatedAt": "2026-12-13T08:38:42.752Z",
+  "commit": "7328e7f8",
+  "generatedAt": "2026-12-13T08:42:50.340Z",
   "algorithm": "sha256",
   "fileCount": 42,
   "files": {
@@ -13,7 +13,7 @@
     "lib/fnthink/bodylimit.js": "244b5967daa04c1d3cd0d3bf921ddc8ef32316b3f39d6c7fe9ac857a3c6fef20",
     "lib/fnthink/business_metrics.js": "d8706839a1ded8c37829a0d76ceaf8347915a1a7a565670e4939addb45700ac2",
     "lib/fnthink/capabilities.js": "ca87116de5502c6b0e61e86e8435b402be0863e3ed7508c49d00ab7e9b264b09",
-    "lib/fnthink/contract.js": "2007ce726e28006806add49bb32708e5a0d7bcbec9870332d1e4c9bb1a7c444e",
+    "lib/fnthink/contract.js": "c1ab1ab66dbd9c266a1a72b4c2ea499b50497c8a7c7f860d4afc0efd98c4ade4",
     "lib/fnthink/credentials.js": "115867cf69b182083512b42ebe73c7dfd257cd41f0238e15a17e76ebe9d3d83a",
     "lib/fnthink/delivery.js": "67c55f8dc539a085077c364c0431e4f46255da14ba45cdd70fe4205b04358fd7",
     "lib/fnthink/devicestore.js": "c7363573050314e6d482417d66f91f0c143dca53618fb486f8122884cadb1ad6",
@@ -25,14 +25,14 @@
     "lib/fnthink/pairing.js": "13582fddb1fd219d41dd2f72a81c5d62b9dca8380190fffed94856cda9902492",
     "lib/fnthink/pairstore.js": "6eba215f5dffe2cd7d4c73712ed6cc56eecaed3a745df9efd640e89b84ceab2a",
     "lib/fnthink/ratelimit.js": "81817d6728f8d37e3498e97eeb56509220b221d0b0bef6f8adce3d1af45093b5",
-    "lib/fnthink/routes.js": "a91ac8d9bcdc45b526175dd7eeff8e0e709b5dbbb37e1f58218e717796054d89",
+    "lib/fnthink/routes.js": "2571c0ff5c530e1ded483660c32d3d76b13ae2fdc4111289297066941d0a1db6",
     "lib/fnthink/senderquota.js": "7f9a3e279930d38b082551aaa62fc5171cec5e63f2c94d1bb140d03795fac94e",
     "lib/fnthink/streams.js": "6f292640af68f67c1585f26a11b25e9e3e5898d879ea085b81ff7b100941a251",
     "lib/fnthink/table.js": "81924063d69ec7b5a39125169ef11d2fcf65a7ebddb9203e88234f6856ce437c",
     "lib/fnthink/verify.js": "3d8055756af0ceb6fd1ebcf27d1a5c3c023a1866703463f608d292b9ba334b97",
     "lib/fnthink/version_echo.js": "bf7cabd3d8fa12f8fce47519bfcbbc830cc53dd37a5f55a382e927f61da26a9a",
     "lib/fnthink/waiters.js": "5d7d4331870eaea2966ce4775bfb56e16a3bd7a07c1f5727a89959fdc6a4f455",
-    "lib/metrics.js": "41819eb1bf5c9767daf5745baa7159de77df1bf61ca274390b9f000abd4958a9",
+    "lib/metrics.js": "fd5790a7cbc2b69d40f1f9926d742a772b031c99c46af1258ee2d02d2507ffbf",
     "lib/middleware.js": "048fe5c5c773098add2a1c3053a1cc691a292dc9dab4be07ac0a8e81b7d12edf",
     "lib/otp.js": "87e115263806e58aafc8421bc3183639055d7c5e2bf2b7a271d3d7e9a312039a",
     "lib/routes/alerts.js": "f690fd28f3b00e165af7db29751015aa191581184ec3703b7fe905dc24364dcb",
@@ -46,7 +46,7 @@
     "lib/token_compare.js": "9db82b3c2fe0e655a63b667e691ed519a0dbdc782562c899d57d667c605610b3",
     "package-lock.json": "349cda8e40a83df78272fab6ceed0131849d2cf6556560379ddd77a32af8fda7",
     "package.json": "1a9abae386859f061348de8c7c8c957eb2b50a84dac3ded0a8cef321e094048a",
-    "protocol/fnthink-v1.json": "8f34dff443031a0ff8ac938b58c96d5779cd35e3c1b586d101b0fda1bb5b22a4",
+    "protocol/fnthink-v1.json": "368100fde216645f9929e38696e0b57937f8efad7232d73946764e310414a116",
     "server.js": "d84b2ba0645b5092019f05508c56100f8b5756e360a312a9194446aee7c90117"
   }
 }
