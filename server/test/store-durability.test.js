@@ -161,5 +161,13 @@ describe('B59：落盘持久化与坏文件 fail-closed', () => {
     expect(block).toMatch(/catch\s*\(e\)\s*\{/);
     expect(block).toContain('二步验证诊断没跑起来');
     expect(block).toContain('服务继续启动');
+    // ⚠ 位置锚定（2026-12-13 补）：只查「块里有 try/catch」是假绿 —— 把那句读 totp 的调用
+    // 挪到 try 之前、try 里留一句别名，上面四条文本判据一条都不动，缺陷已经回来了
+    // （实测如此）。必须钉住「那一句确实落在 try 与 catch 之间」。
+    const tryAt = block.search(/try\s*\{/);
+    const catchAt = block.search(/catch\s*\(e\)\s*\{/);
+    const callAt = block.indexOf('const diag = store.getTotpConfig();');
+    expect(callAt).toBeGreaterThan(tryAt);
+    expect(callAt).toBeLessThan(catchAt);
   });
 });
