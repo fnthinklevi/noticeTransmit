@@ -588,6 +588,22 @@ class FnthinkReceiveLoop {
       } else if (fresh == _Persisted.known) {
         // 已经在表里 = 服务端还在重发 = 我上一次 ack 没送到。必须再报一次。
         duplicate++;
+        // B55：**只再 ack，不再走显示那一段**。
+        //
+        // 这段注释原先只论证了「必须再 ack 一次」，没论证「必须再显示一次」—— 而实现照走了
+        // `_isRemoteCommand` 与 `_displayRow`。后果是同一条通知被提醒第二次：记录层是幂等的
+        // （收件表 `message_id` 主键 + 原生 `tag = messageId` 替换不叠加），但渠道是
+        // `IMPORTANCE_HIGH` + 显式声音 / 震动，且原生**没有** `setOnlyAlertOnce`（全仓零出现）
+        // ⇒ 服务端每重投一次，用户就被响一次。
+        //
+        // 报 `delivered` 而不是 `displayed`：这一轮**没有**把新东西放到用户眼前，不能替服务端
+        // 宣布「用户刚看过了」。契约 `retention.deleteBodyOn` 含 `delivered`，正文照常释放。
+        //
+        // 代价（已知且接受）：显示曾失败过一次的那条（比如当时通知权限被关）不会再重试弹窗 ——
+        // 它仍在收件表里（正文落的是本地库），用户进 App 看得见；而权限没恢复时重试也是白试。
+        toAck[row.messageId] = 'delivered';
+        _noteProgress(seq);
+        continue;
       } else {
         persistedFailed++;
         // P1-1：先把这一条扣进本地重试队列，再走 ① 那条"不显示也不 ack"。

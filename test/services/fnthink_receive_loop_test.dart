@@ -163,6 +163,43 @@ void main() {
       expect(report.inserted, 0);
       expect(h.ackOrder, ['m_1', 'm_1'], reason: '跳过它就是让它永远挂在服务端队列里');
     });
+
+    test('B55：表里已有那条**不再显示一次**（仍然再 ack，但报 delivered）', () async {
+      final shown = <String>[];
+      final h = _Harness();
+      final loop = h.loop(
+        pollScript: [
+          _ok([_msg('m_1')]),
+        ],
+        display: (message) async {
+          shown.add(message.messageId);
+          return true;
+        },
+      );
+
+      await loop.runOnce();
+      expect(shown, ['m_1'], reason: '第一次当然要显示');
+      expect(h.ackResults, ['displayed']);
+
+      final report = await loop.runOnce();
+      expect(report.duplicate, 1);
+      expect(report.displayed, 0);
+      expect(
+        shown,
+        ['m_1'],
+        reason:
+            'B55：已在表里 = 这一条早就弹过，重投再弹一次就是同一条通知响两遍'
+            '（渠道 IMPORTANCE_HIGH + 声音震动，且原生没有 setOnlyAlertOnce）',
+      );
+      expect(
+        h.ackResults,
+        ['displayed', 'delivered'],
+        reason:
+            '必须再 ack（否则永远挂在服务端队列里），但这一轮没把新东西放到用户眼前 '
+            '⇒ 报 delivered，不替服务端宣布"用户刚看过了"',
+      );
+      expect(report.acked, 1);
+    });
   });
 
   /// P1-1：落库失败扣队列 + 开跑前重试队列。
@@ -1356,6 +1393,7 @@ class _Harness {
     int Function()? nowMs,
     Future<void> Function(FnthinkInboxMessage message)? onPersistFailed,
     Future<void> Function()? beforeRound,
+    Future<bool> Function(FnthinkInboxMessage message)? display,
   }) {
     if (pollScript != null) {
       _pollScript
@@ -1370,6 +1408,7 @@ class _Harness {
       persist: persist,
       onPersistFailed: onPersistFailed,
       beforeRound: beforeRound,
+      display: display,
       nowMs: nowMs ?? () => 1700000000000,
       schedule: schedule,
     );
