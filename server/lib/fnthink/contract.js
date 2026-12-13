@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/contract.js
- * @fileVersion 6
+ * @fileVersion 7
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -300,6 +300,28 @@ function assertSupported(contract) {
     throw tagged(
       CONTRACT_SHAPE,
       new Error(`signature.publicKeyEncoding.rawLength 必须是 32：${encoding.rawLength}`),
+    );
+  }
+  // `isReceipt` 是 `(contract.receipts || []).includes(name)` —— 表本身不是非空字符串数组时，
+  // 它要么抛**未打标签的 TypeError**（`{}` ⇒ `includes is not a function` ⇒ `app.js` 的
+  // `isContractAvailabilityError` 判 false ⇒ `throw e`，契约问题伪装成代码崩、启动直接挂，
+  // 而不是 503 降级），要么退化成**子串匹配**（`"rejected_unsigned".includes("unsigned")` ⇒
+  // 表外词过闸、对外回执就是那个词）。两格都窄，第二格正是 B38 要消灭的形状：契约坏了、闸门放行。
+  // B38 回执①。
+  const receiptsTable = contract.receipts;
+  if (
+    !Array.isArray(receiptsTable) ||
+    receiptsTable.length === 0 ||
+    receiptsTable.some((r) => typeof r !== 'string' || r === '') ||
+    new Set(receiptsTable).size !== receiptsTable.length
+  ) {
+    throw tagged(
+      CONTRACT_SHAPE,
+      new Error(
+        `receipts 必须是非空、无重复的字符串表（实为 ${JSON.stringify(receiptsTable)}）：` +
+          'isReceipt 直接吃这张表 —— 非数组会抛未打标签的 TypeError（启动崩而不是 503），' +
+          '字符串会退化成子串匹配（表外词也能过闸）',
+      ),
     );
   }
   const onFailure = signature.onFailure || {};

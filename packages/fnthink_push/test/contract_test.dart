@@ -133,6 +133,42 @@ void main() {
       expect(c.validate(), isEmpty);
     });
 
+    test('整值小数（JSON 的 300.0）两端都当整数放行，只有真小数才报（B38 回执②）', () {
+      // JSON 里 `300.0` 在 Dart 解析成 double、在 Node 解析成 number 300 —— `Number.isInteger(300.0)`
+      // 为 true。若 Dart 只认 `is int`，就是「一端放行、一端拒绝」，方向与回执②要消灭的那三格相反。
+      const wholeNumberPaths = [
+        ['signature', 'maxSkewSeconds', 300.0],
+        ['signature', 'nonceDedupeSeconds', 900.0],
+        ['signature', 'publicKeyEncoding', 'rawLength', 32.0],
+        ['endpoint', 'perDeviceMax', 10.0],
+        ['endpoint', 'globalMax', 500.0],
+        ['endpoint', 'rotation', 'graceSeconds', 3600.0],
+        ['endpoint', 'postOnlyMethodStatus', 405.0],
+        ['endpoint', 'callLog', 'maxPerEndpoint', 500.0],
+        ['endpoint', 'unifiedpush', 'maxPayloadBytes', 3000.0],
+        ['endpoint', 'ingress', 'maxBodyChars', 4000.0],
+      ];
+      for (final entry in wholeNumberPaths) {
+        final path = entry.sublist(0, entry.length - 1).cast<String>();
+        final raw = entry.last;
+        expect(
+          edited(path, raw).validate().where((p) => p.contains('必须是整数')),
+          isEmpty,
+          reason: '${path.join('.')} = $raw 是整值小数，服务端 Number.isInteger 也放行',
+        );
+      }
+
+      // 真小数仍然报（否则这条用例等于把判据删了）
+      expect(
+        edited(
+          const ['signature', 'maxSkewSeconds'],
+          300.5,
+        ).validate().any((p) => p.contains('signature.maxSkewSeconds 必须是整数')),
+        isTrue,
+        reason: '300.5 会被 intOf 截成 300 ⇒ 容差窗口被悄悄收紧',
+      );
+    });
+
     test('同步状态码表与"同一形状"的声明', () {
       expect(c.statusCodes['queued'], 202);
       expect(c.statusCodes['unauthorized'], 401);

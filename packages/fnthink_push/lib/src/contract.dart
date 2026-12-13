@@ -1855,6 +1855,12 @@ class FnthinkContract {
       if (!ok) problems.add(why);
     }
 
+    // JSON 的 `300.0` 在 Dart 里是 double，但它就是整数 300 —— 服务端 `Number.isInteger(300.0)`
+    // 也是 true。若这里只认 `is int`，就会出现「一端放行、一端拒绝」（B38 回执②：方向与那三格相反）。
+    bool isWholeNumber(Object? raw) =>
+        raw is int ||
+        (raw is double && raw.isFinite && raw == raw.truncateToDouble());
+
     need(unsupportedReason() == null, '协议版本声明不一致：${unsupportedReason()}');
 
     // ── 签名 ──
@@ -1907,9 +1913,10 @@ class FnthinkContract {
     ]) {
       final raw = at(path);
       need(
-        raw is int,
+        isWholeNumber(raw),
         '${path.join('.')} 必须是整数（实为 $raw）：intOf 会把小数静默截断，'
-        '而服务端启动闸按 SHAPE 降级 —— 两端对同一份契约必须同一套口径',
+        '而服务端启动闸按 SHAPE 降级 —— 两端对同一份契约必须同一套口径'
+        '（JSON 的 300.0 这类整值小数两端都当整数放行）',
       );
     }
     final skew = intOf(const ['signature', 'maxSkewSeconds']) ?? 0;
@@ -3041,9 +3048,10 @@ class FnthinkContract {
     ]) {
       final raw = at(path);
       need(
-        raw is int,
+        isWholeNumber(raw),
         '${path.join('.')} 必须是整数（实为 $raw）：intOf 会把小数静默截断，'
-        '而服务端读口按 Number.isInteger 判契约形状 —— 两端对同一份契约必须同一套口径',
+        '而服务端读口按 Number.isInteger 判契约形状 —— 两端对同一份契约必须同一套口径'
+        '（JSON 的 300.0 这类整值小数两端都当整数放行）',
       );
     }
     final perDeviceMax = intOf(const ['endpoint', 'perDeviceMax']);

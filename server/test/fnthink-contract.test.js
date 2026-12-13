@@ -401,4 +401,31 @@ describe('fnthink 协议契约（服务端侧）', () => {
     expect(statusCode(c, 'queued')).toBe(202);
     expect(selfOnlyRules(c).length).toBeGreaterThan(0);
   });
+
+  test('receipts 表本身的形状：非数组不许崩成未打标签的 TypeError，字符串不许退化成子串匹配（B38 回执①）', () => {
+    // `isReceipt` 直接吃这张表：`{}` ⇒ `includes is not a function`（未打标签 ⇒ app.js 抛 ⇒
+    // 启动崩而不是 503 降级）；字符串 ⇒ `.includes` 退化成子串匹配
+    // （`"rejected_unsigned"` 让表外的 `unsigned` 过闸、对外回执就是那个词）。
+    for (const bad of [{}, 'rejected_unsigned', [], ['delivered', 'delivered'], [1]]) {
+      const broken = JSON.parse(JSON.stringify(c));
+      broken.receipts = bad;
+      let err = null;
+      try {
+        assertSupported(broken);
+      } catch (e) {
+        err = e;
+      }
+      expect({ bad, code: err && err.code }).toEqual({ bad, code: CONTRACT_SHAPE });
+      expect(isContractAvailabilityError(err)).toBe(true);
+    }
+
+    // 子串匹配那一格单独钉：字符串表 + 表外词 `unsigned` 必须被拒（而不是被 includes 成 true）
+    const substring = JSON.parse(JSON.stringify(c));
+    substring.receipts = 'rejected_unsigned';
+    substring.signature.onFailure.receipt = 'unsigned';
+    expect(() => assertSupported(substring)).toThrow(/receipts/);
+
+    // 正向：真契约通过
+    expect(() => assertSupported(c)).not.toThrow();
+  });
 });
