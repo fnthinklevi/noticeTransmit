@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/messagestore.js
- * @fileVersion 4
+ * @fileVersion 5
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -309,6 +309,10 @@ function enqueue(contract, messages, input, now, envKey) {
   const dedupeId =
     input.dedupeId === undefined || input.dedupeId === null ? '' : String(input.dedupeId);
   const refreshWhile = contract.privacy.dedupeRefreshWhile;
+  // B42：终态行按契约 `privacy.dedupeDuplicateOn` 参与匹配（默认只有 `delivered` —— 投成的
+  // 那条不该被同一事件再提醒一次；`expired` / `dropped` 是「没投成」，允许重发）。
+  // ⚠ 名单来自契约：在这里写死任何一个终态名都是第二份判据。
+  const duplicateOn = ((contract || {}).privacy || {}).dedupeDuplicateOn || [];
 
   if (dedupeId) {
     const digest = dedupeDigest(dedupeId);
@@ -316,7 +320,7 @@ function enqueue(contract, messages, input, now, envKey) {
       (m) =>
         m.device === device &&
         m.dedupeIdDigest === digest &&
-        !delivery.isTerminal(contract, m.state),
+        (!delivery.isTerminal(contract, m.state) || duplicateOn.includes(m.state)),
     );
     if (existing) {
       if (existing.state !== refreshWhile) {

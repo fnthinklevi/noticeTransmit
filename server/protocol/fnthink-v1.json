@@ -1,7 +1,7 @@
 {
   "_file": {
     "file": "server/protocol/fnthink-v1.json",
-    "fileVersion": 5,
+    "fileVersion": 6,
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
@@ -1363,7 +1363,11 @@
     "messageLevelDedupe": "dedupe_id",
     "dedupeRefreshSemantics": "同 dedupe_id 覆盖而非新增",
     "_dedupeOnlyLastBodyWhy": "「覆盖」覆盖的是**整条正文**：同 dedupe_id 在 queued 期间连发两次，盘上只保留后一条正文（标题与正文一起进密信封），前一条既不留在盘上、也不会补发；端点响应用 action=refreshed 告诉调用方「前一条正文已被替换，messageId 不变」。要保留每一条，调用方必须给每一条唯一 dedupe_id（或干脆不带）——这不是丢消息，是把「同一事件的最新状态」当成唯一事实。",
-    "_dedupeRefreshWhileWhy": "「覆盖」只在消息**还没发出去**时成立（同一事件重复上报，换一份新正文而已）。已经在飞或已终态时再来一条同 dedupe_id 的，判 duplicate 而不是重发 —— 否则用户会为同一条通知被提醒两次，而 dedupe 存在的意义就是防这个。",
-    "dedupeRefreshWhile": "queued"
+    "_dedupeRefreshWhileWhy": "「覆盖」只在消息**还没发出去**时成立（同一事件重复上报，换一份新正文而已）。已经在飞时再来一条同 dedupe_id 的，判 duplicate 而不是重发 —— 否则用户会为同一条通知被提醒两次，而 dedupe 存在的意义就是防这个。**已终态时按 `dedupeDuplicateOn` 判**（见那一格的 _why）。",
+    "dedupeRefreshWhile": "queued",
+    "dedupeDuplicateOn": [
+      "delivered"
+    ],
+    "_dedupeDuplicateOnWhy": "B42：契约文本与实现**从第一天起就不一致** —— 文本写「已终态也判 duplicate」，而 `enqueue` 的匹配条件是 `!isTerminal` ⇒ 终态行根本不参与匹配，于是三种终态（`delivered` / `expired` / `dropped`）+ 同 dedupeId 实测都判 `new`、表里多出一行、正文将再投一次（契约文本与那一行是同一个提交 `c24afec9` 写进来的）。维护者 2026-12-13 拍板：**只对 `delivered` 判重** —— 投成的那条不该被同一事件再提醒一次（幂等该有的样子）；而 `expired` / `dropped` 是「没投成」，允许重发才符合直觉（调用方换一份正文重报同一次事件是正常操作）。⚠ 这一格是**名单**而不是写死的状态名：实现里出现 `state === 'delivered'` 就是第二份判据，而 `delivery.js` 那一串注释反复在防的正是这个。另一条修法（按旧文本去掉终态过滤）未选 —— 它与 B41 耦合：终态行若不清理，同一个 dedupe_id 对同一台设备**永久作废**，调用方必须换 id 或不带。"
   }
 }

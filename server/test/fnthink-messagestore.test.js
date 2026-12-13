@@ -1424,3 +1424,123 @@ describe('B41：终态行滚动清理（契约 retention.metadataRetentionDays�
     expect(src.split(call)).toHaveLength(2);
   });
 });
+
+// B42：dedupe 的终态语义。
+//
+// 病根：契约文本写「已经在飞**或已终态**时再来一条同 dedupe_id 的，判 duplicate」，而
+// `enqueue` 的匹配条件写的是 `!delivery.isTerminal(contract, m.state)` ⇒ 终态行根本不参与
+// 匹配。三种终态（delivered / expired / dropped）+ 同 dedupeId 实测都判 `new`、表里多出一行、
+// 正文将再投一次 —— **契约文本与那一行是同一个提交 `c24afec9` 写进来的**，从第一天起就不一致。
+//
+// 维护者 2026-12-13 拍板：**只对 `delivered` 判重**（投成的那条不该被同一事件再提醒一次），
+// `expired` / `dropped` 是「没投成」，允许重发。
+describe('B42：dedupe 的终态语义 —— 只对 delivered 判重', () => {
+  const enqueueSame = (messages, at, body = '新') =>
+    store.enqueue(
+      contract,
+      messages,
+      { device: 'DEV-1', type: 'notice', body, dedupeId: 'same' },
+      at,
+      KEY,
+    );
+
+  /// 先入一条，再按给定事件序列把它推进终态（事件取自契约 events 名单）。
+  /// `ack_ok` 只认 `delivering`，所以 delivered 要先走 dispatch。
+  const terminalOf = (...events) => {
+    const messages = fresh();
+    const { message } = enqueueSame(messages, T0, '旧');
+    for (const event of events) {
+      store.advanceMessage(contract, messages, message.messageId, event, { now: T0 });
+    }
+    expect(delivery.isTerminal(contract, messages[message.messageId].state)).toBe(true);
+    return messages;
+  };
+
+  test('契约给的是 ["delivered"]，且实现读的就是那一格（策略只有一个作者）', () => {
+    expect(contract.privacy.dedupeDuplicateOn).toEqual(['delivered']);
+  });
+
+  test('delivered + 同 dedupeId ⇒ duplicate：不多一行，也不重投', () => {
+    const messages = terminalOf('dispatch', 'ack_ok');
+    const before = Object.keys(messages).length;
+    const again = enqueueSame(messages, T0 + 1000);
+    expect(again.action).toBe('duplicate');
+    expect(Object.keys(messages)).toHaveLength(before);
+  });
+
+  test('expired + 同 dedupeId ⇒ new：允许重发，多一行', () => {
+    const messages = terminalOf('ttl_elapsed');
+    const before = Object.keys(messages).length;
+    const again = enqueueSame(messages, T0 + 1000, '重报');
+    expect(again.action).toBe('new');
+    expect(Object.keys(messages)).toHaveLength(before + 1);
+    expect(store.decryptBodyFor(contract, KEY, again.message.body).body).toBe('重报');
+  });
+
+  test('dropped + 同 dedupeId ⇒ new：允许重发，多一行', () => {
+    const messages = terminalOf('evicted');
+    const before = Object.keys(messages).length;
+    const again = enqueueSame(messages, T0 + 1000, '重报');
+    expect(again.action).toBe('new');
+    expect(Object.keys(messages)).toHaveLength(before + 1);
+  });
+
+  test('在飞三态照旧：queued ⇒ refreshed（覆盖）、delivering / waiting_online ⇒ duplicate', () => {
+    // queued
+    const q = fresh();
+    enqueueSame(q, T0, '旧');
+    expect(enqueueSame(q, T0 + 1000, '新').action).toBe('refreshed');
+    expect(Object.keys(q)).toHaveLength(1);
+
+    // delivering
+    const d = fresh();
+    const dm = enqueueSame(d, T0, '旧').message;
+    store.advanceMessage(contract, d, dm.messageId, 'dispatch', { now: T0 });
+    expect(d[dm.messageId].state).toBe('delivering');
+    expect(enqueueSame(d, T0 + 1000).action).toBe('duplicate');
+
+    // waiting_online
+    const w = fresh();
+    const wm = enqueueSame(w, T0, '旧').message;
+    const rounds = (contract.limits.deliveryRetryTotal || 0) + 3;
+    for (let i = 0; i < rounds && w[wm.messageId].state !== 'waiting_online'; i += 1) {
+      store.advanceMessage(contract, w, wm.messageId, 'dispatch', { now: T0 + i * 4 });
+      store.advanceMessage(contract, w, wm.messageId, 'ack_fail', { now: T0 + i * 4 + 2 });
+    }
+    expect(w[wm.messageId].state).toBe('waiting_online');
+    expect(enqueueSame(w, T0 + 1000).action).toBe('duplicate');
+  });
+
+  test('名单是契约的：把契约副本改成 ["delivered","expired"] ⇒ expired 也判 duplicate', () => {
+    const c = JSON.parse(JSON.stringify(contract));
+    c.privacy.dedupeDuplicateOn = ['delivered', 'expired'];
+    const messages = fresh();
+    const { message } = store.enqueue(
+      c,
+      messages,
+      { device: 'DEV-1', type: 'notice', body: '旧', dedupeId: 'same' },
+      T0,
+      KEY,
+    );
+    store.advanceMessage(c, messages, message.messageId, 'ttl_elapsed', { now: T0 });
+    expect(messages[message.messageId].state).toBe('expired');
+    const again = store.enqueue(
+      c,
+      messages,
+      { device: 'DEV-1', type: 'notice', body: '新', dedupeId: 'same' },
+      T0 + 1000,
+      KEY,
+    );
+    expect(again.action).toBe('duplicate');
+  });
+
+  test('源码守卫：实现里不许出现写死的 delivered（那是第二份判据）', () => {
+    const src = fs.readFileSync(
+      path.join(__dirname, '..', 'lib', 'fnthink', 'messagestore.js'),
+      'utf8',
+    );
+    const body = src.slice(src.indexOf('function enqueue'), src.indexOf('function evictOverflow'));
+    expect(body).not.toMatch(/state\s*===\s*['"]delivered['"]/);
+    expect(body).toContain('duplicateOn.includes(m.state)');
+  });
+});
