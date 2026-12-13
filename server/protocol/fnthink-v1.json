@@ -1,11 +1,11 @@
 {
   "_file": {
     "file": "server/protocol/fnthink-v1.json",
-    "fileVersion": 1,
+    "fileVersion": 2,
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-12-06",
+    "date": "2026-12-13",
     "note": "属于服务端版本清单（server/tools/server_file_set.json）；由 npm run server:stamp 维护"
   },
   "protocol": "fnthink-v1",
@@ -436,7 +436,7 @@
     "storeOnlyNecessaryFields": true,
     "_titleWhere": "名单里**没有 title**：标题与正文一起装进 `body` 那个密信封（见 bodyAtRest）。分开存就是把标题留在盘上明文可读 —— 而验证码、金额、姓名这类东西常常就在标题里 —— 「正文加密了」不等于「内容没泄露」。",
     "_digestSuffixWhy": "名单里是 `dedupeIdDigest` 而不是 `dedupeId`：落盘闸门按值的形状拦「像口令的东西」，而发送方给的 dedupe_id 是任意串（UUID 去掉连字符就正好 32 位 = 端点口令位数）。存摘要既留得住幂等匹配，也不会让一条正常消息被自己的闸门拒写。",
-    "_storedFieldsWhy": "T34-B：这条布尔值要能被实现和检查，就得有一份字段名单 —— 没有名单，「只保留必要字段」就只能靠写代码的人自觉，而多存一个字段不会报错，只会到某天被发现存了不该存的东西。名单之外的入参一律丢弃（不是拒绝整条请求）。",
+    "_storedFieldsWhy": "T34-B：这条布尔值要能被实现和检查，就得有一份字段名单 —— 没有名单，「只保留必要字段」就只能靠写代码的人自觉，而多存一个字段不会报错，只会到某天被发现存了不该存的东西。名单之外的入参一律丢弃（不是拒绝整条请求）。⚠ 机器写的那几个（receipt / receiptSentAt / trail / trailDropped）也必须在这份名单里：它同时是「终态行能出现哪些键」的唯一登记处 —— 只在入队那一刻查一遍的话，终态才写上的键漏登记也不会有任何一处红（B44）。",
     "storedFields": [
       "messageId",
       "sender",
@@ -449,6 +449,8 @@
       "attempts",
       "queuedAt",
       "updatedAt",
+      "receipt",
+      "receiptSentAt",
       "trail",
       "trailDropped"
     ],

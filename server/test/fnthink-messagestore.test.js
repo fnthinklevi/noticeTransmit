@@ -758,6 +758,15 @@ describe('回执账（T35）', () => {
     });
     expect(step.message.receipt).toBe('delivered');
     expect(step.message.body).toBeUndefined();
+    // B44：**终态行**也得 ⊆ `retention.storedFields`。原守卫只查入队那一刻的 queued 行，
+    // 而 `receipt` / `receiptSentAt` 是进终态时才写上去的 ⇒ 名单漏登记也不会有任何一处红
+    // （假绿）。这两条把「名单是行里能出现什么键的唯一登记处」钉在终态这一侧。
+    expect(
+      Object.keys(step.message).every((k) => contract.retention.storedFields.includes(k)),
+    ).toBe(true);
+    expect(contract.retention.storedFields).toEqual(
+      expect.arrayContaining(['receipt', 'receiptSentAt']),
+    );
   });
 
   test('回执只报一次：第二次取是空的（同一条结果每次 poll 刷屏不是"送达可见"）', () => {
