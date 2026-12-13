@@ -243,21 +243,69 @@ describe('B62：敏感状态文件按 0600 落盘', () => {
     }
   });
 
-  test('版本文件那一处（routes/version.js）走同一个 mode', () => {
+  test('版本文件那一处（routes/version.js）**故意不带** mode', () => {
     const src = fs.readFileSync(path.join(__dirname, '../lib/routes/version.js'), 'utf8');
-    expect(src).toMatch(
-      /writeJsonFile\(store\.VERSION_FILE, safe, \{\s*mode: store\.SENSITIVE_FILE_MODE,?\s*\}\)/,
-    );
+    // B62 回执②：版本文件是入库的公开内容（Pages 会复制成 _pages/api/version.json），
+    // 打 0600 零收益、还会让生产机换用户 `git pull` 时 unlink 重建失败。
+    const call = src.match(/store\.writeJsonFile\(store\.VERSION_FILE,[^;]*?\);/);
+    expect(call).not.toBeNull();
+    expect(call[0]).not.toMatch(/\bmode\b/);
+    expect(src).toContain('B62 回执②');
   });
 
-  test('store.js 里不再有「敏感文件不带 mode」的落盘', () => {
+  test('敏感文件只有一份清单，且 store.js 里没有裸写 *_FILE', () => {
     const src = fs.readFileSync(path.join(__dirname, '../lib/store.js'), 'utf8');
-    // 除幻念五张表（走 table.js 的 FILE_MODE）外，store.js 自己写的每一处都必须显式带 mode。
-    const calls = src.match(/writeJsonFile\([^)]*\)/g) || [];
-    const sensitive = calls.filter((c) =>
-      /(RATE_LIMIT_FILE|SESSIONS_FILE|BLOCK_FILE|FAILED_ATTEMPTS_FILE|TOTP_FILE)/.test(c),
+
+    // （a）清单本身：五个文件，路径与常量一一对上。
+    expect(store.SENSITIVE_FILES).toEqual([
+      store.RATE_LIMIT_FILE,
+      store.SESSIONS_FILE,
+      store.BLOCK_FILE,
+      store.FAILED_ATTEMPTS_FILE,
+      store.TOTP_FILE,
+    ]);
+
+    // （b）兜底：源码里**每一个** `writeJsonFile(<*_FILE>, ...)` 都必须显式带 mode。
+    // 不认具体常量名 —— 将来新增一张表、用新名字裸写，这条就会红（B62 回执③）。
+    const code = src
+      .split('\n')
+      .filter((l) => !/^\s*(\/\/|\/\*|\*)/.test(l))
+      .join('\n');
+    const calls = code.match(/writeJsonFile\(\s*[A-Z_]+_FILE\s*,[\s\S]*?\);/g) || [];
+    expect(calls.length).toBeGreaterThanOrEqual(6);
+    for (const c of calls) expect(c).toContain('mode: SENSITIVE_FILE_MODE');
+
+    // （c）反向：每个 `*_FILE` 常量要么进清单，要么在豁免名单里写明理由。
+    // 漏登记 = 它永远不会被启动期收紧、也不会被 (b) 之外任何检查覆盖。
+    const declared = (src.match(/^const [A-Z_]+_FILE = path\.join\(/gm) || []).map(
+      (m) => m.match(/^const ([A-Z_]+_FILE)/)[1],
     );
-    expect(sensitive.length).toBeGreaterThanOrEqual(6);
-    for (const c of sensitive) expect(c).toContain('mode: SENSITIVE_FILE_MODE');
+    const exempt = ['VERSION_FILE', 'LEGACY_VERSION_FILE'];
+    const nonExempt = declared.filter((n) => !exempt.includes(n));
+    expect(nonExempt.length).toBe(store.SENSITIVE_FILES.length);
+    for (const name of nonExempt) expect(store.SENSITIVE_FILES).toContain(store[name]);
+  });
+
+  test('启动期把存量的多余权限收紧（回执①：totp.json 不会长期停在 0644）', () => {
+    // 五个文件的路径都在清单里（Windows 下收紧函数是 no-op，这一条跨平台都成立）。
+    expect(store.SENSITIVE_FILES).toHaveLength(5);
+    expect(() => store.tightenSensitiveFiles()).not.toThrow();
+
+    if (process.platform === 'win32') return;
+
+    // 造一张"升级前留下的" 0644 totp.json：启动期扫盘必须把它收到 0600。
+    fs.writeFileSync(store.TOTP_FILE, '{"enabled":false}', 'utf8');
+    fs.chmodSync(store.TOTP_FILE, 0o644);
+    store.tightenSensitiveFiles();
+    expect(fs.statSync(store.TOTP_FILE).mode & 0o777).toBe(0o600);
+
+    // 已经是对的就不再碰盘（不给每次启动都留一次无谓 chmod）。
+    const spy = jest.spyOn(fs, 'chmodSync');
+    try {
+      store.tightenSensitiveFiles();
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

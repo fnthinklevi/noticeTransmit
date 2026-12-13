@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/store.js
- * @fileVersion 4
+ * @fileVersion 5
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -107,6 +107,19 @@ const STORE_CORRUPT_CODE = 'FNTHINK_STORE_CORRUPT';
 /// 客户端 IP、失败计数 —— 与幻念五张表同档，落盘一律 0600。不传 `mode` 时
 /// `writeJsonFile` 走 `0o666 & ~umask`（通常 0644），同机其他用户可直接读走。
 const SENSITIVE_FILE_MODE = 0o600;
+
+/// B62 回执③：敏感文件**只有这一份清单**。落盘处逐个传 `mode` 仍是对的（写的时候才
+/// 知道要收紧），但"哪些文件算敏感"必须集中在这里 —— 否则守卫只能认死常量名，将来
+/// 新增一张敏感表用新常量名落盘、漏传 mode，测试抓不到。新增敏感文件：加进这里，
+/// 落盘处传 `{ mode: SENSITIVE_FILE_MODE }` 即可（守卫按清单 + "默认必须带"双向夹）。
+/// ⚠ 版本文件不在清单里：它是入库的公开内容（见 `routes/version.js` 落盘处的说明）。
+const SENSITIVE_FILES = [
+  RATE_LIMIT_FILE,
+  SESSIONS_FILE,
+  BLOCK_FILE,
+  FAILED_ATTEMPTS_FILE,
+  TOTP_FILE,
+];
 
 function corruptStoreError(filePath, cause) {
   const err = new Error(`读取失败（文件存在但不可解析）: ${filePath}: ${cause.message}`);
@@ -232,6 +245,29 @@ function writeJsonFile(filePath, data, options) {
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
+
+/// B62 回执①：**存量文件不自愈** —— 上面那几处落盘只在"真的发生写入"时才 chmod，
+/// 而 `totp.json` / `blocked_ips.json` / `failed_attempts.json` 只在事件发生时写，
+/// 升级后可能长期停在 0644（其中 `totp.json` 在没配 `ENCRYPTION_KEY` 时是明文 secret
+/// + 恢复码哈希，是全仓最该收紧的一张）。启动时扫一次：一个进程一次 chmod，
+/// 权限已对就不碰盘；任何失败只 warn，绝不阻断启动。
+/// Windows 的 `stat.mode` 恒 666、chmod 是 no-op，跳过（没有可收紧的语义）。
+function tightenSensitiveFiles() {
+  if (process.platform === 'win32') return;
+  for (const filePath of SENSITIVE_FILES) {
+    try {
+      const st = fs.statSync(filePath);
+      if ((st.mode & 0o777) === SENSITIVE_FILE_MODE) continue;
+      fs.chmodSync(filePath, SENSITIVE_FILE_MODE);
+    } catch (e) {
+      // 还没写过这张表 ⇒ 下一次落盘自带 0600，不算问题。
+      if (e && e.code === 'ENOENT') continue;
+      console.warn('收紧文件权限失败:', filePath, e.message);
+    }
+  }
+}
+
+tightenSensitiveFiles();
 
 // ========== 限流（内存 + 定期持久化） ==========
 
@@ -705,6 +741,8 @@ module.exports = {
   writeJsonFile,
   STORE_CORRUPT_CODE,
   SENSITIVE_FILE_MODE,
+  SENSITIVE_FILES,
+  tightenSensitiveFiles,
   rateLimitStore,
   saveRateLimitStore,
   cleanupRateLimitStore,

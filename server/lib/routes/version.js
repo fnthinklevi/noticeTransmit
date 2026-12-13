@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/routes/version.js
- * @fileVersion 5
+ * @fileVersion 6
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -460,9 +460,12 @@ router.post('/api/admin/version', authMiddleware, (req, res) => {
         safe.sha256 = existing.sha256;
       }
     }
-    const success = store.writeJsonFile(store.VERSION_FILE, safe, {
-      mode: store.SENSITIVE_FILE_MODE,
-    });
+    // B62 回执②：这里**故意不传 mode**（沿用默认 0o666 & ~umask）。
+    // 版本文件不是"敏感状态"：它在仓库里是跟踪文件（`server/data/version*.json`），
+    // 内容经公开接口 /api/admin/version 完整回显、Pages 发布会把它复制成
+    // `_pages/api/version.json`，打 0600 的收益接近零；代价是生产机上 `data/` 属主为
+    // 服务用户时，换一个系统用户 `git pull` 会因 git 需要 unlink + 重建该文件而失败。
+    const success = store.writeJsonFile(store.VERSION_FILE, safe);
     res.json({
       code: success ? 0 : -1,
       message: success ? '保存成功' : '保存失败',
