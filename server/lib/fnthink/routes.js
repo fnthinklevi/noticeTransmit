@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/routes.js
- * @fileVersion 11
+ * @fileVersion 12
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -140,7 +140,7 @@ const LONG_POLL = (contract.presence || {}).longPoll || {};
 /// T185 第二步：SSE 门铃那一段（缺段 = 关）。
 const STREAM = (contract.presence || {}).stream || {};
 
-// R95：容量类拒绝一共**三档** —— 设备表满、配对请求满、端点满。三档同形状：429 + 空正文，
+// R97：容量类拒绝一共**三档** —— 设备表满、配对请求满、端点满。三档同形状：429 + 空正文，
 // 且既没有 `Retry-After` 也没有额度窗口头（「没有恢复时间可承诺」就是它的语义，不是漏设）。
 // 每档各记一枚无标签计数器（都不进 `ratelimit_denied`：那族的 layer×window 是封闭词表），
 // 日志按 kind 分桶点名、每桶 64 种封顶（地址码由请求方自选，攻击者能造无限多个），
@@ -1079,7 +1079,7 @@ router.post(
     if (!created.ok) {
       // 容量类拒绝：与"这条请求没通过判据"是两个世界，但对外仍只有同一句话
       //（配对不许成为"哪些地址码挂着口令"的探针）。状态码取契约，别写 429 字面量。
-      // R95：这一档此前在指标面与日志里都没有读数 —— 现在与设备表满走同一套（计数器 + 点名）。
+      // R97：这一档此前在指标面与日志里都没有读数 —— 现在与设备表满走同一套（计数器 + 点名）。
       // 措辞里的数只取 createRequest 自己回的那两个，不在路由里另算一遍上限。
       const detail =
         created.reason === 'per-device-limit'
@@ -1267,7 +1267,7 @@ router.post(
     } catch (e) {
       if (e && e.code === ENDPOINT_CAP_CODE) {
         // 容量类拒绝（每台 / 全局）：与设备表满、配对请求满同一形状 —— 空正文、无头。
-        // R95：补上读数（此前这一档只有 429，指标面与日志都没有它）。
+        // R97：补上读数（此前这一档只有 429，指标面与日志都没有它）。
         // `e.message` 是 devicestore 自己写的那句（只有契约里的数，不含任何身份）。
         noteCapacityDenied(
           'endpoint',
