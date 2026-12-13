@@ -854,6 +854,10 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
         ],
       ),
       bottomNavigationBar: GlassTabBar.bottom(
+        // 背景层只做「磨砂胶囊」，不跟 selected lens 一起走 premium 的大底面：
+        // premium 的 background 会在椭圆外多画一圈矩形玻璃（深色背景下就是
+        // 用户看到的那层遮罩）。lens 仍用 premium，保住 demo 的折射效果。
+        backgroundQuality: GlassQuality.minimal,
         selectedIndex: _currentIndex,
         onTabSelected: (index) {
           ScaffoldMessenger.of(context).hideCurrentSnackBar();
