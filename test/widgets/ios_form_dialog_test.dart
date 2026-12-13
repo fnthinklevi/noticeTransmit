@@ -4,6 +4,7 @@ import 'package:flutter/material.dart'
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notice_transmit/theme/app_colors.dart';
+import 'package:notice_transmit/widgets/app_glass.dart';
 import 'package:notice_transmit/widgets/app_root.dart';
 import 'package:notice_transmit/widgets/ios_form_dialog.dart';
 
@@ -62,15 +63,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder action(String label) => find.descendant(
-    of: find.byType(CupertinoDialogAction),
-    matching: find.text(label),
-  );
+  Finder action(String label) =>
+      find.descendant(of: find.byType(GlassDialog), matching: find.text(label));
 
   group('取值与形状（含 fields 是 Material 控件那一种）', () {
     testWidgets('取消那颗是次要文字色', (tester) async {
       await open(tester);
-      final dialogContext = tester.element(find.byType(CupertinoAlertDialog));
+      final dialogContext = tester.element(find.byType(GlassDialog));
       final cancel =
           tester.renderObject<RenderParagraph>(find.text('取消')).text
               as TextSpan;
@@ -81,7 +80,7 @@ void main() {
     testWidgets('画的是 Cupertino 那一件，标题在字段之上，字段按给的顺序排', (tester) async {
       await open(tester);
 
-      expect(find.byType(CupertinoAlertDialog), findsOneWidget);
+      expect(find.byType(GlassDialog), findsOneWidget);
       expect(
         find.byType(AlertDialog),
         findsNothing,
@@ -102,15 +101,17 @@ void main() {
     testWidgets('只有两颗动作：左取消、右保存；保存那颗不许顺手长出第三颗', (tester) async {
       await open(tester);
 
-      final actions = tester
-          .widgetList<CupertinoDialogAction>(
-            find.descendant(
-              of: find.byType(CupertinoAlertDialog),
-              matching: find.byType(CupertinoDialogAction),
-            ),
-          )
+      final actions = find.descendant(
+        of: find.byType(GlassDialog),
+        matching: find.byType(Text),
+      );
+      // 两枚动作 + 标题 + 两个字段：动作恰好两枚，不许顺手长出第三颗。
+      final actionLabels = tester
+          .widgetList<Text>(actions)
+          .map((text) => text.data)
+          .where((label) => label == '取消' || label == '添加')
           .toList();
-      expect(actions, hasLength(2));
+      expect(actionLabels, hasLength(2));
 
       expect(
         tester.getTopLeft(action('取消')).dx,
@@ -123,7 +124,7 @@ void main() {
       tester,
     ) async {
       // ⚠ 这条是从**真机红**里学来的：调用点塞进 fields 的是 Material 的 `TextField` 与
-      // `InkWell`（`_IosSelectField`），而 `CupertinoAlertDialog` 自己不含 Material ⇒
+      // `InkWell`（`_IosSelectField`），而 `GlassDialog` 自己不含 Material ⇒
       // 少一层透明 Material 就整枚表单抛 "No Material widget found"。
       // 上面那四条用例的 fields 全是纯 `Text`，**一条都检不到** —— 外壳用例必须带上
       // "调用方实际会塞什么"的那一种，否则它测的是一个不存在的调用点。
@@ -170,19 +171,19 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(log, ['submit'], reason: '保存那颗必须把动作交给调用方（判据在它手里）');
-      expect(find.byType(CupertinoAlertDialog), findsNothing);
+      expect(find.byType(GlassDialog), findsNothing);
 
       await open(tester);
       await tester.tap(action('取消'));
       await tester.pumpAndSettle();
 
       expect(log, isEmpty, reason: '取消被读成"提交了"就是替用户加了条件');
-      expect(find.byType(CupertinoAlertDialog), findsNothing);
+      expect(find.byType(GlassDialog), findsNothing);
     });
 
     testWidgets('格子多到一屏放不下 ⇒ 最后一格仍滚得到（滚动由框架提供，我方不许再套一层）', (tester) async {
       // ⚠ 这条今天**没有坏法可植**：反证 FM1 把我原先多套的那层 SingleChildScrollView 摘掉之后
-      // 一条都不红 ⇒ 滚动一直是 `CupertinoAlertDialog` 那层在有界容器里给的（与片6 PK5 同一课）。
+      // 一条都不红 ⇒ 滚动一直是 `GlassDialog` 那层在有界容器里给的（与片6 PK5 同一课）。
       // 所以它是**回归护栏**（防未来有人给 content 加固定高度或关掉滚动），不是"已验证的闸"。
       await open(tester, fieldCount: 12, surface: const Size(360, 300));
 

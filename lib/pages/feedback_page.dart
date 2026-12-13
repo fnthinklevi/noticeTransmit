@@ -139,7 +139,7 @@ class _FeedbackPageState extends State<FeedbackPage> {
         if (mounted) Navigator.of(this.context).pop();
       },
       child: Scaffold(
-        backgroundColor: AppColors.bgColor(context),
+        backgroundColor: Colors.transparent,
         appBar: AppBar(
           title: Text(l10n.onlineFeedback),
           actions: [

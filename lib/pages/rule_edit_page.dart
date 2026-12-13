@@ -145,7 +145,7 @@ class _RuleEditPageState extends State<RuleEditPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
-      backgroundColor: AppColors.bgColor(context),
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text(l10n.ruleEditTitle),
         actions: [FnthinkInlineAction(label: l10n.save, onPressed: _save)],
@@ -907,7 +907,7 @@ class _AppScopePickerPageState extends State<_AppScopePickerPage>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
-      backgroundColor: AppColors.bgColor(context),
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text(l10n.ruleAppPickTitle),
         actions: [

@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import 'app_background.dart';
 
 /// 应用根组件 —— 全站唯一允许出现 `CupertinoApp(` 的地方（守卫见
 /// `test/architecture/ui_style_guards_test.dart`）。`MaterialApp(...)` 一律禁止：它会装
@@ -62,9 +63,13 @@ class AppRoot extends StatelessWidget {
             locale: locale,
             supportedLocales: AppLocalizations.supportedLocales,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
+            // 全站背景层：只画一次，页面 Scaffold 透明后透出。
+            builder: (context, child) =>
+                AppBackground(child: child ?? const SizedBox.shrink()),
             theme: CupertinoThemeData(
               brightness: dark ? Brightness.dark : Brightness.light,
               primaryColor: AppColors.blue,
+              scaffoldBackgroundColor: Colors.transparent,
             ),
             home: home,
           ),

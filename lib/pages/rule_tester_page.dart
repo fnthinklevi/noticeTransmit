@@ -130,7 +130,7 @@ class _RuleTesterPageState extends State<RuleTesterPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
-      backgroundColor: AppColors.bgColor(context),
+      backgroundColor: Colors.transparent,
       appBar: AppBar(title: Text(l10n.ruleTesterTitle)),
       body: _loading
           ? const Center(child: CircularProgressIndicator())

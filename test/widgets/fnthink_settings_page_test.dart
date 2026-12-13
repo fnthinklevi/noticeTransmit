@@ -4313,9 +4313,9 @@ void main() {
       await fillPair(tester, target: peerAddress);
       final submit = find.byKey(const ValueKey('fnthink-pair-peer-submit'));
       expect(
-        // T90 片19：表单弹层换成了共享外壳 `IosFormDialog` ⇒ 提交那颗从 `TextButton`
-        //  变成了 `CupertinoDialogAction`。断的还是同一件事（没填全不许能提交）。
-        tester.widget<CupertinoDialogAction>(submit).onPressed,
+        // T90 片19：表单弹层换成了共享外壳 `IosFormDialog`；液态玻璃后动作由
+        // `GlassDialogAction` 画成 `GestureDetector`，禁用即 `onTap == null`。
+        tester.widget<GestureDetector>(submit).onTap,
         isNull,
         reason: '半填的提交换回的只会是"口令错"，而那枚口令本来能配成 —— 一次性的东西经不起试错',
       );

@@ -5,7 +5,6 @@ import 'package:get_it/get_it.dart';
 import 'package:notice_transmit/l10n/app_localizations.dart';
 import 'package:notice_transmit/pages/remote_trigger_filter_page.dart';
 import 'package:notice_transmit/services/installed_apps_service.dart';
-import 'package:notice_transmit/theme/app_colors.dart';
 import 'package:notice_transmit/widgets/app_permission_prompt.dart';
 import 'package:notice_transmit/widgets/app_root.dart';
 
@@ -138,9 +137,8 @@ void main() {
     _mockChannel();
     await tester.pumpWidget(_buildApp(const RemoteTriggerFilterPage()));
     await tester.pumpAndSettle();
-    final element = tester.element(find.byType(RemoteTriggerFilterPage));
     final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
-    expect(scaffold.backgroundColor, AppColors.bgColor(element));
+    expect(scaffold.backgroundColor, Colors.transparent);
   });
 
   testWidgets('无权限：提示走共用件，点一下直接发权限申请', (tester) async {

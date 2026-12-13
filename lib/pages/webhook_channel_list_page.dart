@@ -143,7 +143,7 @@ class _WebhookChannelListPageState extends State<WebhookChannelListPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
-      backgroundColor: AppColors.bgColor(context),
+      backgroundColor: Colors.transparent,
       appBar: AppBar(title: Text(l10n.webhookSettingsTitle)),
       body: PullToRefreshList(
         onRefresh: _pullToRefresh,

@@ -138,7 +138,7 @@ class WidgetGuidePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
-      backgroundColor: AppColors.bgColor(context),
+      backgroundColor: Colors.transparent,
       appBar: AppBar(title: Text(l10n.widgetGuide)),
       body: ListView(
         padding: const EdgeInsets.all(16),

@@ -1,7 +1,7 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import 'app_glass.dart';
 
 /// 进度型弹层的**外壳**（T90 片17）。
 ///
@@ -49,23 +49,16 @@ class IosProgressDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoAlertDialog(
-      title: title == null ? null : Text(title!),
-      // ⚠ 字段是 Material 的进度条/文字，而 `CupertinoAlertDialog` **不含** Material 祖先
-      //   （片12 那次闸门红的就是这件事：`No Material widget found`）⇒ 这层透明 Material 是必需的。
-      // ⚠⚠ 但**如实登记**：这枚外壳目前**测不出**这层的作用 —— 反证 PD4 把整层摘掉，五条用例
-      //   仍然全绿（`LinearProgressIndicator` 自己不需要 Material 祖先，而这枚外壳没有
-      //   `TextField` / `InkWell` 那类必须要祖先的字段）。它是照着 `IosFormDialog` 抄的防御层：
-      //   哪天有人往 `content` 里塞一个 Material 输入格，少了它就当场抛 `No Material widget found`。
-      //   ⇒ 别把"现在测不出来"读成"这层没用"。
+    return GlassDialog(
+      title: title,
       content: Material(
         type: MaterialType.transparency,
         child: Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            children: [
-              if (message != null) ...[
+            children: <Widget>[
+              if (message != null) ...<Widget>[
                 Text(
                   message!,
                   style: TextStyle(
@@ -86,7 +79,7 @@ class IosProgressDialog extends StatelessWidget {
                   ),
                 ),
               ),
-              if (percentText != null) ...[
+              if (percentText != null) ...<Widget>[
                 const SizedBox(height: 12),
                 Text(
                   percentText!,
@@ -101,12 +94,12 @@ class IosProgressDialog extends StatelessWidget {
           ),
         ),
       ),
-      actions: [
+      actions: <GlassDialogAction>[
         if (cancelText != null && onCancel != null)
-          CupertinoDialogAction(
-            isDestructiveAction: true,
+          GlassDialogAction(
+            label: cancelText!,
             onPressed: onCancel,
-            child: Text(cancelText!),
+            isDestructiveAction: true,
           ),
       ],
     );

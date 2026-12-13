@@ -199,7 +199,7 @@ class _FnthinkChannelListPageState extends State<FnthinkChannelListPage> {
     final l10n = AppLocalizations.of(context);
     final rows = _rows;
     return Scaffold(
-      backgroundColor: AppColors.bgColor(context),
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text(l10n.fnthinkPushChannel),
         // T107：右上角那枚「设置」齿轮**删掉了** —— 设置页与端点页的入口都在

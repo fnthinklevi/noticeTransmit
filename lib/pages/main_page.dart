@@ -42,6 +42,7 @@ import '../models/fnthink_remote_execution_record.dart';
 import '../services/fnthink_channel_mirror.dart';
 import '../services/fnthink_channel_service.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_glass.dart';
 import 'notification_page.dart';
 import 'channel_status_page.dart';
 import 'fnthink_remote_page.dart';
@@ -817,6 +818,8 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     final l10n = AppLocalizations.of(context);
     final pages = _buildPages();
     return Scaffold(
+      // 背景层住在 AppRoot 的 CupertinoApp.builder 里；页面自己不铺底色。
+      backgroundColor: Colors.transparent,
       // ⚠ 撤销入口那一半（契约 `delay.cancelChannels` 的 `inAppBanner`）。
       //   放在 **IndexedStack 之上**而不是某一页里：指令可能被任何一个 tab 收到，
       //   而把它挂在某一页上就意味着「只有那一页开着才撤得掉」——
@@ -848,41 +851,44 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
           ),
         ],
       ),
-      bottomNavigationBar: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(
-            top: BorderSide(color: AppColors.separator(context), width: 0.5),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+          child: GlassSurface(
+            variant: GlassSurfaceVariant.chrome,
+            borderRadius: const BorderRadius.all(Radius.circular(26)),
+            child: NavigationBar(
+              selectedIndex: _currentIndex,
+              onDestinationSelected: (index) {
+                ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                // 切到「更多」那一tab 时重取幻念通道那一份读数（T103）：新建／删除／启停都发生在
+                // 从引擎 hub 或从这一页本身 push 出去的页面里，回到这一tab 就得报最新的数。
+                if (index == 2) unawaited(_refreshFnthinkChannels());
+                setState(() => _currentIndex = index);
+              },
+              destinations: [
+                NavigationDestination(
+                  icon: const Icon(CupertinoIcons.house),
+                  selectedIcon: const Icon(CupertinoIcons.house_fill),
+                  label: l10n.tabHome,
+                ),
+                // 中间这一格是「通知引擎」：电量 / 温度 / 设备状态这类**设备侧触发**的告警
+                // 都归它（内容骨架 = T15）。本批只换导航形状，child 暂时仍是电量页 ——
+                // 顺序上先立形状，是为了让集成测试的 tab 文案只被改动一次。
+                NavigationDestination(
+                  icon: const Icon(CupertinoIcons.bolt),
+                  selectedIcon: const Icon(CupertinoIcons.bolt_fill),
+                  label: l10n.tabNotificationEngine,
+                ),
+                NavigationDestination(
+                  icon: const Icon(CupertinoIcons.ellipsis),
+                  selectedIcon: const Icon(CupertinoIcons.ellipsis),
+                  label: l10n.tabMore,
+                ),
+              ],
+            ),
           ),
-        ),
-        child: NavigationBar(
-          selectedIndex: _currentIndex,
-          onDestinationSelected: (index) {
-            ScaffoldMessenger.of(context).hideCurrentSnackBar();
-            // 切到「更多」那一tab 时重取幻念通道那一份读数（T103）：新建／删除／启停都发生在
-            // 从引擎 hub 或从这一页本身 push 出去的页面里，回到这一tab 就得报最新的数。
-            if (index == 2) unawaited(_refreshFnthinkChannels());
-            setState(() => _currentIndex = index);
-          },
-          destinations: [
-            NavigationDestination(
-              icon: const Icon(CupertinoIcons.house),
-              selectedIcon: const Icon(CupertinoIcons.house_fill),
-              label: l10n.tabHome,
-            ),
-            // 中间这一格是「通知引擎」：电量 / 温度 / 设备状态这类**设备侧触发**的告警
-            // 都归它（内容骨架 = T15）。本批只换导航形状，child 暂时仍是电量页 ——
-            // 顺序上先立形状，是为了让集成测试的 tab 文案只被改动一次。
-            NavigationDestination(
-              icon: const Icon(CupertinoIcons.bolt),
-              selectedIcon: const Icon(CupertinoIcons.bolt_fill),
-              label: l10n.tabNotificationEngine,
-            ),
-            NavigationDestination(
-              icon: const Icon(CupertinoIcons.ellipsis),
-              selectedIcon: const Icon(CupertinoIcons.ellipsis),
-              label: l10n.tabMore,
-            ),
-          ],
         ),
       ),
     );

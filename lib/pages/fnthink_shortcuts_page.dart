@@ -193,7 +193,7 @@ class _FnthinkShortcutsPageState extends State<FnthinkShortcutsPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
-      backgroundColor: AppColors.bgColor(context),
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text(
           l10n.fnthinkShortcutsTitle,

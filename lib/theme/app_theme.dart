@@ -31,10 +31,10 @@ class AppTheme {
         cursorColor: colors.systemBlue,
         selectionHandleColor: colors.systemBlue,
       ),
-      scaffoldBackgroundColor: colors.bgColor,
+      scaffoldBackgroundColor: Colors.transparent,
       extensions: <ThemeExtension<dynamic>>[colors],
       appBarTheme: AppBarTheme(
-        backgroundColor: colors.bgColor,
+        backgroundColor: Colors.transparent,
         foregroundColor: colors.primaryLabel,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -80,7 +80,7 @@ class AppTheme {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: colors.cardBg.withValues(alpha: 0.95),
+        backgroundColor: Colors.transparent,
         elevation: 0,
         height: 50,
         // iOS tab bar 没有 M3 那颗大号 pill；选中态只靠图标/文字变蓝。

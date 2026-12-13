@@ -566,7 +566,7 @@ class _FnthinkSendPageState extends State<FnthinkSendPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
-      backgroundColor: AppColors.bgColor(context),
+      backgroundColor: Colors.transparent,
       appBar: AppBar(title: Text(l10n.fnthinkPeerSend)),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),

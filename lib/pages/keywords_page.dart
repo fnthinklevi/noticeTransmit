@@ -94,7 +94,7 @@ class _KeywordsPageState extends State<KeywordsPage>
     final isWhitelist = _tabController.index == 0;
 
     return Scaffold(
-      backgroundColor: AppColors.bgColor(context),
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text(
           l10n.keywordTitle,

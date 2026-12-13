@@ -152,6 +152,97 @@ class AppThemeColors extends ThemeExtension<AppThemeColors> {
   }
 }
 
+/// 液态玻璃（Liquid Glass）的材质令牌。
+///
+/// 只放在色板里，页面与组件不得再写 `Color(0x…)`：玻璃的 tint / rim / 高光
+/// 是同一套材质事实，散落到各页就会在明暗两套里各漂一版。
+class AppGlassTokens {
+  const AppGlassTokens({
+    required this.pageTop,
+    required this.pageBottom,
+    required this.glowBlue,
+    required this.glowPurple,
+    required this.tintTop,
+    required this.tintBottom,
+    required this.chromeTintTop,
+    required this.chromeTintBottom,
+    required this.dialogTintTop,
+    required this.dialogTintBottom,
+    required this.rim,
+    required this.highlight,
+    required this.shadow,
+    required this.blurSigma,
+    required this.chromeBlurSigma,
+    required this.dialogBlurSigma,
+  });
+
+  final Color pageTop;
+  final Color pageBottom;
+  final Color glowBlue;
+  final Color glowPurple;
+
+  /// 普通玻璃卡（背景层之上的内容块）。
+  final Color tintTop;
+  final Color tintBottom;
+
+  /// 导航栏 / 悬浮 chrome：比内容卡更实一档，保证图标文字在滚动内容上可读。
+  final Color chromeTintTop;
+  final Color chromeTintBottom;
+
+  /// 弹层：再实一档，避免表单字段在复杂背景上对比度不足。
+  final Color dialogTintTop;
+  final Color dialogTintBottom;
+
+  final Color rim;
+  final Color highlight;
+  final Color shadow;
+
+  final double blurSigma;
+  final double chromeBlurSigma;
+  final double dialogBlurSigma;
+
+  static AppGlassTokens of(BuildContext context) =>
+      AppColors.isDark(context) ? dark : light;
+
+  static const AppGlassTokens light = AppGlassTokens(
+    pageTop: Color(0xFFF4F7FD),
+    pageBottom: Color(0xFFDDE4F2),
+    glowBlue: Color(0x33007AFF),
+    glowPurple: Color(0x2EAF52DE),
+    tintTop: Color(0x99FFFFFF),
+    tintBottom: Color(0x66FFFFFF),
+    chromeTintTop: Color(0xD9FFFFFF),
+    chromeTintBottom: Color(0xB3FFFFFF),
+    dialogTintTop: Color(0xE6FFFFFF),
+    dialogTintBottom: Color(0xCCFFFFFF),
+    rim: Color(0x99FFFFFF),
+    highlight: Color(0x80FFFFFF),
+    shadow: Color(0x1F000000),
+    blurSigma: 18,
+    chromeBlurSigma: 20,
+    dialogBlurSigma: 22,
+  );
+
+  static const AppGlassTokens dark = AppGlassTokens(
+    pageTop: Color(0xFF050506),
+    pageBottom: Color(0xFF0C0D11),
+    glowBlue: Color(0x330A84FF),
+    glowPurple: Color(0x2EBF5AF2),
+    tintTop: Color(0x991C1C1E),
+    tintBottom: Color(0x661C1C1E),
+    chromeTintTop: Color(0xCC1C1C1E),
+    chromeTintBottom: Color(0x991C1C1E),
+    dialogTintTop: Color(0xE61C1C1E),
+    dialogTintBottom: Color(0xCC1C1C1E),
+    rim: Color(0x40FFFFFF),
+    highlight: Color(0x33FFFFFF),
+    shadow: Color(0x66000000),
+    blurSigma: 18,
+    chromeBlurSigma: 20,
+    dialogBlurSigma: 22,
+  );
+}
+
 class AppColors {
   static AppThemeColors of(BuildContext context) {
     return Theme.of(context).extension<AppThemeColors>() ??

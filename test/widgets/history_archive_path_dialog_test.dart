@@ -12,6 +12,7 @@ import '../test_setup.dart';
 
 import 'package:notice_transmit/services/archive_worker.dart'
     show kArchiveDirModeKey;
+import 'package:notice_transmit/widgets/app_glass.dart';
 import 'package:notice_transmit/widgets/app_root.dart';
 
 /// 历史页「自动保存路径」那一枚（T90 片24）。
@@ -140,7 +141,7 @@ void main() {
     testWidgets('弹层是现成那件，且没有 Material AlertDialog', (tester) async {
       await openArchiveDialog(tester);
 
-      expect(find.byType(CupertinoAlertDialog), findsOneWidget);
+      expect(find.byType(GlassDialog), findsOneWidget);
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.text('自动保存路径'), findsOneWidget);
       expect(
@@ -194,7 +195,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('ios-picker-reset')));
       await tester.pumpAndSettle();
 
-      expect(find.byType(CupertinoAlertDialog), findsNothing);
+      expect(find.byType(GlassDialog), findsNothing);
       expect(
         _nativeCalls,
         contains('clearArchiveDirectory'),
@@ -223,7 +224,7 @@ void main() {
 
     testWidgets('这一枚点外面关得掉（照旧那枚 Material 框的行为）', (tester) async {
       await openArchiveDialog(tester);
-      // ⚠ 这里**只断屏障可点穿这一位**（与片22/23 同一块石头：`CupertinoAlertDialog` 铺满视口时
+      // ⚠ 这里**只断屏障可点穿这一位**（与片22/23 同一块石头：`GlassDialog` 铺满视口时
       // 坐标那按落不到「外面」）。「点外面回 null」这一件在 widget 测试里不可观察，已登记在案。
       expect(
         tester

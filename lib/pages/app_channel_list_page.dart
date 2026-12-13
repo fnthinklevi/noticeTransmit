@@ -131,7 +131,7 @@ class _AppChannelListPageState extends State<AppChannelListPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
-      backgroundColor: AppColors.bgColor(context),
+      backgroundColor: Colors.transparent,
       appBar: AppBar(title: Text(l10n.appChannelTitle)),
       body: PullToRefreshList(
         onRefresh: _pullToRefresh,

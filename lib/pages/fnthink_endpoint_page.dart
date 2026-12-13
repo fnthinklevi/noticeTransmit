@@ -302,7 +302,7 @@ class _FnthinkEndpointPageState extends State<FnthinkEndpointPage> {
     // 用的是**同一份**（路径与字段别名的唯一作者仍是契约，见 `FnthinkEndpointGuide`）。
     final guide = _currentGuide();
     return Scaffold(
-      backgroundColor: AppColors.bgColor(context),
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text(l10n.fnthinkEndpointTitle),
         // §1（2026-10-07 拍）：那几条教程说明收进右上问号弹窗 —— 页面里不许成段堆小字。

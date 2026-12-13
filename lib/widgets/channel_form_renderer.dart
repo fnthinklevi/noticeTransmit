@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/channel_descriptor_service.dart';
 import '../theme/app_colors.dart';
+import 'app_glass.dart';
 import 'app_text_selection_menu.dart';
 import 'channel_visuals.dart';
 
@@ -224,57 +225,59 @@ Future<String?> showChannelPickerSheet(
   return showModalBottomSheet<String>(
     context: context,
     backgroundColor: Colors.transparent,
-    builder: (sheetContext) => Material(
-      // ⚠ 用 Material 而不是「带背景色的 Container」：后者会让 ListTile 的 ink
-      // 画在背景之下，触发 "ink splashes may be invisible" 调试断言（引导弹层同坑）。
-      color: AppColors.cardBg(sheetContext),
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 10),
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.separator(sheetContext),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            if (title != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: AppColors.secondaryLabel(sheetContext),
+    builder: (sheetContext) => GlassSheetSurface(
+      child: Material(
+        // ⚠ 用透明 Material 而不是「带背景色的 Container」：后者会让 ListTile 的 ink
+        // 画在背景之下，触发 "ink splashes may be invisible" 调试断言（引导弹层同坑）。
+        // 玻璃面由 GlassSheetSurface 画，Material 只负责 ink 祖先。
+        type: MaterialType.transparency,
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 10),
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.separator(sheetContext),
+                    borderRadius: BorderRadius.circular(2),
                   ),
                 ),
               ),
-            const SizedBox(height: 6),
-            for (final d in descriptors)
-              ListTile(
-                leading: Icon(
-                  channelVisual(d.iconKey).icon,
-                  color: channelVisual(d.iconKey).color,
-                ),
-                title: Text(
-                  channelNameOf(l10n, d),
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.primaryLabel(sheetContext),
+              if (title != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AppColors.secondaryLabel(sheetContext),
+                    ),
                   ),
                 ),
-                onTap: () => Navigator.pop(sheetContext, d.key),
-              ),
-            const SizedBox(height: 8),
-          ],
+              const SizedBox(height: 6),
+              for (final d in descriptors)
+                ListTile(
+                  leading: Icon(
+                    channelVisual(d.iconKey).icon,
+                    color: channelVisual(d.iconKey).color,
+                  ),
+                  title: Text(
+                    channelNameOf(l10n, d),
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.primaryLabel(sheetContext),
+                    ),
+                  ),
+                  onTap: () => Navigator.pop(sheetContext, d.key),
+                ),
+              const SizedBox(height: 8),
+            ],
+          ),
         ),
       ),
     ),

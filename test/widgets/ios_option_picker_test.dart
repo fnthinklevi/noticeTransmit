@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' show AlertDialog;
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:notice_transmit/widgets/app_glass.dart';
 import 'package:notice_transmit/widgets/app_root.dart';
 import 'package:notice_transmit/widgets/ios_option_picker.dart';
 
@@ -60,7 +61,7 @@ void main() {
       var calls = 0;
       await openWith(tester, small, (v, ctx) => calls++, selected: 'b');
 
-      expect(find.byType(CupertinoAlertDialog), findsOneWidget);
+      expect(find.byType(GlassDialog), findsOneWidget);
       expect(
         find.byType(AlertDialog),
         findsNothing,
@@ -103,7 +104,7 @@ void main() {
 
       expect(seen, ['c'], reason: '值没传出来 = 调用方只知道"用户点了点什么"，不知道点了哪一档');
       expect(
-        find.byType(CupertinoAlertDialog),
+        find.byType(GlassDialog),
         findsNothing,
         reason: '选完还盖着 ⇒ 后面每一格控件都在弹层底下找',
       );
@@ -138,12 +139,13 @@ void main() {
         showCupertinoDialog<void>(
           context: ctx,
           barrierDismissible: false,
-          builder: (dialogCtx) => CupertinoAlertDialog(
-            title: const Text('自定义值'),
+          builder: (dialogCtx) => GlassDialog(
+            title: '自定义值',
+            content: const SizedBox.shrink(),
             actions: [
-              CupertinoDialogAction(
+              GlassDialogAction(
+                label: '关掉',
                 onPressed: () => Navigator.pop(dialogCtx),
-                child: const Text('关掉'),
               ),
             ],
           ),
@@ -169,7 +171,7 @@ void main() {
       // 故意给一张**矮画布**（360×480 逻辑）：14 档约 700 高，屏只有 480。
       // ⚠ 第一版这条断的是"有没有 overflow 异常"，反证 PK5 当场证明那是**假绿**：
       // 我当时自己套的 ConstrainedBox + SingleChildScrollView 摘掉后一条都不红 ——
-      // `CupertinoAlertDialog` 早就把 content 放在有界可滚的位置里了。那层包裹因此被删掉，
+      // `GlassDialog` 早就把 content 放在有界可滚的位置里了。那层包裹因此被删掉，
       // 这一条留下的判据是唯一的可观察事实：**最后一档够得着**（滚得动 + 点得到）。
       // 它今天没有对应的坏法可植（滚动不归我方代码管）⇒ 属纵深防御，如实登记，不算"已验证的闸"。
       tester.view.physicalSize = const Size(360, 480);
@@ -188,7 +190,7 @@ void main() {
       await tester.ensureVisible(last);
       await tester.tap(last);
       await tester.pumpAndSettle();
-      expect(find.byType(CupertinoAlertDialog), findsNothing);
+      expect(find.byType(GlassDialog), findsNothing);
     });
   });
 }

@@ -182,7 +182,7 @@ class _AppChannelSettingsPageState extends State<AppChannelSettingsPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
-      backgroundColor: AppColors.bgColor(context),
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text(l10n.appChannelTitle),
         actions: [

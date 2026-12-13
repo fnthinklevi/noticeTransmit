@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:notice_transmit/theme/app_colors.dart';
+import 'package:notice_transmit/widgets/app_glass.dart';
 import 'package:notice_transmit/widgets/app_root.dart';
 import 'package:notice_transmit/widgets/ios_input_dialog.dart';
 
@@ -64,7 +65,7 @@ void main() {
   group('取值', () {
     testWidgets('取消那颗是次要文字色', (tester) async {
       await openDialog(tester, (_) {});
-      final dialogContext = tester.element(find.byType(CupertinoAlertDialog));
+      final dialogContext = tester.element(find.byType(GlassDialog));
       final cancel =
           tester
                   .renderObject<RenderParagraph>(
@@ -88,7 +89,7 @@ void main() {
         trim: true,
       );
 
-      expect(find.byType(CupertinoAlertDialog), findsOneWidget);
+      expect(find.byType(GlassDialog), findsOneWidget);
       expect(
         find.byType(AlertDialog),
         findsNothing,
@@ -135,7 +136,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(seen, [null], reason: '取消被读成"存了改到一半"就是替用户改了设置');
-      expect(find.byType(CupertinoAlertDialog), findsNothing);
+      expect(find.byType(GlassDialog), findsNothing);
     });
   });
 
@@ -154,7 +155,7 @@ void main() {
 
       expect(find.text('请输入 0-500 的整数'), findsOneWidget);
       expect(
-        find.byType(CupertinoAlertDialog),
+        find.byType(GlassDialog),
         findsOneWidget,
         reason: '判错就关框 ⇒ 用户得从头再输一遍（这一支历史上红过一次，别退回）',
       );
@@ -189,7 +190,7 @@ void main() {
 
       expect(seen, isEmpty);
       expect(
-        find.byType(CupertinoAlertDialog),
+        find.byType(GlassDialog),
         findsOneWidget,
         reason: '空值直接关框 ⇒ 把设备名存成空串（这一格没有专门的提示文案，措辞由维护者定）',
       );

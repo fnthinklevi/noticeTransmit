@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 
 import '../theme/app_colors.dart';
+import 'app_glass.dart';
 
 /// 「点开再选」那一类弹层的**全站唯一装配点**（T90 片6）。
 ///
@@ -68,13 +69,11 @@ Future<T?> showIosOptionPicker<T>(
     // 选档这一类没有「取消」按钮 —— 不显式打开它，用户就只剩"必须选一个"这一条出路，
     // 而"我点开看看又想收回去"恰恰是主题/语言那两格最常见的动作。
     barrierDismissible: true,
-    builder: (ctx) => CupertinoAlertDialog(
-      title: Text(title),
+    builder: (ctx) => GlassDialog(
+      title: title,
       content: Padding(
         padding: const EdgeInsets.only(top: 8),
-        // 条件类型那一族有十几档 —— 这里**不自己套滚动**：`CupertinoAlertDialog` 已经把
-        // content 放在有界且可滚的位置里（实测把 ConstrainedBox+SingleChildScrollView 整块删掉，
-        // 六条用例一条都不红 ⇒ 那层包裹是不可观察的冗余，留着只会让人以为上限由它负责）。
+        // 玻璃弹层已经把 content 放在有界可滚的容器里；这里不再自己套一层滚动。
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

@@ -11,6 +11,7 @@ import 'package:notice_transmit/pages/temperature_page.dart';
 import 'package:notice_transmit/services/engine_rule_codec.dart';
 import 'package:notice_transmit/services/temperature_service.dart';
 import 'package:notice_transmit/widgets/pull_to_refresh_list.dart';
+import 'package:notice_transmit/widgets/app_glass.dart';
 import 'package:notice_transmit/widgets/app_root.dart';
 
 import '../support/engine_rule_store_fake.dart';
@@ -101,12 +102,9 @@ void main() {
     // T90 片14：这颗「添加」从此是共享外壳 `IosFormDialog` 里的 `CupertinoDialogAction`。
     // ⚠ 换件打断 finder —— 与片8 那四条红同一次课：**页面级用例正是这一类的检出点**
     //   （外壳自己的用例只测形状，测不到"按下去之后服务里真的多了一条"）。
-    expect(find.byType(CupertinoAlertDialog), findsOneWidget);
+    expect(find.byType(GlassDialog), findsOneWidget);
     await tester.tap(
-      find.descendant(
-        of: find.byType(CupertinoAlertDialog),
-        matching: find.widgetWithText(CupertinoDialogAction, '添加'),
-      ),
+      find.descendant(of: find.byType(GlassDialog), matching: find.text('添加')),
     );
     await tester.pumpAndSettle();
 

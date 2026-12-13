@@ -1,8 +1,7 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
 import 'app_dialog_text_style.dart';
+import 'app_glass.dart';
 
 /// 表单型弹层的**外壳**（T90 片12）：标题 + 一叠字段 + 取消/保存。
 ///
@@ -50,49 +49,29 @@ class IosFormDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoAlertDialog(
-      title: Text(title),
-      // ⚠ 这层透明 `Material` 不是装饰：[fields] 是**调用方给的**，而现有调用点塞进去的是
-      // Material 的 `TextField` 与 `InkWell`（`_IosSelectField`）—— `CupertinoAlertDialog`
-      // 自己**不含** Material，少了这一层就整枚表单抛 "No Material widget found"
-      // （闸门 5.7「编辑预制规则(加一个条件)」当场喊出来的；四条 widget 用例都检不到，
-      //  因为它们用的 fields 是纯 `Text` ⇒ 见 ios_form_dialog_test 那条补上的用例）。
-      // 用 transparency 而非默认 Material：不透明一层会把水波纹画不出来（本仓撞过一次）。
-      content: Material(
-        type: MaterialType.transparency,
-        child: Padding(
-          padding: const EdgeInsets.only(top: 10),
-          // ⚠ 这里**不套** SingleChildScrollView：反证 FM1 把那层摘掉后一条用例都不红 ——
-          // `CupertinoAlertDialog` 本来就把 content 放在有界可滚的位置里（与片6 PK5 同一课）。
-          // 少一层是一层：那层壳会让后人以为「滚动是我方实现的」，于是去查不存在的 bug。
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: fields,
-          ),
+    return GlassDialog(
+      title: title,
+      content: Padding(
+        padding: const EdgeInsets.only(top: 10),
+        // 玻璃弹层已把 content 放进有界可滚的容器；这里只负责字段列。
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: fields,
         ),
       ),
-      actions: [
-        CupertinoDialogAction(
-          onPressed: () => Navigator.pop(context),
+      actions: <GlassDialogAction>[
+        GlassDialogAction(
+          label: cancelText,
           textStyle: appDialogCancelStyle(context),
-          child: Text(cancelText),
+          onPressed: () => Navigator.pop(context),
         ),
-        CupertinoDialogAction(
+        GlassDialogAction(
           key: submitKey,
+          label: submitText,
           isDefaultAction: true,
-          // ⚠ T90 片19：这一颗**可以是灰的**。幻念那两枚表单（发一条 / 配对）都要在"还没填全"时
-          //   把提交置灰 —— 而那正是它们旧形状的一部分（`onPressed: null`），也是闸门在设备上
-          //   断言的那一条（空正文不许能发）。⚠ Cupertino 的置灰不是 Material 的
-          //   `TextButton(onPressed: null)`：后者把整颗按钮变灰，这一位是**文字**变灰、点击无声，
-          //   用户能点下去但什么也不发生 ⇒ 对"空正文不许发出去"这种判据，它**不是等价替代品**。
-          //   ⇒ 这里让调用方自己传 [submitEnabled]，由它在 false 时把 onPressed 置空。
+          // T90 片19：提交那颗可以是灰的 —— 判据留在调用方，这里只负责画成灰的。
           onPressed: submitEnabled ? onSubmit : null,
-          child: Text(
-            submitText,
-            // 置灰时颜色跟着退（默认蓝配半透明灰），否则看着能点却按不动。
-            style: TextStyle(color: submitEnabled ? AppColors.blue : null),
-          ),
         ),
       ],
     );

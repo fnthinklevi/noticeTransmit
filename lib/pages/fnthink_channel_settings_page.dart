@@ -545,7 +545,7 @@ class _FnthinkChannelSettingsPageState
     final noTargets = targets == null || targets.isEmpty;
     return Scaffold(
       appBar: AppBar(title: Text(_title(l10n))),
-      backgroundColor: AppColors.bgColor(context),
+      backgroundColor: Colors.transparent,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [

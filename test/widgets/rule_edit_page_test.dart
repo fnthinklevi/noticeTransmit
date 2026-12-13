@@ -7,6 +7,7 @@ import 'package:flutter/material.dart'
 import 'package:notice_transmit/l10n/app_localizations.dart';
 import 'package:notice_transmit/pages/rule_edit_page.dart';
 import 'package:notice_transmit/models/notification_rule.dart';
+import 'package:notice_transmit/widgets/app_glass.dart';
 import 'package:notice_transmit/widgets/app_root.dart';
 import 'package:notice_transmit/widgets/fnthink_card.dart';
 
@@ -147,13 +148,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.byType(CupertinoAlertDialog),
+        find.byType(GlassDialog),
         findsOneWidget,
         reason: '「添加条件」的表单弹层没出现 ⇒ 片12 换外壳把它换断了',
       );
       expect(
         find.descendant(
-          of: find.byType(CupertinoAlertDialog),
+          of: find.byType(GlassDialog),
           matching: find.text('条件类型'),
         ),
         findsOneWidget,
@@ -171,7 +172,7 @@ void main() {
       await tester.tap(
         find
             .descendant(
-              of: find.byType(CupertinoAlertDialog),
+              of: find.byType(GlassDialog),
               matching: find.byType(InkWell),
             )
             .first,
@@ -184,21 +185,21 @@ void main() {
 
       await tester.enterText(
         find.descendant(
-          of: find.byType(CupertinoAlertDialog),
+          of: find.byType(GlassDialog),
           matching: find.byType(TextField),
         ),
         '验证码',
       );
       await tester.tap(
         find.descendant(
-          of: find.byType(CupertinoAlertDialog),
+          of: find.byType(GlassDialog),
           matching: find.text('添加'),
         ),
       );
       await tester.pumpAndSettle();
 
       expect(
-        find.byType(CupertinoAlertDialog),
+        find.byType(GlassDialog),
         findsNothing,
         reason: '提交后弹层要自己下场（#103 那一类「点了没反应」就是它没退）',
       );
@@ -222,7 +223,7 @@ void main() {
       await tester.tap(actionAddBtn);
       await tester.pumpAndSettle();
       expect(
-        find.byType(CupertinoAlertDialog),
+        find.byType(GlassDialog),
         findsOneWidget,
         reason: '动作表单弹层没出现 ⇒ 「添加」那一发没接到 _addAction',
       );
@@ -230,7 +231,7 @@ void main() {
       await tester.tap(
         find
             .descendant(
-              of: find.byType(CupertinoAlertDialog),
+              of: find.byType(GlassDialog),
               matching: find.byType(InkWell),
             )
             .first,
@@ -245,13 +246,13 @@ void main() {
 
       await tester.tap(
         find.descendant(
-          of: find.byType(CupertinoAlertDialog),
+          of: find.byType(GlassDialog),
           matching: find.text('添加'),
         ),
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(CupertinoAlertDialog), findsNothing);
+      expect(find.byType(GlassDialog), findsNothing);
       expect(
         find.text('推送通知'),
         findsWidgets,
@@ -288,7 +289,7 @@ void main() {
       await tester.tap(target);
       await tester.pumpAndSettle();
       expect(
-        find.byType(CupertinoAlertDialog),
+        find.byType(GlassDialog),
         findsOneWidget,
         reason:
             '${action ? '编辑动作' : '编辑条件'}表单没出现 ⇒ 那颗编辑钮没接到 _editAction/_editCondition',
@@ -301,7 +302,7 @@ void main() {
     }) async {
       await tester.tap(
         find.descendant(
-          of: find.byType(CupertinoAlertDialog),
+          of: find.byType(GlassDialog),
           matching: find.text(button),
         ),
       );
@@ -313,14 +314,14 @@ void main() {
 
       await tester.enterText(
         find.descendant(
-          of: find.byType(CupertinoAlertDialog),
+          of: find.byType(GlassDialog),
           matching: find.byType(TextField),
         ),
         '登录提醒',
       );
       await submitForm(tester, button: '保存');
 
-      expect(find.byType(CupertinoAlertDialog), findsNothing);
+      expect(find.byType(GlassDialog), findsNothing);
       expect(
         find.text('登录提醒'),
         findsOneWidget,
@@ -338,14 +339,14 @@ void main() {
 
       await tester.enterText(
         find.descendant(
-          of: find.byType(CupertinoAlertDialog),
+          of: find.byType(GlassDialog),
           matching: find.byType(TextField),
         ),
         '登录提醒',
       );
       await submitForm(tester, button: '取消');
 
-      expect(find.byType(CupertinoAlertDialog), findsNothing);
+      expect(find.byType(GlassDialog), findsNothing);
       expect(find.text('验证码'), findsOneWidget);
       expect(
         find.text('登录提醒'),
@@ -360,7 +361,7 @@ void main() {
       await tester.tap(
         find
             .descendant(
-              of: find.byType(CupertinoAlertDialog),
+              of: find.byType(GlassDialog),
               matching: find.byType(InkWell),
             )
             .first,
@@ -372,7 +373,7 @@ void main() {
       await tester.pumpAndSettle();
       await submitForm(tester, button: '保存');
 
-      expect(find.byType(CupertinoAlertDialog), findsNothing);
+      expect(find.byType(GlassDialog), findsNothing);
       expect(
         find.text('延迟推送'),
         findsWidgets,
@@ -418,7 +419,7 @@ void main() {
       await tester.tap(entry);
       await tester.pumpAndSettle();
       expect(
-        find.byType(CupertinoAlertDialog),
+        find.byType(GlassDialog),
         findsOneWidget,
         reason: '点「聚合等待时长」没打开编辑框 ⇒ 入口那一下就断了',
       );
@@ -435,7 +436,7 @@ void main() {
       await tester.enterText(
         find
             .descendant(
-              of: find.byType(CupertinoAlertDialog),
+              of: find.byType(GlassDialog),
               matching: find.byType(TextField),
             )
             .first,
@@ -443,14 +444,14 @@ void main() {
       );
       await tester.tap(
         find.descendant(
-          of: find.byType(CupertinoAlertDialog),
-          matching: find.widgetWithText(CupertinoDialogAction, '确定'),
+          of: find.byType(GlassDialog),
+          matching: find.text('确定'),
         ),
       );
       await tester.pumpAndSettle();
 
       expect(
-        find.byType(CupertinoAlertDialog),
+        find.byType(GlassDialog),
         findsOneWidget,
         reason: '非法值把弹层关了 ⇒ 用户看不到错在哪，还得重新点进来',
       );
@@ -485,7 +486,7 @@ void main() {
       await tester.enterText(
         find
             .descendant(
-              of: find.byType(CupertinoAlertDialog),
+              of: find.byType(GlassDialog),
               matching: find.byType(TextField),
             )
             .first,
@@ -493,13 +494,13 @@ void main() {
       );
       await tester.tap(
         find.descendant(
-          of: find.byType(CupertinoAlertDialog),
-          matching: find.widgetWithText(CupertinoDialogAction, '确定'),
+          of: find.byType(GlassDialog),
+          matching: find.text('确定'),
         ),
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(CupertinoAlertDialog), findsNothing);
+      expect(find.byType(GlassDialog), findsNothing);
       // ⚠ 这条必须**限定到那一行**：摘要句在页面上有三处（行内 + 规则行 + 预置档 chip），
       //   而预置档里恰好也有一枚写着「等待 30 秒」⇒ 裸 find 的 findsWidgets 会永远绿（假断言）。
       final row = find.ancestor(
@@ -524,7 +525,7 @@ void main() {
       await tester.enterText(
         find
             .descendant(
-              of: find.byType(CupertinoAlertDialog),
+              of: find.byType(GlassDialog),
               matching: find.byType(TextField),
             )
             .first,
@@ -532,13 +533,13 @@ void main() {
       );
       await tester.tap(
         find.descendant(
-          of: find.byType(CupertinoAlertDialog),
-          matching: find.widgetWithText(CupertinoDialogAction, '取消'),
+          of: find.byType(GlassDialog),
+          matching: find.text('取消'),
         ),
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(CupertinoAlertDialog), findsNothing);
+      expect(find.byType(GlassDialog), findsNothing);
       expect(find.text('等待 30 秒'), findsNothing, reason: '取消那条路也把值写进去了');
       expect(
         find.text('等待 60 秒'),

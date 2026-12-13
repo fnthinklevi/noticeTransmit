@@ -10,6 +10,7 @@ import 'package:notice_transmit/l10n/app_localizations.dart';
 import 'package:notice_transmit/pages/webhook_settings_page.dart';
 import 'package:notice_transmit/services/channel_health_store.dart';
 import 'package:notice_transmit/services/webhook_service.dart';
+import 'package:notice_transmit/widgets/app_glass.dart';
 import 'package:notice_transmit/widgets/app_root.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -286,7 +287,7 @@ void main() {
       await openDetail(tester, [tele('t', 'auto')], channelId: 't');
       await openPicker(tester);
 
-      expect(find.byType(CupertinoAlertDialog), findsOneWidget);
+      expect(find.byType(GlassDialog), findsOneWidget);
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.text('选择推送渠道'), findsOneWidget);
       // 「自动」与每个已知档位都在；都带  这个 key（下一条用它点）。
@@ -302,11 +303,7 @@ void main() {
       await tester.tap(telegram);
       await tester.pumpAndSettle();
 
-      expect(
-        find.byType(CupertinoAlertDialog),
-        findsNothing,
-        reason: '选完必须自己关掉',
-      );
+      expect(find.byType(GlassDialog), findsNothing, reason: '选完必须自己关掉');
       // ⚠ 必须**scope 到页面那一格**：选完弹层已关，但弹层里列下的档位名也在树上（未会自动移除），
       // 直接 `find.text('Telegram')` 会匹到多个 ⇒ 把「页面格子变了」这个判据误读成三个。
       final row = find.ancestor(

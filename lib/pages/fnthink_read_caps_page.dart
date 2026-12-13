@@ -359,7 +359,7 @@ class _FnthinkReadCapsPageState extends State<FnthinkReadCapsPage>
       }
     }
     return Scaffold(
-      backgroundColor: AppColors.bgColor(context),
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text(
           l10n.fnthinkReadPageTitle,

@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:notice_transmit/pages/device_state_page.dart';
 import 'package:notice_transmit/services/device_state_service.dart';
+import 'package:notice_transmit/widgets/app_glass.dart';
 import 'package:notice_transmit/widgets/app_root.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -167,7 +168,7 @@ void main() {
       await tester.tap(find.text(rowLabel));
       await tester.pumpAndSettle();
       expect(
-        find.byType(CupertinoAlertDialog),
+        find.byType(GlassDialog),
         findsOneWidget,
         reason: '点规则行没打开编辑框 ⇒ 入口那一下就断了',
       );
@@ -186,14 +187,14 @@ void main() {
 
       await tester.enterText(
         find.descendant(
-          of: find.byType(CupertinoAlertDialog),
+          of: find.byType(GlassDialog),
           matching: find.byType(TextField),
         ),
         '改过的标题',
       );
       await tester.tap(
         find.descendant(
-          of: find.byType(CupertinoAlertDialog),
+          of: find.byType(GlassDialog),
           matching: find.text('确定'),
         ),
       );
@@ -216,20 +217,20 @@ void main() {
 
       await tester.enterText(
         find.descendant(
-          of: find.byType(CupertinoAlertDialog),
+          of: find.byType(GlassDialog),
           matching: find.byType(TextField),
         ),
         '不该被写进去',
       );
       await tester.tap(
         find.descendant(
-          of: find.byType(CupertinoAlertDialog),
+          of: find.byType(GlassDialog),
           matching: find.text('取消'),
         ),
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(CupertinoAlertDialog), findsNothing);
+      expect(find.byType(GlassDialog), findsNothing);
       expect(service.rules.single['title'], '旧标题', reason: '取消那条路也把值写进去了');
     });
 

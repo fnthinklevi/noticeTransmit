@@ -1,11 +1,12 @@
 import 'package:flutter/cupertino.dart';
 // 进度条是 Material 的 LinearProgressIndicator，而外壳是 Cupertino 的（与 IosFormDialog 同一件事：
-// CupertinoAlertDialog 自己不含 Material 祖先，少了那层透明 Material 就 "No Material widget found"）。
+// GlassDialog 自己不含 Material 祖先，少了那层透明 Material 就 "No Material widget found"）。
 // ⇒ 两边各引一处，用 show 限定避免同名件冲突。
 import 'package:flutter/material.dart'
     show AlertDialog, LinearProgressIndicator;
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:notice_transmit/widgets/app_glass.dart';
 import 'package:notice_transmit/widgets/app_root.dart';
 import 'package:notice_transmit/widgets/ios_progress_dialog.dart';
 
@@ -55,7 +56,7 @@ void main() {
 
   testWidgets('画的是 Cupertino 那一件，Material AlertDialog 一枚都不许有', (tester) async {
     await show(tester, progress: 0.4, title: '正在下载更新');
-    expect(find.byType(CupertinoAlertDialog), findsOneWidget);
+    expect(find.byType(GlassDialog), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
     expect(bar(), findsOneWidget, reason: '没有进度条 ⇒ 这枚框什么也没说');
   });
@@ -97,7 +98,7 @@ void main() {
 
     // 只有回调没有文案：同上（文案必须由调用方给，组件不替他编）
     await show(tester, progress: 0.2, onCancel: () {});
-    expect(find.byType(CupertinoDialogAction), findsNothing);
+    expect(find.text('取消'), findsNothing);
 
     // 两个都给 ⇒ 出现，且是破坏性那颗
     var cancelled = 0;
@@ -107,7 +108,7 @@ void main() {
       cancelText: '取消',
       onCancel: () => cancelled++,
     );
-    final action = find.widgetWithText(CupertinoDialogAction, '取消');
+    final action = find.text('取消');
     expect(action, findsOneWidget);
     await tester.tap(action);
     await tester.pumpAndSettle();
@@ -118,7 +119,7 @@ void main() {
     // 这一条照着 history_page 的实际用法写：无 title / 无 cancel / message 在进度条**上方**
     await show(tester, progress: 0.25, message: '已推 1/4 条');
     expect(find.text('已推 1/4 条'), findsOneWidget);
-    expect(find.byType(CupertinoDialogAction), findsNothing);
+    expect(find.text('取消'), findsNothing);
     final messageTop = tester.getTopLeft(find.text('已推 1/4 条')).dy;
     final barTop = tester.getTopLeft(bar()).dy;
     expect(

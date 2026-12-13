@@ -219,21 +219,21 @@ void main() {
     final submit = find.byKey(const ValueKey('fnthink-shortcut-submit'));
     expect(submit, findsOneWidget);
     // 两格都空 ⇒ 灰的（判据与注册表校验同源：不成形就不让提交）。
-    expect(tester.widget<CupertinoDialogAction>(submit).onPressed, isNull);
+    expect(tester.widget<GestureDetector>(submit).onTap, isNull);
     await tester.enterText(
       find.byKey(const ValueKey('fnthink-shortcut-name')),
       '开门',
     );
     await tester.pumpAndSettle();
     // 只填了名字、目标还没填 ⇒ 仍是灰的。
-    expect(tester.widget<CupertinoDialogAction>(submit).onPressed, isNull);
+    expect(tester.widget<GestureDetector>(submit).onTap, isNull);
     await tester.enterText(
       find.byKey(const ValueKey('fnthink-shortcut-target')),
       '不是目标',
     );
     await tester.pumpAndSettle();
     expect(
-      tester.widget<CupertinoDialogAction>(submit).onPressed,
+      tester.widget<GestureDetector>(submit).onTap,
       isNull,
       reason: '目标不成形（既不是包名/类名也不是带 scheme 的链接）也要挡住',
     );
@@ -242,7 +242,7 @@ void main() {
       'home://gate/open',
     );
     await tester.pumpAndSettle();
-    expect(tester.widget<CupertinoDialogAction>(submit).onPressed, isNotNull);
+    expect(tester.widget<GestureDetector>(submit).onTap, isNotNull);
     await tester.tap(submit);
     await tester.pumpAndSettle();
     expect(saved.single.name, '开门');

@@ -104,7 +104,7 @@ class _FnthinkPeerDetailPageState extends State<FnthinkPeerDetailPage> {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(l10n.fnthinkPeerDetailTitle)),
-      backgroundColor: AppColors.bgColor(context),
+      backgroundColor: Colors.transparent,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [

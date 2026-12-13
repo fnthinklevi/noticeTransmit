@@ -270,7 +270,7 @@ class _AppFilterPageState extends State<AppFilterPage>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
-      backgroundColor: AppColors.bgColor(context),
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text(
           l10n.appFilter,

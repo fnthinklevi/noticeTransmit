@@ -515,7 +515,7 @@ class _WebhookSettingsPageState extends State<WebhookSettingsPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
-      backgroundColor: AppColors.bgColor(context),
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text(_title(l10n)),
         actions: [

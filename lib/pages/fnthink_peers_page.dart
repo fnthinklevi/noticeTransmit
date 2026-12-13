@@ -389,7 +389,7 @@ class _FnthinkPeersPageState extends State<FnthinkPeersPage> {
     final error = _contractError;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.fnthinkPeersTitle)),
-      backgroundColor: AppColors.bgColor(context),
+      backgroundColor: Colors.transparent,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [

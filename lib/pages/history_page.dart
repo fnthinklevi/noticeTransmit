@@ -456,7 +456,7 @@ class _HistoryPageState extends State<HistoryPage>
     // 批量模式下转发行只显示记录（不混排组行）
     final rows = _selectMode && !_isFnthinkTab ? records : _forwardedRows;
     return Scaffold(
-      backgroundColor: AppColors.bgColor(context),
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         // 统一选择模式顶栏
         leading: _selectMode

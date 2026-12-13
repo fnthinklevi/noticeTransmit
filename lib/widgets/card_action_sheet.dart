@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import 'app_glass.dart';
 
 /// 卡片上的一个长按动作（T05 共用组件的数据形状）。
 ///
@@ -63,11 +64,14 @@ class CardActionSheet extends StatelessWidget {
   }) async {
     final picked = await showModalBottomSheet<CardAction>(
       context: context,
-      backgroundColor: AppColors.cardBg(context),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      // 玻璃面自己画背景；这里必须透明，否则 Material 的卡色会盖住模糊层。
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      barrierColor: AppColors.dialogBarrier,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+      builder: (_) => GlassSheetSurface(
+        child: CardActionSheet(actions: actions, title: title),
       ),
-      builder: (_) => CardActionSheet(actions: actions, title: title),
     );
     // ⚠ 关键：动作**不在弹层自己的 onTap 里执行**，而是等这条模态路由 popped 之后。
     // 以前是"先 pop 再立刻调动作"，而动作里几乎都会紧接着 push 一个确认框（T06 的

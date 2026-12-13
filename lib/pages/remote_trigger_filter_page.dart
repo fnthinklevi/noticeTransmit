@@ -264,7 +264,7 @@ class _RemoteTriggerFilterPageState extends State<RemoteTriggerFilterPage>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
-      backgroundColor: AppColors.bgColor(context),
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         // 标题换成触发语义（原页是 `l10n.appFilter`「应用筛选」）
         title: Text(

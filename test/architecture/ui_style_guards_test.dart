@@ -1937,11 +1937,8 @@ const Set<String> kNamedMaterialAppTestHarnesses = <String>{
 const Set<String> kHandRolledCupertinoDialogSites = <String>{
   'lib/main.dart',
   'lib/widgets/ios_dialog_actions.dart',
-  'lib/widgets/ios_option_picker.dart',
-  'lib/widgets/ios_input_dialog.dart',
-  'lib/widgets/ios_form_dialog.dart',
-  // 片17：进度框外壳（批量补推 / 更新下载那两枚的形状同源、用法不同）
-  'lib/widgets/ios_progress_dialog.dart',
+  // 液态玻璃改造后，下面这些外壳改用 `GlassDialog`（不再是 CupertinoAlertDialog）：
+  // 它们仍是各自形状的唯一装配点，只是材质换了实现。
   // 片18：图标网格外壳（标题 + 高度上限的可滚网格）
   'lib/widgets/ios_grid_picker_dialog.dart',
 };

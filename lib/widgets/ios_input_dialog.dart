@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_colors.dart';
 import 'app_dialog_text_style.dart';
+import 'app_glass.dart';
 import 'app_input_style.dart';
 import 'app_text_selection_menu.dart';
 
@@ -144,8 +145,8 @@ class _IosInputDialogState extends State<_IosInputDialog> {
   @override
   Widget build(BuildContext context) {
     final error = _error;
-    return CupertinoAlertDialog(
-      title: Text(widget.title),
+    return GlassDialog(
+      title: widget.title,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -210,18 +211,18 @@ class _IosInputDialogState extends State<_IosInputDialog> {
           ],
         ],
       ),
-      actions: [
-        CupertinoDialogAction(
+      actions: <GlassDialogAction>[
+        GlassDialogAction(
           key: const ValueKey('ios-input-cancel'),
-          onPressed: () => Navigator.pop(context),
+          label: widget.cancelText,
           textStyle: appDialogCancelStyle(context),
-          child: Text(widget.cancelText),
+          onPressed: () => Navigator.pop(context),
         ),
-        CupertinoDialogAction(
+        GlassDialogAction(
           key: const ValueKey('ios-input-confirm'),
+          label: widget.confirmText,
           isDefaultAction: true,
           onPressed: _submit,
-          child: Text(widget.confirmText),
         ),
       ],
     );
