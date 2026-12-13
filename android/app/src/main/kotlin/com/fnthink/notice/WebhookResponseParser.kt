@@ -131,15 +131,17 @@ object WebhookResponseParser {
         }
         // HTTP 3xx → 未送达，不重试（R11-A）。
         //
-        // OkHttp 默认跟随重定向（`followRedirects` 缺省 true），所以走到这里的只剩它**不跟**
-        // 的那些：304 Not Modified、Location 缺失/不可用、协议不支持。它们一个字节的投递都
+        // B14（`1ec5d31c`）起，跟随重定向由 `NetworkClient.sendOnce` 自己裁决
+        // （`followRedirects(false)`）⇒ 走到这里的只剩它**不跟**的：301/302/303（跟随会把
+        // POST 改写成 GET 并丢正文）、304、换主机 / https→http / 缺 Location / 超跳数被拒的
+        // 307/308，以及 300/305/306/309–399 这些没有跟随语义的码。它们一个字节的投递都
         // 没发生，而原来这里没有 3xx 分支 —— 3xx 直接落进下面的「2xx 解析」：
         // 实测（临时取证用例）GENERIC 304 空体 / 302 HTML / 301 `{"code":0}`、企微 301
         // `{"errcode":0}`、幻念 307 带 messageId **全部判 SUCCESS**；202 那条「不许停在
         // SUCCESS」的纪律在 3xx 上完全没生效。
         //
-        // 不重试：同一个 URL 再发一次还是同一个重定向（跟随重定向本身会不会丢正文是另一件事，
-        // 见附录 B 的 B14）。
+        // 不重试：同一个 URL 再发一次还是同一个重定向。
+        // 307/308 被拒时走的是 `sendOnce` 里的 `err.redirectRefused`（带具体原因），不回落到这里。
         if (httpCode in 300..399) {
             return ParseResult(
                 DeliveryStatus.HTTP_FAIL, httpCode,

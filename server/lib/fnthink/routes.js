@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/routes.js
- * @fileVersion 10
+ * @fileVersion 11
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -140,13 +140,38 @@ const LONG_POLL = (contract.presence || {}).longPoll || {};
 /// T185 第二步：SSE 门铃那一段（缺段 = 关）。
 const STREAM = (contract.presence || {}).stream || {};
 
-// B57 回执：表满是**永久状态**（只能靠运维扩表解除），429 本身不带「谁在试」的读数，
-// 指标只有计数。日志按地址码去重、封顶 64（地址码由请求方自选，攻击者能造无限多个），
-// 只点名「想占表的那台」，不记公钥 / 口令 / 正文。
-// ⚠ 与限流那档的 429 靠头区分：容量档既没有 `Retry-After` 也没有额度窗口头 ——
-//   「没有恢复时间可承诺」就是它的语义，不是漏设。
+// R95：容量类拒绝一共**三档** —— 设备表满、配对请求满、端点满。三档同形状：429 + 空正文，
+// 且既没有 `Retry-After` 也没有额度窗口头（「没有恢复时间可承诺」就是它的语义，不是漏设）。
+// 每档各记一枚无标签计数器（都不进 `ratelimit_denied`：那族的 layer×window 是封闭词表），
+// 日志按 kind 分桶点名、每桶 64 种封顶（地址码由请求方自选，攻击者能造无限多个），
+// 封顶后打一条「已封顶」—— 否则「计数在涨但日志静默」会被读成「没人在试」。
+// 只点名「想占位置的那台」，不记公钥 / 口令 / 正文。
 const CAP_LOG_MAX = 64;
-const capLogged = new Set();
+const capLogged = new Map();
+const capSaturated = new Set();
+
+function noteCapacityDenied(kind, counter, who, detail) {
+  counter.inc();
+  const code = String(who || '');
+  if (!code) return;
+  let seen = capLogged.get(kind);
+  if (!seen) {
+    seen = new Set();
+    capLogged.set(kind, seen);
+  }
+  if (seen.has(code)) return;
+  if (seen.size >= CAP_LOG_MAX) {
+    if (!capSaturated.has(kind)) {
+      capSaturated.add(kind);
+      console.warn(
+        `[fnthink:ratelimit] 容量点名已封顶（${kind}，${CAP_LOG_MAX} 个地址码）：后续不再点名，计数器照旧累加`,
+      );
+    }
+    return;
+  }
+  seen.add(code);
+  console.warn(`[fnthink:ratelimit] ${detail}：device:${code}`);
+}
 
 /// 这次 poll 要 hold 多少毫秒。0 = 立刻回答（旧客户端 / 手动「立即收取」都不带这枚头）。
 ///
@@ -963,16 +988,12 @@ router.post(
       // 而不是额度窗口（没有可承诺的 Retry-After —— 只能靠运维扩表解除），所以它不记
       // `ratelimit_denied`（那族的 layer×window 是封闭词表），单独记一枚无标签计数器。
       if (code === DEVICE_CAP_CODE) {
-        metrics.fnthink.deviceCapDenied.inc();
-        // B57 回执：指标只给「被拒了几次」，日志补「谁在试」。按地址码去重、64 种封顶
-        // （自选地址码可无限造，日志不能跟着无限长）；不记公钥、口令与任何正文。
-        const who = String(auth.addressCode || '');
-        if (who && !capLogged.has(who) && capLogged.size < CAP_LOG_MAX) {
-          capLogged.add(who);
-          console.warn(
-            `[fnthink:ratelimit] 设备表已满（${(contract.limits || {}).devicesMax}），拒绝新登记：device:${who}`,
-          );
-        }
+        noteCapacityDenied(
+          'device',
+          metrics.fnthink.deviceCapDenied,
+          auth.addressCode,
+          `设备表已满（${(contract.limits || {}).devicesMax}），拒绝新登记`,
+        );
         return res.status(statusCode(contract, 'rateLimited')).json({});
       }
       // 换公钥：业务拒绝，但**必须与"签名不对"逐字节同形**。
@@ -1058,6 +1079,13 @@ router.post(
     if (!created.ok) {
       // 容量类拒绝：与"这条请求没通过判据"是两个世界，但对外仍只有同一句话
       //（配对不许成为"哪些地址码挂着口令"的探针）。状态码取契约，别写 429 字面量。
+      // R95：这一档此前在指标面与日志里都没有读数 —— 现在与设备表满走同一套（计数器 + 点名）。
+      // 措辞里的数只取 createRequest 自己回的那两个，不在路由里另算一遍上限。
+      const detail =
+        created.reason === 'per-device-limit'
+          ? `拒绝新配对请求（每台上限 ${created.limit}）`
+          : `拒绝新配对请求（全局上限，表里现有 ${created.total} 条）`;
+      noteCapacityDenied('pair', metrics.fnthink.pairCapDenied, auth.requester, detail);
       return res.status(statusCode(contract, 'rateLimited')).json({});
     }
     // T185：待答复的那一侧在 poll 里等这条请求 —— 叫醒它，别让「有人请求配对」晚 25 秒。
@@ -1238,6 +1266,15 @@ router.post(
       );
     } catch (e) {
       if (e && e.code === ENDPOINT_CAP_CODE) {
+        // 容量类拒绝（每台 / 全局）：与设备表满、配对请求满同一形状 —— 空正文、无头。
+        // R95：补上读数（此前这一档只有 429，指标面与日志都没有它）。
+        // `e.message` 是 devicestore 自己写的那句（只有契约里的数，不含任何身份）。
+        noteCapacityDenied(
+          'endpoint',
+          metrics.fnthink.endpointCapDenied,
+          auth.addressCode,
+          `拒绝新建端点（${e.message}）`,
+        );
         return res.status(statusCode(contract, 'rateLimited')).json({});
       }
       // 其余异常继续往上抛：把代码 bug 咽成一次 4xx 是 app.js 那次 503 降级同样的错法。

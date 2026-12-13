@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/metrics.js
- * @fileVersion 3
+ * @fileVersion 4
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -383,6 +383,20 @@ const fnthinkDeviceCapDenied = counter('notice_fnthink_device_cap_denied_total',
 });
 fnthinkDeviceCapDenied.inc(0);
 
+// R95：另外两档容量上限与设备表同一形状（429 + 空正文 + 没有可承诺的 Retry-After）：
+// 配对请求满（pairRequest.perDeviceLimit / globalLimit）与端点满（endpoint.perDeviceMax /
+// globalMax）。它们同样既不是三档 principal 也没有额度窗口，所以各记一枚无标签计数器，
+// 同样不进 `ratelimit_denied`。
+const fnthinkPairCapDenied = counter('notice_fnthink_pair_cap_denied_total', {
+  help: 'POST /pair refused because pending pair requests hit pairRequest.perDeviceLimit / globalLimit.',
+});
+fnthinkPairCapDenied.inc(0);
+
+const fnthinkEndpointCapDenied = counter('notice_fnthink_endpoint_cap_denied_total', {
+  help: 'POST /endpoint-create refused because endpoints hit endpoint.perDeviceMax / globalMax.',
+});
+fnthinkEndpointCapDenied.inc(0);
+
 // ========== 渲染 ==========
 
 function renderSeriesLines(family, s, extraLabel) {
@@ -560,5 +574,7 @@ module.exports = {
     deliveryTransitions: fnthinkDeliveryTransitions,
     ratelimitDenied: fnthinkRatelimitDenied,
     deviceCapDenied: fnthinkDeviceCapDenied,
+    pairCapDenied: fnthinkPairCapDenied,
+    endpointCapDenied: fnthinkEndpointCapDenied,
   },
 };

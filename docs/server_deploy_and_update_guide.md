@@ -397,10 +397,16 @@ curl -sS -H 'cf-ipcountry: US' https://notice.fnthink.com/api/version/region
    ```
 
    看到 `notice_process_*` / `notice_http_*` / `notice_security_*` 三族即成立；`curl` 不带口令应回 401。
-   幻念面的业务计数另有 `notice_fnthink_*` 一族（投递迁移 / 限流拒绝 / 设备表满拒绝 / 队列深度等）。
-   `notice_fnthink_device_cap_denied_total` 是**容量**读数（`limits.devicesMax` 满后拒绝新登记），
-   它不带 `layer` / `window`；限流那族 429 有 `Retry-After` 与额度窗口头，这一档两者都没有 ——
-   运维据此分清「额度用完了」与「表满了（只能扩表解除）」。
+   幻念面的业务计数另有 `notice_fnthink_*` 一族（投递迁移 / 限流拒绝 / 容量拒绝 / 队列深度等）。
+   **容量拒绝有三档**，各有一枚无标签计数器（都不带 `layer` / `window`，都不进 `ratelimit_denied`）：
+   `notice_fnthink_device_cap_denied_total`（`limits.devicesMax` 满后拒绝新登记）、
+   `notice_fnthink_pair_cap_denied_total`（待确认配对请求到 `pairRequest.perDeviceLimit` / `globalLimit`）、
+   `notice_fnthink_endpoint_cap_denied_total`（端点到 `endpoint.perDeviceMax` / `globalMax`）。
+   ⚠ 429 的分辨口径：限流那族带 `Retry-After` 与额度窗口头；**三档容量拒绝都不带这两枚头** ——
+   所以「没有头」只说明"这是容量拒绝"，**不等于设备表满**：看是哪一枚计数器在涨。
+   三档都只能靠运维解除（扩表 / 清历史），没有可承诺的恢复时间。
+   日志侧每档按地址码点名（`[fnthink:ratelimit] …：device:<地址码>`，每档 64 种封顶；
+   封顶后打一条「容量点名已封顶」并停止点名，计数器照旧累加）。
 3. 反代口径：`/metrics` **不加进** `notice.*` / `push.*` 两个 server block 的 location 白名单。
    跨机器采集时只从内网那侧反代，或者继续让同机采集器打 `127.0.0.1:3456`。
    ⚠ 它同时**不进 IP 封锁豁免名单**（`/health`、`/api/version`、`/api/fnthink` 三条豁免的理由都不适用于它：
