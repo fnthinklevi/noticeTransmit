@@ -844,7 +844,7 @@ void main() {
   });
 
   group('v31 升级路径（B70：老库补 displayed_at 列）', () {
-    test('v30 的老库升上来：列补上、既有行 0、之后记一次呈现账', () async {
+    test('v30 的老库升上来：列补上、既有行回填成已呈现、之后照常记账', () async {
       SharedPreferences.setMockInitialValues({});
       if (await databaseFactory.databaseExists(dbPath)) {
         await databaseFactory.deleteDatabase(dbPath);
@@ -918,14 +918,21 @@ void main() {
       );
       expect(
         (await allRows(upgraded)).single['displayed_at'],
-        0,
+        1780000000000,
         reason:
-            '既有行一律 0（= 没弹过）：升级前没有任何证据说弹过，宁可多弹一次，'
-            '不可把"表里有"当成"用户看过了"而永远不弹',
+            '既有行按「已呈现」回填（= received_at）：升级前一行都没有这一列，'
+            '分不清弹过与补库没弹；沿用 B55 的旧行为最安全 —— 写 0 会让升级前'
+            '已执行过、只是 ack 丢了的远程指令在下一次重投时再执行一遍。'
+            'B70 要修的补库/被杀两条只发生在升级之后，新行从 DEFAULT 0 起算',
       );
 
       // 升级之后要能量到一份真实的呈现账（"列真的在、读写都对"的证据）
       await helper.insertFnthinkInbox(_inboxAt('m_post31', 1780000000001));
+      expect(
+        await helper.fnthinkInboxDisplayedAt('m_post31'),
+        0,
+        reason: '升级之后新入库的行从 DEFAULT 0 起算：回填只针对存量行，不许波及新行',
+      );
       expect(
         await helper.markFnthinkInboxDisplayed(
           messageId: 'm_post31',

@@ -1378,14 +1378,23 @@ class DatabaseHelper
     }
 
     if (oldVersion < 31) {
-      // v31 / B70：这一条向用户呈现过的时刻（毫秒）。只加列、DEFAULT 0 ——
-      // 存量行没有「弹过」的证据：写 0 只会在服务端仍重发时多弹一次；
-      // 猜一个时刻则可能让从没弹过的消息永远不弹（B55 那条 known 分支的判据就是它）。
+      // v31 / B70：这一条向用户呈现过的时刻（毫秒）。
       await _addColumnIfMissing(
         db,
         FnthinkInboxMessage.table,
         'displayed_at',
         'INTEGER NOT NULL DEFAULT 0',
+      );
+      // 存量行**按已呈现**回填：升级前一行都没有这一列，分不清「弹过」与「补库没弹」；
+      // 沿用 B55 的旧行为（已知行不重弹）最安全 —— 若写 0，升级前已执行过、只是 ack
+      // 丢了的远程指令会在下一次重投时**再执行一遍**。B70 真正要修的
+      // 「drain 补库 / 落库后显示前被杀」只发生在升级之后：那些新行从 DEFAULT 0 起算。
+      // 用 received_at 而不是字面 1：保留「什么时候算呈现过」的可读痕迹；
+      // received_at 异常为 0 的行补 1，保证非 0（0 是「没呈现过」的唯一值）。
+      await db.execute(
+        'UPDATE ${FnthinkInboxMessage.table} '
+        'SET displayed_at = CASE WHEN received_at > 0 THEN received_at ELSE 1 END '
+        'WHERE displayed_at = 0',
       );
     }
 
