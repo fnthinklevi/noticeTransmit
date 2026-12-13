@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/server.js
- * @fileVersion 1
+ * @fileVersion 2
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-11-27
+ * @date        2026-12-13
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -141,15 +141,23 @@ app.listen(PORT, () => {
   console.log('  (兼容) /public/... - 旧地址仍可用');
   console.log('');
   // 启动时输出 2FA 配置诊断,便于排查验证失败问题
-  const diag = store.getTotpConfig();
-  const secretDesc = diag._decryptError
-    ? '解密失败(ENCRYPTION_KEY 缺失或不匹配)'
-    : diag.secret
-      ? `有(${diag.secret.length}字符)`
-      : '空';
-  console.log(
-    `  二步验证诊断: enabled=${diag.enabled} secret=${secretDesc} 恢复码=${Array.isArray(diag.recoveryCodes) ? diag.recoveryCodes.length : 0} 个 ENCRYPTION_KEY=${process.env.ENCRYPTION_KEY ? '已配置' : '未配置'}`,
-  );
+  // B59 回执①：诊断不是启动前提。totp.json 坏了必须 fail-closed（2FA 端点继续 500），
+  // 但不许把整台服务（含 /api/version 更新通道）一起拖死；任何诊断异常只记日志。
+  try {
+    const diag = store.getTotpConfig();
+    const secretDesc = diag._decryptError
+      ? '解密失败(ENCRYPTION_KEY 缺失或不匹配)'
+      : diag.secret
+        ? `有(${diag.secret.length}字符)`
+        : '空';
+    console.log(
+      `  二步验证诊断: enabled=${diag.enabled} secret=${secretDesc} 恢复码=${Array.isArray(diag.recoveryCodes) ? diag.recoveryCodes.length : 0} 个 ENCRYPTION_KEY=${process.env.ENCRYPTION_KEY ? '已配置' : '未配置'}`,
+    );
+  } catch (e) {
+    console.error(
+      `  ⚠ 二步验证诊断没跑起来（服务继续启动；2FA 保持 fail-closed，修好 totp.json 后重启）：${e.code || 'UNKNOWN'} ${e.message}`,
+    );
+  }
   console.log(
     `  DISABLE_IP_BLOCKING=${store.DISABLE_IP_BLOCKING ? '开启(IP封锁已临时关闭)' : '关闭(IP封锁生效)'}`,
   );

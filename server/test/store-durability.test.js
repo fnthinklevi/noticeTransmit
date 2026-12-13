@@ -147,4 +147,19 @@ describe('B59：落盘持久化与坏文件 fail-closed', () => {
     });
     expect(fs.existsSync(file + '.tmp')).toBe(false);
   });
+
+  test('B59 回执①：server.js 的 2FA 诊断被 try/catch 包住，totp 损坏不拖死整站', () => {
+    const src = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8');
+    const at = src.indexOf('const diag = store.getTotpConfig();');
+    expect(at).toBeGreaterThan(-1);
+    const start = src.lastIndexOf('// 启动时输出 2FA 配置诊断', at);
+    const end = src.indexOf('DISABLE_IP_BLOCKING', at);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(at);
+    const block = src.slice(start, end);
+    expect(block).toMatch(/try\s*\{/);
+    expect(block).toMatch(/catch\s*\(e\)\s*\{/);
+    expect(block).toContain('二步验证诊断没跑起来');
+    expect(block).toContain('服务继续启动');
+  });
 });

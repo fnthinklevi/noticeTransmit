@@ -1,12 +1,12 @@
 {
   "_why": "服务端版本清单（构建产物）。由 npm run server:manifest 生成；运行时由 lib/serverVersion.js 逐文件 sha256 自检，/health 报 match/drift/unknown。不要手改：改文件请重跑 stamp + manifest。",
   "version": "v1.6.10",
-  "commit": "b944a022",
-  "generatedAt": "2026-12-13T08:15:54.598Z",
+  "commit": "7c19964e",
+  "generatedAt": "2026-12-13T08:17:21.759Z",
   "algorithm": "sha256",
   "fileCount": 42,
   "files": {
-    "lib/app.js": "260d56e0d36ff689462fc9af6ceb7993e4afbd9cfd97a6e3aafde768b0fdaca5",
+    "lib/app.js": "0bfb5b646dd53d473aafc6b8ce9d1c34d818ee3a3697f276f8db08bc394cb380",
     "lib/fnthink/anomaly.js": "f6a3e2245df92b43adcb7f01869985719b1853717cef8aa3f30c538dc46ac67f",
     "lib/fnthink/backupReplay.js": "acd2539af60f31a0d592505bbe8d7f1f98c1b61833bde63b33bf995a00e330b5",
     "lib/fnthink/bodycrypto.js": "f69c6680fece4fabad83e96dd52f86d58d6ec5fd8e278b98dc3ed7ecf9fd381c",
@@ -47,6 +47,6 @@
     "package-lock.json": "349cda8e40a83df78272fab6ceed0131849d2cf6556560379ddd77a32af8fda7",
     "package.json": "1a9abae386859f061348de8c7c8c957eb2b50a84dac3ded0a8cef321e094048a",
     "protocol/fnthink-v1.json": "8f34dff443031a0ff8ac938b58c96d5779cd35e3c1b586d101b0fda1bb5b22a4",
-    "server.js": "a91fc47d0323721dde70bbb3514e0d29e4be638d416d8d3ab55bec61c58c44a5"
+    "server.js": "d84b2ba0645b5092019f05508c56100f8b5756e360a312a9194446aee7c90117"
   }
 }

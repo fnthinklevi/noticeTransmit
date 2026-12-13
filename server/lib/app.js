@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/app.js
- * @fileVersion 4
+ * @fileVersion 5
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -26,7 +26,6 @@ const path = require('path');
 const store = require('./store');
 const { isContractAvailabilityError, CONTRACT_SHAPE } = require('./fnthink/contract');
 const table = require('./fnthink/table');
-const { TABLE_VERSION_CODE } = table;
 const metrics = require('./metrics');
 const middleware = require('./middleware');
 const authRoutes = require('./routes/auth');
@@ -177,10 +176,10 @@ try {
       const record = fnthinkStore.loadDevices()[address];
       return !!record && record.publicKey === publicKey;
     } catch (e) {
-      // B60-O4：表版本不兼容是部署/代码错，不许咽成「这次注册不幂等」——
-      // 咽掉的后果是先白记一次日额度、路由再 500，日志里还看不出原因。
-      // 原样抛给 errorMiddleware（同步 throw 会被 Express 接住）。
-      if (e && e.code === TABLE_VERSION_CODE) throw e;
+      // B60-O4 / B59 回执②：表版本不兼容与设备表损坏都是部署/数据错，
+      // 不许咽成「这次注册不幂等」—— 咽掉的后果是先白记一次日额度、路由再 500，
+      // 日志里还看不出原因。原样抛给 errorMiddleware（同步 throw 会被 Express 接住）。
+      if (table.isTableReadError(e)) throw e;
       return false;
     }
   };

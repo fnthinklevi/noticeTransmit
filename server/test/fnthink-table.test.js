@@ -101,14 +101,25 @@ describe('B60：表头 version 要读', () => {
     );
   });
 
-  test('B60-O4：isIdempotentRegister 不把表版本错误咽成「不幂等」', () => {
+  test('B60-O4 / B59-②：isIdempotentRegister 不把表版本或坏文件咽成「不幂等」', () => {
     const src = fs.readFileSync(path.join(__dirname, '../lib/app.js'), 'utf8');
     const body = src.slice(
       src.indexOf('const isIdempotentRegister'),
       src.indexOf('const fnthinkLimiter'),
     );
-    expect(body).toContain('TABLE_VERSION_CODE');
-    expect(body).toContain('if (e && e.code === TABLE_VERSION_CODE) throw e;');
+    expect(body).toContain('table.isTableReadError(e)');
+    expect(body).toContain('if (table.isTableReadError(e)) throw e;');
     expect(body).not.toMatch(/catch\s*\(_\)\s*\{\s*return false;/);
+  });
+
+  test('isTableReadError 同时认表版本与坏文件，其它错误不误判', () => {
+    const versionErr = new Error('version');
+    versionErr.code = table.TABLE_VERSION_CODE;
+    const corruptErr = new Error('corrupt');
+    corruptErr.code = 'FNTHINK_STORE_CORRUPT';
+    expect(table.isTableReadError(versionErr)).toBe(true);
+    expect(table.isTableReadError(corruptErr)).toBe(true);
+    expect(table.isTableReadError(new Error('other'))).toBe(false);
+    expect(table.isTableReadError(null)).toBe(false);
   });
 });
