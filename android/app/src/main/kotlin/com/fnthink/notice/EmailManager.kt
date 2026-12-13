@@ -176,8 +176,22 @@ object EmailManager {
         return configs
     }
 
-    /** 从加密存储读取密码 JSON；异常或为空时返回 null（调用方回退明文，迁移兼容） */
+    /**
+     * 从加密存储读取密码 JSON；异常或为空时返回 null（调用方回退明文，迁移兼容）。
+     *
+     * 与写侧 [writeEncryptedPasswords] 同口径：**先问 isEncrypted**。`SecurePrefs.get`
+     * 在 KeyStore 异常时会静默降级成普通 SharedPreferences（同一个文件名），不先问这一句，
+     * 读到的就是「普通 prefs 里那个明文 key」—— 降级与「加密存储里没这个键」被混为一谈。
+     *
+     * 行为等价性：普通 prefs 里**从来不存在**明文 key [SECURE_KEY_PASSWORDS]（唯一写它的
+     * [writeEncryptedPasswords] 被 `isEncrypted` 门控），所以降级时这条读恒为 null，
+     * 加门控前后走的是同一条迁移兜底 —— 零行为变化，只把语义钉死。
+     */
     private fun readEncryptedPasswords(context: Context): String? {
+        if (!SecurePrefs.isEncrypted(context)) {
+            Log.w(TAG, "secure storage degraded; skip encrypted password read")
+            return null
+        }
         return try {
             SecurePrefs.get(context)
                 .getString(SECURE_KEY_PASSWORDS, null)
