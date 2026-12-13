@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/routes.js
- * @fileVersion 12
+ * @fileVersion 13
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -118,6 +118,7 @@ const {
   loadMessages,
   pendingCountFor,
   inflightCountFor,
+  pruneTerminalMessages,
   receiptsForSender,
   requeueDispatched,
   requeueOnAbortedResponse,
@@ -585,6 +586,9 @@ router.post(
         contract.clientEvents.poll.maxBatchPerPoll,
       );
       lastReceipts = receipts.map((r) => r.messageId);
+      // B41：终态行滚动清理。必须排在**回执取走之后**、写盘之前 —— 反过来会删掉本轮刚标记
+      // `receiptSentAt`、还没随响应交出去的那几条回执（发送端就再也收不到那条终态了）。
+      pruneTerminalMessages(contract, messages, at);
       saveMessages(messages);
 
       // 一次 collect 只读一遍这张表：两面（谁在请求配对你 / 我发起的那条）读的是**同一份**，

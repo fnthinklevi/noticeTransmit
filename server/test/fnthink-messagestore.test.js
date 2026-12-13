@@ -1306,3 +1306,121 @@ describe('回执账（T35）', () => {
     });
   });
 });
+
+// B41：终态行滚动清理。
+//
+// 病根：`maxRetentionDays` 只管**正文**，而元数据（终态行）此前没有任何保留期 —— 全仓没有
+// 一处删除消息行，于是表无限增长，而 `saveMessages` 每轮 poll、每条 ack 都要整表重写
+// （实测 5000 条终态行 = 2.1 MB ⇒ 每个请求重写 2 MB）。
+//
+// 维护者 2026-12-13 拍板：契约 `retention.metadataRetentionDays` 默认 **30 天**、滚动删除；
+// 部署者可用环境变量 `FNTHINK_METADATA_RETENTION_DAYS` 覆盖（0 / 负数 = 不清理）。
+describe('B41：终态行滚动清理（契约 retention.metadataRetentionDays，默认 30 天）', () => {
+  const ENV = 'FNTHINK_METADATA_RETENTION_DAYS';
+  let saved;
+
+  beforeEach(() => {
+    saved = process.env[ENV];
+    delete process.env[ENV];
+  });
+  afterEach(() => {
+    if (saved === undefined) delete process.env[ENV];
+    else process.env[ENV] = saved;
+  });
+
+  /// 造一条 delivered 的终态行：queued --dispatch--> delivering --ack_ok--> delivered。
+  const terminal = (messages, device, seq, at) => {
+    const { message } = put(messages, device, seq, at);
+    store.advanceMessage(contract, messages, message.messageId, 'dispatch', { now: at });
+    store.advanceMessage(contract, messages, message.messageId, 'ack_ok', { now: at });
+    return message.messageId;
+  };
+
+  /// 把一条推到 waiting_online：dispatch/ack_fail 成对走到迁移表把它送进去。
+  const toWaitingOnline = (messages, id) => {
+    const rounds = (contract.limits.deliveryRetryTotal || 0) + 3;
+    for (let i = 0; i < rounds && messages[id].state !== 'waiting_online'; i += 1) {
+      store.advanceMessage(contract, messages, id, 'dispatch', { now: T0 + i * 4 });
+      store.advanceMessage(contract, messages, id, 'ack_fail', { now: T0 + i * 4 + 2 });
+    }
+    expect(messages[id].state).toBe('waiting_online');
+  };
+
+  test('契约给的是 30 天，且实现读的就是那一格（策略只有一个作者）', () => {
+    expect(contract.retention.metadataRetentionDays).toBe(30);
+    expect(store.metadataRetentionDays(contract)).toBe(30);
+  });
+
+  test('终态行满 30 天被删；不满 30 天留着', () => {
+    const messages = fresh();
+    const old = terminal(messages, 'DEV-1', 1, T0);
+    const young = terminal(messages, 'DEV-1', 2, T0 + 29 * DAY);
+    expect(Object.keys(messages)).toHaveLength(2);
+
+    const { pruned } = store.pruneTerminalMessages(contract, messages, T0 + 30 * DAY + 1);
+    expect(pruned).toEqual([old]);
+    expect(Object.keys(messages)).toEqual([young]);
+  });
+
+  test('在飞的那几条一条都不动 —— 删一条在飞的就等于替发送方宣布「这条没发过」', () => {
+    const messages = fresh();
+    const queued = put(messages, 'DEV-1', 1, T0).message.messageId;
+    const delivering = put(messages, 'DEV-1', 2, T0).message.messageId;
+    store.advanceMessage(contract, messages, delivering, 'dispatch', { now: T0 });
+    expect(messages[delivering].state).toBe('delivering');
+    const waiting = put(messages, 'DEV-1', 3, T0).message.messageId;
+    toWaitingOnline(messages, waiting);
+
+    const { pruned } = store.pruneTerminalMessages(contract, messages, T0 + 365 * DAY);
+    expect(pruned).toEqual([]);
+    expect(Object.keys(messages).sort()).toEqual([queued, delivering, waiting].sort());
+  });
+
+  test('缺 updatedAt 的旧行不动 —— 拿不到时刻就判不了过期，猜一个等于替它决定何时消失', () => {
+    const messages = fresh();
+    const id = terminal(messages, 'DEV-1', 1, T0);
+    delete messages[id].updatedAt;
+    const { pruned } = store.pruneTerminalMessages(contract, messages, T0 + 365 * DAY);
+    expect(pruned).toEqual([]);
+    expect(messages[id]).toBeDefined();
+  });
+
+  test('环境变量覆盖：设 1 天 ⇒ 1 天前的终态行被删', () => {
+    process.env[ENV] = '1';
+    expect(store.metadataRetentionDays(contract)).toBe(1);
+    const messages = fresh();
+    const old = terminal(messages, 'DEV-1', 1, T0);
+    const young = terminal(messages, 'DEV-1', 2, T0 + 12 * 3600 * 1000);
+    const { pruned } = store.pruneTerminalMessages(contract, messages, T0 + DAY + 1);
+    expect(pruned).toEqual([old]);
+    expect(Object.keys(messages)).toEqual([young]);
+  });
+
+  test('环境变量 0 / 负数 ⇒ 不清理；非数字 / 空串 ⇒ 回落契约那一格', () => {
+    const messages = fresh();
+    terminal(messages, 'DEV-1', 1, T0);
+    for (const v of ['0', '-5']) {
+      process.env[ENV] = v;
+      expect(store.metadataRetentionDays(contract)).toBe(0);
+      expect(store.pruneTerminalMessages(contract, messages, T0 + 365 * DAY).pruned).toEqual([]);
+      expect(Object.keys(messages)).toHaveLength(1);
+    }
+    for (const v of ['abc', '']) {
+      process.env[ENV] = v;
+      expect(store.metadataRetentionDays(contract)).toBe(30);
+    }
+  });
+
+  test('源码守卫：清理必须排在回执取走之后、写盘之前（反过来会删掉还没交出去的那几条回执）', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'lib', 'fnthink', 'routes.js'), 'utf8');
+    const at = (needle, from = 0) => src.indexOf(needle, from);
+    const call = 'pruneTerminalMessages(contract, messages, at);';
+    // `saveMessages(messages);` 在 poll 之前还有几处（别的 handler），所以从回执那一行往后找。
+    const afterReceipts = at('lastReceipts = receipts.map');
+    expect(afterReceipts).toBeGreaterThan(-1);
+    expect(at(call)).toBeGreaterThan(afterReceipts);
+    expect(at(call)).toBeLessThan(at('saveMessages(messages);', afterReceipts));
+    // 恰好一处调用（import 那行是裸标识符，不带调用括号，所以数不到）。
+    expect(src.split(call)).toHaveLength(2);
+  });
+});

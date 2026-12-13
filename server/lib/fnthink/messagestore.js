@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/messagestore.js
- * @fileVersion 3
+ * @fileVersion 4
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-12-12
+ * @date        2026-12-13
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -37,6 +37,9 @@ const { encryptBody, decryptBody } = require('./bodycrypto');
 const metrics = require('../metrics');
 
 const MESSAGE_FILE = path.join(DATA_DIR, 'fnthink_messages.json');
+
+/// 与 delivery.js 的 `DAY_MS` 同值 —— 物理常量（一天有多长），不是策略；策略只在契约里。
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /// dedupe_id 只存摘要：它是发送方给的任意串，长度完全可能正好等于口令位数，
 /// 而落盘闸门按值形状扫（那是防"顺手多存一个配对口令"的）—— 存摘要两头都干净：
@@ -650,6 +653,44 @@ function expireDueMessages(contract, messages, now) {
   return { expired };
 }
 
+/// B41：终态行的保留期（天）。**只有一个作者**：契约 `retention.metadataRetentionDays`
+/// （默认 30）；部署者可用环境变量 `FNTHINK_METADATA_RETENTION_DAYS` 覆盖（自建服务的部署者
+/// 就是用户本人）—— `0` / 负数 / 非数字 = **不清理**，缺省 = 用契约那一格。
+function metadataRetentionDays(contract) {
+  const raw = process.env.FNTHINK_METADATA_RETENTION_DAYS;
+  const override = raw === undefined || String(raw).trim() === '' ? NaN : Number(raw);
+  const days = Number.isFinite(override)
+    ? override
+    : Number(((contract || {}).retention || {}).metadataRetentionDays);
+  return Number.isFinite(days) && days > 0 ? days : 0;
+}
+
+/// B41：终态行滚动清理。`maxRetentionDays` 只管**正文**，而元数据此前**没有任何保留期** ——
+/// 全仓没有一处删除消息行，于是表无限增长，而 `saveMessages` 每轮 poll、每条 ack 都要整表
+/// 重写（实测 5000 条终态行 = 2.1 MB ⇒ 每个请求重写 2 MB）。
+///
+/// ⚠ 只删**终态**行：在飞的那几条（`queued` / `delivering` / `waiting_online`）一条都不动 ——
+///   删一条在飞的就等于替发送方宣布「这条没发过」，正是本仓反复在防的那种静默丢。
+/// ⚠ 终态时刻取 `updatedAt`（终态行不再推进，它就是进入终态的那一刻）。**缺这个键的旧行不动**
+///   —— 拿不到时刻就判不了过期，猜一个等于替它决定何时消失。
+/// 调用点必须在**回执取走之后、写盘之前**（`routes.js` 的 poll）：反过来会删掉本轮刚标记
+/// `receiptSentAt`、还没随响应交出去的那几条回执。
+function pruneTerminalMessages(contract, messages, now) {
+  const days = metadataRetentionDays(contract);
+  if (days <= 0) return { pruned: [] };
+  const span = days * DAY_MS;
+  const pruned = [];
+  for (const message of Object.values(messages)) {
+    if (!delivery.isTerminal(contract, message.state)) continue;
+    const at = Number(message.updatedAt);
+    if (!Number.isFinite(at)) continue;
+    if (now - at < span) continue;
+    delete messages[message.messageId];
+    pruned.push(message.messageId);
+  }
+  return { pruned };
+}
+
 module.exports = {
   MESSAGE_FILE,
   FAST_RETURN_WINDOW_MS,
@@ -662,8 +703,10 @@ module.exports = {
   enqueue,
   expireDueMessages,
   loadMessages,
+  metadataRetentionDays,
   pendingCountFor,
   inflightCountFor,
+  pruneTerminalMessages,
   publicMessage,
   receiptsForSender,
   requeueDispatched,

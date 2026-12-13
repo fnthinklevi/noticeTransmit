@@ -1,7 +1,7 @@
 {
   "_file": {
     "file": "server/protocol/fnthink-v1.json",
-    "fileVersion": 4,
+    "fileVersion": 5,
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
@@ -433,6 +433,8 @@
       "dropped"
     ],
     "_deleteBodyOnWhy": "必须是**每一个终态**，一个都不能漏。T34 第一次写这条时只列了 delivered 与 expired，而「被 200 条上限挤掉」的 dropped 也是终态——漏它的后果是：那条消息永远不会再被投递，正文却按契约合法地留到 7 天。这正是「不静默丢、也不无谓留」里后一半的反面。",
+    "metadataRetentionDays": 30,
+    "_metadataRetentionDaysWhy": "B41：`maxRetentionDays` 只管**正文**，而元数据（终态行）此前**没有任何保留期** —— 全仓没有一处删除消息行，于是表无限增长，而 `saveMessages` 每轮 poll、每条 ack 都要整表重写（实测 5000 条终态行 = 2.1 MB ⇒ 每个请求重写 2 MB）。这一格给终态行的滚动清理一个作者：从进入终态（`updatedAt`）起满这么多天就删。**默认 30 天** —— 远大于回执被取走的窗口（`receiptDelivery: poll_response`，一次 poll 就带走），所以不会删掉还没送达的回执；也够运维回看。部署者可用环境变量 `FNTHINK_METADATA_RETENTION_DAYS` 覆盖（自建服务的部署者就是用户本人）：`0` 或负数 = **不清理**（保留旧行为），缺省 = 用这一格。⚠ 清理只删**终态**行：在飞的那几条（`queued` / `delivering` / `waiting_online`）一条都不动 —— 删一条在飞的就等于替发送方宣布「这条没发过」，正是本仓反复在防的那种静默丢。",
     "storeOnlyNecessaryFields": true,
     "_titleWhere": "名单里**没有 title**：标题与正文一起装进 `body` 那个密信封（见 bodyAtRest）。分开存就是把标题留在盘上明文可读 —— 而验证码、金额、姓名这类东西常常就在标题里 —— 「正文加密了」不等于「内容没泄露」。",
     "_digestSuffixWhy": "名单里是 `dedupeIdDigest` 而不是 `dedupeId`：落盘闸门按值的形状拦「像口令的东西」，而发送方给的 dedupe_id 是任意串（UUID 去掉连字符就正好 32 位 = 端点口令位数）。存摘要既留得住幂等匹配，也不会让一条正常消息被自己的闸门拒写。",
