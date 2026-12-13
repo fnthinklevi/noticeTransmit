@@ -80,6 +80,43 @@ class HttpHeadersTest {
         assertEquals(mapOf("Authorization" to "Bearer abc"), result.accepted)
     }
 
+    // ===== B23④：应用通道入队前剔掉 Authorization =====
+
+    @Test
+    fun withoutAuthorization_dropsItCaseInsensitively() {
+        // 应用通道的 Authorization 是**当时的 access_token**；重放会重算 sendTarget 换新 token，
+        // 这份用不上却会随队列落进加密存储 —— 凭据落盘该收紧。
+        for (name in listOf("Authorization", "authorization", "AUTHORIZATION", " Authorization ")) {
+            val out = HttpHeaders.withoutAuthorization(
+                mapOf(name to "Bearer t-7f1b", "X-Trace" to "abc"),
+            )
+            assertTrue(
+                "头名 [$name] 没被剔掉：access_token 会落盘",
+                out.none { it.key.equals("authorization", ignoreCase = true) },
+            )
+            assertEquals("其余的头必须原样保留", "abc", out["X-Trace"])
+        }
+    }
+
+    @Test
+    fun withoutAuthorization_stillAppliesTheWhitelist() {
+        // 它是 normalize 之后再滤 —— 不能因为多了这一刀就绕过白名单
+        val out = HttpHeaders.withoutAuthorization(
+            mapOf("Host" to "evil.example", "Authorization" to "Bearer t", "X-Api-Key" to "k"),
+        )
+        assertEquals(mapOf("X-Api-Key" to "k"), out)
+    }
+
+    @Test
+    fun withoutAuthorization_isANoOpWhenThereIsNone() {
+        assertTrue(HttpHeaders.withoutAuthorization(null).isEmpty())
+        assertTrue(HttpHeaders.withoutAuthorization(emptyMap()).isEmpty())
+        assertEquals(
+            mapOf("X-Api-Key" to "k"),
+            HttpHeaders.withoutAuthorization(mapOf("X-Api-Key" to "k")),
+        )
+    }
+
     // 头这一刀真正的落点是 plan：描述符不给这一档的通道，**一条都不带**。
     // 只测 HttpHeaders 会漏掉"平台通道也把用户头带出去"这种错（那样配置页看着对、
     // 对面收到一个平台契约之外的请求）。

@@ -296,7 +296,15 @@ object RetryQueue {
             appType = appTypeLabel ?: webhookType.name,
             method = method,
             // 入队那一刻就把自定义头抄进来（过了白名单）：重放读的是这一份，不是再看当时的配置。
-            headers = HttpHeaders.normalize(extraHeaders),
+            //
+            // B23④：应用通道的 `Authorization` 是当时的 access_token —— 重放会重算 sendTarget
+            // 换新 token，这份用不上，却会随队列落进加密存储。凭据落盘该收紧 ⇒ 入队前剔掉。
+            // 通用通道不剔：那是用户自己配的网关凭据，重放必须带着它。
+            headers = if (appChannelId.isNullOrEmpty()) {
+                HttpHeaders.normalize(extraHeaders)
+            } else {
+                HttpHeaders.withoutAuthorization(extraHeaders)
+            },
         )
         val dropped = synchronized(lock) {
             // B19：加密存储不可用 ⇒ 不入队（载荷含通知正文，落明文违背项目加密原则）。

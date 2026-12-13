@@ -160,7 +160,12 @@ class AppChannelSender(private val context: Context) {
                 // 网络类异常（Doze 下 gettoken 连不上）本质是 NETWORK_FAIL，应入自动重试
                 // 队列（重放走 replayStored，会重取新 token）；此前任何异常都归业务失败
                 // ⇒ 自建应用通道在长锁屏场景零自动恢复（PRD R5，E3 审计坐实）。
-                if (AppChannelFailurePolicy.isNetworkFailure(e)) {
+                //
+                // B23①：业务码里也有一小撮**本可重试**的（企微 errcode=-1 系统繁忙、飞书 55001
+                // 内部错误）—— 原来它们和「授权码填错」一样收敛成不可重试的终态，于是厂商一次
+                // 偶发抖动就吞掉一条通知且永不自动恢复。判据由各平台解析器给出
+                // （TokenFetchException.retryable），不在这里按 type 字符串再猜一遍。
+                if (AppChannelFailurePolicy.shouldRetryTokenStage(e)) {
                     val rawMsg = e.message ?: I18n.msg("err.tokenFetch")
                     val enqueued = RetryQueue.enqueue(
                         url = cfg.baseUrl,
@@ -178,9 +183,16 @@ class AppChannelSender(private val context: Context) {
                             I18n.msgf("err.tokenQueued", rawMsg), false
                         )
                     } else {
+                        // 入队失败（队列没初始化 / 参数空）才走这里：措辞要分清是「网络」
+                        // 还是「服务端繁忙」—— 两者排查方向不同。
+                        val key = if (e is AppChannelTokenManager.TokenFetchException) {
+                            "err.tokenBusy"
+                        } else {
+                            "err.tokenNetwork"
+                        }
                         WebhookResponseParser.ParseResult(
                             WebhookResponseParser.DeliveryStatus.NETWORK_FAIL, 0,
-                            I18n.msgf("err.tokenNetwork", rawMsg), true
+                            I18n.msgf(key, rawMsg), true
                         )
                     }
                     notifyDeliveryResult(info.id, cfg.type, result, cfg.baseUrl, viaBackup)
@@ -330,6 +342,10 @@ private class SpecTokenFetcher(
  * 网络类异常 ⇒ 改判 NETWORK_FAIL 并入自动重试队列（重放会重取 token）；
  * [AppChannelTokenManager.TokenFetchException]（端点回了业务错误码）⇒ 凭据/配置问题，
  * 重试无意义，保持 BIZ_FAIL；其余（JSON 解析等编程类）同样 BIZ_FAIL。
+ *
+ * B23① 补一个口子：业务码里有一小撮**本可重试**的（企微 `errcode=-1` 系统繁忙、飞书
+ * `55001` 内部错误）。判据不在这里按 type 字符串猜 —— 各平台解析器把它写进
+ * [AppChannelTokenManager.TokenFetchException.retryable]，这里只认那个布尔。
  */
 internal object AppChannelFailurePolicy {
     fun isNetworkFailure(e: Exception): Boolean = when (e) {
@@ -342,4 +358,9 @@ internal object AppChannelFailurePolicy {
         is java.io.IOException -> true
         else -> false
     }
+
+    /** token 阶段这一发该不该进自动重试（网络类 **或** 业务码标了可重试）。 */
+    fun shouldRetryTokenStage(e: Exception): Boolean =
+        isNetworkFailure(e) ||
+            (e is AppChannelTokenManager.TokenFetchException && e.retryable)
 }

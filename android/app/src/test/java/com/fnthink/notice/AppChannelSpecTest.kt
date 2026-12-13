@@ -126,6 +126,76 @@ class AppChannelSpecTest {
         }
     }
 
+    // ===== B23①：token 阶段可重试的业务码 =====
+
+    @Test
+    fun wecomSystemBusy_isMarkedRetryable() {
+        // errcode=-1 = 系统繁忙：服务端瞬时状态，重试有意义
+        try {
+            AppChannelsTokenParsers.parseWecomToken("""{"errcode":-1,"errmsg":"system busy"}""")
+            throw AssertionError("应抛出 TokenFetchException")
+        } catch (e: AppChannelTokenManager.TokenFetchException) {
+            assertEquals(-1, e.errcode)
+            assertTrue("企微 errcode=-1（系统繁忙）必须标成可重试", e.retryable)
+        }
+    }
+
+    @Test
+    fun wecomCredentialErrors_stayNonRetryable() {
+        // 40013 = 不合法的 corpid、40001 = 不合法的 secret：重试必然再失败
+        for (code in listOf(40013, 40001)) {
+            try {
+                AppChannelsTokenParsers.parseWecomToken("""{"errcode":$code,"errmsg":"bad"}""")
+                throw AssertionError("应抛出 TokenFetchException")
+            } catch (e: AppChannelTokenManager.TokenFetchException) {
+                assertEquals(code, e.errcode)
+                assertTrue("企微 errcode=$code 是凭据类，必须保持不可重试", !e.retryable)
+            }
+        }
+    }
+
+    @Test
+    fun feishuInternalError_isMarkedRetryable() {
+        // code=55001 = 内部错误：服务端瞬时状态，重试有意义
+        try {
+            AppChannelsTokenParsers.parseFeishuToken("""{"code":55001,"msg":"internal error"}""")
+            throw AssertionError("应抛出 TokenFetchException")
+        } catch (e: AppChannelTokenManager.TokenFetchException) {
+            assertEquals(55001, e.errcode)
+            assertTrue("飞书 code=55001（内部错误）必须标成可重试", e.retryable)
+        }
+    }
+
+    @Test
+    fun feishuCredentialErrors_stayNonRetryable() {
+        for (code in listOf(99991663, 99991664)) {
+            try {
+                AppChannelsTokenParsers.parseFeishuToken("""{"code":$code,"msg":"bad"}""")
+                throw AssertionError("应抛出 TokenFetchException")
+            } catch (e: AppChannelTokenManager.TokenFetchException) {
+                assertEquals(code, e.errcode)
+                assertTrue("飞书 code=$code 是凭据类，必须保持不可重试", !e.retryable)
+            }
+        }
+    }
+
+    @Test
+    fun malformedResponses_stayNonRetryable() {
+        // 非 JSON / 缺 token 走的是另一条路：它们不是「服务端繁忙」，不该进重试队列
+        try {
+            AppChannelsTokenParsers.parseWecomToken("<html>502 Bad Gateway</html>")
+            throw AssertionError("应抛出 TokenFetchException")
+        } catch (e: AppChannelTokenManager.TokenFetchException) {
+            assertTrue("非 JSON 响应不该被标成可重试", !e.retryable)
+        }
+        try {
+            AppChannelsTokenParsers.parseFeishuToken("""{"code":0,"tenant_access_token":""}""")
+            throw AssertionError("应抛出 TokenFetchException")
+        } catch (e: AppChannelTokenManager.TokenFetchException) {
+            assertTrue("缺 token 不该被标成可重试", !e.retryable)
+        }
+    }
+
     // ===== 载荷构造 =====
 
     @Test

@@ -109,6 +109,19 @@ object WebhookResponseParser {
         //   ⇒ 不清缓存、不重试、不入队，通道一直失败到本地缓存自然过期（实测 expire=5763s
         //   ≈ 96 分钟）或进程重启。**R23（补码）与 R24（移出限流档）因此在真机路径上完全无效。**
         if (httpCode in 400..499) {
+            // B23②：408 Request Timeout 按 HTTP 语义**可重试** —— 它说的是「服务器等你的请求体
+            // 等超时了」，不是「你的请求被拒」，与 400/401/403/404 那一类「再发一次还是同样结果」
+            // 的终态不是一回事。原来它落在下面那条 4xx 终态档（retryable=false）⇒ 不 inline 重试、
+            // 也不入自动重试队列，一次网关抖动就吞掉一条通知。
+            //
+            // 放在问平台业务码**之前**：408 的 body 不可信（多半是网关默认错误页），拿它去喂
+            // spec.parse 只会误判 —— 判可重试比判「某个平台说这是业务错误」更接近真相。
+            if (httpCode == 408) {
+                return ParseResult(
+                    DeliveryStatus.HTTP_FAIL, httpCode,
+                    I18n.msgf("err.httpClient", httpCode, responseBody.take(200)), true
+                )
+            }
             val business = parseBusinessCodeOnClientError(spec, httpCode, responseBody)
             if (business != null) return business
             return ParseResult(

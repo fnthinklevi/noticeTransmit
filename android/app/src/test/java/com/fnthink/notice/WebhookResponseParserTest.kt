@@ -40,6 +40,37 @@ class WebhookResponseParserTest {
         assertFalse(r.retryable)
     }
 
+    // ===== B23②：408 Request Timeout 可重试 =====
+
+    @Test
+    fun http408_isRetryableHttpFail() {
+        // 408 说的是「服务器等你的请求体等超时了」，不是「你的请求被拒」—— 与 400/401/403/404
+        // 那一类「再发一次还是同样结果」的终态不是一回事。原来它落在 4xx 终态档 ⇒ 不 inline
+        // 重试、也不入自动重试队列，一次网关抖动就吞掉一条通知。
+        val r = parse(WebhookType.GENERIC, 408, "Request Timeout")
+        assertEquals(DeliveryStatus.HTTP_FAIL, r.status)
+        assertTrue("HTTP 408 必须可重试", r.retryable)
+    }
+
+    @Test
+    fun http408_winsOverPlatformBusinessCode() {
+        // 408 的 body 不可信（多半是网关默认错误页）—— 拿它去喂 spec.parse 只会误判。
+        // GENERIC 的 parse 会把 errcode != 0 判成 BIZ_FAIL（不可重试），那正是要挡住的误判。
+        val r = parse(WebhookType.GENERIC, 408, """{"errcode":40001,"errmsg":"invalid credential"}""")
+        assertEquals(DeliveryStatus.HTTP_FAIL, r.status)
+        assertTrue("408 必须先于平台业务码判定，否则会被误判成不可重试的业务失败", r.retryable)
+    }
+
+    @Test
+    fun other4xx_stayTerminal() {
+        // 除 408 外的 4xx 一律保持不可重试 —— 别把这条口子开得太大
+        for (code in listOf(400, 401, 403, 404, 409, 410, 418, 451)) {
+            val r = parse(WebhookType.GENERIC, code, "client error")
+            assertEquals("HTTP $code 的状态不对", DeliveryStatus.HTTP_FAIL, r.status)
+            assertFalse("HTTP $code 不该可重试", r.retryable)
+        }
+    }
+
     // ===== HTTP 3xx（R11-A：3xx 落到解析器 = 一个字节都没投递，不许判成功） =====
 
     @Test

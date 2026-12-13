@@ -192,6 +192,17 @@ internal object HttpHeaders {
 
     /** 只要发得出去的那几条（配置解析与 plan 裁决共用这一份）。 */
     fun normalize(raw: Map<String, String>?): Map<String, String> = sanitize(raw).accepted
+
+    /**
+     * B23④：应用通道的 `Authorization` 是**当时的 access_token**（飞书走 `Bearer …`）。
+     * 重放路径不用它 —— `AppChannelSender.replayStoredInternal` 会重算 `sendTarget` 换一份
+     * 新 token —— 但它会随队列落进加密存储。凭据落盘这件事本身该收紧：入队前剔掉。
+     *
+     * ⚠ **只给应用通道用**：通用通道的 `authorization` 是用户自己配的网关凭据（见对象注释
+     * 「`authorization` 是允许的（自建网关常用它）」），重放必须带着它，剔掉会静默丢鉴权。
+     */
+    fun withoutAuthorization(raw: Map<String, String>?): Map<String, String> =
+        normalize(raw).filterKeys { !it.equals("authorization", ignoreCase = true) }
 }
 
 internal class ChannelTransport(

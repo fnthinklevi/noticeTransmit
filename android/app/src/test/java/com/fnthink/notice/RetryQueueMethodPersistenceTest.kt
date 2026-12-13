@@ -50,7 +50,32 @@ class RetryQueueMethodPersistenceTest {
     @Test
     fun headersKeepTheSameRoundTrip() {
         assertTrue(queue.contains("put(\"headers\", JSONObject(item.headers))"))
-        assertTrue(queue.contains("headers = HttpHeaders.normalize("))
+        // 入队侧与读取侧**各钉一次**：原来只钉 `headers = HttpHeaders.normalize(`，而这两处
+        // 文本相同 ⇒ 摘掉入队那一侧（用户填的危险头原样落盘）也不会红。
+        assertTrue(
+            "入队侧没有过白名单：用户填的危险头会原样落盘",
+            queue.contains("HttpHeaders.normalize(extraHeaders)"),
+        )
+        assertTrue(
+            "读取侧没有再过一遍白名单：升级前落盘的队列会带出未过滤的头",
+            Regex("headers = HttpHeaders\\.normalize\\(\\s*o\\.optJSONObject\\(\"headers\"\\)")
+                .containsMatchIn(queue),
+        )
         assertTrue(queue.contains("extraHeaders = item.headers,"))
+    }
+
+    @Test
+    fun appChannelEnqueueDropsAuthorization() {
+        // B23④：应用通道的 Authorization 是**当时的 access_token**，重放会重算 sendTarget
+        // 换新 token，这份用不上却会落进加密存储 ⇒ 入队前必须剔掉。
+        assertTrue(
+            "应用通道入队没有剔掉 Authorization：access_token 会随队列落盘",
+            queue.contains("HttpHeaders.withoutAuthorization(extraHeaders)"),
+        )
+        // 通用通道不剔：那是用户自己配的网关凭据，重放必须带着它。
+        assertTrue(
+            "入队侧必须按 appChannelId 分流（通用通道的 authorization 是用户配的，剔掉会静默丢鉴权）",
+            queue.contains("if (appChannelId.isNullOrEmpty())"),
+        )
     }
 }

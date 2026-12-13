@@ -252,6 +252,17 @@ object AppChannelsTokenParsers {
         return text
     }
 
+    /**
+     * B23①：token 阶段**本可重试**的业务码（各家分开列 —— 判据住在这里，因为解析器知道
+     * 自己是哪家；不在调用侧按 type 字符串再猜一遍）。
+     *
+     * 只收**服务端瞬时**的那几个：企微 `errcode=-1`（系统繁忙）、飞书 `55001`（内部错误）。
+     * 凭据 / 权限 / 参数类（企微 40001、飞书 99991663 等）重试必然再失败，保持不可重试。
+     * 要扩就扩这两张表。
+     */
+    private val WECOM_RETRYABLE_TOKEN_CODES = setOf(-1)
+    private val FEISHU_RETRYABLE_TOKEN_CODES = setOf(55001)
+
     /** 企业微信：{"errcode":0,"access_token":"...","expires_in":7200} */
     fun parseWecomToken(body: String): Pair<String, Int> {
         // 网关/代理错误页、空响应或非 JSON 错误结构都会让 JSONObject 构造函数抛异常。
@@ -267,7 +278,9 @@ object AppChannelsTokenParsers {
         val errcode = json.optInt("errcode", 0)
         if (errcode != 0) {
             throw AppChannelTokenManager.TokenFetchException(
-                errcode, I18n.msgf("err.gettokenFail", errcode, json.optString("errmsg"))
+                errcode,
+                I18n.msgf("err.gettokenFail", errcode, json.optString("errmsg")),
+                retryable = errcode in WECOM_RETRYABLE_TOKEN_CODES,
             )
         }
         val token = json.optString("access_token", "")
@@ -290,7 +303,9 @@ object AppChannelsTokenParsers {
         val code = json.optInt("code", 0)
         if (code != 0) {
             throw AppChannelTokenManager.TokenFetchException(
-                code, I18n.msgf("err.tenantFail", code, json.optString("msg"))
+                code,
+                I18n.msgf("err.tenantFail", code, json.optString("msg")),
+                retryable = code in FEISHU_RETRYABLE_TOKEN_CODES,
             )
         }
         val token = json.optString("tenant_access_token", "")

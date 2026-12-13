@@ -60,8 +60,19 @@ object AppChannelTokenManager {
     /** 提前刷新窗口：距过期不足 5 分钟即重新获取（避免边界期 token 失效） */
     const val EARLY_REFRESH_MS = 5 * 60 * 1000L
 
-    /** token 获取异常（token 端点返回业务错误 / 非 JSON / 网络失败） */
-    class TokenFetchException(val errcode: Int, message: String) : Exception(message)
+    /**
+     * token 获取异常（token 端点返回业务错误 / 非 JSON / 网络失败）。
+     *
+     * [retryable]：B23① —— 业务码里有一小撮**本可重试**的（企微 `errcode=-1` 系统繁忙、
+     * 飞书 `55001` 内部错误）。原来所有业务码一律收敛成不可重试的终态，于是厂商一次偶发
+     * 抖动就吞掉一条通知、且永不自动恢复。判据由各平台的解析器给出（它知道自己是哪家），
+     * 不在调用侧按 type 字符串再猜一遍。
+     */
+    class TokenFetchException(
+        val errcode: Int,
+        message: String,
+        val retryable: Boolean = false,
+    ) : Exception(message)
 
     data class CachedToken(val cacheKey: String, val token: String, val expiresAt: Long)
 
