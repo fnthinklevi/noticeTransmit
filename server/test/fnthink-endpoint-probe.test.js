@@ -74,8 +74,8 @@ beforeAll(() => {
     { addressCode: OWNER, publicKey: publicKey(), name: '本机' },
     Date.now(),
   );
-  // 另一台登记过的设备：上面那条"A 的 id + B 的口令"要能落到一个真实存在的人身上，
-  // 断言才不是"落进一个谁都不认得的字符串"。
+  // 另一台登记过的设备：下面那条「id 与口令必须同属一条端点」用它做对照（对齐时该落地、
+  // 错位时一条都不落地），断言才不是"落进一个谁都不认得的字符串"。
   ds.registerDevice(
     contract,
     devices,
@@ -166,27 +166,42 @@ describe('端点档的干跑：红的那一半，且所有红**逐字节同形**
     expect(res.body[readyField]).toBe(false);
   });
 
-  test('认出来的是**口令**而不是路径里那个 id（与收单同一条）：探针不说谎', async () => {
-    // 看着多余，其实是"判定复用同一处"的最强证据：`findEndpointBySecret` 的主键是口令摘要，
-    // 路径里那个 endpointId 在裁决里不参与识别。所以「A 的 id + B 的口令」这一对在两张面上必须
-    // 是**同一个结论**。哪天只给探针补了 id 核查而收单没补，症状就是"徽标绿而推送 401"。
+  test('路径里的 id 与口令必须**同属一条端点**（B27）：两面同一个结论，探针不说谎', async () => {
+    // 看着多余，其实是"判定复用同一处"的最强证据：「A 的 id + B 的口令」这一对在两张面上必须
+    // 是**同一个结论**。B27 之前两面都放行（探针绿、真发 202 且落口令那把的 owner），症状是把
+    // endpointId 打错字的 webhook **静默成功**却永远查不到终态（/status 核 id，一直 401），而探针
+    // 还在界面上画绿徽标。现在两面同口径核 id：探针红、真发 401、一条都不落地。
+    // ⚠ 这条守的仍然是**两面同形**：哪天只给一面补了 id 核查，症状就是"徽标绿而推送 401"，
+    //   而拿着徽标去查的人是我们自己。
     const other = ds.createEndpoint(
       contract,
       ds.loadEndpoints(),
       { owner: OWNER2, name: '另一台' },
       Date.now(),
     );
+    const before = counts();
     const crossed = await probeRequest({ id: good.id, secret: other.secret });
     expect(crossed.status).toBe(200);
-    expect(crossed.body[readyField]).toBe(true);
-    // 同一对组合走真发：也是受理，而且落的是**口令那把的 owner**（不是路径里那个 id 的主人）。
+    expect(crossed.body[readyField]).toBe(false);
+    // 同一对组合走真发：401，且一条消息都不落地（它根本不是这条端点的请求）。
     const push = await request(app)
       .post(`/api/fnthink/p/${good.id}`)
       .set('x-forwarded-proto', 'https')
       .set(bearer(other.secret))
-      .send({ title: '这一条按口令归属', body: '落哪台由摘要说了算' });
-    expect(push.status).toBe(statusCode(contract, 'queued'));
-    expect(ms.loadMessages()[push.body.messageId].device).toBe(OWNER2);
+      .send({ title: '这一条不该落地', body: 'id 与口令不是同一条' });
+    expect(push.status).toBe(statusCode(contract, 'unauthorized'));
+    expect(Object.keys(ms.loadMessages()).length).toBe(before.messages);
+    // 对照：核 id 不是"一律拒绝" —— 把 id 换成口令那把自己的，两面照样都绿。
+    const aligned = await probeRequest(other);
+    expect(aligned.status).toBe(200);
+    expect(aligned.body[readyField]).toBe(true);
+    const alignedPush = await request(app)
+      .post(`/api/fnthink/p/${other.id}`)
+      .set('x-forwarded-proto', 'https')
+      .set(bearer(other.secret))
+      .send({ title: '这一条该落地', body: 'id 与口令同属一条' });
+    expect(alignedPush.status).toBe(statusCode(contract, 'queued'));
+    expect(ms.loadMessages()[alignedPush.body.messageId].device).toBe(OWNER2);
   });
 
   test('口令不属于任何人 / 空口令 / IP 不在名单 ⇒ 逐字节同形（这一面不是端点枚举器）', async () => {

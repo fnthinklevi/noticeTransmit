@@ -1110,3 +1110,99 @@ describe('B53：readIngress 不读零消费者的三格', () => {
     expect(body).not.toMatch(/one\('tags'\)|one\('island'\)|one\('ttl'\)|source\.tags/);
   });
 });
+
+// B27：URL 里的 endpointId 必须与口令**同属一条端点**。
+//
+// 收单 / 探针原先只按口令查、从不核 id ⇒ 一个把 endpointId 打错字的 webhook URL 会
+// **静默成功**（202，配额与 callLog 记在真实那条上），而 `/status` 一直 401（它核 id）
+// —— 调用方永远查不到终态，却以为发成功了。探针更糟：写错 id 仍 `ready:true`，
+// 界面上画的是绿徽标。维护者 2026-12-13 拍板**方案 ①：收紧收单 / 探针，与 /status 同口径**
+// （破坏性：现有写错 id 的集成从 202 变 401 —— 但那些集成本来就处于假成功状态）。
+describe('B27：URL 里的 endpointId 必须与口令同属一条端点', () => {
+  const unauthorized = statusCode(contract, 'unauthorized');
+  const probeReadyField = contract.clientEvents.probe.readyField;
+  const wrongIdPath = (suffix = '') => `/api/fnthink/p/ep_totally_wrong${suffix}`;
+
+  test('收单（POST + Bearer）：id 写错 ⇒ 401 空 JSON，不产生消息', async () => {
+    const before = Object.keys(ms.loadMessages()).length;
+    const res = await request(app).post(wrongIdPath()).set(bearer()).send({ title: 't', body: 'b' });
+    expect(res.status).toBe(unauthorized);
+    // 收单这一面失败时回 `{}`（routes.js 的 `json(receipt ? {receipt} : {})`），
+    // `/status` 才是 `.end()` 的真空 body —— 两者的"空"不同形，别混着断言。
+    expect(JSON.stringify(res.body)).toBe('{}');
+    expect(Object.keys(ms.loadMessages()).length).toBe(before);
+  });
+
+  test('收单（GET，口令在路径段）：id 写错 ⇒ 401 空 JSON', async () => {
+    const res = await request(app).get(
+      `/api/fnthink/p/ep_totally_wrong/${endpoint.secret}?title=t&body=b`,
+    );
+    expect(res.status).toBe(unauthorized);
+    expect(JSON.stringify(res.body)).toBe('{}');
+  });
+
+  test('探针：id 写错 ⇒ 200 + ready=false（不再画绿徽标）', async () => {
+    const res = await request(app).post(wrongIdPath('/probe')).set(bearer());
+    expect(res.status).toBe(200);
+    expect(res.body[probeReadyField]).toBe(false);
+  });
+
+  test('/status：id 写错 ⇒ 401（三条路径同口径）', async () => {
+    const res = await request(app).get(wrongIdPath('/status?messageId=m_x')).set(bearer());
+    expect(res.status).toBe(unauthorized);
+    expect(res.text).toBe('');
+  });
+
+  test('id 判在计额之前：写错 id 的一发不花真实端点的额度', () => {
+    const endpoints = ds.loadEndpoints();
+    const cfg = { ...ingress, perMinute: 1, perDay: 100 };
+    const state = {
+      ingress: cfg,
+      charge: intake.createEndpointQuota(cfg, () => {}),
+      endpointCfg: ds.endpointConfigFromContract(contract),
+    };
+    const base = {
+      endpoints,
+      message: { title: 't', body: 'b', type: 'notice', level: '', item: '', dedupeId: '' },
+      secure: true,
+      ip: '203.0.113.9',
+      method: 'POST',
+      now: Date.now(),
+    };
+    const bad = intake.decideIngress(contract, cfg, state, {
+      ...base,
+      endpointId: 'ep_totally_wrong',
+      secret: endpoint.secret,
+    });
+    expect(bad.ok).toBe(false);
+    expect(bad.status).toBe(unauthorized);
+    // 运维词：与 unknown_endpoint / rejected_ip 并列，且 logEndpointId 指向**真实那条**
+    // （有人拿对了口令却打错 id —— 这正是要排查的那一类）。
+    expect(bad.logOutcome).toBe('rejected_id_mismatch');
+    expect(bad.logEndpointId).toBe(endpoint.id);
+    // 额度一格没花：紧接着那一发正确 id 仍然收得进。
+    const good = intake.decideIngress(contract, cfg, state, {
+      ...base,
+      endpointId: endpoint.id,
+      secret: endpoint.secret,
+    });
+    expect(good.ok).toBe(true);
+  });
+
+  test('与 IP 拒绝同形：401，运维词只进 callLog 不进响应', async () => {
+    const before = (ds.loadEndpoints()[endpoint.id].calls || []).length;
+    const res = await request(app).post(wrongIdPath()).set(bearer()).send({ title: 't', body: 'b' });
+    expect(res.status).toBe(unauthorized);
+    expect(JSON.stringify(res.body)).toBe('{}');
+    const calls = ds.loadEndpoints()[endpoint.id].calls || [];
+    expect(calls.length).toBe(before + 1);
+    expect(calls[calls.length - 1].outcome).toBe('rejected_id_mismatch');
+  });
+
+  test('源码守卫：id 判必须在口令解析之后、IP 判之前', () => {
+    const src = fs.readFileSync(path.join(__dirname, '../lib/fnthink/endpointintake.js'), 'utf8');
+    const at = (needle) => src.indexOf(needle);
+    expect(at('found.id !== endpointId')).toBeGreaterThan(at('findEndpointBySecret'));
+    expect(at('found.id !== endpointId')).toBeLessThan(at('ds.endpointIpAllowed(found, ip)'));
+  });
+});

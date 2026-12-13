@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/endpointintake.js
- * @fileVersion 6
+ * @fileVersion 7
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -410,6 +410,27 @@ function decideIngress(contract, ingress, state, input) {
       endpointId,
       logEndpointId: null,
       logOutcome: 'unknown_endpoint',
+    };
+  }
+  // B27：URL 里的 endpointId 必须与口令**同属一条端点**（与 /status 同口径）。
+  //
+  // 病根：收单 / 探针原先只按口令查、从不核 id ⇒ 把 endpointId 打错字的 webhook URL 会
+  // **静默成功**（202，配额与 callLog 记在真实那条上），而 `/status` 核 id ⇒ 一直 401 ——
+  // 调用方永远查不到终态，却以为发成功了；探针更糟，写错 id 仍 `ready:true`，界面画的是绿徽标。
+  //
+  // 放在 IP 判**之前**：写错 id 的那一发连「来源在不在白名单」都不必答 —— 它根本不是这条端点的
+  // 请求，先挡掉，`rejected_id_mismatch` 才是这一类排障的入口。
+  // ⚠ 不违反文件头「不按**未验证**的 endpointId 计额」那条纪律：计额点在这句之后，而这里核 id
+  //   用的是**已验证**的 `found`（口令已经对上了）；被拒的这一发一格额度都不花。
+  if (found.id !== endpointId) {
+    return {
+      ok: false,
+      status: unauthorized,
+      receipt: null,
+      indistinguishable: true,
+      endpointId: found.id,
+      logEndpointId: found.id,
+      logOutcome: 'rejected_id_mismatch',
     };
   }
   if (!ds.endpointIpAllowed(found, ip)) {
