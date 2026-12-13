@@ -67,7 +67,8 @@ flutter analyze --fatal-infos
 # 三路格式闸门：dart format(lib,test) + ktlint + prettier；--fix 就地修
 & "d:\Program Files\Git\bin\bash.exe" .github/scripts/check_format.sh
 
-# 版本号四处一致性（pubspec / update_manager.dart / MainActivity.kt / server/data/version.json）
+# 版本号/构建号一致性（pubspec / update_manager.dart / MainActivity.kt / 两站清单；
+# 开发期构建号允许比清单大，发版闸门才要求回齐）
 & "d:\Program Files\Git\bin\bash.exe" .github/scripts/check_version_consistency.sh
 
 # 服务端 HTTP 契约测试（仓库根没有 package.json，必须在 server/ 下跑）
@@ -76,11 +77,13 @@ cd server; npm test; cd ..
 # 改了 server/ 必跑：头块 stamp → 清单 → 复核，并与代码同批提交
 cd server; npm run server:stamp; npm run server:manifest; npm run server:verify; cd ..
 
-# 本地半自动发版（构建 4 包 + 纯净度/版本号/模拟器闸门 + 回填 version.json）
+# 本地半自动发版（构建 4 包 + 纯净度/版本号/模拟器闸门 + 回填两站清单）
 & "d:\Program Files\Git\bin\bash.exe" .github/scripts/release_local.sh A.B.C
 ```
 
 口径要点：
+- **构建号是「第几次构建」，每次构建都 +1**：`pubspec.yaml` 的 `+N` 不跟版本号走 —— 不论构建原因（本地调试、真机验证、CI、发版包、`flutter run` 装机包），**每次构建前把 `+N` 加 1**，构建出的包就带这个号；只增不减，不因版本号重置（`1.6.10` 之下可以是 `+190`、`+191`……）。**但同一轮出包只加一次**：一次发版要打 4 个架构包，四个包必须带同一个 `versionCode`（`latestBuild` 只有一个数，四个包号不同会让装不同架构的用户互相「永远差一版」）；调试 / 真机装机包每构建一次各 +1。同批改两处回退常量 `lib/update_manager.dart` 的 `_fallbackBuild`、`MainActivity.kt` 的 `FALLBACK_BUILD`（`getAppVersion` 失败时界面读它们）。发版就发最后一轮构建出的那个号，**不再单独「为发版 +1」**。
+- **构建号与站点清单允许暂时脱节**：`server/data/version.cn.json` / `version.global.json` 的 `latestBuild` 是「已上架的最新包」，不随本地构建走，由 `release_local.sh` 发版阶段 3 按 pubspec 现值自动回填（旧 `version.json` 同理）。所以开发期 pubspec 比清单大若干是**正常状态**，`check_version_consistency.sh` 里这条断言此刻会红（CI `analyze` 同）——**只有发版闸门要求回齐**，别为了让检查变绿去手改清单。
 - `server/` 头块里的 `@version` / `@fileVersion` **禁止手改**，由 `server:stamp` 生成；`server:verify` 只判红、不自动改。
 - 服务端只能在本地/CI 跑 stamp / manifest；服务器上没有 `server/tools/` 与 `.git`。
 - 公开文档里的读数（例数 / 文件数 / LOC）由 `python tools/gen_readings.py --collect` 现算，别手抄旧数。
@@ -114,11 +117,11 @@ cd server; npm run server:stamp; npm run server:manifest; npm run server:verify;
 
 发版前**必须**完成，任何一项红都不许发：
 
-1. 版本号四处同步（`pubspec.yaml` / `lib/update_manager.dart` / `MainActivity.kt` / `server/data/version.json`），README 徽章同批。
+1. 版本号/构建号同步（`pubspec.yaml` / `lib/update_manager.dart` / `MainActivity.kt` / 两站清单 `server/data/version.cn.json` + `version.global.json`；构建号取发版前最后一次构建的号，由发版阶段 3 自动回填，旧 `version.json` 只剩兜底身份），README 徽章同批。
 2. 若动了 `server/`：`server:stamp` + `server:manifest` + `server:verify` 与代码同批提交。
 3. `check_format.sh` 三路绿、`flutter analyze --fatal-infos` 零问题。
 4. 六套测试/闸门：`flutter test`、`gradlew :app:testDebugUnitTest`、`check_version_consistency.sh`、`npm test`、`server:verify`、模拟器全功能闸门（`release_emulator.sh`，4 包构建后跑）。
-5. APK 纯净度 + `aapt` 版本号逐个核对；`version.json` 回填真实 fileSize / sha256。
+5. APK 纯净度 + `aapt` 版本号逐个核对；两站清单回填真实 fileSize / sha256（旧 `version.json` 同步兜底）。
 6. `update.md` 中英条目（中文在前、`---` 分隔、英文逐条对应）；「更新内容」弹窗的发版前确认（§10.2 步骤 8.1）。
 7. **更新 `docs/base/base.md` 与 `docs/base/base_audit.md`**（§10.2 步骤 12）：主册改版本号/文档版本/技术栈新增项；审计分册追加本批条目 + 索引一行。
 8. 检查所有对外 markdown 是否过时；`git tag vA.B.C` 并 push tag 才会触发 CI 出 Release（本地 `release_local.sh` 不推 tag、不触 CI）。
