@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/ratelimit.js
- * @fileVersion 5
+ * @fileVersion 6
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -54,6 +54,16 @@ const metrics = require('../metrics');
 const contract = assertSupported(loadContract());
 const WINDOW_MS = store.RATE_LIMIT_WINDOW_MS;
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/// 日档窗口的起点：**UTC 自然日零点**。
+///
+/// 三档日额度的键里编的都是 `Math.floor(now / DAY_MS)`（换日自然换键），所以窗口终点必须落在
+/// 同一个零点上。原先 `windowEntry` 把 `windowStart` 取成「这一档第一条请求的时刻」⇒ 429 那枚
+/// `Retry-After` 变成「首条 + 24h」：UTC 23:58 被拦的客户端被要求等 23.4 小时，而额度在 92 秒后
+/// 就恢复了（B51；按 IP / 按端点 / 按设备地址三档同形，一处实现三处共用）。
+function dayWindowStart(now) {
+  return Math.floor(now / DAY_MS) * DAY_MS;
+}
 
 /// 键基数兜底：记录数随"不同 IP × 不同端点"增长，沿用后台那条"先清过期、仍挤不进就不记账"
 /// 的判据 —— 限流表本身不能变成"一个请求换一条内存记录"的攻击面。
@@ -233,7 +243,11 @@ function createFnthinkRateLimiter(maxRequests, overrideWindows, options = {}) {
   }
 
   /// 取（必要时新建）一个窗口计数器。返回 null = 表已满且清不出空间 ⇒ 这一发不记账。
-  function windowEntry(key, now, windowMs) {
+  ///
+  /// [startAt] 只给日档用：窗口起点必须是**键里编的那个零点**，而不是首条请求的时刻 ——
+  /// 否则 `Retry-After` 会报成「首条 + 24h」（B51，判据见 [dayWindowStart]）。分钟档与面闸门
+  /// 仍是滚动窗口（键里不编时间），起点就是 `now`。
+  function windowEntry(key, now, windowMs, startAt = now) {
     let entry = counters.get(key);
     if (entry && entry.expiresAt <= now) {
       counters.delete(key);
@@ -246,7 +260,7 @@ function createFnthinkRateLimiter(maxRequests, overrideWindows, options = {}) {
         }
         if (counters.size >= MAX_KEYS) return null;
       }
-      entry = { count: 0, windowStart: now, expiresAt: now + windowMs };
+      entry = { count: 0, windowStart: startAt, expiresAt: startAt + windowMs };
       counters.set(key, entry);
     }
     return entry;
@@ -350,8 +364,10 @@ function createFnthinkRateLimiter(maxRequests, overrideWindows, options = {}) {
     const repeatRegister = kind === 'register' && idempotentRegister(req);
     if (isControl && !repeatRegister) {
       // 日档把日期编进键里，换日自然换新计数器（旧键由过期清扫回收）。
+      // ⚠ 窗口起点也取那个零点（B51）：键与终点必须是同一个时间点，否则 429 的 Retry-After
+      //   会变成「首条 + 24h」——23:58 被拦的人被告知等 23.4 小时，而额度 92 秒后就恢复了。
       const dayKey = `${ip}:${kind}:d:${Math.floor(now / DAY_MS)}`;
-      const day = windowEntry(dayKey, now, DAY_MS);
+      const day = windowEntry(dayKey, now, DAY_MS, dayWindowStart(now));
       if (day) {
         day.count += 1;
         const overDay = day.count > window.perDay;
@@ -413,5 +429,8 @@ module.exports = {
   quotaWindowHeaderName,
   MAX_KEYS,
   DAY_MS,
+  // B51：日档窗口的起点（UTC 零点）。按 IP / 按端点 / 按设备地址三档共用这一个函数 ——
+  // 三处各写一遍 `Math.floor(now / DAY_MS) * DAY_MS` 就是第二份真值，错一处只错一档。
+  dayWindowStart,
   WINDOW_MS,
 };

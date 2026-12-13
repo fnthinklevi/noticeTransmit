@@ -386,7 +386,9 @@ describe('同形与配额（T40）', () => {
       secure: true,
       ip: '203.0.113.9',
       method: 'POST',
-      now: Date.now(),
+      // B51：日档的 Retry-After 现在按 UTC 零点算 ⇒ 断言必须钉死一个时刻。
+      // 用 `Date.now()` 的话，跑在零点前 60 秒内 `> 60` 会假红（那是时钟，不是行为）。
+      now: Date.UTC(2026, 11, 13, 12, 0, 0),
       endpointId: endpoint.id,
       secret: endpoint.secret,
     };
@@ -395,6 +397,21 @@ describe('同形与配额（T40）', () => {
     expect(over.ok).toBe(false);
     expect(over.quotaWindow).toBe('day');
     expect(over.retryAfter).toBeGreaterThan(60);
+  });
+
+  // B51：日档的键编的是 UTC 自然日，窗口终点就必须落在那个零点上。
+  // 原先 `windowEntry` 把起点取成「这一档第一条请求的时刻」⇒ 23:58:28 被拦的客户端被告知
+  // 还要等 23.4 小时（84387 秒），而它 92 秒后就恢复了 —— 设备端照着这枚头睡一整天。
+  test('B51：端点日档的 Retry-After 是「到 UTC 零点」，不是「首条 + 24h」', () => {
+    const cfg = { ...ingress, perMinute: 100, perDay: 1 };
+    const quota = intake.createEndpointQuota(cfg, () => {});
+    const late = Date.UTC(2026, 11, 13, 23, 58, 28); // 距零点 92 秒
+    expect(quota(endpoint.id, late)).toBeNull();
+    const over = quota(endpoint.id, late);
+    expect(over.window).toBe('day');
+    expect(over.retryAfter).toBe(92);
+    // 过零点就是新键（新的一天），不必真等满 24 小时
+    expect(quota(endpoint.id, late + 92 * 1000 + 1)).toBeNull();
   });
 
   test('路由把 verdict.quotaWindow 写成契约那枚头（三档共用同一个取值函数）', () => {

@@ -192,8 +192,8 @@
     "date": "2026-12-13"
   },
   "lib/fnthink/endpointintake.js": {
-    "fileVersion": 5,
-    "hash": "da95073ca1deeb8842d3a5f92f88aa0d9eaff004daf108fd8e5199a811b688c1",
+    "fileVersion": 6,
+    "hash": "2b4ee9d831fa9d0605bcf55fea9c69446de478ef330f2cce4f1facf9414ede2c",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
@@ -248,8 +248,8 @@
     "date": "2026-10-11"
   },
   "lib/fnthink/ratelimit.js": {
-    "fileVersion": 5,
-    "hash": "64287edd9da9abdfd0b9c605250214982fbaff209f2120edd138a7d2c994d38a",
+    "fileVersion": 6,
+    "hash": "7a3143bbcdf2f807a74f46f0dbfae4911b4e85f94d80388e5e70d65de4e887b1",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
@@ -264,12 +264,12 @@
     "date": "2026-12-13"
   },
   "lib/fnthink/senderquota.js": {
-    "fileVersion": 2,
-    "hash": "2d86433ac5b52231981ebd960ba9ec7ae0420453445b3f6f94e4a366e9181c66",
+    "fileVersion": 3,
+    "hash": "dd5555ccb8087f68d3ae3f43b61de798e93adbde9f72cef963481dc9e3eda977",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-12-12"
+    "date": "2026-12-13"
   },
   "lib/fnthink/streams.js": {
     "fileVersion": 1,

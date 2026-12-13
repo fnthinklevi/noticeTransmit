@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/senderquota.js
- * @fileVersion 2
+ * @fileVersion 3
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-12-12
+ * @date        2026-12-13
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -31,7 +31,7 @@
 'use strict';
 
 const { statusCode, loadContract, assertSupported } = require('./contract');
-const { windowsFor, quotaWindowHeaderName } = require('./ratelimit');
+const { windowsFor, quotaWindowHeaderName, dayWindowStart } = require('./ratelimit');
 const { sharedTracker } = require('./anomaly');
 const metrics = require('../metrics');
 
@@ -59,7 +59,7 @@ function createSenderQuota(overrideWindows, options = {}) {
   const quotaWindowHeader = quotaWindowHeaderName(contract);
   const counters = new Map();
 
-  function windowEntry(key, now, windowMs) {
+  function windowEntry(key, now, windowMs, startAt = now) {
     let entry = counters.get(key);
     if (entry && entry.expiresAt <= now) {
       counters.delete(key);
@@ -72,7 +72,7 @@ function createSenderQuota(overrideWindows, options = {}) {
         }
         if (counters.size >= MAX_KEYS) return null; // 挤不进 ⇒ 这一发不记账（与 IP 层同一判据）
       }
-      entry = { count: 0, windowStart: now, expiresAt: now + windowMs };
+      entry = { count: 0, windowStart: startAt, expiresAt: startAt + windowMs };
       counters.set(key, entry);
     }
     return entry;
@@ -111,7 +111,15 @@ function createSenderQuota(overrideWindows, options = {}) {
       }
     }
     if (window.perDay) {
-      const day = windowEntry(`${sender}:${kind}:d:${Math.floor(when / DAY_MS)}`, when, DAY_MS);
+      // B51：日档的键按 UTC 自然日编，窗口起点取同一个零点（与按 IP / 按端点那两档共用
+      // `dayWindowStart`）；否则这枚 Retry-After 是「首条 + 24h」，23:58 被拦的设备被要求
+      // 等 23.4 小时，而额度 92 秒后就恢复了。
+      const day = windowEntry(
+        `${sender}:${kind}:d:${Math.floor(when / DAY_MS)}`,
+        when,
+        DAY_MS,
+        dayWindowStart(when),
+      );
       if (day) {
         day.count += 1;
         const overDay = day.count > window.perDay;

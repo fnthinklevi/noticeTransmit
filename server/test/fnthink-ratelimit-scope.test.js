@@ -113,6 +113,49 @@ describe('fnthink 限流的适用范围（#130-A1）', () => {
     expect(polls.every((h) => h.status === 0)).toBe(true);
   });
 
+  // B51：日档的键是 UTC 自然日，Retry-After 就必须报「到零点还剩多久」。
+  // 原先窗口起点取「这一档第一条请求的时刻」⇒ 23:58:28 被拦的客户端被告知等 23.4 小时，
+  // 而额度 92 秒后就恢复了（按端点 / 按设备地址那两档同形，三处共用 dayWindowStart）。
+  test('B51：按 IP 的日档 429 报的是「到 UTC 零点」而不是「首条 + 24h」', async () => {
+    const win = windowsFor(contract);
+    win.controlWindow = { perMinute: 100, perDay: 1 };
+    const limiter = createFnthinkRateLimiter(100000, win);
+    const late = Date.UTC(2026, 11, 13, 23, 58, 28); // 距 UTC 零点 92 秒
+    jest.useFakeTimers();
+    jest.setSystemTime(late);
+    try {
+      const run = (p) =>
+        new Promise((resolve) => {
+          const headers = {};
+          limiter(
+            { path: p, body: {}, headers: { 'x-forwarded-for': '198.51.100.90' } },
+            {
+              set(name, value) {
+                headers[name] = value;
+                return this;
+              },
+              status(code) {
+                this.code = code;
+                return this;
+              },
+              json(bodyOut) {
+                resolve({ status: this.code, body: bodyOut, headers });
+              },
+            },
+            () => resolve({ status: 0, headers }),
+          );
+        });
+      expect((await run('/api/fnthink/register')).status).toBe(0);
+      const over = await run('/api/fnthink/register');
+      expect(over.status).toBe(RATE_LIMITED);
+      expect(over.headers[contract.limits.quotaWindowHeader]).toBe('day');
+      // 这个替身 res 记的是头部**原样的大小写**（`res.set('Retry-After', …)`）
+      expect(over.headers['Retry-After']).toBe('92');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   test('同一地址码 + 同一公钥的重复 register 不占日额度（T180）', async () => {
     const win = windowsFor(contract);
     win.controlWindow = { perMinute: 100, perDay: 2 };

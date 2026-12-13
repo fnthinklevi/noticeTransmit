@@ -68,6 +68,20 @@ describe('按发送方计的配额（#130-A2）', () => {
     expect(over.retryAfter).toBeLessThanOrEqual(24 * 3600);
   });
 
+  // B51：键里编的是 UTC 自然日 ⇒ 窗口终点必须是那个零点。
+  // 原先起点取「这一档第一条请求的时刻」，23:58:28 被拦的设备被告知等 23.4 小时（84387 秒），
+  // 而额度 92 秒后就恢复了 —— 设备端照着这枚 Retry-After 会白等一整天。
+  test('B51：日档的 Retry-After 是「到 UTC 零点」，不是「首条 + 24h」', () => {
+    const charge = createSenderQuota(tiny([['message', { perMinute: 100, perDay: 1 }]])).charge;
+    const late = Date.UTC(2026, 11, 13, 23, 58, 28); // 距零点 92 秒
+    expect(charge('message', 'AAAA', late)).toBeNull();
+    const over = charge('message', 'AAAA', late);
+    expect(over.window).toBe('day');
+    expect(over.retryAfter).toBe(92);
+    // 过零点即换键（新的一天）⇒ 不必真等 24 小时
+    expect(charge('message', 'AAAA', late + 92 * 1000 + 1)).toBeNull();
+  });
+
   test('名单里没有的端点这一层不管（register 与未登记的都归 IP 层）', () => {
     const charge = createSenderQuota(tiny([])).charge;
     expect(charge('register', 'AAAA', 1_000_000)).toBeNull();

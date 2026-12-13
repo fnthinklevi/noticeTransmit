@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/endpointintake.js
- * @fileVersion 5
+ * @fileVersion 6
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -44,6 +44,8 @@ const { isValidAddressCode } = require('./credentials');
 const capabilities = require('./capabilities');
 const ds = require('./devicestore');
 const { sharedTracker } = require('./anomaly');
+// B51：日档窗口的起点（UTC 零点）与按 IP / 按设备地址那两档共用同一份实现。
+const { dayWindowStart } = require('./ratelimit');
 const metrics = require('../metrics');
 
 const MINUTE_MS = 60 * 1000;
@@ -306,7 +308,7 @@ function createEndpointQuota(ingress, observe) {
   const windows = new Map();
   const MAX_KEYS = 20000;
 
-  function entry(key, now, spanMs) {
+  function entry(key, now, spanMs, startAt = now) {
     let hit = windows.get(key);
     if (hit && hit.expiresAt <= now) {
       windows.delete(key);
@@ -317,7 +319,7 @@ function createEndpointQuota(ingress, observe) {
         for (const [k, v] of windows) if (v.expiresAt <= now) windows.delete(k);
         if (windows.size >= MAX_KEYS) return null;
       }
-      hit = { count: 0, windowStart: now, expiresAt: now + spanMs };
+      hit = { count: 0, windowStart: startAt, expiresAt: startAt + spanMs };
       windows.set(key, hit);
     }
     return hit;
@@ -330,7 +332,11 @@ function createEndpointQuota(ingress, observe) {
       ['day', ingress.perDay, DAY_MS],
     ];
     for (const [name, max, span] of limits) {
-      const hit = entry(windowKey(endpointId, name, now), now, span);
+      // B51：日档的键按 UTC 自然日编，窗口起点就必须取那个零点；取「首条请求时刻」会让
+      // 429 的 Retry-After 报成「首条 + 24h」（23:58 被拦的人要等 23.4 小时，其实 92 秒后恢复）。
+      // 分钟档的键里不编时间（滚动窗口），起点仍是 now。
+      const start = name === 'day' ? dayWindowStart(now) : now;
+      const hit = entry(windowKey(endpointId, name, now), now, span, start);
       if (!hit) continue;
       hit.count += 1;
       const denied = hit.count > max;
