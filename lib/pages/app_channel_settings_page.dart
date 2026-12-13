@@ -824,11 +824,12 @@ class _AppChannelSettingsPageState extends State<AppChannelSettingsPage> {
       // 不可用（与探测侧的不变量 3 同一口径）。
       _showToast('${l10n.appChannelTestFailed}$e', false);
     } catch (e) {
-      await _recordHealth(
-        id,
-        reachable: false,
-        latencyMs: watch.elapsedMilliseconds,
-      );
+      // B16（2026-12-13）：调用本身抛异常同样**没回话**，与上面超时同一档 —— 原先这里写
+      // 「不可达」。能落进这个分支的只有「没拿到返回值」：invokeMethod 抛异常，或原生回的
+      // 不是 Map（`result['success']` 抛 TypeError）；原生**回话说失败**走的是正常路径
+      // （`success: false`），不受影响。写了会被原生 `ChannelAvailability.reasonOf` 读成
+      // FRESH_FAILURE，主备路由会因此把主通道判成不可用 —— 与 webhook 页（catch 只复位
+      // 界面、不写单点）和探测侧不变量 3 同一口径。
       _showToast('${l10n.appChannelTestFailed}$e', false);
     } finally {
       if (mounted) setState(() => _testingId = null);

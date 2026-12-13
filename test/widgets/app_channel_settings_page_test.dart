@@ -793,6 +793,50 @@ void main() {
       );
       hang.complete(null);
     });
+
+    // B16（2026-12-13）：调用本身抛异常（**非**超时）原先会写一条「不可达」进健康单点，
+    // 而 webhook 页同样的异常只复位界面、不写单点 —— 同一个不变量 3 两套口径。能落进
+    // `catch (e)` 的只有「没拿到返回值」（invokeMethod 抛异常，或原生回的不是 Map 使
+    // `result['success']` 抛 TypeError）；原生**回话说失败**走的是正常路径，不受影响。
+    testWidgets('调用抛异常 ⇒ 不把这条通道记成不可达（B16）', (tester) async {
+      tester.view.physicalSize = const Size(1200, 3600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final calls = <String>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel(channelName), (
+            call,
+          ) async {
+            calls.add(call.method);
+            if (call.method == 'testAppChannel') {
+              throw PlatformException(code: 'boom', message: '引擎 detach');
+            }
+            if (call.method == 'getChannelDescriptors') {
+              return descriptorCallResponse(call);
+            }
+            return null;
+          });
+      await seedOneChannel();
+      await tester.pumpWidget(buildApp());
+      await tester.pumpAndSettle();
+      calls.clear();
+
+      await tester.tap(find.widgetWithText(FnthinkInlineAction, '仅测试'));
+      await tester.pumpAndSettle();
+
+      expect(
+        calls,
+        contains('testAppChannel'),
+        reason: '连发都没发出去 ⇒ 下面那条验的就不是同一件事',
+      );
+      expect(
+        GetIt.instance<ChannelHealthStore>().of('app', 'app-1'),
+        isNull,
+        reason:
+            '调用本身炸了 ≠ 端点不可达：写了会被原生 ChannelAvailability.reasonOf '
+            '读成 FRESH_FAILURE，主备路由会因此把主通道判成不可用',
+      );
+    });
   });
 
   // T05：长按卡片标题行的动作表。

@@ -207,6 +207,16 @@ class EmailService {
   /// 引擎 detach 时回包被丢弃），不带上限的话调用方永远等在 `await` 上，界面停在
   /// 「发送中」。超时走既有的 catch：返回 `{success: false, exception: ...}`，页面照样
   /// 有话可说、状态照样复位（三处调用点与自检链都不必各自再包一层）。
+  /// 测试邮件。
+  ///
+  /// 返回值带 `answered`（B20，2026-12-13）＝ **原生有没有回话**，三档：
+  /// ① 收到 Map ⇒ `answered: true`（原生回过话，`success` 就是它的结论）；
+  /// ② 收到非 Map / null（版本错配 / 缺桩）⇒ `answered: false`；
+  /// ③ 调用抛异常 / 超时（引擎 detach / Activity 被回收）⇒ `answered: false`。
+  ///
+  /// 调用方据此决定**要不要落健康单点**：②③ 是「这次没测到」，不是「端点不可达」——
+  /// 写成不可达会被原生 `ChannelAvailability.readHealth` 读走、把一条好通道从主备路由里
+  /// 摘掉，直到 30 分钟时效过期。与探测侧不变量 3、webhook 页、app 页（B16）同一口径。
   Future<Map<String, dynamic>?> testEmail(EmailChannel channel) async {
     try {
       final result = await AppChannels.notification
@@ -217,12 +227,13 @@ class EmailService {
         return {
           'success': result['success'] == true,
           if (message != null && message.isNotEmpty) 'message': message,
+          'answered': true,
         };
       }
-      return {'success': false};
+      return {'success': false, 'answered': false};
     } catch (e) {
       debugPrint('EmailService: 测试邮件失败: $e');
-      return {'success': false, 'exception': e.toString()};
+      return {'success': false, 'exception': e.toString(), 'answered': false};
     }
   }
 }

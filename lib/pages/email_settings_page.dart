@@ -511,11 +511,14 @@ class _EmailSettingsPageState extends State<EmailSettingsPage> {
     final result = await _emailService.testEmail(channel);
     final success = result?['success'] == true;
     final message = _testMessage(l10n, result);
-    await _emailService.saveTestResult(
-      channel.id,
-      success,
-      latencyMs: watch.elapsedMilliseconds,
-    );
+    // B20：原生没回话（没回 Map / 抛异常 / 超时）⇒ 不落健康单点。
+    if (result?['answered'] == true) {
+      await _emailService.saveTestResult(
+        channel.id,
+        success,
+        latencyMs: watch.elapsedMilliseconds,
+      );
+    }
     if (!mounted) return;
     // 徽标从健康单点读，这里只负责触发重建
     setState(() {});
@@ -530,11 +533,14 @@ class _EmailSettingsPageState extends State<EmailSettingsPage> {
     final success = result?['success'] == true;
     // 弹窗里点「测试」测的是**未保存**的表单值，但结论照样要落单点：用户要的就是
     // "这组凭据到底能不能用"，测完退出弹窗也不该让首页退回 unknown。
-    await _emailService.saveTestResult(
-      channel.id,
-      success,
-      latencyMs: watch.elapsedMilliseconds,
-    );
+    // B20：原生没回话那一档例外 —— 那是「没测到」，不是「不可达」。
+    if (result?['answered'] == true) {
+      await _emailService.saveTestResult(
+        channel.id,
+        success,
+        latencyMs: watch.elapsedMilliseconds,
+      );
+    }
     if (!mounted) return;
     _toast(_testMessage(l10n, result));
   }
@@ -548,11 +554,14 @@ class _EmailSettingsPageState extends State<EmailSettingsPage> {
     final success = result?['success'] == true;
     // 「仅测试」也必须落健康单点：否则测出失败的通道在首页永远是 unknown，
     // 配置异常冒不上去（T04 的"异常要冒到首页"就是靠这一条链路）。
-    await _emailService.saveTestResult(
-      channel.id,
-      success,
-      latencyMs: watch.elapsedMilliseconds,
-    );
+    // B20：原生没回话那一档例外 —— 写了会把一条好通道从主备路由里摘掉。
+    if (result?['answered'] == true) {
+      await _emailService.saveTestResult(
+        channel.id,
+        success,
+        latencyMs: watch.elapsedMilliseconds,
+      );
+    }
     if (!mounted) return;
     setState(() => _testingId = null);
     _toast(_testMessage(l10n, result));
