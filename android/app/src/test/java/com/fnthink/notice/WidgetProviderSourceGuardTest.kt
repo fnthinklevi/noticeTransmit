@@ -63,7 +63,10 @@ class WidgetProviderSourceGuardTest {
         for (fn in listOf(
             "override fun onDestroy()",
             "override fun onTaskRemoved(",
-            "override fun onListenerConnected()",
+            // B67 起 onListenerConnected 只是薄壳，存活落盘在共用的
+            // handleListenerConnected 里（心跳对账判出 RECOVER 时走的是同一份）。
+            // 断言跟着下移：保护的东西没变，只是换了个作者。
+            "private fun handleListenerConnected(",
         )) {
             val block = extractFunction(serviceSource, fn)
             assertTrue(

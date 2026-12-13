@@ -601,6 +601,11 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
           if (mounted) setState(() {});
         }),
       );
+      // B64：权限也必须回前台重读一次。通知读取权限可以在 ROM 设置页里被撤掉，而
+      // `loadServiceState()` 读的是**用户监听开关**（用户没动过 ⇒ 仍是 true），
+      // 只重读服务状态时首页那一格会继续画绿圈说"正在运行" —— 权限这一发才是它
+      // 唯一的跟上时机（此前只在 push 进权限页之后才跑，见 main_page_actions 的退页那一发）。
+      unawaited(_checkPermissions());
       // 回到前台时再补一次离线队列与送达结果：Activity 被收走期间，原生那边可能又攒了
       // 一批没交接的记录。交接是确认制，重复跑只是按 id 去重，不会重复入库。
       unawaited(_hydrateOfflineOnResume());

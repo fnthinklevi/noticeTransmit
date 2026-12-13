@@ -125,6 +125,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get stopped => '已停止';
 
   @override
+  String get listenerRevokedShort => '未授权';
+
+  @override
+  String get serviceListenerRevoked => '未授予通知读取权限，通知监听已暂停；点击可重新授权';
+
+  @override
   String get currentChannels => '当前推送通道';
 
   @override

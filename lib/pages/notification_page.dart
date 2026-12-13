@@ -9,6 +9,9 @@ import '../widgets/channel_health_badge.dart';
 import '../widgets/pull_to_refresh_list.dart';
 
 class NotificationPage extends StatelessWidget {
+  /// 通知读取权限此刻在不在（B64）。**判定里它是第一顺位**：权限被撤之后
+  /// [foregroundServiceRunning] 仍可能是 true（原生读的是用户的监听开关，用户没动过），
+  /// 那一格会照旧画绿圈说"正在运行"，而监听器其实已被系统解绑。
   final bool notificationPermissionGranted;
   final bool foregroundServiceRunning;
 
@@ -76,18 +79,24 @@ class NotificationPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    // 三态判定只有一处作者（`homeServiceTone`）：颜色、那句话、点下去做什么，
+    // 四态判定只有一处作者（`homeServiceTone`）：颜色、那句话、点下去做什么，
     // 三样都必须从同一个结论派生 —— 各判一次就会出现"圈是橙的、点它却停了监听"。
     final tone = homeServiceTone(
       listening: foregroundServiceRunning,
       pushActive: pushActive,
+      listenerGranted: notificationPermissionGranted,
     );
     // T205：监听关掉但「仅电话与短信」开着 —— 这一格既不是“运行中”也不是“已关闭”。
+    // ⚠ 只对 `stopped` 成立：权限被撤（`listenerRevoked`）时不说「仅电话短信」——
+    //   那句话读起来像"一切照旧"，而此刻真正要紧的是权限没了、点一下能去补。
+    //   短信/来电是否还开着，由下面那张独立的开关卡自己说。
     final callSmsOnly = tone == HomeServiceTone.stopped && callSmsForwarding;
     final toneColor = switch (tone) {
       HomeServiceTone.listening => AppColors.green,
       HomeServiceTone.paused => AppColors.orange,
       HomeServiceTone.stopped => callSmsOnly ? AppColors.orange : AppColors.red,
+      // 与"已停止"同色：这一格要的是"此刻没在读通知"这个事实，区分靠那句话与图标。
+      HomeServiceTone.listenerRevoked => AppColors.red,
     };
     final toneIcon = switch (tone) {
       HomeServiceTone.listening => Icons.notifications_active,
@@ -95,18 +104,23 @@ class NotificationPage extends StatelessWidget {
       HomeServiceTone.paused => Icons.notifications_paused,
       HomeServiceTone.stopped =>
         callSmsOnly ? Icons.phone_in_talk_outlined : Icons.notifications_off,
+      // 权限被撤与"服务停了"不是一回事：锁 = 那扇门被关上了，通知其实一条没丢。
+      HomeServiceTone.listenerRevoked => Icons.lock_outline,
     };
     final toneLabel = switch (tone) {
       HomeServiceTone.listening => l10n.running,
       HomeServiceTone.paused => l10n.pushPausedShort,
       HomeServiceTone.stopped =>
         callSmsOnly ? l10n.callSmsOnlyShort : l10n.stopped,
+      // ⚠ 圈里只放得下短句（实测 5 字以内），完整的那句在下面的提示行。
+      HomeServiceTone.listenerRevoked => l10n.listenerRevokedShort,
     };
     final toneHint = switch (tone) {
       HomeServiceTone.listening => l10n.serviceRunning,
       HomeServiceTone.paused => l10n.servicePausedWhileListening,
       HomeServiceTone.stopped =>
         callSmsOnly ? l10n.serviceStoppedCallSmsOnly : l10n.serviceStopped,
+      HomeServiceTone.listenerRevoked => l10n.serviceListenerRevoked,
     };
     final toneTap = switch (tone) {
       // ⚠ 暂停态那一下是"恢复推送"，**不是**"停止监听"：用户此刻要的是把发送打开，
@@ -114,6 +128,9 @@ class NotificationPage extends StatelessWidget {
       HomeServiceTone.paused => onResumePush,
       HomeServiceTone.listening => onStopService,
       HomeServiceTone.stopped => onStartService,
+      // 权限被撤那一下走启动那条路：`_startForegroundService` 本来就**先**查权限，
+      // 未授予就弹引导框 —— 用户点这一格拿到的正是"去设置"那个出口。
+      HomeServiceTone.listenerRevoked => onStartService,
     };
     return Scaffold(
       // 顶栏只留标题。曾经有过三格（T43 `fd4fce7`：设置／推送历史／添加设备），

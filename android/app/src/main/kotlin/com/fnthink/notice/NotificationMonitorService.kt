@@ -25,6 +25,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
@@ -138,6 +139,10 @@ class NotificationMonitorService : NotificationListenerService() {
         private const val SELF_RESTART_DELAY_MS = 1000L
         // 前台通知刷新（推送启停状态变更后由 PushToggleActionReceiver 触发）
         const val ACTION_REFRESH_FOREGROUND = "com.fnthink.notice.REFRESH_FOREGROUND"
+        // B67：回到前台时由 MainActivity.onResume 发来，只为现读一次监听绑定态。
+        // Flyme 上撤销/恢复通知使用权都不触发框架回调，这一发是常驻通知与补扫跟上
+        // 用户动作的唯一时机（另一处是 60 秒心跳）。
+        const val ACTION_RECONCILE_LISTENER = "com.fnthink.notice.RECONCILE_LISTENER"
         // 历史记录"现在推送"：由 MainActivity.pushRecordNow 转发，手动补推单条记录
         const val ACTION_PUSH_RECORD_NOW = "com.fnthink.notice.PUSH_RECORD_NOW"
         const val EXTRA_RECORD_DATA = "record_data"
@@ -564,6 +569,22 @@ class NotificationMonitorService : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        handleListenerConnected("system")
+    }
+
+    override fun onListenerDisconnected() {
+        super.onListenerDisconnected()
+        handleListenerDisconnected("system")
+    }
+
+    /**
+     * 「监听接上了」的全部动作。
+     *
+     * ⚠ 框架回调与心跳对账（B67，见 [reconcileListenerBinding]）**共用这一份**，不许
+     * 各自抄一遍：对账判出 RECOVER 时必须一字不差地走完置位、撤退避、刷新常驻通知
+     * 与两个补扫 —— 少一步就等于「界面说恢复了、漏的没补」。
+     */
+    private fun handleListenerConnected(source: String) {
         isConnected = true
         listenerConnected = true
         touchAlive()
@@ -573,15 +594,17 @@ class NotificationMonitorService : NotificationListenerService() {
         cancelRebindRetry()
         // 恢复连接后立即刷新前台通知，撤掉"监听已断开"警告
         try { refreshForegroundVisibility() } catch (_: Exception) {}
-        Log.i(TAG, "Notification listener connected")
+        Log.i(TAG, "Notification listener connected (source=$source)")
         recoverMissedNotifications()
         // P1-3：冷启动那次补扫如果因为"监听器还没接上"没扫成，在这里补上。
         // 它必须排在断线补扫之后（两者用的是两个不同的下界，互不覆盖）。
         recoverPendingColdStartScan()
     }
 
-    override fun onListenerDisconnected() {
-        super.onListenerDisconnected()
+    /**
+     * 「监听断了」的全部动作。与 [handleListenerConnected] 同理：框架回调与心跳对账共用。
+     */
+    private fun handleListenerDisconnected(source: String) {
         isConnected = false
         listenerConnected = false
         disconnectedAt = System.currentTimeMillis()
@@ -589,7 +612,7 @@ class NotificationMonitorService : NotificationListenerService() {
         // 走统一显隐入口：通知权限若也已被撤则直接隐藏，否则切换为
         // 「未授予通知读取权限，通知监听已暂停」警告文案，并主动重新请求绑定。
         try { refreshForegroundVisibility() } catch (_: Exception) {}
-        Log.i(TAG, "Notification listener disconnected, requesting rebind")
+        Log.i(TAG, "Notification listener disconnected, requesting rebind (source=$source)")
         requestRebindCompat()
     }
 
@@ -652,6 +675,67 @@ class NotificationMonitorService : NotificationListenerService() {
     private fun cancelRebindRetry() {
         rebindRetry?.let { mainHandler.removeCallbacks(it) }
         rebindRetry = null
+    }
+
+    // —— 绑定态对账（B67）——
+    // Flyme 12.7 上撤销/恢复通知使用权两个方向都不触发框架回调（真机两条撤销路径都验过：
+    // adb cmd notification disallow_listener 与 ROM 设置页手动关闭），所以心跳里主动
+    // 现读一次。连续落在「授权在但绑定没起来」上的次数，防抖用，见 ListenerBindingReconciler。
+    @Volatile private var reconcileAmbiguousStreak: Int = 0
+
+    /**
+     * 现读一次绑定态并与 `listenerConnected` 对账（B67）。
+     *
+     * 时点两处：60 秒一次的心跳（[heartbeatRunnable]），以及回到前台时由
+     * `MainActivity.onResume` 发来的 [ACTION_RECONCILE_LISTENER]。判出 NONE 就直接返回，
+     * 不碰盘、不重排任何东西。
+     *
+     * ⚠ 不判 `monitoringEnabled`：监听总开关管的是「要不要转发」，而绑定本身断了之后
+     * 即使当前没在转发也要保持能收（用户随时可能再打开）—— 与 [scheduleRebindRetry] 同规。
+     * ⚠ 整体包在 try 里：这一发只是**补**回调的账，抛了不能把服务带崩。
+     */
+    private fun reconcileListenerBinding(source: String) {
+        try {
+            val reading = ListenerBindingReconciler.Reading(
+                granted = isListenerGrantedNow(),
+                // 绑定真的死了时 activeNotifications 会抛或回 null，两种都算「没绑定」
+                bound = try {
+                    activeNotifications != null
+                } catch (_: Exception) {
+                    false
+                },
+            )
+            val outcome = ListenerBindingReconciler.judge(
+                reading = reading,
+                flagConnected = listenerConnected,
+                ambiguousStreak = reconcileAmbiguousStreak,
+            )
+            reconcileAmbiguousStreak = outcome.ambiguousStreak
+            when (outcome.verdict) {
+                ListenerBindingReconciler.Verdict.NONE -> return
+                ListenerBindingReconciler.Verdict.RECOVER ->
+                    handleListenerConnected("reconcile:$source")
+                ListenerBindingReconciler.Verdict.LOSE ->
+                    handleListenerDisconnected("reconcile:$source")
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "listener binding reconcile failed (source=$source)", e)
+        }
+    }
+
+    /**
+     * 授权此刻还在不在：现读 `Settings.Secure`，不看任何缓存。
+     *
+     * 口径与 [PermissionOps.isNotificationListenerPermissionGranted] 保持一致（同一份
+     * `enabled_notification_listeners` + `contains(packageName)`），**不另立第二套判据**
+     * —— 否则权限页说「已开启」而对账说「已撤销」，两处会互相打架。
+     */
+    private fun isListenerGrantedNow(): Boolean {
+        val flat = Settings.Secure.getString(
+            contentResolver,
+            "enabled_notification_listeners",
+        ) ?: return false
+        return flat.contains(packageName)
     }
 
     /**
@@ -794,6 +878,9 @@ class NotificationMonitorService : NotificationListenerService() {
     private val heartbeatRunnable = object : Runnable {
         override fun run() {
             touchHeartbeat()
+            // B67：同一拍顺手对账监听绑定态 —— 框架回调在 Flyme 上两个方向都不触发，
+            // 这一拍是常驻通知 / 重绑 / 补扫跟上「授权被撤」的常驻时机。不新增定时器。
+            reconcileListenerBinding("heartbeat")
             mainHandler.postDelayed(this, WidgetLiveness.HEARTBEAT_INTERVAL_MS)
         }
     }
@@ -854,6 +941,10 @@ class NotificationMonitorService : NotificationListenerService() {
                     // 推送启停状态变更后刷新前台通知（按钮文案 / 状态文案）
                     Log.d(TAG, "Refresh foreground notification (push toggle)")
                     updateForegroundNotification()
+                }
+                ACTION_RECONCILE_LISTENER -> {
+                    // B67：回到前台时现读一次绑定态（判据与动作见 reconcileListenerBinding）
+                    reconcileListenerBinding("resume")
                 }
                 ACTION_PUSH_RECORD_NOW -> {
                     // 历史记录"现在推送"：手动补推单条记录（忽略暂停开关），范围由 Dart 给定

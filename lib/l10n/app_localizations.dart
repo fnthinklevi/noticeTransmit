@@ -320,6 +320,18 @@ abstract class AppLocalizations {
   /// **'已停止'**
   String get stopped;
 
+  /// No description provided for @listenerRevokedShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'未授权'**
+  String get listenerRevokedShort;
+
+  /// No description provided for @serviceListenerRevoked.
+  ///
+  /// In zh, this message translates to:
+  /// **'未授予通知读取权限，通知监听已暂停；点击可重新授权'**
+  String get serviceListenerRevoked;
+
   /// No description provided for @currentChannels.
   ///
   /// In zh, this message translates to:

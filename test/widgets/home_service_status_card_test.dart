@@ -22,6 +22,7 @@ void main() {
     required bool running,
     required bool? pushActive,
     bool callSmsForwarding = false,
+    bool listenerGranted = true,
     ValueChanged<bool>? onToggleCallSmsForwarding,
   }) {
     startTaps = 0;
@@ -31,7 +32,7 @@ void main() {
       locale: const Locale('zh'),
       dark: false,
       home: NotificationPage(
-        notificationPermissionGranted: true,
+        notificationPermissionGranted: listenerGranted,
         foregroundServiceRunning: running,
         pushActive: pushActive,
         notificationCount: 3,
@@ -181,5 +182,56 @@ void main() {
     await tapCircle(tester);
     expect(stopTaps, 1, reason: '没读到就仍按"点击可停止"办，动作与屏幕上那句得是同一件');
     expect(resumeTaps, 0);
+  });
+
+  testWidgets('B64 权限被撤（服务那格还以为在跑）⇒ 红色 +「未授权」+ 点它去补权限', (tester) async {
+    await tester.pumpWidget(
+      page(running: true, pushActive: true, listenerGranted: false),
+    );
+    await tester.pumpAndSettle();
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(NotificationPage)),
+    );
+
+    expect(circleColor(tester), AppColors.red);
+    expect(find.text(l10n.listenerRevokedShort), findsOneWidget);
+    expect(find.text(l10n.serviceListenerRevoked), findsOneWidget);
+    // 那三句都是假话：权限没了，"正在运行 / 已暂停 / 已停止"无从谈起。
+    expect(find.text(l10n.running), findsNothing);
+    expect(find.text(l10n.serviceRunning), findsNothing);
+    expect(find.text(l10n.pushPausedShort), findsNothing);
+    expect(find.text(l10n.serviceStopped), findsNothing);
+
+    // 那一下走启动那条路 —— `_startForegroundService` 本来就先查权限并弹引导框。
+    await tapCircle(tester);
+    expect(startTaps, 1, reason: '点它不走启动那条路 ⇒ 用户拿不到"去设置"那个出口');
+    expect(stopTaps, 0, reason: '权限都没了还去"停止监听" ⇒ 点了个寂寞');
+    expect(resumeTaps, 0);
+  });
+
+  testWidgets('B64 权限被撤时「仅电话短信」不许抢走这一格', (tester) async {
+    await tester.pumpWidget(
+      page(
+        running: false,
+        pushActive: false,
+        listenerGranted: false,
+        callSmsForwarding: true,
+        onToggleCallSmsForwarding: (_) {},
+      ),
+    );
+    await tester.pumpAndSettle();
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(NotificationPage)),
+    );
+
+    // 「仅电话短信」读起来像"一切照旧"，而此刻真正要紧的是权限没了、点一下能去补。
+    expect(find.text(l10n.listenerRevokedShort), findsOneWidget);
+    expect(find.text(l10n.callSmsOnlyShort), findsNothing);
+    expect(find.text(l10n.serviceStoppedCallSmsOnly), findsNothing);
+    expect(
+      find.byKey(const ValueKey('call-sms-forwarding-switch')),
+      findsOneWidget,
+      reason: '那张开关卡本身仍要在场 —— 短信/来电开着这件事不许被这一格吃掉',
+    );
   });
 }

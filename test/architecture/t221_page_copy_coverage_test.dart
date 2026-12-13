@@ -144,9 +144,10 @@ void main() {
     // 2026-12-12 R34 的漏网之鱼：−1（remoteHistoryRemoved —— 历史页「取消此条」改走执行链
     //   唯一咽喉之后不再删库，那句「此条已从本机历史中删除。」失去唯一调用点，由 ARB 死词条
     //   棘轮抓出来并删掉）⇒ 1806。
+    // 2026-12-13 B64 首页第四态（R52）：+2（listenerRevokedShort / serviceListenerRevoked）⇒ 1808。
     // 这条守的仍是「T221 自己只改值、不偷偷加 key」：跨任务加词条时在这里同步基线。
-    expect(keys(zh).length, 1806, reason: '本任务只改值，不新增/删除词条');
-    expect(keys(en).length, 1806);
+    expect(keys(zh).length, 1808, reason: '本任务只改值，不新增/删除词条');
+    expect(keys(en).length, 1808);
     expect(keys(zh).difference(keys(en)), isEmpty);
     expect(keys(en).difference(keys(zh)), isEmpty);
   });

@@ -43,6 +43,8 @@
   "servicePausedWhileListening": "Still reading this device's notifications, but pushing is paused. Tap to resume.",
   "running": "Running",
   "stopped": "Stopped",
+  "listenerRevokedShort": "No access",
+  "serviceListenerRevoked": "Notification access is not granted, so listening is paused. Tap to grant it.",
   "currentChannels": "Push Channels",
   "homeOnlyPrimaryShown": "Primary channel only; {count, plural, =1{1 more} other{{count} more}} in Channel status",
   "@homeOnlyPrimaryShown": {

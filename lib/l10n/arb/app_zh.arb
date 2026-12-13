@@ -43,6 +43,8 @@
   "servicePausedWhileListening": "当前仍读取设备通知，但推送已暂停；点击可恢复推送",
   "running": "运行中",
   "stopped": "已停止",
+  "listenerRevokedShort": "未授权",
+  "serviceListenerRevoked": "未授予通知读取权限，通知监听已暂停；点击可重新授权",
   "currentChannels": "当前推送通道",
   "homeOnlyPrimaryShown": "仅显示主通道，另有 {count, plural, =1{1 条} other{{count} 条}}在「通道状态」里",
   "@homeOnlyPrimaryShown": {

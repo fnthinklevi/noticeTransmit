@@ -131,6 +131,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stopped => 'Stopped';
 
   @override
+  String get listenerRevokedShort => 'No access';
+
+  @override
+  String get serviceListenerRevoked =>
+      'Notification access is not granted, so listening is paused. Tap to grant it.';
+
+  @override
   String get currentChannels => 'Push Channels';
 
   @override

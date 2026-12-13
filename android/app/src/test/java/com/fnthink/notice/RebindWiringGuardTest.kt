@@ -38,9 +38,15 @@ class RebindWiringGuardTest {
 
     @Test
     fun `解绑后进入持续重绑（不是只试一次）`() {
-        val disconnected = fn("override fun onListenerDisconnected()")
+        // B67 起两个框架回调只是薄壳，动作在 handleListener* 里（心跳对账共用同一份）。
+        // 断言跟着下移：保护的东西没变，只是换了个作者。
         assertTrue(
-            "onListenerDisconnected 缺少 requestRebindCompat() —— 解绑后永不重绑，" +
+            "onListenerDisconnected 必须走 handleListenerDisconnected",
+            fn("override fun onListenerDisconnected()").contains("handleListenerDisconnected("),
+        )
+        val disconnected = fn("private fun handleListenerDisconnected(")
+        assertTrue(
+            "handleListenerDisconnected 缺少 requestRebindCompat() —— 解绑后永不重绑，" +
                 "通知静默漏读直到用户手动进设置",
             disconnected.contains("requestRebindCompat()"),
         )
@@ -105,8 +111,8 @@ class RebindWiringGuardTest {
             cancel.contains("rebindRetry = null"),
         )
         assertTrue(
-            "onListenerConnected 必须撤续排",
-            fn("override fun onListenerConnected()").contains("cancelRebindRetry()"),
+            "handleListenerConnected 必须撤续排",
+            fn("private fun handleListenerConnected(").contains("cancelRebindRetry()"),
         )
         val destroy = fn("override fun onDestroy()")
         assertTrue(
@@ -128,8 +134,8 @@ class RebindWiringGuardTest {
             once.contains("try {") && once.contains("catch (e: Exception)"),
         )
         for (signature in listOf(
-            "override fun onListenerDisconnected()",
-            "override fun onListenerConnected()",
+            "private fun handleListenerDisconnected(",
+            "private fun handleListenerConnected(",
         )) {
             val block = fn(signature)
             assertTrue(

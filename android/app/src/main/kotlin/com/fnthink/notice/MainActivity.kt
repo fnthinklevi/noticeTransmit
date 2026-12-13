@@ -247,6 +247,21 @@ class MainActivity : FlutterActivity() {
         // 覆盖「后台期间系统语言变化」「flutter.locale 尚未由 Dart 侧写入」等场景。
         updateAppLabel()
         switchLocaleAlias()
+        // B67：回到前台时现读一次监听绑定态。Flyme 12.7 上撤销/恢复通知使用权两个方向
+        // 都不触发框架回调，用户从 ROM 设置页撤完再回应用时，只有这一发能让常驻通知、
+        // 重绑与补扫立刻跟上（否则要等最多一个 60 秒心跳）。
+        // ⚠ 只在服务本进程里活着时才发：绝不能因为「打开 App」把用户停掉的服务拉起来。
+        if (NotificationMonitorService.instance != null) {
+            try {
+                startService(
+                    Intent(this, NotificationMonitorService::class.java).apply {
+                        action = NotificationMonitorService.ACTION_RECONCILE_LISTENER
+                    }
+                )
+            } catch (e: Exception) {
+                Log.w("MainActivity", "request listener reconcile failed: ${e.message}")
+            }
+        }
     }
 
     override fun onStop() {
