@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/endpointintake.js
- * @fileVersion 4
+ * @fileVersion 5
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-12-12
+ * @date        2026-12-13
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -274,14 +274,11 @@ function readIngress(contract, query, body) {
     if (v === undefined || v === null) return '';
     return typeof v === 'string' ? v : String(v);
   };
-  const tags = Array.isArray(source.tags)
-    ? source.tags.map(String)
-    : one('tags') === ''
-      ? []
-      : one('tags')
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean);
+  // ⚠ 载荷里的 `tags` / `island` / `ttl` **不读**（B53）。此前读出来放进返回形状
+  //   （`tags` 还专门做了「数组 / 逗号串」两种切法），但**全仓零消费者**、落库那一行也没有
+  //   这三格（实测键 = attempts, body, device, item, messageId, queuedAt, sender, state,
+  //   trail, trailDropped, type, updatedAt）—— 读了再丢只会让内部形状骗人。契约「多余字段
+  //   一律忽略」照旧成立：不读即忽略。
   return {
     title: pickField(contract, 'title', source),
     body: pickField(contract, 'body', source),
@@ -294,9 +291,6 @@ function readIngress(contract, query, body) {
     type: coerceIngressType(contract, one('type')),
     level: one('level'),
     item: one('item'),
-    island: one('island'),
-    tags,
-    ttlSeconds: one('ttl'),
     dedupeId: one('dedupe') || one('dedupe_id'),
   };
 }

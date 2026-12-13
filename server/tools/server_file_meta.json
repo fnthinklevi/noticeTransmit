@@ -192,12 +192,12 @@
     "date": "2026-12-13"
   },
   "lib/fnthink/endpointintake.js": {
-    "fileVersion": 4,
-    "hash": "ca159e04d7c27f731c216398923ee5d0a2c719326cf1b3f146cacb91daffe102",
+    "fileVersion": 5,
+    "hash": "da95073ca1deeb8842d3a5f92f88aa0d9eaff004daf108fd8e5199a811b688c1",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-12-12"
+    "date": "2026-12-13"
   },
   "lib/fnthink/events.js": {
     "fileVersion": 1,

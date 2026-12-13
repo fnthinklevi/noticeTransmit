@@ -1061,3 +1061,35 @@ describe('端点终态查询（P0：202 只是受理）', () => {
     expect(secretAt).toBeGreaterThan(statusAt);
   });
 });
+
+describe('B53：readIngress 不读零消费者的三格', () => {
+  test('tags / island / ttl 进了载荷也不读 —— 返回形状里不许有这三格', () => {
+    // B53：这三格此前被读出来放进返回形状（tags 还专门做了「数组 / 逗号串」两种切法），
+    // 但全仓零消费者、落库那一行也没有它们（实测键 = attempts, body, device, item, messageId,
+    // queuedAt, sender, state, trail, trailDropped, type, updatedAt）—— 读了再丢只会让内部
+    // 形状骗人。契约「多余字段一律忽略」照旧成立：不读即忽略。
+    const message = intake.readIngress(
+      contract,
+      { tags: 'a,b', island: 'x', ttl: '60' },
+      { tags: ['c', 'd'], island: 'y', ttl: 120, title: 't', body: 'b' },
+    );
+    expect(Object.keys(message).sort()).toEqual([
+      'appName',
+      'body',
+      'dedupeId',
+      'item',
+      'level',
+      'title',
+      'type',
+    ]);
+    // 其余各格照旧（POST 正文覆盖同名的 query 参数）。
+    expect(message.title).toBe('t');
+    expect(message.body).toBe('b');
+  });
+
+  test('源码守卫：readIngress 里不许再出现 tags / island / ttl 的读取', () => {
+    const src = fs.readFileSync(path.join(__dirname, '../lib/fnthink/endpointintake.js'), 'utf8');
+    const body = src.slice(src.indexOf('function readIngress'), src.indexOf('function windowKey'));
+    expect(body).not.toMatch(/one\('tags'\)|one\('island'\)|one\('ttl'\)|source\.tags/);
+  });
+});
