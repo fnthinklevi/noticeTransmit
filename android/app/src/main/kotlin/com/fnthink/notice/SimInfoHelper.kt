@@ -38,8 +38,29 @@ object SimInfoHelper {
         val subscriptionId: Int,
         val slotIndex: Int, // 0-based
         val carrierName: String,
-        val displayLabel: String // "卡1(中国移动)" / "SIM1(China Mobile)" 等
+        val displayLabel: String, // "卡1(中国移动)" / "SIM1(China Mobile)" 等
+        /**
+         * 这一格的归属是**推断**出来的（策略 4「默认语音卡」）还是广播真带了 subId。
+         *
+         * B9：`PHONE_STATE` 广播通常不带 subscriptionId，双卡时退到默认语音卡 —— 推断出来的
+         * 卡**不是真卡**，不能拿去做卡槽过滤（见 [slotForFilter]）。标签仍照推断卡显示，
+         * 那一格只是没有权威性。
+         */
+        val inferred: Boolean = false
     )
+
+    /**
+     * B9：这一格的卡槽能不能拿去做**卡槽过滤**（拦截）。
+     *
+     * 只有推断出来的归属（策略 4）不能用来拦截：`SmsMonitorGate.allowSim` 认的是
+     * 「识别出且不属于所选卡 ⇒ 拦截」，而推断卡不是真卡 —— 被叫卡 ≠ 默认语音卡时，
+     * 这通本该推送的来电会被**按错的卡静默丢掉**（连历史都不留痕）。
+     *
+     * 推断那一格按「无法识别」处理（回 `null`），`allowSim` 走第三档放行。
+     * **单卡**（策略 3，归属唯一）与**真 subId**（策略 2）照旧参与过滤。
+     */
+    fun slotForFilter(info: SimInfo?): Int? =
+        if (info == null || info.inferred) null else info.slotIndex
 
     /**
      * 从 Intent 中提取 SIM 信息（SMS_RECEIVED / PHONE_STATE 通用入口）
@@ -76,12 +97,15 @@ object SimInfoHelper {
 
         // 策略 4：默认语音 SIM 回退（双卡场景：PHONE_STATE 广播通常不携带 subscriptionId，
         //         用系统默认语音通话 SIM 作为合理推断）
+        // ⚠ B9：这是**推断**，不是识别 —— 结果带 inferred = true，卡槽过滤那一格不认它
+        //       （见 slotForFilter）；标签照旧显示，让用户至少看得到是哪张卡。
         // 注意：getDefaultVoiceSubscriptionId() 为 API 24+ 方法，老系统直接调用会抛
         //       NoSuchMethodError（属 Error，catch(Exception) 接不住导致进程崩溃），必须按版本判断。
         if (subId <= 0 && activeSubs.size > 1 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             val defaultVoiceSubId = SubscriptionManager.getDefaultVoiceSubscriptionId()
             if (defaultVoiceSubId > 0) {
-                activeSubs.find { it.subscriptionId == defaultVoiceSubId }?.let { return buildSimInfo(it) }
+                activeSubs.find { it.subscriptionId == defaultVoiceSubId }
+                    ?.let { return buildSimInfo(it, inferred = true) }
             }
         }
 
@@ -174,7 +198,7 @@ object SimInfoHelper {
         }
     }
 
-    private fun buildSimInfo(info: SubscriptionInfo): SimInfo {
+    private fun buildSimInfo(info: SubscriptionInfo, inferred: Boolean = false): SimInfo {
         val slot = info.simSlotIndex + 1 // 0-based → 1-based
         val carrier = info.carrierName?.toString()?.takeIf { it.isNotEmpty() }
             ?: info.displayName?.toString()?.takeIf { it.isNotEmpty() }
@@ -185,7 +209,8 @@ object SimInfoHelper {
             subscriptionId = info.subscriptionId,
             slotIndex = info.simSlotIndex,
             carrierName = carrier,
-            displayLabel = label
+            displayLabel = label,
+            inferred = inferred
         )
     }
 

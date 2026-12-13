@@ -62,7 +62,15 @@ class PhoneCallReceiver : BroadcastReceiver() {
             // 卡槽过滤（用户设置"仅监听卡1/卡2"，同时作用于短信和电话）：
             // 识别出且不属于所选卡的来电直接忽略（含状态机，避免跨卡状态串扰）；
             // 无法识别 SIM 时放行，与短信通知兜底链路同一取舍
-            if (!SmsMonitorGate.allowSim(configManager.getSmsSimFilterSlot(), sim?.slotIndex)) {
+            //
+            // B9：推断出来的归属（双卡 + PHONE_STATE 不带 subId ⇒ 退到默认语音卡）
+            // **不能拿来拦截** —— 被叫卡 ≠ 默认语音卡时，这通来电会被按错的卡静默丢掉，
+            // 连历史都不留痕。推断那一格按「无法识别」放行（SimInfoHelper.slotForFilter）。
+            val slotForFilter = SimInfoHelper.slotForFilter(sim)
+            if (sim?.inferred == true) {
+                Log.d(TAG, "call SIM slot inferred from default voice SIM; slot filter not applied")
+            }
+            if (!SmsMonitorGate.allowSim(configManager.getSmsSimFilterSlot(), slotForFilter)) {
                 // 隐私：不记录来电号码（通讯录级敏感信息）
                 Log.d(TAG, "来电来自未监听的卡(slot=${sim?.slotIndex})，忽略")
                 return
