@@ -22,6 +22,8 @@ import '../test_setup.dart';
 ///
 /// 这一族钉四件事，缺一件就有一类失效能静默回来：
 ///  ① 三档分得开 —— `mismatch` / `unreadable` 画，`match` 与 `null` **都不画**；
+///  ①b **词表外**（服务端回了契约里没有的档位）按 `unreadable` 画 —— B58 的页面级反证点：
+///     只钉纯函数的话，显示条件或 capture 那处接线退回，纯函数用例会全绿，而这一整行消失；
 ///  ② 「没读数」绝不画成「一致」（那是凭空报功，与本页健康度那一格的口径相反）；
 ///  ③ 那句话说的是**服务器**那份 —— 方向写反的话用户会去清本机缓存，而病根在服务器上；
 ///  ④ 读口是**纯函数**：三档原样带回，折成布尔的那一版会让「读不出来」与「一致」同形。
@@ -155,6 +157,32 @@ void main() {
       find.text(l10nOf(tester).fnthinkContractVersionMismatch),
       findsNothing,
       reason: '两档折成同一句 ⇒ "读不出来"与"确实不一致"在界面上分不开',
+    );
+  });
+
+  testWidgets('⚠ 词表外（服务端回了契约里没有的档位）⇒ 按「读不出来」画，不许整行消失', (tester) async {
+    await pumpSettings(tester, verdict: 'stale');
+    await probeThenClose(tester);
+
+    expect(
+      find.byKey(contractRow()),
+      findsOneWidget,
+      reason:
+          '词表外那一档落在显示条件之外 ⇒ **整行不画**：'
+          '「有一台说了不认识的话」从界面上完全消失，而纯函数的 6 例仍全绿。'
+          '这条钉的就是「纯函数全绿、界面静默」的那条缝（B58）。',
+    );
+    expect(
+      find.text(l10nOf(tester).fnthinkContractVersionUnreadable),
+      findsOneWidget,
+      reason: '归一口径是「读不出来」，不许为它另造一句',
+    );
+    expect(
+      find.text(l10nOf(tester).fnthinkContractVersionMismatch),
+      findsNothing,
+      reason:
+          '词表外不等于「确实不一致」——折成 mismatch 会把'
+          '排查方向指到"服务器契约旧"上',
     );
   });
 
