@@ -19,7 +19,7 @@
 
 ---
 
-## 1. 五条硬规矩（每次都适用）
+## 1. 六条硬规矩（每次都适用）
 
 1. **完成重大任务或发版前，必须更新两个文件**：`docs/base/base.md`（主册）**和** `docs/base/base_audit.md`（审计分册）。缺任何一个都不算完成。
    - 主册：只改技术事实 / 流程 / 结构 / 版本号 / 元信息，**不追加批次条目**。
@@ -28,6 +28,7 @@
 3. **验证与修复由主 agent 直接做，不使用子 agent 分工。** 结论必须来自现读证据（跑测试 / 读源码 / grep / 实跑命令），不接受"应该没问题"。
 4. **提交只带本任务的路径**：`git add -- <paths>` 或 `git commit -- <paths>`。工作区可能同时有别的队列/会话的在途改动，**不裹进自己的提交、不 checkout/restore 别人的文件**；`git status --short` 里出现的无关改动在交付说明里点明即可。**不 push**，除非用户当次显式授权（授权是按次、按分支的，不是常驻）。
 5. **临时文件不落仓库、不入暂存区**：脚本 / 日志 / 中间稿只写 `.tmp_local/`（已被 `.gitignore` 忽略）或系统临时目录，禁止放在受跟踪的目录或仓库根；禁止 `git add` 任何临时文件。用完即删，确需留档的就在交付说明里写明路径。
+6. **冒烟 / 集成测试只准用模拟器，禁止真机**：`flutter test integration_test/...`、`release_emulator.sh` 等会在设备上安装 debug/test 包。**即使 `flutter devices` 看到真机在线，也必须显式走模拟器**（先 `flutter emulators --launch <id>`，再用 `-d emulator-...`）；只有用户当次明确说「可以用真机」才例外，不能把「真机连着」当成许可。原因：真机上的生产包是 release 签名，同包名 debug/test 包签名不同，Android 会先卸载生产包 ⇒ `/data/user/0/com.fnthink.notice` 连同通知历史、配置一起被清空（2026-12-13 已发生过一次，5224 条历史丢失）。本地要装测试包时，优先用仓库已有的 `-PnoticeTestAppIdSuffix=.devtest` 隔离包名。
 
 ---
 
@@ -57,6 +58,10 @@ Android 端「通知推送助手」：监听通知栏消息 → 规则引擎过�
 ```powershell
 # Dart 单测（改 lib/ test/ 后）
 flutter test
+
+# 集成/冒烟：必须模拟器（见 §1 第 6 条），禁止 -d 真机序列号
+flutter emulators --launch ci_api34_pixel6
+flutter test integration_test/smoke_test.dart -d emulator-5554
 
 # Kotlin 单测（改 android/ 后；gradlew 在 android/ 下）
 cd android; .\gradlew.bat :app:testDebugUnitTest; cd ..
