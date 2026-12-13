@@ -179,6 +179,9 @@ describe('fnthink 独立限流', () => {
         await run('/zzz');
         expect(namedOf(warns).length).toBe(1);
         expect(namedOf(warns)[0]).toContain('zzz');
+        // 措辞是「不在 limits 的名单里」而不是「未登记」：路由可能真实存在（如 /stream），
+        // 只是没进契约那三档名单 —— 两种事实不能混成一句（B50 仍挂账，这里不替它消音）。
+        expect(namedOf(warns)[0]).toContain('不在 limits 的名单里');
         // 第二发同一个 kind：不重复
         await run('/zzz');
         expect(namedOf(warns).length).toBe(1);
@@ -213,11 +216,30 @@ describe('fnthink 独立限流', () => {
       try {
         for (let i = 0; i < 64; i++) await run(`/u${i}`);
         expect(namedOf(warns).length).toBe(64);
+        // 满额后**已点过名**的 kind 再来：不该触发「点名已到上限」—— 它根本不是新种类。
+        await run('/u0');
+        expect(warns.filter((w) => w.includes('点名已到上限')).length).toBe(0);
         await run('/u64');
         expect(namedOf(warns).length).toBe(64);
         expect(warns.filter((w) => w.includes('点名已到上限')).length).toBe(1);
         await run('/u65');
         expect(warns.filter((w) => w.includes('点名已到上限')).length).toBe(1);
+      } finally {
+        restore();
+      }
+    });
+
+    test('kind 来自 URL 尾段且不解码：%0A / %0D 原样落日志，不产生真实换行', async () => {
+      const limiter = createFnthinkRateLimiter(1000);
+      const run = driver(limiter, '203.0.113.64');
+      const { warns, restore } = captureWarns();
+      try {
+        await run('/inj%0Aect%0Dline');
+        const named = namedOf(warns);
+        expect(named.length).toBe(1);
+        expect(named[0]).toContain('%0A');
+        expect(named[0]).not.toContain('\n');
+        expect(named[0]).not.toContain('\r');
       } finally {
         restore();
       }

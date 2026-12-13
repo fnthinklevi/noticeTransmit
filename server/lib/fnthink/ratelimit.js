@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/ratelimit.js
- * @fileVersion 4
+ * @fileVersion 5
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -223,9 +223,9 @@ function createFnthinkRateLimiter(maxRequests, overrideWindows, options = {}) {
     if (windowName) res.set(quotaWindowHeader, windowName);
     if (note && !warned.has(note)) {
       warned.add(note);
-      // 没登记进任何名单的端点：按控制类（最紧的那把）量。B48 后「没登记」这件事在**第一发**
-      // 已由上游入口点名；这里补的是「真的被拦下」那一句 —— 两条信息不同，各自去重。
-      console.warn(`[fnthink:ratelimit] 端点种类未登记，已按控制类额度拦下：${note}`);
+      // 没登记进任何名单的端点：按控制类（最紧的那把）量。B48 后「不在名单里」这件事在
+      // **第一发**已由上游入口点名；这里补的是「真的被拦下」那一句 —— 两条信息不同，各自去重。
+      console.warn(`[fnthink:ratelimit] 端点种类不在 limits 的名单里，已按控制类额度拦下：${note}`);
     }
     // 体是空的：契约里 `receipts` 那八个词全是**投递结论**，没有哪一个能表示"被限流"，
     // 而 `statusCodes` 已经把 429 这一档定义清楚了 —— 宁可不带 body，也不发明一个回执词。
@@ -297,22 +297,29 @@ function createFnthinkRateLimiter(maxRequests, overrideWindows, options = {}) {
     if (kind === ENDPOINT_KIND) return next();
 
     const isControl = windows.controlKinds.has(kind);
-    // 未登记的种类 ⇒ 按控制类量（宁可限紧），并留痕。
+    // 不在 limits 任何名单里的种类 ⇒ 按控制类量（宁可限紧），并留痕。
     const window = windows.controlWindow;
     const note = isControl ? null : kind;
     // B48：漏登记必须**第一次就**说出口。原来唯一那条 warn 挂在 deny 里，要先越过控制类
     // 额度（30/分钟）才会出现 ⇒ 一个偶尔被碰到的漏登记端点永远不点名。这里按 kind 去重，
     // 第一次请求即留痕（同一个 kind 只打一条，不随请求数刷屏）；集合给上限，因为 kind 取自
     // URL 尾段、攻击者能造出无限多个 —— 满额后只再打一条「不再逐条」，不静默。
-    if (note) {
+    //
+    // ⚠ 三处边界，都是有意的：
+    //   · 去重集合按**进程生命周期**累计，重启复位 —— 日志去重不需要跨重启；
+    //   · `has` 判断必须排在封顶判断**之前**：满额后一条「已点过名」的 kind 重复请求
+    //     不该触发「点名已到上限」那条日志（它根本不是新种类）；
+    //   · 这一支只对真正走到控制类计数的请求生效：被层 1 洪水闸拦下的那一发不会点名
+    //     （它根本没进控制类计数），属边界。
+    // 措辞是「不在 limits 的名单里」而不是「未登记」：Express 路由可能真实存在（如
+    // `/stream`，B50），只是没被登记进契约那三档名单 —— 两种事实不能混成一句。
+    if (note && !namedKinds.has(note)) {
       if (namedKinds.size < MAX_NAMED_KINDS) {
-        if (!namedKinds.has(note)) {
-          namedKinds.add(note);
-          console.warn(
-            `[fnthink:ratelimit] 端点种类未登记，已按控制类额度计（${window.perMinute}/分钟 · ` +
-              `${window.perDay}/天）：${note}`,
-          );
-        }
+        namedKinds.add(note);
+        console.warn(
+          `[fnthink:ratelimit] 端点种类不在 limits 的名单里，已按控制类额度计（${window.perMinute}/分钟 · ` +
+            `${window.perDay}/天）：${note}`,
+        );
       } else if (!namedKindsCapped) {
         namedKindsCapped = true;
         console.warn(
