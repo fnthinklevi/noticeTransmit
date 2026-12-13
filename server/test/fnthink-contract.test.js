@@ -221,6 +221,23 @@ describe('fnthink 协议契约（服务端侧）', () => {
       ),
     ).toThrow(/onFailure/);
 
+    // ⑧ 拒收回执的词必须在 receipts 表里（B38 回执①）：routes.js 在**模块加载时**就读它，
+    //   缺省会被拼成字面量 "undefined"，写错词则把错词直接发给设备。
+    expect(() =>
+      assertSupported(
+        mutate((s) => {
+          delete s.onFailure.receipt;
+        }),
+      ),
+    ).toThrow(/onFailure\.receipt/);
+    expect(() =>
+      assertSupported(
+        mutate((s) => {
+          s.onFailure.receipt = 'not_a_receipt';
+        }),
+      ),
+    ).toThrow(/onFailure\.receipt/);
+
     // 正向：真契约深拷贝后照原样通过（守卫不能把正常契约也拦掉）
     expect(() => assertSupported(JSON.parse(JSON.stringify(c)))).not.toThrow();
   });

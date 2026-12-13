@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/contract.js
- * @fileVersion 4
+ * @fileVersion 5
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -307,6 +307,22 @@ function assertSupported(contract) {
     throw tagged(
       CONTRACT_SHAPE,
       new Error('signature.onFailure.count 必须是 true：拒了不留数就是静默丢弃'),
+    );
+  }
+  // ⚠ `receipt` 也必须是 `receipts` 表里的一个词（B38 回执①，与 B38 完全同形的那一格）：
+  // `routes.js` 在**模块加载时**就读它当「身份未证明」那一段的对外回执
+  // （`const unsignedReceipt = String(...receipt)`，约 20 处 `sendFailure(..., unsignedReceipt)`）。
+  // 缺省 ⇒ 闸门放行、对外回执变成字面量 `"undefined"`；写成表外的词 ⇒ 闸门放行、那个错词
+  // 就原样发给设备（`isReceipt` = false）。Dart 侧「── 回执 ──」一节本来就报这一格，
+  // 这里不补就还是「服务端不降级、现场像钥匙不对」。
+  if (!isReceipt(contract, onFailure.receipt)) {
+    throw tagged(
+      CONTRACT_SHAPE,
+      new Error(
+        `signature.onFailure.receipt 必须是 receipts 表里的一个词（实为 ${JSON.stringify(
+          onFailure.receipt,
+        )}）：routes.js 在模块加载时读它当「身份未证明」的对外回执`,
+      ),
     );
   }
   return contract;
