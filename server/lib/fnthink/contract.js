@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/contract.js
- * @fileVersion 13
+ * @fileVersion 14
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -657,6 +657,11 @@ function pickField(contract, field, source) {
 /// "引用没解析到就按一个常用值办"正是本仓反复见过的那类静默（skew 那两个旋钮就是它）。
 /// 用 hasOwnProperty 而不是 `in`：契约文件是部署侧可以被人手改的，
 /// `ttlSecondsFrom: "constructor"` 这种输入不该顺着原型链拿到东西。
+/// ⚠ B34：这一层**缺键与中间节点形状错不可区分** —— 下面那个条件把「节点是 null / 不是对象」
+///   与「节点没有这个键」三种情况合并成一个 `undefined`。实测把 `presence` 改成字符串与把
+///   `presence` 删掉，两端产出**一字不差的同一组诊断**（服务端同一句 SHAPE、Dart 同样 19 条）。
+///   要区分就得让 resolvePath 能报「中间节点不是对象」，那会改到两端所有取数口的诊断文案；
+///   这两组诊断今天没有生产读者（只有测试在读），维护者 2026-12-13 拍板**改口径、不改实现**。
 function resolvePath(contract, dotted) {
   let node = contract;
   for (const key of String(dotted === undefined ? '' : dotted).split('.')) {

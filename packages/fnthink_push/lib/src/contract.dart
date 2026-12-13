@@ -158,7 +158,13 @@ class FnthinkContract {
 
   final Map<String, Object?> raw;
 
-  /// 沿路径取值；任何一级不是 Map 就返回 null（[validate] 会把"缺键"报成问题，不静默）。
+  /// 沿路径取值；**缺键**与**中间节点形状错**（任何一级不是 Map）都返回 null —— 这一层
+  /// **不可区分**。
+  /// ⚠ B34：这句注释原先写的是「[validate] 会把"缺键"报成问题，不静默」—— 没说错，但没说清
+  ///   粒度：实测把 `presence` 改成字符串与把 `presence` 删掉，两端产出**一字不差的同一组
+  ///   诊断**（服务端同一句 SHAPE、Dart 同样 19 条）。要区分就得让 [at] / 服务端 `resolvePath`
+  ///   能报「中间节点不是对象」，那会改到两端**所有**取数口的诊断文案；这两组诊断今天没有生产
+  ///   读者（只有测试在读），维护者 2026-12-13 拍板**改口径、不改实现**。
   Object? at(List<String> path) {
     Object? node = raw;
     for (final key in path) {
