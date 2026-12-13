@@ -12,10 +12,10 @@ import java.util.concurrent.TimeUnit
  * ntfy 200 JSON feed），无法也无需按业务码判定；只有超时 / DNS 失败 / 连接拒绝
  * 才判定为「连接失败」。业务层健康由最近一次真实推送的送达结果（delivery log）反映。
  *
- * ⚠ 探测因此**不能**证明"推送能送达"：凭据填错时端点照样回 401，这一发仍算连通。
- * 而 `MainActivity.probeChannelHealth` 会在「可达」时清掉发送侧的连续失败计数
- * （`ChannelAvailability.resetWebhookFailuresForUrl`）—— 两件事的口径冲突见
- * `docs/core_paths_verification.md` 附录 B 的 B15。
+ * ⚠ 探测**不能**证明"推送能送达"：凭据填错时端点照样回 401，这一发仍算连通。
+ * 所以「清除发送侧连续失败计数」这件事**不**看 [ProbeResult.reachable]，只看
+ * [ProbeResult.countsAsSendEvidence]（2xx/3xx）—— 那是 B15 修掉的那个形状：
+ * 拿"有响应"当"这一发能过"，凭据填错的通道会被每一次自动探测救回主通道。
  *
  * 结果不落盘：Flutter 端触发探测时携带 channelId，结果即时回传并由 Dart 持久化
  * （SharedPreferences），与通道卡片徽标共用一份数据源。
@@ -59,7 +59,21 @@ object ChannelHealthProbe {
         val httpCode: Int,
         /** 失败原因分类；可达时为 null */
         val failureKind: FailureKind? = null,
-    )
+    ) {
+        /**
+         * 「这一发探测能不能当**发送侧**的救免证据」（B15）。
+         *
+         * 只有 **2xx / 3xx** 才算 —— 那是「这条请求真的过得了」。401 / 403 / 405 这类是
+         * 「端点活着、但这一发过不去」：**凭据填错恰好就长这样**。拿它清掉发送侧的连续失败
+         * 计数，结果就是「凭据填错、端点可达」的通道被每一次自动探测救回主通道 ——
+         * 主备锁存失效、推送继续失败、而徽标显示正常（B15 记的正是这个形状）。
+         *
+         * 与 [reachable] 分得很清：后者回答「**连不连得上**」（界面徽标用它，任何 HTTP 响应
+         * 都算连通，各平台 webhook 对 HEAD 的合法响应本就五花八门），前者回答
+         * 「**这一发过不过得了**」。两个问题混成一句判据，就是 B15。
+         */
+        fun countsAsSendEvidence(): Boolean = reachable && httpCode in 200..399
+    }
 
     private val client: OkHttpClient by lazy {
         OkHttpClient.Builder()

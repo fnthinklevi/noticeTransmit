@@ -144,4 +144,38 @@ class ChannelHealthProbeTest {
         assertEquals(0, result.httpCode)
         assertEquals(ChannelHealthProbe.FailureKind.INVALID_URL, result.failureKind)
     }
+
+    /**
+     * B15：探测能不能当**发送侧**的救免证据 —— 只有 2xx/3xx 算。
+     *
+     * 反过来的那个形状（本条要防的）：401/405 也算 ⟹ 凭据填错、端点可达的通道，
+     * 每一次自动探测都把"连续失败"计数清零 ⟹ 主备锁存失效、推送继续失败、徽标正常。
+     */
+    @Test
+    fun only2xx3xxCountAsSendEvidence() {
+        fun probe(code: Int, reachable: Boolean = true) =
+            ChannelHealthProbe.ProbeResult(
+                reachable = reachable,
+                latencyMs = 0,
+                httpCode = code,
+            )
+
+        // 「这一发真的过得了」
+        for (code in listOf(200, 201, 204, 301, 302, 307, 399)) {
+            assertTrue("HTTP $code 应当算发送侧证据", probe(code).countsAsSendEvidence())
+        }
+        // 「端点活着、但这一发过不去」—— 401 是凭据填错的形状，405 是 HEAD 不被收，
+        // 4xx 一律不许当救免证据（拿它清计数就是 B15）。
+        for (code in listOf(400, 401, 402, 403, 404, 405, 409, 429)) {
+            assertFalse("HTTP $code 不该算发送侧证据", probe(code).countsAsSendEvidence())
+        }
+        for (code in listOf(500, 502, 503, 504, 599)) {
+            assertFalse("HTTP $code 不该算发送侧证据", probe(code).countsAsSendEvidence())
+        }
+        // 连不上（httpCode=0）当然不算 —— 这一格与"能连上但过不去"必须一起为假。
+        assertFalse(probe(0, reachable = false).countsAsSendEvidence())
+        // 但要分清：`reachable` 仍然只回答"连不连得上"，401 那一条**是**可达的（徽标用这一格）。
+        assertTrue(probe(401).reachable)
+        assertTrue(probe(405).reachable)
+    }
 }

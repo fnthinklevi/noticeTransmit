@@ -2002,9 +2002,12 @@ class MainActivity : FlutterActivity() {
     internal fun probeChannelHealth(url: String, result: MethodChannel.Result) {
         requestScope.launch(Dispatchers.IO) {
             val probe = ChannelHealthProbe.probe(url)
-            // 探测成功 = 这条通道现在可达：把原生那份"连续失败"计数清掉。
-            // 否则失败计数 >=3 后路由会永久跳过它，而探测徽标仍显示"状态正常"。
-            if (probe.reachable) {
+            // 探测能不能当**发送侧**的救免证据，判据在 `ProbeResult.countsAsSendEvidence()`
+            // 一处（B15）。原来这里只判 `reachable`，而 `reachable` 把 401/405 这类
+            // 「端点活着、这一发过不去」也算成功 ⇒ 凭据填错的通道每次自动探测都被救回主通道：
+            // 主备锁存失效、推送继续失败、徽标却显示正常。
+            // 徽标仍然用 `reachable`（那是"连不连得上"，与"这一发过不过得了"是两个问题）。
+            if (probe.countsAsSendEvidence()) {
                 ChannelAvailability.resetWebhookFailuresForUrl(applicationContext, url)
             }
             withContext(Dispatchers.Main) {
