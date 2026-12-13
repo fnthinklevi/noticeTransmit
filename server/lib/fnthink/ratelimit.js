@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/ratelimit.js
- * @fileVersion 6
+ * @fileVersion 7
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -337,7 +337,7 @@ function createFnthinkRateLimiter(maxRequests, overrideWindows, options = {}) {
       } else if (!namedKindsCapped) {
         namedKindsCapped = true;
         console.warn(
-          `[fnthink:ratelimit] 未登记端点的点名已到上限（${MAX_NAMED_KINDS} 种），后续不再逐条留痕`,
+          `[fnthink:ratelimit] 端点种类不在 limits 的名单里：点名已到上限（${MAX_NAMED_KINDS} 种），后续不再逐条留痕`,
         );
       }
     }

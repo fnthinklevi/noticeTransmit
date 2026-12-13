@@ -224,6 +224,11 @@ describe('fnthink 独立限流', () => {
         expect(warns.filter((w) => w.includes('点名已到上限')).length).toBe(1);
         await run('/u65');
         expect(warns.filter((w) => w.includes('点名已到上限')).length).toBe(1);
+        // 封顶那条的措辞与另外两条统一（「不在 limits 的名单里」）：R88 只改了两条，
+        // 这条当时漏了 —— 同一个事实不许在三条 warn 里说成两种话。
+        const cappedLine = warns.find((w) => w.includes('点名已到上限'));
+        expect(cappedLine).toContain('不在 limits 的名单里');
+        expect(cappedLine).not.toContain('未登记');
       } finally {
         restore();
       }
