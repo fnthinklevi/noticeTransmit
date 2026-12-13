@@ -464,11 +464,17 @@ abstract class AppLocalizations {
   /// **'网络没连上'**
   String get channelFailureKindNetwork;
 
-  /// No description provided for @channelFailureKindHttp.
+  /// No description provided for @channelFailureKindHttpClient.
   ///
   /// In zh, this message translates to:
-  /// **'服务器返回错误'**
-  String get channelFailureKindHttp;
+  /// **'请求被对端拒绝'**
+  String get channelFailureKindHttpClient;
+
+  /// No description provided for @channelFailureKindHttpServer.
+  ///
+  /// In zh, this message translates to:
+  /// **'对端服务器出错'**
+  String get channelFailureKindHttpServer;
 
   /// No description provided for @channelFailureKindRateLimited.
   ///

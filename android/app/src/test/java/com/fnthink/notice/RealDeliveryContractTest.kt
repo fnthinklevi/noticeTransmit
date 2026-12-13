@@ -243,7 +243,12 @@ class RealDeliveryContractTest {
         assertEquals(WebhookResponseParser.DeliveryStatus.NETWORK_FAIL, result.status)
         assertEquals(0, result.httpCode)
         assertTrue(result.retryable)
-        assertTrue("失败原因应说明是网络错误：${result.message}", result.message.startsWith("Network error:"))
+        // B13（2026-12-13）：送达侧现在沿用探测侧那套 cause 链分类，把 wire 标记打在
+        // message 头部 —— 读超时必须归到 `timeout`，而不是笼统一句"网络没连上"。
+        assertTrue(
+            "失败原因应说明是网络错误并带上分类标记：${result.message}",
+            result.message.startsWith("Network error [timeout]:"),
+        )
     }
 
     @Test

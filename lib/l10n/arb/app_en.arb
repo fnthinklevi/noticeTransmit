@@ -119,7 +119,8 @@
     }
   },
   "channelFailureKindNetwork": "couldn't reach the network",
-  "channelFailureKindHttp": "server returned an error",
+  "channelFailureKindHttpClient": "request rejected by the server",
+  "channelFailureKindHttpServer": "the server had an error",
   "channelFailureKindRateLimited": "rate limited by the platform",
   "channelFailureKindBusiness": "rejected by the platform",
   "channelFailureKindInterrupted": "stopped on this device",

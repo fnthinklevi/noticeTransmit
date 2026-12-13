@@ -145,9 +145,12 @@ void main() {
     //   唯一咽喉之后不再删库，那句「此条已从本机历史中删除。」失去唯一调用点，由 ARB 死词条
     //   棘轮抓出来并删掉）⇒ 1806。
     // 2026-12-13 B64 首页第四态（R52）：+2（listenerRevokedShort / serviceListenerRevoked）⇒ 1808。
+    // 2026-12-13 B13 送达失败原因细分（R63）：+2（channelFailureKindHttpClient /
+    //   channelFailureKindHttpServer），−1（channelFailureKindHttp 被拆成两条）⇒ 1809。
+    //   网络那五类**没有**新开词条 —— 复用探测侧 R9-A-2b 已经加的 healthFailure*。
     // 这条守的仍是「T221 自己只改值、不偷偷加 key」：跨任务加词条时在这里同步基线。
-    expect(keys(zh).length, 1808, reason: '本任务只改值，不新增/删除词条');
-    expect(keys(en).length, 1808);
+    expect(keys(zh).length, 1809, reason: '本任务只改值，不新增/删除词条');
+    expect(keys(en).length, 1809);
     expect(keys(zh).difference(keys(en)), isEmpty);
     expect(keys(en).difference(keys(zh)), isEmpty);
   });

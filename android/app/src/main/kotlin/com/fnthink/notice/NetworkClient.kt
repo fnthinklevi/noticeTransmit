@@ -417,13 +417,20 @@ class NetworkClient {
                     parser
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "$tag network error (attempt ${attempt + 1}): ${e.message}")
+                // B13（2026-12-13，维护者拍板方案 A）：送达侧沿用探测侧那套**已测过**的 cause 链分类
+                // （`ChannelHealthProbe.classify`），把 wire 标记写进 message 头部。
+                // **不新开存储**：送达日志表一个字节都不动，Dart 侧优先认这个标记、存量行回退现有猜法。
+                // 标记形如 `Network error [dns]: ...` —— 原文仍然可读，分类一眼可见。
+                // OTHER 不打标记：它没有信息量，落到 Dart 的 network 兜底（"网络没连上"）。
+                val kind = ChannelHealthProbe.classify(e)
+                val kindTag = if (kind == ChannelHealthProbe.FailureKind.OTHER) "" else " [${kind.wire}]"
+                Log.e(TAG, "$tag network error$kindTag (attempt ${attempt + 1}): ${e.message}")
                 WebhookResponseParser.ParseResult(
                     WebhookResponseParser.DeliveryStatus.NETWORK_FAIL,
                     // T245：失败消息附设备电源态取证位（[idle]/[light]/[no-exempt]）——
                     // 真机一条失败即可区分「Doze 挂起网络 / Flyme 叠加限制 / 普通网络抖动」，
                     // 不再靠猜。读不到 Context / PowerManager 时不附注。
-                    0, "Network error: ${e.message}${powerStateSuffix()}", true
+                    0, "Network error$kindTag: ${e.message}${powerStateSuffix()}", true
                 )
             }
         }

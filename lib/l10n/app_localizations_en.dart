@@ -234,7 +234,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get channelFailureKindNetwork => 'couldn\'t reach the network';
 
   @override
-  String get channelFailureKindHttp => 'server returned an error';
+  String get channelFailureKindHttpClient => 'request rejected by the server';
+
+  @override
+  String get channelFailureKindHttpServer => 'the server had an error';
 
   @override
   String get channelFailureKindRateLimited => 'rate limited by the platform';

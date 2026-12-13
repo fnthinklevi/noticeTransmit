@@ -9,12 +9,37 @@ import '../l10n/app_localizations.dart';
 /// 判据输入只有送达日志里已有的三格（`http_code` / `message` / 归一化后的 `status`），
 /// **不新开存储**：native 侧的 `DeliveryStatus` 早就把它分好了，只是没一路落下来；
 /// 这里按它落到 Dart 之后剩下的痕迹重新归一次类，够回答"是哪一类"，且存量行也能读。
+///
+/// **B13（2026-12-13，维护者拍板方案 A）**：原来「网络没连上」那一格把五种**用户该做的事
+/// 完全不同**的情况糊成一句 —— DNS 挂了（查域名）、超时（等）、连接被拒（对端没起）、
+/// TLS 失败（查证书）、明文 HTTP 被拒（改 https）；探测侧 R9-A-1 早就细分成七类了，
+/// 送达侧反而比探测侧粗。现在原生在 `NETWORK_FAIL` 的 message 头部打一个**已测过的**
+/// cause 链分类标记（复用 `ChannelHealthProbe.classify`，不靠 ROM 异常文本），这里优先认它；
+/// 存量行（没有标记）照旧回退到下面的文本猜法。4xx / 5xx 直接按 `http_code` 分。
 enum DeliveryFailureKind {
-  /// 请求没到对面：DNS／连接超时／断网（`http_code = 0`）。
+  /// 请求没到对面、且原生没给出更细的分类（`http_code = 0`）—— 兜底。
   network,
 
-  /// 对面回了 4xx／5xx（具体码在送达记录里）。
-  http,
+  /// 连接 / 读 / 整体调用超时（原生标记 `timeout`）。
+  timeout,
+
+  /// 域名解析失败（原生标记 `dns`）。
+  dns,
+
+  /// 连接被拒，对端没在听（原生标记 `connect_refused`）。
+  connectRefused,
+
+  /// TLS 握手 / 证书校验失败（原生标记 `tls`）。
+  tls,
+
+  /// 系统网络安全策略拒绝明文 HTTP（原生标记 `cleartext_blocked`）。
+  cleartextBlocked,
+
+  /// 对面回 4xx（429 除外）：地址 / 凭据 / 载荷有问题，**用户该改配置**。
+  httpClient,
+
+  /// 对面回 5xx：对端服务器自己出错，**等一等会自动重试**。
+  httpServer,
 
   /// 平台限流（429）：自动等一会儿再试，不算配置错。
   rateLimited,
@@ -58,12 +83,17 @@ class ChannelFailureSummary {
 ///
 /// ⚠ 429 必须排在 4xx 前面：它是"慢一点"，用户该做的事与"地址/权限错了"完全不同。
 /// ⚠ 业务拒绝排在 `httpCode > 0` 前面：平台业务拒绝常常带 200，按码归就会读成"服务器出错"。
+/// ⚠ 原生分类标记排在文本猜法前面：它是 cause 链上判出来的，比猜异常字符串可靠；
+///   但**排在 HTTP 码后面** —— 有码的失败一定是对端回过话，不是本机网络问题。
 DeliveryFailureKind deliveryFailureKindOf({
   required int httpCode,
   required String message,
 }) {
   if (httpCode == 429) return DeliveryFailureKind.rateLimited;
-  if (httpCode >= 400) return DeliveryFailureKind.http;
+  if (httpCode >= 500) return DeliveryFailureKind.httpServer;
+  if (httpCode >= 400) return DeliveryFailureKind.httpClient;
+  final native = _nativeNetworkKind(message);
+  if (native != null) return native;
   final lower = message.toLowerCase();
   if (message.contains('业务') ||
       lower.contains('errcode') ||
@@ -79,13 +109,42 @@ DeliveryFailureKind deliveryFailureKindOf({
   return DeliveryFailureKind.network;
 }
 
+/// B13：原生 `NetworkClient` 打在 `NETWORK_FAIL` message 头部的分类标记。
+///
+/// 形如 `Network error [dns]: <异常原文>[idle]` —— 锚在 `Network error [` 这个前缀上，
+/// 异常原文里自己带的方括号（电源态取证位就是）不会被误认。
+/// 认不出的 wire 值一律回 `null`（退回文本猜法），不猜。
+final _nativeKindPattern = RegExp(r'Network error \[([a-z_]+)\]:');
+
+DeliveryFailureKind? _nativeNetworkKind(String message) {
+  final wire = _nativeKindPattern.firstMatch(message)?.group(1);
+  return switch (wire) {
+    'timeout' => DeliveryFailureKind.timeout,
+    'dns' => DeliveryFailureKind.dns,
+    'connect_refused' => DeliveryFailureKind.connectRefused,
+    'tls' => DeliveryFailureKind.tls,
+    'cleartext_blocked' => DeliveryFailureKind.cleartextBlocked,
+    _ => null,
+  };
+}
+
 /// 人话（问号弹层与行内那一格共用同一份词）。
+///
+/// B13：网络那五类复用探测侧 R9-A-2a 已经加的 `healthFailure*` 词条 —— 那些文案本身是
+/// 通用的（「连接超时 / 域名解析失败 / 连接被拒 / 证书校验失败 / 明文 HTTP 被拒」），
+/// 没有为同一件事再开第二套说法。
 String channelFailureKindText(
   AppLocalizations l10n,
   DeliveryFailureKind kind,
 ) => switch (kind) {
   DeliveryFailureKind.network => l10n.channelFailureKindNetwork,
-  DeliveryFailureKind.http => l10n.channelFailureKindHttp,
+  DeliveryFailureKind.timeout => l10n.healthFailureTimeout,
+  DeliveryFailureKind.dns => l10n.healthFailureDns,
+  DeliveryFailureKind.connectRefused => l10n.healthFailureConnectRefused,
+  DeliveryFailureKind.tls => l10n.healthFailureTls,
+  DeliveryFailureKind.cleartextBlocked => l10n.healthFailureCleartextBlocked,
+  DeliveryFailureKind.httpClient => l10n.channelFailureKindHttpClient,
+  DeliveryFailureKind.httpServer => l10n.channelFailureKindHttpServer,
   DeliveryFailureKind.rateLimited => l10n.channelFailureKindRateLimited,
   DeliveryFailureKind.business => l10n.channelFailureKindBusiness,
   DeliveryFailureKind.interrupted => l10n.channelFailureKindInterrupted,

@@ -17,11 +17,18 @@ void main() {
       );
     });
 
-    test('4xx / 5xx 是"服务器返回错误"', () {
-      for (final code in [400, 401, 404, 500, 502, 503]) {
+    test('4xx 是"请求被对端拒绝"，5xx 是"对端服务器出错"（B13 拆开）', () {
+      for (final code in [400, 401, 403, 404]) {
         expect(
           deliveryFailureKindOf(httpCode: code, message: 'HTTP $code'),
-          DeliveryFailureKind.http,
+          DeliveryFailureKind.httpClient,
+          reason: 'code=$code',
+        );
+      }
+      for (final code in [500, 502, 503]) {
+        expect(
+          deliveryFailureKindOf(httpCode: code, message: 'HTTP $code'),
+          DeliveryFailureKind.httpServer,
           reason: 'code=$code',
         );
       }
@@ -75,6 +82,74 @@ void main() {
         DeliveryFailureKind.unknown,
       );
     });
+
+    // ── B13（2026-12-13，方案 A）：原生打在 message 头部的分类标记 ──────────
+
+    test('原生分类标记：五种「该做的事完全不同」的网络失败各归各位', () {
+      // 原来这五种全部落在 network（"网络没连上"）那一格，用户看不出该查域名、
+      // 该等、该起对端、该查证书、还是该改 https。
+      const cases = <String, DeliveryFailureKind>{
+        'timeout': DeliveryFailureKind.timeout,
+        'dns': DeliveryFailureKind.dns,
+        'connect_refused': DeliveryFailureKind.connectRefused,
+        'tls': DeliveryFailureKind.tls,
+        'cleartext_blocked': DeliveryFailureKind.cleartextBlocked,
+      };
+      cases.forEach((wire, expected) {
+        expect(
+          deliveryFailureKindOf(
+            httpCode: 0,
+            message: 'Network error [$wire]: java.net.SomethingException[idle]',
+          ),
+          expected,
+          reason: wire,
+        );
+      });
+    });
+
+    test('标记锚在「Network error [」上，异常原文里的方括号不被误认', () {
+      // 电源态取证位（[idle]/[light]/[no-exempt]）本身就是方括号，跟着异常原文走；
+      // 认不出的 wire 一律回 null 退回文本猜法，不猜。
+      expect(
+        deliveryFailureKindOf(
+          httpCode: 0,
+          message: 'Network error: boom [dns]',
+        ),
+        DeliveryFailureKind.network,
+        reason: '标记必须紧跟 Network error，不能在异常原文里乱认',
+      );
+      expect(
+        deliveryFailureKindOf(
+          httpCode: 0,
+          message: 'Network error [what_is_this]: x',
+        ),
+        DeliveryFailureKind.network,
+        reason: '认不出的 wire 值不猜',
+      );
+    });
+
+    test('标记排在 HTTP 码后面：有码的失败一定是对端回过话', () {
+      // 原生只在 NETWORK_FAIL（http_code = 0）上打标记；带码的失败不该被标记抢走结论。
+      expect(
+        deliveryFailureKindOf(
+          httpCode: 502,
+          message: 'Network error [dns]: 不会发生，但判据必须稳',
+        ),
+        DeliveryFailureKind.httpServer,
+      );
+    });
+
+    test('存量行（没有标记）照旧回退到文本猜法', () {
+      // B13 不新开存储：老行里只有 "Network error: ..." 原文，分类必须仍读得出来。
+      expect(
+        deliveryFailureKindOf(httpCode: 0, message: 'Network error: timeout'),
+        DeliveryFailureKind.network,
+      );
+      expect(
+        deliveryFailureKindOf(httpCode: 0, message: 'NetworkClient inactive'),
+        DeliveryFailureKind.interrupted,
+      );
+    });
   });
 
   group('summarizeChannelFailures', () {
@@ -103,7 +178,7 @@ void main() {
       final a = out['chan:a']!;
       expect(a.lastFailedAt, 500);
       expect(a.httpCode, 502);
-      expect(a.kind, DeliveryFailureKind.http);
+      expect(a.kind, DeliveryFailureKind.httpServer);
       expect(a.consecutiveFailures, 3);
     });
 

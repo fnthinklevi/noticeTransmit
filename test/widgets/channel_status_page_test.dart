@@ -256,7 +256,7 @@ void main() {
         lastFailedAt: 0,
         httpCode: 502,
         message: '服务器错误 HTTP 502',
-        kind: DeliveryFailureKind.http,
+        kind: DeliveryFailureKind.httpServer,
         consecutiveFailures: 3,
       ),
     };
@@ -274,9 +274,9 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.textContaining(l10n.channelFailureKindHttp),
+      find.textContaining(l10n.channelFailureKindHttpServer),
       findsWidgets,
-      reason: '502 必须归到"服务器返回错误"那一档，而不是笼统一句失败',
+      reason: '502 必须归到"对端服务器出错"那一档，而不是笼统一句失败',
     );
   });
 

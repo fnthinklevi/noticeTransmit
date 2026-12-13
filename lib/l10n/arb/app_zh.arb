@@ -119,7 +119,8 @@
     }
   },
   "channelFailureKindNetwork": "网络没连上",
-  "channelFailureKindHttp": "服务器返回错误",
+  "channelFailureKindHttpClient": "请求被对端拒绝",
+  "channelFailureKindHttpServer": "对端服务器出错",
   "channelFailureKindRateLimited": "平台限流",
   "channelFailureKindBusiness": "平台业务拒绝",
   "channelFailureKindInterrupted": "本机中断",

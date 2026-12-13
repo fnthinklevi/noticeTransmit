@@ -224,7 +224,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get channelFailureKindNetwork => '网络没连上';
 
   @override
-  String get channelFailureKindHttp => '服务器返回错误';
+  String get channelFailureKindHttpClient => '请求被对端拒绝';
+
+  @override
+  String get channelFailureKindHttpServer => '对端服务器出错';
 
   @override
   String get channelFailureKindRateLimited => '平台限流';
