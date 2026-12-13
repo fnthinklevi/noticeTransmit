@@ -45,6 +45,9 @@ void main() {
     Future<void> Function()? onAuthorizationChanged,
     // T198 ①：厂商专组只在小米那一族画，用例要能换厂商。
     String manufacturer = 'meizu',
+    // B66：进页那一刻的钩子 —— 用例在这里把原生读数换成与「服务里那份旧值」不同的值，
+    // 好看出这一页进页时到底有没有重取那六项。
+    Future<void> Function()? beforePump,
   }) async {
     channelCalls = <String>[];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -59,6 +62,7 @@ void main() {
     await service.checkAllPermissions();
     GetIt.instance.allowReassignment = true;
     GetIt.instance.registerSingleton<PermissionService>(service);
+    if (beforePump != null) await beforePump();
 
     // 整页是 ListView（懒布局），默认 800×600 视口下「可选权限」那一段压根没被建出来，
     // finder 会报"找不到"而让人误以为行为没了。给一个足够高的视口，让所有行都在场。
@@ -599,6 +603,57 @@ void main() {
         find.text('未开启'),
         findsWidgets,
         reason: '读数没变就不该变；"回来一律画成已开启"是另一半缺陷（假绿）',
+      );
+    });
+  });
+
+  // B66：**进页那一刻就要重取**那六项权限读数（不只是回前台）。
+  //
+  // 这一页的 `_notificationListenerGranted` 那一族是直接读 `PermissionService` 的缓存字段，
+  // 而 `checkAllPermissions()` 此前只挂在 `didChangeAppLifecycleState(resumed)` 上 ——
+  // 从首页点进本页是 push 路由，应用一直在前台，**不会**触发 `resumed`（调用方那份
+  // `_checkPermissions` 又排在 `_pushPage` **之后**，即退页才跑）⇒ 那一格画的是进页之前的
+  // 旧值。真机（MEIZU 21 / Flyme 12.7）表现：撤销监听后从首页进权限页，那一格仍写
+  // 「已开启」且 `onTap: null` 点不动 ⇒ 用户在这一页没有任何办法重新授权。
+  group('B66：进页那一刻重取六项权限读数（不只是回前台）', () {
+    testWidgets('服务里那份旧值不能决定这一格 —— 进页就按「此刻」的读数画', (tester) async {
+      // `pumpPage` 里那次读数把服务填成「未授予」；进页前把原生读数换成「已授予」，
+      // 于是「服务缓存」与「此刻的原生读数」故意不同 —— 只有进页重取才画得对。
+      await pumpPage(
+        tester,
+        appListState: 'granted',
+        beforePump: () async {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(channel, (call) async {
+                if (call.method == 'isNotificationPermissionGranted') {
+                  return true;
+                }
+                if (call.method == 'getAppListPermissionState') {
+                  return 'granted';
+                }
+                if (call.method == 'canScheduleExactAlarms') return false;
+                return false;
+              });
+        },
+      );
+
+      final tile = find
+          .ancestor(
+            of: find.text('通知访问权限').first,
+            matching: find.byType(InkWell),
+          )
+          .first;
+      expect(
+        find.descendant(of: tile, matching: find.text('已开启')),
+        findsOneWidget,
+        reason: '进页不重取 ⇒ 这一格仍按服务里的旧值画成「未开启」',
+      );
+      expect(
+        tester.widget<InkWell>(tile).onTap,
+        isNull,
+        reason:
+            '同一条链：已授予时不可点。真机上的镜像情形是「撤销后仍写已开启、点不动」，'
+            '用户在这一页没有任何出口',
       );
     });
   });

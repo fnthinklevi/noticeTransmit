@@ -90,8 +90,28 @@ class _PermissionSettingsPageState extends State<PermissionSettingsPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _loadExactAlarmState();
-    _loadL3GrantRows();
+    _loadInitialState();
+  }
+
+  /// 进页时的那一次取数：**先重取六项权限读数，再取精确闹钟与 L3**。
+  ///
+  /// ⚠ 顺序不是风格问题：L3 那几行的 readers（调用方那份 `_l3GrantRows`）读的正是
+  ///   `PermissionService` 里那六枚缓存字段，先取 L3 会把「进页那一刻的旧值」写进
+  ///   L3 的 notification / battery_optimization 两行。
+  ///
+  /// ⚠ 为什么进页必须重取（**B66**）：`_notificationListenerGranted` 那一族是直接读
+  ///   `PermissionService` 的缓存字段，而 `checkAllPermissions()` 此前只挂在
+  ///   `didChangeAppLifecycleState(resumed)` 上 —— 从首页点进本页是 push 路由，应用一直
+  ///   在前台，**不会**触发 `resumed`（调用方那份 `_checkPermissions` 又排在 `_pushPage`
+  ///   **之后**，即退页才跑）⇒ 这一格画的是进页之前的旧值。真机（MEIZU 21 / Flyme 12.7）
+  ///   表现：撤销监听后从首页进权限页，那一格仍写「已开启」且 `onTap: null` 点不动 ⇒
+  ///   用户在这一页没有任何办法重新授权，只能退出应用再进。
+  Future<void> _loadInitialState() async {
+    await _permissionService.checkAllPermissions();
+    if (!mounted) return;
+    setState(() {});
+    await _loadExactAlarmState();
+    await _loadL3GrantRows();
   }
 
   /// 再取一次 L3 读数。**取法与判态都不在这里**（那是 `collectL3GrantRows` 那一处作者），
