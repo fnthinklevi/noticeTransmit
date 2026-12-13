@@ -2,6 +2,48 @@
 
 > 每个版本条目均为中英双版：先完整中文版，分隔线后为逐条对应的英文翻译。
 
+### v1.6.10+189 - 2026-12-12
+
+**投递可靠性修正与「更新内容」弹窗（1.6.10 build 189）**
+
+🆕 更新内容弹窗
+- 每次升级后的第一次打开会弹出「这次更新带来了什么」；「更多 → 更新内容」是常驻入口，随时可以回看
+
+⏱️ 延迟与聚合
+- 仍在延迟队列里排队的通知，不再被超时清扫记成「推送失败」
+- 聚合窗口到点前先把成员写进历史；离线交接的转发历史不再丢
+
+📮 幻念推送与 Webhook
+- 修复在途轮长时间没有进展导致偶发收不到通知（补看门狗并重建原生侧）
+- Webhook 3xx 不再判成已送达；响应体超过 1 MiB 被截断的 2xx 不再算成功；保存页对明文 http 地址明确提示
+
+🔍 探测与其他
+- 通道探测失败的原因直接说人话（中英），不再只显示「探测失败」
+- 历史并页按 id 去重；详情「送达记录」行的状态词与点色收归一处
+- 来电在电话链拿不到号码时不再被丢掉；邮件读不到授权码时拒发
+
+---
+
+**Delivery reliability fixes and a what's-new popup (1.6.10 build 189)**
+
+🆕 What's new popup
+- The first launch after every upgrade now shows what changed; More → What's new is a permanent entry you can reopen anytime
+
+⏱️ Delayed and merged pushes
+- Notices still queued for delayed delivery are no longer swept as "failed" while they wait
+- Members are written to history before a merge window flushes; forwarded history from offline handoff is no longer lost
+
+📮 Fnthink push and webhooks
+- Fixed occasional missed notifications when an in-flight round stalls (watchdog plus a native rebuild)
+- Webhook 3xx responses are no longer treated as delivered; a truncated 2xx body over 1 MiB no longer counts as success; the editor now warns about plain http URLs
+
+🔍 Probing and other fixes
+- Probe failures now say why in plain words (Chinese and English)
+- History paging deduplicates by id; the delivery-log row's status word and colour come from one source
+- Calls are no longer dropped when the phone chain has no number; email refuses to send without an auth code
+
+---
+
 ### v1.6.10+188 - 2026-12-06
 
 **在线反馈、后台到达与回执修正（1.6.10）**
