@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/devicestore.js
- * @fileVersion 4
+ * @fileVersion 5
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -28,7 +28,7 @@
 const crypto = require('crypto');
 const path = require('path');
 
-const { DATA_DIR, readJsonFile } = require('../store');
+const { DATA_DIR } = require('../store');
 // 只要"契约内容缺这台实现要读的数"就必须打这个标记（#130-A4 那条）：让它冒成普通 Error 的话，
 // 挂载方分不清这是部署问题还是代码 bug，而错的修法是把 catch 放宽。
 const { shapeError } = require('./contract');
@@ -1106,10 +1106,11 @@ function recordEndpointCall(contract, endpoints, id, entry = {}, now, cfg) {
 // 只存「发送方地址码|nonce → 到期时间」：地址码是公开标识，nonce 本身不是秘密。
 // 去重表必须能活过重启 —— 只在内存里记一遍，等于每次进程重启就开一次重放窗口。
 
+/// 读咽喉与 `loadDevices` / `loadEndpoints` 同一个：**不许再写第二份** `readJsonFile` + 形状判
+/// （B61）。此前这里自带一份逐字相同的实现 —— 两份只要漂开一格，nonce 表就会按其中一份的
+/// 规则读、按另一份的规则写，而"重放窗口"这种事不会报错。
 function loadNonces() {
-  const raw = readJsonFile(NONCE_FILE, null);
-  if (!raw || typeof raw !== 'object' || !raw.nonces || typeof raw.nonces !== 'object') return {};
-  return raw.nonces;
+  return loadTable(NONCE_FILE, 'nonces');
 }
 
 function saveNonces(map) {

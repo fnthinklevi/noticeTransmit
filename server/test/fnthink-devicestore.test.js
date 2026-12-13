@@ -610,3 +610,35 @@ describe('fnthink 服务端存储（T27）', () => {
     expect(store.loadDevices()).toEqual({});
   });
 });
+
+describe('B61：三张表的读咽喉只有一个（table.loadTable）', () => {
+  test('loadNonces 与 loadDevices / loadEndpoints 走同一个 loadTable，本文件不再直接读盘', () => {
+    // B61：loadNonces 此前自带第二份 readJsonFile + 三行形状判，与 table.js 的 loadTable 逐字
+    // 相同。两份只要漂开一格，nonce 表就会按其中一份的规则读、按另一份的规则写 —— 而"重放
+    // 窗口被悄悄放宽"这种事不会报错。
+    const src = fs.readFileSync(path.join(__dirname, '../lib/fnthink/devicestore.js'), 'utf8');
+    const body = src.slice(src.indexOf('function loadNonces'), src.indexOf('function saveNonces'));
+    expect(body).toContain("loadTable(NONCE_FILE, 'nonces')");
+    // 不许再有调用点，也不许回到 import 里（注释里提一句它的名字没关系）。
+    expect(src).not.toMatch(/readJsonFile\s*\(/);
+    expect(src).not.toMatch(/readJsonFile\s*[,}]/);
+    expect(src).toContain("loadTable(DEVICE_FILE, 'devices')");
+    expect(src).toContain("loadTable(ENDPOINT_FILE, 'endpoints')");
+  });
+
+  test('读数与委托前一致：空表 / 坏文件 / 形状不对都回空表，好表原样回', () => {
+    expect(store.loadNonces()).toEqual({});
+    // 坏 JSON ⇒ 空表（readJsonFile 的 defaultValue）
+    fs.writeFileSync(store.NONCE_FILE, '{这不是 JSON', 'utf8');
+    expect(store.loadNonces()).toEqual({});
+    // 形状不对（没有 nonces 那一格 / nonces 不是对象）⇒ 空表
+    fs.writeFileSync(store.NONCE_FILE, JSON.stringify({ version: 1 }), 'utf8');
+    expect(store.loadNonces()).toEqual({});
+    fs.writeFileSync(store.NONCE_FILE, JSON.stringify({ version: 1, nonces: 'nope' }), 'utf8');
+    expect(store.loadNonces()).toEqual({});
+    // 好表原样回
+    const map = { 'A|n1': { expiresAt: 1, seenAt: 2 } };
+    fs.writeFileSync(store.NONCE_FILE, JSON.stringify({ version: 1, nonces: map }), 'utf8');
+    expect(store.loadNonces()).toEqual(map);
+  });
+});

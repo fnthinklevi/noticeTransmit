@@ -184,8 +184,8 @@
     "date": "2026-11-28"
   },
   "lib/fnthink/devicestore.js": {
-    "fileVersion": 4,
-    "hash": "3603d766f91c2b5f5c69e256381884d9a1270a646342d73e68079d06664df230",
+    "fileVersion": 5,
+    "hash": "2af2f0b506071e9327e0538bb38e17cb3ffb9526b3e1b6b34919980aa25967f2",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
