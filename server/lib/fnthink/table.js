@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/table.js
- * @fileVersion 3
+ * @fileVersion 4
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -22,7 +22,7 @@
 
 const path = require('path');
 
-const { DATA_DIR, readJsonFile, writeJsonFile } = require('../store');
+const { DATA_DIR, readJsonFile, writeJsonFile, STORE_CORRUPT_CODE } = require('../store');
 const { assertSupported, loadContract } = require('./contract');
 const { alphabetFromContract, lengthFromContract, normalize } = require('./credentials');
 
@@ -96,6 +96,12 @@ function loadTable(filePath, key) {
   return raw[key];
 }
 
+/// 表读不了的两类可恢复语义：版本不认识 / 文件坏了。调用方要降级或分流时
+/// 只认这枚判据，不许自己比对错误文案（B60-O2 / O3）。
+function isTableReadError(e) {
+  return !!e && (e.code === TABLE_VERSION_CODE || e.code === STORE_CORRUPT_CODE);
+}
+
 /// 写咽喉自己读的这份契约：与调用方传进来的无关，就是为了让"任何一次落盘"都过同一道闸。
 let writeContract = null;
 function contractForWrite() {
@@ -120,6 +126,7 @@ module.exports = {
   TABLE_VERSION_CODE,
   assertNoPlaintextSecrets,
   contractForWrite,
+  isTableReadError,
   loadTable,
   looksLikeCredential,
   saveTable,

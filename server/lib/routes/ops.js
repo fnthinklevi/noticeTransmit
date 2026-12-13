@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/routes/ops.js
- * @fileVersion 2
+ * @fileVersion 3
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-12-06
+ * @date        2026-12-13
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -50,6 +50,7 @@ const {
 const { alphabetFromContract, isValidAddressCode, normalize } = require('../fnthink/credentials');
 const ds = require('../fnthink/devicestore');
 const ms = require('../fnthink/messagestore');
+const { isTableReadError } = require('../fnthink/table');
 
 const router = express.Router();
 
@@ -271,7 +272,22 @@ router.get(
         : ctx.ops.listMaxRows;
 
     const messages = ms.loadMessages();
-    const devices = ds.loadDevices();
+    // 设备表只为下面那一列 `targetLastSeenAt` 服务：它坏了不该把消息列表整页拖成 500
+    // （B60-O2）。只吞"表读不了"这两类语义，其它异常照旧往上抛 —— 代码 bug 不许伪装成降级。
+    let devices = {};
+    let devicesUnavailable = false;
+    let devicesError = null;
+    try {
+      devices = ds.loadDevices();
+    } catch (e) {
+      if (!isTableReadError(e)) throw e;
+      devicesUnavailable = true;
+      devicesError = e.code || 'UNKNOWN';
+      console.error(
+        `[fnthink:ops] /fnthink/messages 读设备表失败，targetLastSeenAt 降级为 null（${devicesError}）：`,
+        e.message,
+      );
+    }
     // 档位计数**不受筛选影响**（先数后筛）：筛选后的那份计数会让运维把"这一档 3 条"
     // 读成"整张表 3 条"，而这两句话在"要不要冻结"上是相反的决定。
     const tally = {};
@@ -304,6 +320,10 @@ router.get(
         // 在运维读起来是完全相反的两个结论。
         truncated: total > limit,
         states: tally,
+        // 降级必须显式说：一份"设备最后在线时间全是 null"与"设备表读不了"
+        // 在运维眼里是相反的两个结论（B60-O2）。
+        devicesUnavailable,
+        devicesError,
         messages: rows.slice(0, limit),
       },
     });

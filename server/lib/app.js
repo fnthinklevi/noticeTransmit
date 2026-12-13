@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/app.js
- * @fileVersion 3
+ * @fileVersion 4
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -25,7 +25,8 @@ const path = require('path');
 
 const store = require('./store');
 const { isContractAvailabilityError, CONTRACT_SHAPE } = require('./fnthink/contract');
-const { TABLE_VERSION_CODE } = require('./fnthink/table');
+const table = require('./fnthink/table');
+const { TABLE_VERSION_CODE } = table;
 const metrics = require('./metrics');
 const middleware = require('./middleware');
 const authRoutes = require('./routes/auth');
@@ -34,6 +35,41 @@ const opsRoutes = require('./routes/ops');
 const versionRoutes = require('./routes/version');
 
 const app = express();
+
+/// B60-O1：启动时把五张幻念表只读一遍。坏表**不许**把进程拖死（那会连带
+/// `/api/version` 与管理后台），但必须在启动日志第一屏和 `/health` 上看得见 ——
+/// 否则坏版本表只有等某条请求 500 才暴露，运维没有任何主动信号。
+/// 只读 `loadTable`，不写、不改文件；缺失文件仍按首次启动算 ok。
+function probeFnthinkTables() {
+  const devicestore = require('./fnthink/devicestore');
+  const messagestore = require('./fnthink/messagestore');
+  const pairstore = require('./fnthink/pairstore');
+  const specs = [
+    ['devices', devicestore.DEVICE_FILE, 'devices'],
+    ['endpoints', devicestore.ENDPOINT_FILE, 'endpoints'],
+    ['nonces', devicestore.NONCE_FILE, 'nonces'],
+    ['messages', messagestore.MESSAGE_FILE, 'messages'],
+    ['pairRequests', pairstore.REQUEST_FILE, 'pairRequests'],
+  ];
+  const tables = specs.map(([name, file, key]) => {
+    try {
+      table.loadTable(file, key);
+      return { name, ok: true };
+    } catch (e) {
+      const code = (e && e.code) || 'UNKNOWN';
+      console.error(`[fnthink] 表自检失败：${name}（${code}）：${e && e.message}`);
+      return { name, ok: false, code };
+    }
+  });
+  const failed = tables.filter((t) => !t.ok);
+  if (failed.length > 0) {
+    console.error(
+      `[fnthink] 表自检：${failed.map((t) => t.name).join(' / ')} 读不了；` +
+        '服务继续启动，相关请求会 500。修好表或恢复版本后重启。',
+    );
+  }
+  return { ok: failed.length === 0, checkedAt: new Date().toISOString(), tables };
+}
 
 // 禁用 X-Powered-By 响应头，避免暴露 Express 指纹
 app.disable('x-powered-by');
@@ -196,6 +232,20 @@ try {
   app.use('/api/fnthink', (req, res) =>
     res.status(503).json({ error: 'fnthink_protocol_unavailable' }),
   );
+}
+
+// 启动自检放在协议入口之后：它只读表，不依赖契约是否可用；即使 require 链
+// 出意外也只记一条，绝不让整台服务起不来（B60-O1）。
+try {
+  app.locals.fnthinkTables = probeFnthinkTables();
+} catch (e) {
+  app.locals.fnthinkTables = {
+    ok: false,
+    checkedAt: new Date().toISOString(),
+    tables: [],
+    error: 'PROBE_UNAVAILABLE',
+  };
+  console.error('[fnthink] 表自检没跑起来（服务照常启动）：', e.message);
 }
 
 // 全局错误处理中间件（放在所有路由之后）

@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/routes/version.js
- * @fileVersion 3
+ * @fileVersion 4
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-12-06
+ * @date        2026-12-13
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -504,6 +504,9 @@ router.get('/health', (req, res) => {
   // T-SV：本机 server/ 的版本自检结论。清单缺失 ⇒ `unknown`（不做版本断言），
   // 有文件不符 ⇒ `drift` 并列出文件名（不端内容）。只报不拦，理由同上一条。
   const sv = serverVersion.snapshot();
+  // B60-O1：启动期的五张表自检快照（只读探针，见 app.js）。这里不 require 任何
+  // 幻念 store —— `/health` 必须与协议面解耦；由 app 组装时挂到 locals 上。
+  const fnthinkTables = (req.app && req.app.locals && req.app.locals.fnthinkTables) || null;
   res.json({
     status: 'ok',
     timestamp: new Date().toISOString(),
@@ -518,6 +521,8 @@ router.get('/health', (req, res) => {
     serverVersionStatus: sv.status,
     serverVersionFiles: sv.total,
     serverVersionDrifted: sv.drifted,
+    // 五张幻念表：ok=false 时 tables 里带表名与稳定 code（不带路径）。
+    fnthinkTables,
     ...(contractError ? { contractError } : {}),
   });
 });

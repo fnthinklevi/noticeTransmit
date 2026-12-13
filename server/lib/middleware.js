@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/middleware.js
- * @fileVersion 2
+ * @fileVersion 3
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -24,11 +24,22 @@ const bcrypt = require('bcryptjs');
 const metrics = require('./metrics');
 const store = require('./store');
 const { isContractAvailabilityError } = require('./fnthink/contract');
+const { TABLE_VERSION_CODE } = require('./fnthink/table');
 
 /// 契约不可用时的对外形状：与 `routes/alerts.js`、`routes/ops.js` 那几处 503 逐字同形。
 /// 不带 `message`（development 也不带）：协议面契约坏的细节只进日志，不发给公网。
 function contractUnavailable(res) {
   return res.status(503).json({ error: 'fnthink_protocol_unavailable' });
+}
+
+/// 表头版本坏了是**这一类**错误，不是普通代码 bug：对外给稳定代号，调用方与运维
+/// 不必比对中文文案；正文不带路径/原文（日志里才有），development 也不漏（B60-O3）。
+function tableVersionUnavailable(res) {
+  return res.status(500).json({
+    code: -5,
+    message: '服务器内部错误',
+    error: 'fnthink_table_version',
+  });
 }
 
 // ========== 安全 HTTP 头 ==========
@@ -183,6 +194,10 @@ function asyncHandler(fn) {
         console.error('Contract unavailable while serving:', err.message, err.stack);
         return contractUnavailable(res);
       }
+      if (err && err.code === TABLE_VERSION_CODE) {
+        console.error('Fnthink table version mismatch:', err.message);
+        return tableVersionUnavailable(res);
+      }
       console.error('Async route error:', err.message, err.stack);
       res.status(500).json({
         code: -5,
@@ -253,6 +268,10 @@ function errorMiddleware(err, req, res, next) {
   if (isContractAvailabilityError(err)) {
     console.error('Contract unavailable (unhandled):', err.message, err.stack);
     return contractUnavailable(res);
+  }
+  if (err && err.code === TABLE_VERSION_CODE) {
+    console.error('Fnthink table version mismatch (unhandled):', err.message);
+    return tableVersionUnavailable(res);
   }
   console.error('Unhandled error:', err.message, err.stack);
   res.status(500).json({
