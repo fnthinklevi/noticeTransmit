@@ -200,6 +200,24 @@ class NetworkClient {
                         // 发送前签名（仅一次，重试时复用同一签名）
                         val signed = WebhookSigner.sign(webhookType, url, payload, secret)
 
+                        // B12②（2026-12-13）：配了 secret 却签不出签名 ⇒ **不发**。
+                        // 原来签名器会静默返回一份不签名的请求继续推：对端验签会失败，
+                        // 对端不验签就等于 secret 白配，而发出去的那一刻没有任何一方知道
+                        // 这条没签名 —— 安全静默失效。签名失败是确定性的（同一 secret
+                        // 重试必然再失败），所以判 BIZ_FAIL（不重试）、也不在入队白名单里
+                        // （HTTP_FAIL / NETWORK_FAIL / RATE_LIMITED），这一条就此终结。
+                        // 一个请求都没发出去 ⇒ 不打 telemetry（attempts 保持 0 = 未知）。
+                        if (signed.signFailed) {
+                            Log.e(TAG, "$tag skipped: signing failed, refusing to send unsigned request")
+                            onResult?.invoke(
+                                WebhookResponseParser.ParseResult(
+                                    WebhookResponseParser.DeliveryStatus.BIZ_FAIL,
+                                    0, I18n.msg("err.signFailed"), false
+                                )
+                            )
+                            return@withPermit
+                        }
+
                         var retryCount = 0
                         var lastResult: WebhookResponseParser.ParseResult? = null
                         // T220：取证从"真的开始发"算起 —— 排队等信号量的那段不算这一发的耗时。

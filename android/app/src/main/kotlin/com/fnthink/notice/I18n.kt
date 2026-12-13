@@ -637,6 +637,8 @@ object I18n {
         // 那一格由 Dart 侧的条件回传判据决定写不写（见 applyDelivery 的 onlyIfUnsettled）。
         "err.retryQueueDroppedCap" to "自动补发失败：重试队列已满，最早的一条被挤掉",
         "err.retryQueueDroppedStale" to "自动补发失败：重试次数已用尽或排队已超期",
+        // B12②：配了 secret 却签不出签名 ⇒ 推送主链 fail-closed（BIZ_FAIL，不重试、不入队）。
+        "err.signFailed" to "签名失败：已配置密钥但无法生成签名，本次未发送",
         "err.pushException" to "推送异常: {0}",
         "err.testEmailException" to "测试邮件异常: {0}",
         // 通知/前台服务
@@ -767,6 +769,7 @@ object I18n {
         "err.emailResent" to "Email sent (automatic resend)",
         "err.retryQueueDroppedCap" to "Automatic resend failed: the retry queue was full and the oldest entry was dropped",
         "err.retryQueueDroppedStale" to "Automatic resend failed: retries were exhausted or the entry expired",
+        "err.signFailed" to "Signing failed: a secret is configured but no signature could be produced; not sent",
         "err.pushException" to "Push error: {0}",
         "err.testEmailException" to "Test email error: {0}",
         "notif.channelName" to "Background service",

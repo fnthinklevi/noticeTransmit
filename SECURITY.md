@@ -55,6 +55,14 @@
 - **Webhook 签名防伪造**（v1.5.49+）：企微/钉钉在 URL 追加 `timestamp` + `sign`，飞书在 payload 内加
   `timestamp` + `sign`（均为各平台原生 HMAC-SHA256 规则），通用 Webhook 走
   `X-Signature: sha256=<hex>` + `X-Timestamp` 头，防止推送内容被篡改或伪造。
+  - **防重放（2026-12-13）**：V1 的 `X-Signature` **只签 body**，`X-Timestamp` 不在签名里 ⇒
+    截获一个合法请求后任意改时间戳重放，签名照样有效。新增并存的
+    `X-Signature-V2: sha256=<hex(HMAC-SHA256("<时间戳毫秒>.<body>", secret))>` ——
+    时间戳进签名，服务端据此拒掉过期/重复的请求。**V1 照旧发出，存量自建服务端一条都不会坏**；
+    新服务端建议验 V2（同时核对 `X-Timestamp` 与 `X-Signature-V2`）。
+  - **签名失败不再静默降级（2026-12-13）**：配了 secret 却签不出签名时，原先会**不签名继续推**
+    （对端验签失败；不验签就是 secret 白配，而没有任何一方知道这条没签名）。现在推送主链
+    **fail-closed**：不发这一条、判为失败写进送达记录、不重试也不入队。
 - **Webhook 送达校验**（v1.5.49+）：解析平台返回码（企微 errcode=0、钉钉 errcode=0、飞书
   StatusCode=0、Bark code=200 等）判断真实送达结果，HTTP 2xx 但业务失败不再误报为「已发送」。
   （v1.5.69 修复：Bark 业务失败原先因响应无 `ok` 字段被恒判成功）

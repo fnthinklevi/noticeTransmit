@@ -60,6 +60,17 @@ This document describes the security-support scope, vulnerability-reporting proc
   URL, Feishu adds `timestamp` + `sign` inside the payload (all following each platform's native
   HMAC-SHA256 rule); generic Webhooks use the `X-Signature: sha256=<hex>` + `X-Timestamp` headers —
   prevents push content tampering or forgery.
+  - **Replay protection (2026-12-13)**: V1's `X-Signature` signs **only the body**, and `X-Timestamp`
+    is not part of the signature — so a captured valid request can be replayed with any timestamp and
+    still verify. A coexisting `X-Signature-V2: sha256=<hex(HMAC-SHA256("<timestampMs>.<body>",
+    secret))>` is now sent as well: the timestamp is bound into the signature, so a server can reject
+    stale or duplicate requests. **V1 is still sent unchanged — no existing self-hosted server
+    breaks**; new servers should verify V2 (checking `X-Timestamp` against `X-Signature-V2`).
+  - **Signing failures no longer degrade silently (2026-12-13)**: when a secret is configured but no
+    signature can be produced, the request used to be pushed **unsigned** (the receiver's
+    verification would fail; without verification the secret was simply wasted, and nobody knew the
+    request was unsigned). The push path is now **fail-closed**: the message is not sent, it is
+    recorded as failed, and it is neither retried nor queued.
 - **Webhook delivery verification** (v1.5.49+): parses platform response codes (WeCom errcode=0,
   DingTalk errcode=0, Feishu StatusCode=0, Bark code=200, etc.) to determine real delivery status —
   HTTP 2xx with business failure is no longer misreported as "sent". (Fixed in v1.5.69: Bark business

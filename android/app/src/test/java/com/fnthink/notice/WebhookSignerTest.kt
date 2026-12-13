@@ -98,6 +98,74 @@ class WebhookSignerTest {
         assertEquals(tsMs.toString(), r.headers["X-Timestamp"])
     }
 
+    // ── B12①：V2 把时间戳纳入签名（与 V1 并存，V1 一个字节都不变） ──────────
+
+    @Test
+    fun genericStyle_alsoSendsV2HeaderBindingTimestampAndBody() {
+        val r = signWith(SignatureScheme.HEADER_HEX_BODY)
+        // 离线算：HMAC-SHA256(key="SECret123", data="1700000000123.{\"text\":\"hi\"}")
+        assertEquals(
+            "sha256=ef4498ca9b071f2233adc07e85ecb1f36edc1a49c29c3c161d0f4736761d2915",
+            r.headers["X-Signature-V2"]
+        )
+        // V1 必须**逐字节不变**——存量自建服务端验的就是它
+        assertEquals(
+            "sha256=d810c954f19261996ed977cace6b15aad3fca13b8895d02d2a9400d8232a7f38",
+            r.headers["X-Signature"]
+        )
+        // V2 与 V1 用的是同一个 X-Timestamp 值，服务端只需要读这一个头
+        assertEquals(tsMs.toString(), r.headers["X-Timestamp"])
+    }
+
+    @Test
+    fun genericStyle_v2ChangesWithTimestampWhileV1DoesNot() {
+        // 这就是防重放的全部依据：V1 的签名值与时间戳**无关**（截获后改时间戳照样有效），
+        // V2 的签名值随时间戳变（改时间戳即验签失败）。
+        val a = signWith(SignatureScheme.HEADER_HEX_BODY)
+        val b = WebhookSigner.signBy(
+            SignatureScheme.HEADER_HEX_BODY,
+            WebhookPayloadBuilder.WebhookType.GENERIC,
+            url, payload, secret, tsMs + 1,
+        )
+        assertEquals("V1 与时间戳无关", a.headers["X-Signature"], b.headers["X-Signature"])
+        assertFalse("V2 必须随时间戳变", a.headers["X-Signature-V2"] == b.headers["X-Signature-V2"])
+    }
+
+    @Test
+    fun genericStyle_v2ChangesWithBody() {
+        val a = signWith(SignatureScheme.HEADER_HEX_BODY)
+        val b = signWith(SignatureScheme.HEADER_HEX_BODY, payload = """{"text":"hi2"}""")
+        assertFalse(a.headers["X-Signature-V2"] == b.headers["X-Signature-V2"])
+    }
+
+    @Test
+    fun v2HeaderOnlyExistsOnTheGenericScheme() {
+        // 只有 HEADER_HEX_BODY 那一档有 V1/V2 两个签名头；平台方案与 NONE/BEARER 一个都不该多出
+        for (scheme in SignatureScheme.values()) {
+            val r = signWith(scheme)
+            val expected = if (scheme == SignatureScheme.HEADER_HEX_BODY) 1 else 0
+            assertEquals(
+                "$scheme 不该带 X-Signature-V2",
+                expected,
+                r.headers.keys.count { it == "X-Signature-V2" }
+            )
+        }
+    }
+
+    // ── B12②：signFailed 只在「真签失败」时为 true ─────────────────────────
+
+    @Test
+    fun signFailedIsFalseOnEveryNormalPath() {
+        // 「没配 secret」与「方案本身不签名」是**不签名**，不是**签失败** —— 发送层
+        // 只对后者 fail-closed，前者必须照发（用户在平台上没开签名校验是常态）。
+        for (scheme in SignatureScheme.values()) {
+            for (s in listOf(secret, null, "")) {
+                val r = signWith(scheme, secret = s)
+                assertFalse("$scheme / secret=$s 不该标 signFailed", r.signFailed)
+            }
+        }
+    }
+
     // ── ntfy：secret 是访问令牌，不参与签名 ───────────────────────────────
 
     @Test
