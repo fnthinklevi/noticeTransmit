@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/contract.js
- * @fileVersion 5
+ * @fileVersion 6
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -401,7 +401,8 @@ function statusCodes(contract) {
 function statusCode(contract, name) {
   const value = statusCodes(contract)[name];
   if (value === undefined) {
-    throw new Error(`状态码表里没有 ${name}（新增状态必须先改契约文件）`);
+    // B33：这是契约缺一格，不是代码 bug —— 必须按种类判（否则 app.js 会 throw 成整站崩）。
+    throw shapeError(`状态码表里没有 ${name}（新增状态必须先改契约文件）`);
   }
   return value;
 }
@@ -421,7 +422,8 @@ function canonicalOrder(contract) {
 function selfOnlyRules(contract) {
   const rules = (contract.clientEvents || {}).selfOnlyRules;
   if (!Array.isArray(rules) || rules.length === 0) {
-    throw new Error(
+    // 与 statusCode 同一条纪律（B33）：契约缺名单是可降级的 SHAPE，不是代码 bug。
+    throw shapeError(
       '契约缺 clientEvents.selfOnlyRules（不补默认名单：补了就等于在代码里发明一种作用范围）',
     );
   }

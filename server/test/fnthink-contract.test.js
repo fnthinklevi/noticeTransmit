@@ -11,12 +11,15 @@ const path = require('path');
 const {
   SUPPORTED_MAJOR,
   CONTRACT_FILE,
+  CONTRACT_SHAPE,
   loadContract,
   assertSupported,
+  isContractAvailabilityError,
   statusCodes,
   statusCode,
   isReceipt,
   canonicalOrder,
+  selfOnlyRules,
   aliasesFor,
   pickField,
   onlineThresholdMs,
@@ -362,5 +365,40 @@ describe('fnthink 协议契约（服务端侧）', () => {
     expect(c.waitingOnline.mutuallyExclusive).toBe(true);
     expect(c.transport.httpsOnly).toBe(true);
     expect(c.transport.secretPlacement).toBe('path_segment');
+  });
+
+  test('取数口缺格抛的是可降级的 SHAPE，不是裸 Error（B33）', () => {
+    // 契约层面的失败必须能按种类判（见 contract.js 头块第 39–51 行）：裸 Error 会让
+    // app.js 的 `isContractAvailabilityError` 判 false ⇒ `throw e` 把「契约缺一格」
+    // 变成整站崩，连带拖死与幻念推送无关的 `/api/version` 与管理后台。
+    const brokenCode = JSON.parse(JSON.stringify(c));
+    delete brokenCode.statusCodes.queued;
+    let err = null;
+    try {
+      statusCode(brokenCode, 'queued');
+    } catch (e) {
+      err = e;
+    }
+    expect(err).not.toBeNull();
+    expect(err.code).toBe(CONTRACT_SHAPE);
+    expect(isContractAvailabilityError(err)).toBe(true);
+
+    // 同一条纪律的另一处（B33 未点名，同文件同形状）：契约缺 selfOnlyRules 时，
+    // events.js 的两个调用点也必须是降级而不是 500 崩。
+    const brokenRules = JSON.parse(JSON.stringify(c));
+    brokenRules.clientEvents.selfOnlyRules = [];
+    let err2 = null;
+    try {
+      selfOnlyRules(brokenRules);
+    } catch (e) {
+      err2 = e;
+    }
+    expect(err2).not.toBeNull();
+    expect(err2.code).toBe(CONTRACT_SHAPE);
+    expect(isContractAvailabilityError(err2)).toBe(true);
+
+    // 正向：真契约两处都不抛（不许为修分类而误伤正常契约）
+    expect(statusCode(c, 'queued')).toBe(202);
+    expect(selfOnlyRules(c).length).toBeGreaterThan(0);
   });
 });
