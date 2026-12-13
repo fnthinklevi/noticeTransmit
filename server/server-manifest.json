@@ -1,8 +1,8 @@
 {
   "_why": "服务端版本清单（构建产物）。由 npm run server:manifest 生成；运行时由 lib/serverVersion.js 逐文件 sha256 自检，/health 报 match/drift/unknown。不要手改：改文件请重跑 stamp + manifest。",
   "version": "v1.6.10",
-  "commit": "19006d1d",
-  "generatedAt": "2026-12-13T07:48:36.549Z",
+  "commit": "7392ae3c",
+  "generatedAt": "2026-12-13T07:52:43.860Z",
   "algorithm": "sha256",
   "fileCount": 42,
   "files": {
@@ -42,7 +42,7 @@
     "lib/routes/version.js": "fedd34e53f2efe6869ef2421abcb44ed2331f4e41c2817461676b37c39d14ca6",
     "lib/serverVersion.js": "3c6a7cd6a3fba927d48615d3b40ae4f703ee56f34b65385fe91ab76fac55351a",
     "lib/singleInstance.js": "b0984cdf0ee4b5c663e54c70f65cccea0c0a3a320bd860e7240c98ac866f4d7b",
-    "lib/store.js": "0996a3e3ad72f3b8095bfbda3ad122595c44210b21d0999a26054d851d305ddc",
+    "lib/store.js": "a68ba3481db98a64d40e69211333f057d1fe9af560782748296383acff165c6b",
     "lib/token_compare.js": "9db82b3c2fe0e655a63b667e691ed519a0dbdc782562c899d57d667c605610b3",
     "package-lock.json": "349cda8e40a83df78272fab6ceed0131849d2cf6556560379ddd77a32af8fda7",
     "package.json": "1a9abae386859f061348de8c7c8c957eb2b50a84dac3ded0a8cef321e094048a",

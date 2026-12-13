@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/store.js
- * @fileVersion 2
+ * @fileVersion 3
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -98,25 +98,41 @@ if (!ADMIN_TOKEN_HASH) {
 
 /// 文件存在但解析不了 ≠ 文件不存在。前者若回默认值，调用方下一次保存就会把
 /// "损坏"确认成"清空"（B59 实测：messages.json 截半 ⇒ 空表 ⇒ 两行永久丢失）。
-/// 因此读取方必须显式选择：默认仍是旧行为（给 sessions / 限流这类可重建数据用），
-/// 需要保真的调用方传 `{ onCorrupt: 'throw' }`，坏文件原样留在盘上等人处理。
+/// 所以默认 **fail-closed**：抛带 code 的错误，坏文件原样留在盘上等人处理。
+/// 只有可重建的状态（会话 / 限流窗口）才显式传 `{ onCorrupt: 'default' }` ——
+/// 丢它们的代价只是重新登录 / 计数清零，而丢消息表、TOTP、封锁表不是。
 const STORE_CORRUPT_CODE = 'FNTHINK_STORE_CORRUPT';
 
+function corruptStoreError(filePath, cause) {
+  const err = new Error(`读取失败（文件存在但不可解析）: ${filePath}: ${cause.message}`);
+  err.code = STORE_CORRUPT_CODE;
+  err.path = filePath;
+  err.cause = cause;
+  return err;
+}
+
 function readJsonFile(filePath, defaultValue, options) {
-  const onCorrupt = options && options.onCorrupt === 'throw' ? 'throw' : 'default';
-  if (!fs.existsSync(filePath)) return defaultValue;
+  const onCorrupt = options && options.onCorrupt === 'default' ? 'default' : 'throw';
+  let content;
   try {
-    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    content = fs.readFileSync(filePath, 'utf8');
   } catch (e) {
-    if (onCorrupt === 'throw') {
-      const err = new Error(`读取失败（文件存在但不可解析）: ${filePath}: ${e.message}`);
-      err.code = STORE_CORRUPT_CODE;
-      err.path = filePath;
-      err.cause = e;
-      throw err;
+    // 只有「文件不存在」算首次启动；权限 / 目录 / IO 错误都是读不到，按损坏处理。
+    if (e && e.code === 'ENOENT') return defaultValue;
+    if (onCorrupt === 'default') {
+      console.error('读取文件失败:', filePath, e.message);
+      return defaultValue;
     }
-    console.error('读取文件失败:', filePath, e.message);
-    return defaultValue;
+    throw corruptStoreError(filePath, e);
+  }
+  try {
+    return JSON.parse(content);
+  } catch (e) {
+    if (onCorrupt === 'default') {
+      console.error('读取文件失败:', filePath, e.message);
+      return defaultValue;
+    }
+    throw corruptStoreError(filePath, e);
   }
 }
 
@@ -244,7 +260,8 @@ function saveRateLimitStore() {
 
 // 启动时加载上次持久化的限流记录
 (function loadRateLimitStore() {
-  const saved = readJsonFile(RATE_LIMIT_FILE, {});
+  // 限流窗口可重建：坏文件回空表不会丢不可恢复的数据（B59 的显式豁免）
+  const saved = readJsonFile(RATE_LIMIT_FILE, {}, { onCorrupt: 'default' });
   const now = Date.now();
   for (const [key, entry] of Object.entries(saved)) {
     if (now - entry.windowStart <= RATE_LIMIT_WINDOW_MS) {
@@ -346,7 +363,8 @@ function saveSessions() {
 
 // 启动时加载上次的会话
 (function loadSessions() {
-  const saved = readJsonFile(SESSIONS_FILE, {});
+  // 会话可重建：坏文件最多让所有人重新登录，不会丢业务数据（B59 的显式豁免）
+  const saved = readJsonFile(SESSIONS_FILE, {}, { onCorrupt: 'default' });
   const now = Date.now();
   for (const [id, session] of Object.entries(saved)) {
     if (now - session.createdAt <= SESSION_TTL_MS) {
@@ -581,6 +599,8 @@ function getTotpConfig() {
     }
     return config;
   } catch (e) {
+    // B59：坏文件必须炸，不能咽成「2FA 未启用」—— 那等于把损坏静默降级成关闸。
+    if (e && e.code === STORE_CORRUPT_CODE) throw e;
     console.error('读取 TOTP 配置失败:', e.message);
     return { enabled: false, secret: '', recoveryCodes: [] };
   }

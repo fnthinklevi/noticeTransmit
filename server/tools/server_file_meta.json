@@ -56,8 +56,8 @@
     "date": "2026-11-27"
   },
   "lib/store.js": {
-    "fileVersion": 2,
-    "hash": "35ff6f366caaf2070d84d5458681fc4dc11993bf2d59b2633a13e248cbdb3c5a",
+    "fileVersion": 3,
+    "hash": "75ab4357b005e229011c0363c088630b2013773471d7f3095d2c4c9b997e9be9",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
