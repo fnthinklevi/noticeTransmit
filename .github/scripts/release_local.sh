@@ -346,6 +346,18 @@ else
 fi
 NT=$(cd server && npm test 2>&1 | grep "Tests:")
 [[ "$NT" == *"passed"* ]] && ok "npm test: $NT" || fail "npm test: $NT"
+# 服务端版本清单闸门（analyze.yml 的「Server version manifest」步骤，2026-12-13 接进本地脚本）
+# 为什么独立于 npm test：它是唯一会因「改了 server/ 却没跑 stamp / manifest」而红的闸门。
+# 以前这段不在流程里，症状是本地全绿、push 后 CI 红，纯本地发版则 /health.serverVersionStatus
+# 报 drift / unknown。生成动作见 base.md §10.2 步骤 1.1；这里只判红，不自动 stamp
+# （自动生成会把作者/日期按运行时刻之外的 git 记录重写，宁可让人显式跑）。
+SV=$(cd server && npm run --silent server:verify 2>&1)
+if [ $? -eq 0 ]; then
+    ok "server:verify（头块与清单同版本、清单哈希与文件一致）"
+else
+    warn "$SV"
+    fail "server:verify —— 改了 server/ 需先 `cd server && npm run server:stamp && npm run server:manifest` 并与代码同批提交（base.md §10.2 步骤 1.1）"
+fi
 
 # ── 阶段 6：模拟器全功能点击 + 导入导出往返（步骤 6.7，硬闸门）────────────
 hr; echo "── 阶段 6：模拟器全功能点击 + 备份导入导出往返 ──"
