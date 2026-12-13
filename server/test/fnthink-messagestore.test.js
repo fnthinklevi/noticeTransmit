@@ -471,22 +471,21 @@ describe('重试与 poll 取货', () => {
     expect(a.attempts).toBe(2);
   });
 
-  test('T219：写完就断的 ≤2s 窗口快速退回；超窗 / 声明 Connection: close / 没给证据都不退', () => {
+  test('B45：判据只剩「响应没写完」—— 写完就断那一档不再退回（T219 的 2s 窗已删）', () => {
     const messages = fresh();
     const a = put(messages, 'DEV-1', 1, T0 + 1).message;
     store.dispatchForDevice(contract, messages, 'DEV-1', T0 + 5);
 
-    // finish 在 T0+500，close 在 T0+600（100ms 后）⇒ 客户端很可能没收到这批字节，立刻退回。
-    const fast = store.requeueOnAbortedResponse(
+    // 没写完 ⇒ 立刻退回（T219 之前的老语义，现在也是**唯一**的退回判据）。
+    const aborted = store.requeueOnAbortedResponse(
       contract,
       messages,
       'DEV-1',
       [a.messageId],
-      { writableFinished: true },
-      T0 + 600,
-      { respondedAt: T0 + 500 },
+      { writableFinished: false },
+      T0 + 8,
     );
-    expect(fast.map((x) => x.messageId)).toEqual([a.messageId]);
+    expect(aborted.map((x) => x.messageId)).toEqual([a.messageId]);
     expect(a.state).toBe(contract.delivery.initialState);
 
     // 再退一次：它已经是 queued，`queued` 没有 no_ack 出边 ⇒ ignored，不会被重复计数。
@@ -496,15 +495,16 @@ describe('重试与 poll 取货', () => {
         messages,
         'DEV-1',
         [a.messageId],
-        { writableFinished: true },
-        T0 + 700,
-        { respondedAt: T0 + 600 },
+        { writableFinished: false },
+        T0 + 9,
       ),
     ).toEqual([]);
 
-    // close 在 finish 10 秒（10000ms）之后 ⇒ 照历史行为不退（那段时间足够客户端 ack 上来）。
-    const b = put(messages, 'DEV-1', 2, T0 + 8).message;
-    store.dispatchForDevice(contract, messages, 'DEV-1', T0 + 9);
+    // B45 的核心：**写完就不退**，不管连接多快断。
+    // 旧实现在这一格（finish 后 100ms 就 close）会退回，而 Node 22 下每一发正常完成的响应
+    // 恰好就是这一形状 ⇒ 直连部署 / 上游 keepalive 的每一发 poll 都在重投。
+    const b = put(messages, 'DEV-1', 2, T0 + 10).message;
+    store.dispatchForDevice(contract, messages, 'DEV-1', T0 + 11);
     expect(
       store.requeueOnAbortedResponse(
         contract,
@@ -512,43 +512,18 @@ describe('重试与 poll 取货', () => {
         'DEV-1',
         [b.messageId],
         { writableFinished: true },
-        T0 + 10009,
-        { respondedAt: T0 + 9 },
+        T0 + 12,
       ),
     ).toEqual([]);
     expect(b.state).toBe('delivering');
 
-    // 老调用点（6 个参数、不给证据）⇒ 不退。
+    // 没有 res 对象（手搓的调用形状）⇒ 不退回。
     const c = put(messages, 'DEV-1', 3, T0 + 20).message;
     store.dispatchForDevice(contract, messages, 'DEV-1', T0 + 21);
     expect(
-      store.requeueOnAbortedResponse(
-        contract,
-        messages,
-        'DEV-1',
-        [c.messageId],
-        { writableFinished: true },
-        T0 + 22,
-      ),
+      store.requeueOnAbortedResponse(contract, messages, 'DEV-1', [c.messageId], null, T0 + 22),
     ).toEqual([]);
     expect(c.state).toBe('delivering');
-
-    // 客户端自己声明了 `Connection: close` ⇒ 之后的断开是干净收场，不许当"字节丢了"
-    // （supertest 与一批"用完即关"的客户端都这样：不挡掉的话每条消息都会被重发一遍）。
-    const d = put(messages, 'DEV-1', 4, T0 + 30).message;
-    store.dispatchForDevice(contract, messages, 'DEV-1', T0 + 31);
-    expect(
-      store.requeueOnAbortedResponse(
-        contract,
-        messages,
-        'DEV-1',
-        [d.messageId],
-        { writableFinished: true },
-        T0 + 32,
-        { respondedAt: T0 + 31, connectionClose: true },
-      ),
-    ).toEqual([]);
-    expect(d.state).toBe('delivering');
   });
 
   // ── 写完后 5s 没 ack 的回收窗（RESPONSE_WRITTEN_ACK_WINDOW_MS）──────────────
@@ -559,8 +534,10 @@ describe('重试与 poll 取货', () => {
   // 留痕；窗口内已 ack ⇒ ignored、一个字都不写盘"。
   test('写完后 5s 仍 delivering ⇒ 退回 queued 并留 no_ack 留痕；窗口内已 ack ⇒ ignored 不写盘', () => {
     expect(store.RESPONSE_WRITTEN_ACK_WINDOW_MS).toBe(5000);
-    // 两格是同一条证据链上的两个时刻：2s 看**连接**、5s 看 **ack**，所以后者必须更长。
-    expect(store.FAST_RETURN_WINDOW_MS).toBeLessThan(store.RESPONSE_WRITTEN_ACK_WINDOW_MS);
+    // B45：2 秒的「写完就断」快速退回窗已删 —— 判据只剩「响应没写完」，写完之后那一档
+    // 全交给这枚 5s ack 窗（以及 60s / 180s 的长窗）。常量本身也不许再导出：
+    // 留着就会有人以为那条窗口还在。
+    expect(store.FAST_RETURN_WINDOW_MS).toBeUndefined();
 
     const messages = fresh();
     const a = put(messages, 'DEV-1', 1, T0 + 1).message;
@@ -918,22 +895,20 @@ describe('回执账（T35）', () => {
     expect(messages[other.message.messageId].receiptSentAt).toBeUndefined();
   });
 
-  test('T219：回执那一半同样按「写完 ≤2s 就断」退回；超窗 / 声明 Connection: close / 没给证据都不退', () => {
+  test('B45：回执那一半同样只按「响应没写完」退回（写完之后一律交给 5s ack 窗）', () => {
     const messages = {};
     const { message } = putFrom(messages, SENDER, 'DEV-1', 26);
     store.advanceMessage(contract, messages, message.messageId, 'dispatch', { now: T0 + 10 });
     store.advanceMessage(contract, messages, message.messageId, 'ack_ok', { now: T0 + 20 });
     store.receiptsForSender(contract, messages, SENDER, T0 + 30, 50);
 
-    // finish 在 T0+500、close 在 T0+600（100ms 后）⇒ 发送端很可能没收到这条回执，退回。
+    // 没写完 ⇒ 退回「没报过」那一态。
     const reverted = store.unmarkReceiptsOnAbortedResponse(
       contract,
       messages,
       SENDER,
       [message.messageId],
-      { writableFinished: true },
-      T0 + 600,
-      { respondedAt: T0 + 500 },
+      { writableFinished: false },
     );
     expect(reverted).toEqual([message.messageId]);
     expect(message.receiptSentAt).toBeUndefined();
@@ -943,54 +918,19 @@ describe('回执账（T35）', () => {
     expect(again.map((r) => r.messageId)).toEqual([message.messageId]);
     expect(again[0].at).toBe(T0 + 20);
 
-    // close 在 finish 10 秒（10000ms）之后 ⇒ 照历史行为不退（那段时间足够发送端 ack 上来）。
-    expect(
-      store.unmarkReceiptsOnAbortedResponse(
-        contract,
-        messages,
-        SENDER,
-        [message.messageId],
-        { writableFinished: true },
-        T0 + 10700,
-        { respondedAt: T0 + 700 },
-      ),
-    ).toEqual([]);
-    expect(message.receiptSentAt).toBe(T0 + 700);
-
-    // 客户端自己声明了 `Connection: close` ⇒ 干净收场，窗口内也不退。
-    expect(
-      store.unmarkReceiptsOnAbortedResponse(
-        contract,
-        messages,
-        SENDER,
-        [message.messageId],
-        { writableFinished: true },
-        T0 + 10800,
-        { respondedAt: T0 + 10700, connectionClose: true },
-      ),
-    ).toEqual([]);
-    expect(message.receiptSentAt).toBe(T0 + 700);
-
-    // 响应没写完 ⇒ 老语义照旧：立刻退。
-    expect(
-      store.unmarkReceiptsOnAbortedResponse(
-        contract,
-        messages,
-        SENDER,
-        [message.messageId],
-        { writableFinished: false },
-        T0 + 10900,
-      ),
-    ).toEqual([message.messageId]);
-
-    // 老调用点（5 个参数、不给证据）⇒ 写完就断的那一档不退，与 T219 之前完全一致。
-    store.receiptsForSender(contract, messages, SENDER, T0 + 11000, 50);
+    // B45 的核心：**写完就不退**，不管连接多快断（旧实现在这一格会退）。
     expect(
       store.unmarkReceiptsOnAbortedResponse(contract, messages, SENDER, [message.messageId], {
         writableFinished: true,
       }),
     ).toEqual([]);
-    expect(message.receiptSentAt).toBe(T0 + 11000);
+    expect(message.receiptSentAt).toBe(T0 + 700);
+
+    // 没有 res 对象 ⇒ 不退回。
+    expect(
+      store.unmarkReceiptsOnAbortedResponse(contract, messages, SENDER, [message.messageId], null),
+    ).toEqual([]);
+    expect(message.receiptSentAt).toBe(T0 + 700);
   });
 
   test('P1-4 非终态的条不在退回范围内（它本来就没有回执账）', () => {

@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/messagestore.js
- * @fileVersion 4
+ * @fileVersion 5
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -545,18 +545,12 @@ function requeueDispatched(contract, messages, device, messageIds, now) {
   return requeued;
 }
 
-/// 「写完了、但连接在极短窗口里就断了」的快速退回窗口（T219）。见 [requeueOnAbortedResponse]。
-///
-/// 2 秒是量出来的：同城 4G / WiFi 下一条 poll 响应（几 KB）写进内核缓冲后，客户端真正收到
-/// 在几十毫秒内；真收到之后它会立刻发 ack（`delivering` → `delivered`），退回落空。
-/// 因此"写完 ≤2s 就 close 且这些消息还停在 delivering"几乎只有一种解释：**这批字节没落地**。
-const FAST_RETURN_WINDOW_MS = 2000;
-
 /// 「响应已完整写出、但 5 秒内没等到 ack」时由路由侧主动退回的回收窗。
 ///
-/// 与 [FAST_RETURN_WINDOW_MS] 是**同一条证据链上的两个时刻**，不是两套判据：
-/// 2 秒那一格看的是**连接**（写完之后连接在极短窗口里就断了 ⇒ 这批字节很可能没落地），
-/// 5 秒这一格看的是 **ack**（字节明明落地了，设备却一直不报 ⇒ 那条消息卡在 `delivering`）。
+/// B45：它现在是「写完之后到底有没有送到」的**唯一**撤销路径。此前还有一格 2 秒的连接窗口
+/// （`FAST_RETURN_WINDOW_MS`，看的是"finish 之后 ≤2s 就 close"），实测在 Node 22 下不可观测
+/// —— 见 [wroteThenClosedEarly] 那段注释。这一格看的是 **ack 缺席**：字节明明落地了、设备
+/// 却一直不报 ⇒ 那条消息卡在 `delivering`。ack 是端到端可观测的事实，连接断开不是。
 ///
 /// 为什么必须有它：退回原本只由两条路负责 —— close 处理器（连接断了）与
 /// [requeueUnackedStale]（poll 时顺手扫，60s/180s 两档）。后者**只在 poll 进来时才跑**，
@@ -577,41 +571,39 @@ const FAST_RETURN_WINDOW_MS = 2000;
 /// "把一个刚开始的新尝试误退回去"。
 const RESPONSE_WRITTEN_ACK_WINDOW_MS = 5000;
 
-/// 响应已经完整写出（`res.writableFinished === true`）时的退回判据。
+/// 「这一批字节可能没落地」的**唯一判据**（B45）：响应没有写出完整。
 ///
-/// 历史（T217-A）：写完了就**不退回** —— 那个边界之后的丢失交给回收窗（180 秒）负责。
-/// 但 2026-11-28 的现场把这条的代价量出来了：服务端在 `writableFinished` 之后不退回，
-/// 而客户端可能根本没收到这批字节（连接被边缘节点/网络切换掐掉），于是那条消息要等满
-/// `delivery.ackDeadlineSeconds=180` 才会被 `requeueUnackedStale` 扫回队列 —— 用户看到的是 184 秒。
+/// 历史（T219）：曾经多给两个证据位 —— `respondedAt`（`res.on('finish')` 的时刻）与
+/// `connectionClose`（请求头声明了 `Connection: close`），规则是「finish 之后 ≤2s 就 close ⇒
+/// 退回」，且 `Connection: close` 豁免。**2026-12-13 的 B 档实测把这条的底座量塌了**：
+/// Node 22 的 `res.on('close')` 对**每一个完成的响应**都触发，且 `finish` 与 `close`
+/// **同一毫秒** ⇒ `since ≈ 0` 恒成立；而 Dart `HttpClient` 与 Node `http` 客户端都**不发**
+/// `Connection: close` ⇒ 豁免位也不生效。于是那条窗口的实际语义退化成「响应写完 + 客户端
+/// 没声明 `Connection: close` ⇒ **一律退回**」：直连部署 / 上游开 keepalive 的反代上，每一发
+/// poll 都会把刚交出去的消息退回、`attempts` 不变地重投，`maxAttempts` 用满转
+/// `waiting_online` —— **整条投递链废掉**。现网没事只是因为 nginx 默认
+/// `proxy_http_version 1.0` 给上游发 `Connection: close`。
 ///
-/// 现在多给一组证据位 `opts`（由路由侧从请求/响应上取）：
-///  - `respondedAt`：响应 `finish` 的时刻。只有「finish 之后 ≤ [FAST_RETURN_WINDOW_MS] 内就 close」
-///    才算"可能没落地"；不给 / 超窗 ⇒ 与历史完全一致（一个都不退）。
-///  - `connectionClose`：请求头声明了 `Connection: close`。那种客户端本来就说好"这一发完就关"，
-///    它随后的 close 是**干净收场**，不能当证据 —— 否则每一个"用完即关"的客户端都会让
-///    每条消息被重发一遍（supertest 那一批用例正是这种客户端）。
+/// 现在只认**可观测的那一格**：`!res.writableFinished`。响应写完 ⇒ 字节已经交给内核，
+/// 就不给「客户端到底读没读到」下判决 —— 那一档交给两条**已经存在**、以 **ack 缺席**
+/// 为证据的路径：[RESPONSE_WRITTEN_ACK_WINDOW_MS]（路由侧 `finish` 时 arm 的 5 秒定时器）
+/// 与 [requeueUnackedStale]（poll 时顺手扫，60s / 180s 两档）。
 ///
 /// 退回走的是同一条咽喉 `advanceMessage(no_ack)`：仍停在 `delivering` 的才会动，
 /// 已经 ack 成 `delivered`、或已被别的路径退回 `queued` 的都会被 `ignored` 跳过。
 /// 重复投递的代价是有界的：客户端按 messageId 去重（`duplicate` 分支）并补一次 ack。
-/// 「这一批字节可能没落地」的唯一判据（T219）：消息那一半与回执那一半共用这一份。
+/// 消息那一半与回执那一半共用这一份判据（写成两份实现的话，日后只改一处就会出现
+/// 「消息退了、回执没退」的半截状态）。
 ///
 /// 两半都在**响应写出之前**就把账落了盘（消息进 `delivering`、回执置 `receiptSentAt`），
-/// 所以判断"客户端到底有没有收到"只能靠响应对象与路由侧给的证据位；写成两份实现的话，
-/// 日后只改一处就会出现"消息退了、回执没退"的半截状态。
-function wroteThenClosedEarly(res, now, opts) {
+/// 所以「没写完 ⇒ 客户端一条都没收到」这条推论是成立的。
+function wroteThenClosedEarly(res) {
   if (!res) return false;
-  if (!res.writableFinished) return true;
-  const evidence = opts || {};
-  if (evidence.connectionClose === true) return false;
-  const respondedAt = evidence.respondedAt;
-  if (typeof respondedAt !== 'number') return false;
-  const since = now - respondedAt;
-  return since >= 0 && since <= FAST_RETURN_WINDOW_MS;
+  return !res.writableFinished;
 }
 
-function requeueOnAbortedResponse(contract, messages, device, messageIds, res, now, opts) {
-  if (!wroteThenClosedEarly(res, now, opts)) return [];
+function requeueOnAbortedResponse(contract, messages, device, messageIds, res, now) {
+  if (!wroteThenClosedEarly(res)) return [];
   return requeueDispatched(contract, messages, device, messageIds, now);
 }
 
@@ -640,11 +632,11 @@ function unmarkReceiptsSent(contract, messages, sender, messageIds) {
 
 /// 响应已经完整写出时不退回回执（与 [requeueOnAbortedResponse] 同一道边界）。
 ///
-/// T219：写完之后 ≤2s 就断的那一档同样要退。回执与消息是**同一发响应里的两半**，
-/// 字节没落地时发送端一条回执也收不到，而 `receiptSentAt` 早在写出之前就落了盘 —
-/// 只修消息那一半，用户看得见的那一行仍是「待目标设备上线」。
-function unmarkReceiptsOnAbortedResponse(contract, messages, sender, messageIds, res, now, opts) {
-  if (!wroteThenClosedEarly(res, now, opts)) return [];
+/// B45：判据只剩「响应没写完」这一格（口径见 [wroteThenClosedEarly]）。回执与消息是
+/// **同一发响应里的两半**，字节没落地时发送端一条回执也收不到，而 `receiptSentAt` 早在
+/// 写出之前就落了盘 —— 只修消息那一半，用户看得见的那一行仍是「待目标设备上线」。
+function unmarkReceiptsOnAbortedResponse(contract, messages, sender, messageIds, res) {
+  if (!wroteThenClosedEarly(res)) return [];
   return unmarkReceiptsSent(contract, messages, sender, messageIds);
 }
 
@@ -706,7 +698,6 @@ function pruneTerminalMessages(contract, messages, now) {
 
 module.exports = {
   MESSAGE_FILE,
-  FAST_RETURN_WINDOW_MS,
   RESPONSE_WRITTEN_ACK_WINDOW_MS,
   advanceMessage,
   evictOverflow,

@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/routes.js
- * @fileVersion 13
+ * @fileVersion 14
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -543,9 +543,6 @@ router.post(
     // `receiptsForSender` 在响应写出**之前**就把 `receiptSentAt` 落了盘，响应中途断掉时
     // 发送端一条都没收到而服务端认为"报过了" ⇒ 那条回执再也不会出现。
     let lastReceipts = [];
-    // T219：这一批字节真正写完的时刻（`res.on('finish')` 里赋值）。close 处理器用它判断
-    // 「写完了但连接在极短窗口里就断了」—— 那种情况客户端很可能根本没收到，不能当作交付成功。
-    let respondedAt = null;
     // 取一次货。长轮询会重复调用它，每次用**当下**的时刻（过期扫描与回执都按它算）：
     // 一次 hold 25 秒之后还拿请求到达那一刻判过期，会把刚过期的货再交出去。
     const collect = (at) => {
@@ -632,13 +629,10 @@ router.post(
       if (lastTaken.length === 0 && lastReceipts.length === 0) return;
       try {
         const messages = loadMessages();
-        // T219：两半共用同一份证据位（窗口与豁免判据只在 `wroteThenClosedEarly` 里写一次）。
+        // B45：判据只剩「响应没写完」（口径见 messagestore.wroteThenClosedEarly）。
+        // 曾经这里还带两个证据位（`respondedAt` + `connectionClose`），Node 22 下它们
+        // 不可观测 —— 每一发正常完成的响应都会 `finish` 与 `close` 同一毫秒触发。
         const closeAt = Date.now();
-        const evidence = {
-          respondedAt,
-          // 客户端自己声明 `Connection: close` ⇒ 之后的断开是干净收场，不能当"字节丢了"。
-          connectionClose: String(req.headers.connection || '').toLowerCase() === 'close',
-        };
         const requeued = requeueOnAbortedResponse(
           contract,
           messages,
@@ -646,7 +640,6 @@ router.post(
           lastTaken,
           res,
           closeAt,
-          evidence,
         );
         // P1-4：回执也退回「没报过」那一态。两件事共用同一个 close 边界，
         // 但各判各的（消息退回看状态机、回执退回只看 receiptSentAt）。
@@ -656,8 +649,6 @@ router.post(
           auth.sender,
           lastReceipts,
           res,
-          closeAt,
-          evidence,
         );
         if (requeued.length > 0 || reverted.length > 0) saveMessages(messages);
       } catch (e) {
@@ -692,10 +683,8 @@ router.post(
     if (STREAM.enabled === true && STREAM.supportHeader) {
       res.set(String(STREAM.supportHeader), '1');
     }
-    // T219：`finish` 是「这一批字节全部交给内核」的时刻，close 处理器用它判断写完之后多久断的。
-    // 比在 json() 之后取时间准：json() 只是发起写，finish 才是写完。
+    // T219：`finish` 是「这一批字节全部交给内核」的时刻。
     res.on('finish', () => {
-      respondedAt = Date.now();
       // 写完后 5s 仍没等到 ack ⇒ 主动退回（口径见 messagestore.RESPONSE_WRITTEN_ACK_WINDOW_MS）。
       //
       // 退回原本只有两条路：close 处理器（连接断了）与 `requeueUnackedStale`（poll 时顺手扫，
@@ -746,8 +735,6 @@ router.post(
   asyncHandler(async (req, res) => {
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const now = Date.now();
-    // T219：与 /poll 同构 —— `finish` 才是"字节全部交给内核"的时刻，close 处理器拿它算窗口。
-    let respondedAt = null;
     const state = freshState();
 
     const auth = authorizeClientEvent(contract, state, eventInput(body, now), 'receipts');
@@ -769,7 +756,7 @@ router.post(
 
     // P1-4：这一发同样把 `receiptSentAt` 在**写出之前**落了盘。响应中途断掉时
     // 发送端一条都没收到，而服务端认为"报过了" ⇒ 那条回执再也不会出现。
-    // T219：判据与 /poll 共用 `wroteThenClosedEarly`（没写完就退；写完 ≤2s 就断也退）。
+    // B45：判据与 /poll 共用 `wroteThenClosedEarly` —— 只剩「响应没写完」这一格。
     const mine = receipts.map((r) => r.messageId);
     res.on('close', () => {
       if (mine.length === 0) return;
@@ -781,11 +768,6 @@ router.post(
           auth.sender,
           mine,
           res,
-          Date.now(),
-          {
-            respondedAt,
-            connectionClose: String(req.headers.connection || '').toLowerCase() === 'close',
-          },
         );
         if (reverted.length > 0) saveMessages(latest);
       } catch (e) {
@@ -793,9 +775,6 @@ router.post(
           `[fnthink:receipts] 响应未写完，退回本轮交出去的回执失败 device=${auth.sender}: ${e.message}`,
         );
       }
-    });
-    res.on('finish', () => {
-      respondedAt = Date.now();
     });
     res.status(200).json({ receipts, serverTime: Date.now() });
   }),

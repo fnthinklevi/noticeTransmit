@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/capabilities.js
- * @fileVersion 4
+ * @fileVersion 5
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi

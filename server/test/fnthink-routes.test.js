@@ -9,6 +9,7 @@
 'use strict';
 
 const fs = require('fs');
+const http = require('http');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
@@ -399,7 +400,7 @@ describe('POST /api/fnthink/poll 长轮询（T185）', () => {
     expect(poll.indexOf("res.on('close'")).toBeLessThan(poll.indexOf('if (waitMs > 0)'));
   });
 
-  test('T219：/receipts 的 close 处理器同样带证据位（finish 时刻 + Connection 豁免）', () => {
+  test('B45：/receipts 的 close 处理器只按「响应没写完」退回（证据位已删）', () => {
     const src = fs.readFileSync(path.join(__dirname, '../lib/fnthink/routes.js'), 'utf8');
     const start = src.indexOf("router.post(\n  '/receipts'");
     const end = src.indexOf('// ── GET /stream', start);
@@ -408,11 +409,70 @@ describe('POST /api/fnthink/poll 长轮询（T185）', () => {
     const receipts = src.slice(start, end);
     expect(receipts).toContain('unmarkReceiptsOnAbortedResponse');
     expect(receipts).toContain("res.on('close'");
-    expect(receipts).toContain("res.on('finish'");
-    // finish 监听必须在 json() 之前：写在 json() 之后等于永远拿不到时刻。
-    expect(receipts.indexOf("res.on('finish'")).toBeLessThan(receipts.indexOf('.json({ receipts'));
-    expect(receipts).toContain('respondedAt');
-    expect(receipts).toContain('connectionClose');
+    // B45：那两个证据位（finish 时刻 + Connection 豁免）已删 —— Node 22 下它们不可观测，
+    // 留着就会有人以为那条 2s 窗口还在，或者"修一修"把豁免位补回来。
+    expect(receipts).not.toContain('respondedAt');
+    expect(receipts).not.toContain('connectionClose');
+  });
+
+  test('B45：真实 keep-alive 的 poll 不再把刚交出去的消息退回', async () => {
+    // 全仓此前**没有一条真实 keep-alive 的 poll**：supertest 两种写法都发 `Connection: close`，
+    // 而旧实现那条 2s 窗口在 Node 22 下对**每一发正常完成的响应**都成立（finish 与 close
+    // 同一毫秒）⇒ 直连部署 / 上游开 keepalive 的反代上，每一发 poll 都会把消息退回 `queued`、
+    // `attempts` 不变地重投，`maxAttempts` 用满转 `waiting_online`：整条投递链废掉。
+    // 这条用例用真 http.Agent({keepAlive}) 发一发，断言消息仍停在 `delivering`。
+    const posted = await request(app)
+      .post('/api/fnthink/message')
+      .send(messageBody({ body: 'keep-alive 对照正文' }))
+      .expect(202);
+    const messageId = posted.body.messageId;
+    expect(messageId).toBeTruthy();
+
+    const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
+    const server = app.listen(0);
+    try {
+      await new Promise((resolve) => server.once('listening', resolve));
+      const port = server.address().port;
+      const payload = JSON.stringify(eventBody('poll', targetKey, TARGET));
+      const got = await new Promise((resolve, reject) => {
+        const req = http.request(
+          {
+            host: '127.0.0.1',
+            port,
+            path: '/api/fnthink/poll',
+            method: 'POST',
+            agent,
+            headers: {
+              'content-type': 'application/json',
+              'content-length': String(Buffer.byteLength(payload)),
+            },
+          },
+          (res) => {
+            let buf = '';
+            res.on('data', (chunk) => (buf += chunk));
+            res.on('end', () => resolve({ statusCode: res.statusCode, text: buf }));
+          },
+        );
+        req.on('error', reject);
+        req.end(payload);
+      });
+      expect(got.statusCode).toBe(200);
+      expect(JSON.parse(got.text).messages.map((m) => m.messageId)).toContain(messageId);
+
+      // 给 close 处理器留足时间（它在 finish 同一毫秒就触发，这里只多不用少）。
+      await new Promise((r) => setTimeout(r, 250));
+
+      const messages = messagestore.loadMessages();
+      expect(messages[messageId].state).toBe('delivering');
+      expect(messages[messageId].attempts).toBe(1);
+
+      // 收拾干净：ack 成终态，免得 5s ack 窗在别的用例里把它退回 `queued`。
+      messagestore.advanceMessage(contract, messages, messageId, 'ack_ok', { now: Date.now() });
+      messagestore.saveMessages(messages);
+    } finally {
+      agent.destroy();
+      await new Promise((resolve) => server.close(resolve));
+    }
   });
 
   test('hold 期间来一条消息 ⇒ 立刻醒来并把它交回去（不等到超时）', async () => {
