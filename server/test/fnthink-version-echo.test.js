@@ -90,12 +90,58 @@ describe('契约版本关联键', () => {
     expect(contractModule.carriesClientContractVersion(contract, { [field]: 1 })).toBe(true);
   });
 
-  // B29 的墓碑：契约文句说 null 是 unreadable、实现判 match、用例钉实现 —— 三处两套口径。
-  // 定稿是实现那一侧（JSON 的 null 就是「没有值」）。这条钉住文句，防止下一次改契约时又漂回去。
+  // B29 的墓碑：R96 之前契约文句把 null 列进 unreadable 的举例、实现判 match、用例钉实现 ——
+  // 三处两套口径。定稿是实现那一侧（JSON 的 null 就是「没有值」），R96 已把契约措辞改齐。
+  // R98：这条守卫从「钉两条字面串」改成判据式 —— 原来只认「字符串、null、对象」那一串，
+  // 换成「（字符串、null、布尔、对象）；null 归 match」那种自相矛盾的写法就拦不住（变异自检 0 红）。
   test('契约文句把 null 归在 match（与实现同一口径，不许再分叉）', () => {
     const why = contract.versionEcho._threeVerdicts;
-    expect(why).toMatch(/null 归 match/);
-    expect(why).not.toMatch(/字符串、null、对象/);
+    // ① 必须显式声明 null 归 match。
+    expect(why).toMatch(/null\s*归\s*match/);
+    // ② 「第三档」那句的举例里不许再有 null（举例 = 第三档之后的第一组括号），
+    //    且那一格必须还在 —— 否则这条守卫等于没钉。
+    const third = why.split('第三档')[1] || '';
+    const examples = (third.match(/（[^）]*）/) || [])[0];
+    expect(examples).toBeTruthy();
+    expect(examples).not.toMatch(/null/);
+    // ③ 「null 归 match」之前那一段（讲三档与举例的部分）不许出现 null ——
+    //    拦「既把 null 列进第三档、又声明 null 归 match」的自相矛盾。
+    expect(why.split(/null\s*归\s*match/)[0]).not.toMatch(/null/);
+  });
+
+  // R98：契约 `_threeVerdicts` 点名的「不是可比的形状」逐个钉住。此前只有「字符串」那一格
+  // 有用例 —— 把布尔 / 对象 / 数组 / 浮点改成 match 都是 0 红（而契约措辞正是这么写的）。
+  test('「带了但不是可比的形状」逐个落 unreadable（字符串 / 布尔 / 对象 / 数组 / 浮点）', () => {
+    const cases = [
+      ['字符串', '1'],
+      ['布尔 true', true],
+      ['布尔 false', false],
+      ['对象', { a: 1 }],
+      ['数组', [1]],
+      ['浮点', 1.5],
+    ];
+    expect(
+      cases.map(([name, value]) => [
+        name,
+        contractModule.compareClientContractVersion(contract, { [field]: value }),
+      ]),
+    ).toEqual(cases.map(([name]) => [name, 'unreadable']));
+    // 「带了」只问带没带：这些形状照样动收件箱（把结论记成 unreadable）。
+    expect(
+      cases.map(([name, value]) => [
+        name,
+        contractModule.carriesClientContractVersion(contract, { [field]: value }),
+      ]),
+    ).toEqual(cases.map(([name]) => [name, true]));
+    // 反过来：只有整数可比 —— 相等 match、不等 mismatch。
+    expect(
+      contractModule.compareClientContractVersion(contract, { [field]: contract.contractVersion }),
+    ).toBe('match');
+    expect(
+      contractModule.compareClientContractVersion(contract, {
+        [field]: contract.contractVersion + 7,
+      }),
+    ).toBe('mismatch');
   });
 
   test('收件箱只回 verdict，不把客户端自报的值原样吐出去', () => {
@@ -228,6 +274,26 @@ describe('没带关联键的那一发不动收件箱（R37）', () => {
       .set('authorization', `Bearer ${endpointSecret}`)
       .send({});
     expect(probe.status).toBe(200);
+    expect((await request(app).get('/health')).body[healthKey]).toBe('mismatch');
+  });
+
+  // R98（B29 的 HTTP 面）：带 `contractVersion: null` 的那一发同样**不动**收件箱。
+  // 此前这一格只有纯函数面的 `carries(null) === false` 钉着 —— 把路由层那道判断绕开
+  // （让 null 照样 note）全绿，而真实行为是「null 与没带同义、不许冲掉真结论」。
+  test('⚠ 带 contractVersion: null 的那一发同样不动收件箱（HTTP 面）', async () => {
+    // 1. 开机后第一发就是 null ⇒ 还没见过带版本的请求（不是 match）。
+    await request(app)
+      .post('/api/fnthink/poll')
+      .send({ [field]: null, fields: {} });
+    expect((await request(app).get('/health')).body[healthKey]).toBeNull();
+    // 2. 真机记下 mismatch 之后，带 null 的那一发不许把它冲成 match。
+    await request(app)
+      .post('/api/fnthink/poll')
+      .send({ [field]: 99, fields: {} });
+    expect((await request(app).get('/health')).body[healthKey]).toBe('mismatch');
+    await request(app)
+      .post('/api/fnthink/poll')
+      .send({ [field]: null, fields: {} });
     expect((await request(app).get('/health')).body[healthKey]).toBe('mismatch');
   });
 
