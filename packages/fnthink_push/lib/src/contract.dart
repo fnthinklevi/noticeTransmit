@@ -1896,6 +1896,22 @@ class FnthinkContract {
     );
     // 验签的三个参数彼此有**关系**，不是三个孤立的数字。写歪一个不会报错，
     // 只会让"过期"和"重放"这两条在某个巧合下互相抵消。
+    // ⚠ 这三格必须是**整数**（秒 / 字节）：`intOf` 走 `(at(path) as num?)?.toInt()`，1.5 会被
+    //   **静默截成 1**；而服务端启动闸用 `Number.isInteger` 判 SHAPE ⇒ 同一份契约，
+    //   一端静默改数、一端 503 降级。契约坏了就该两端都拒绝，不能让一端替另一端把小数抹平
+    //   （B38 回执②）。
+    for (final path in const [
+      ['signature', 'maxSkewSeconds'],
+      ['signature', 'nonceDedupeSeconds'],
+      ['signature', 'publicKeyEncoding', 'rawLength'],
+    ]) {
+      final raw = at(path);
+      need(
+        raw is int,
+        '${path.join('.')} 必须是整数（实为 $raw）：intOf 会把小数静默截断，'
+        '而服务端启动闸按 SHAPE 降级 —— 两端对同一份契约必须同一套口径',
+      );
+    }
     final skew = intOf(const ['signature', 'maxSkewSeconds']) ?? 0;
     final dedupe = intOf(const ['signature', 'nonceDedupeSeconds']) ?? 0;
     need(skew > 0, 'signature.maxSkewSeconds 必须是正数：为 0 等于要求两端时钟完全一致');

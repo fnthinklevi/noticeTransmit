@@ -72,6 +72,38 @@ void main() {
       expect(c.str(const ['signature', 'timestampSource']), 'serverTime');
     });
 
+    test('签名段的时间窗与裸长必须是整数（小数不许被 intOf 静默截断，B38 回执②）', () {
+      bool reports(FnthinkContract broken, String needle) =>
+          broken.validate().any((p) => p.contains(needle));
+
+      // 服务端启动闸用 `Number.isInteger` 判 SHAPE（503 降级），而 Dart 的 `intOf` 是
+      // `(at(path) as num?)?.toInt()`：1.5 会被**静默截成 1**。同一份契约不能一端静默改数、
+      // 一端整站降级，所以三格都在这里当场报。
+      expect(
+        reports(edited(['signature', 'maxSkewSeconds'], 1.5), 'maxSkewSeconds'),
+        isTrue,
+        reason: '1.5 秒会被截成 1 秒 ⇒ 容差窗口被悄悄收紧一半',
+      );
+      expect(
+        reports(
+          edited(['signature', 'nonceDedupeSeconds'], 900.5),
+          'nonceDedupeSeconds',
+        ),
+        isTrue,
+      );
+      expect(
+        reports(
+          edited(['signature', 'publicKeyEncoding', 'rawLength'], 32.5),
+          'rawLength',
+        ),
+        isTrue,
+        reason: '32.5 字节会被截成 32 ⇒ "长度对得上"这件事变成假的',
+      );
+
+      // 正向：真契约这三格本来就是整数，不许误伤
+      expect(c.validate(), isEmpty);
+    });
+
     test('同步状态码表与"同一形状"的声明', () {
       expect(c.statusCodes['queued'], 202);
       expect(c.statusCodes['unauthorized'], 401);
