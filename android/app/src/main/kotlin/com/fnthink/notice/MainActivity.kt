@@ -893,7 +893,13 @@ class MainActivity : FlutterActivity() {
      * 在 300+ 应用的设备上耗时可达 2 秒，放到 UI 线程会直接卡死界面。
      * 调用方（[StatsChannelHandler]）已改用 `Dispatchers.IO` 并回主线程回调。
      */
-    /** 上一次扫描是否"因权限被拒而返回空"（供调用方决定是否清缓存，与瞬时失败区分）。 */
+    /**
+     * 上一次扫描是否"因权限被拒而返回空"（供调用方决定是否清缓存，与瞬时失败区分）。
+     *
+     * ⚠ **只用于清缓存，不许并进 [appListPermissionState]** —— 记死拒绝会让「用户后来在 ROM
+     * 权限页里给的权限」永远不生效（本机静态信号恒 `UNKNOWN`，没有任何信号能纠回来）。
+     * 推导与两次真机实测见 [appListPermissionState] 的 KDoc（B65）。
+     */
     @Volatile
     internal var lastAppListScanDenied = false
         private set
@@ -1050,6 +1056,19 @@ class MainActivity : FlutterActivity() {
      *     实测 `getInstalledApplications=0` / `queryIntentActivities(LAUNCHER)=121` ⇒ 它在拒绝态下
      *     照样判"已授予"，其数据源还被 `getInstalledApps()` 当"补足"用，于是"系统明确拒绝、
      *     应用仍列出 121 个桌面应用"。该函数已删除；裁决改由纯函数 [AppListVisibility] 负责。
+     *
+     * ⚠️ **这里刻意不读 [lastAppListScanDenied]（B65 的结论，2026-09-23 与 2026-12-13 两次实测）**：
+     *  这台机器上 `permissionToOp` 恒 null ⇒ 静态信号永远是 `UNKNOWN`，唯一的拒绝证据只可能来自
+     *  扫描本身。把它并进来就等于「记死」：用户在 ROM 权限页里把「读取应用列表」改回允许之后，
+     *  应用没有任何信号能把那个记忆改回来（Flutter 侧缓存清不掉、进程重启才恢复）。
+     *  现行做法是**每次都重新问一次系统**，而这一次问的代价经实测可以忽略 ——
+     *  MEIZU 21 / Flyme 12.7 / Android 16 上：ROM 拒绝后再枚举**不会再弹系统框**（直接返回 0 条），
+     *  把权限改回「允许」之后**下一次枚举立刻**就回到 92 条（不需要重启、不需要清缓存）。
+     *  代价与收益对比如下，别把这条改回"记住拒绝"：
+     *   - 记住 ⇒ 少一次白枚举，但用户后来给的那次权限永远不生效（本机无任何信号可纠）；
+     *   - 不记 ⇒ 拒绝期间每次进页白枚举一次（`getInstalledApplications` 返回 0，本地系统调用，
+     *     不弹框不联网），换来自愈。
+     *  守卫：`AppListPermissionRatchetTest` 钉住本函数正文不许出现 `lastAppListScanDenied`。
      */
     internal fun appListPermissionState(): AppListState {
         val applies = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
