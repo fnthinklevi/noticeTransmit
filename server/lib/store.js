@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/store.js
- * @fileVersion 1
+ * @fileVersion 2
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-10-23
+ * @date        2026-12-13
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -96,16 +96,28 @@ if (!ADMIN_TOKEN_HASH) {
   process.exit(1);
 }
 
-function readJsonFile(filePath, defaultValue) {
+/// 文件存在但解析不了 ≠ 文件不存在。前者若回默认值，调用方下一次保存就会把
+/// "损坏"确认成"清空"（B59 实测：messages.json 截半 ⇒ 空表 ⇒ 两行永久丢失）。
+/// 因此读取方必须显式选择：默认仍是旧行为（给 sessions / 限流这类可重建数据用），
+/// 需要保真的调用方传 `{ onCorrupt: 'throw' }`，坏文件原样留在盘上等人处理。
+const STORE_CORRUPT_CODE = 'FNTHINK_STORE_CORRUPT';
+
+function readJsonFile(filePath, defaultValue, options) {
+  const onCorrupt = options && options.onCorrupt === 'throw' ? 'throw' : 'default';
+  if (!fs.existsSync(filePath)) return defaultValue;
   try {
-    if (fs.existsSync(filePath)) {
-      const content = fs.readFileSync(filePath, 'utf8');
-      return JSON.parse(content);
-    }
+    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
   } catch (e) {
+    if (onCorrupt === 'throw') {
+      const err = new Error(`读取失败（文件存在但不可解析）: ${filePath}: ${e.message}`);
+      err.code = STORE_CORRUPT_CODE;
+      err.path = filePath;
+      err.cause = e;
+      throw err;
+    }
     console.error('读取文件失败:', filePath, e.message);
+    return defaultValue;
   }
-  return defaultValue;
 }
 
 /// Windows 上 rename 覆盖"刚被读过 / 被杀软占用"的文件会偶发 EPERM：
@@ -132,26 +144,65 @@ function renameIntoPlace(tmp, filePath) {
   }
 }
 
+/// rename 只保证"旧文件 / 新文件"二选一，不保证新文件的**内容**已经落盘：
+/// 掉电后 rename 可能已生效而数据块仍是空的 / 截半的 —— 这正是 B59 里
+/// "损坏被当成清空"的上游。所以顺序必须是 write → fsync(数据) → rename；
+/// rename 之后再 fsync 目录，保证目录项本身也持久化。
+function fsyncDirectory(dir) {
+  // Windows 不能以只读方式打开目录，目录项由 NTFS 日志保证；跳过即可。
+  if (process.platform === 'win32') return;
+  let fd;
+  try {
+    fd = fs.openSync(dir, 'r');
+    fs.fsyncSync(fd);
+  } catch (e) {
+    // 网络盘 / 部分容器文件系统不支持目录 fsync；rename 已完成，不能倒回"写失败"。
+  } finally {
+    if (fd !== undefined) {
+      try {
+        fs.closeSync(fd);
+      } catch (closeErr) {
+        // 关闭失败不影响已经落盘的数据。
+      }
+    }
+  }
+}
+
 function writeJsonFile(filePath, data, options) {
   const mode = options && options.mode;
+  const tmp = filePath + '.tmp';
+  let fd;
   try {
     const dir = path.dirname(filePath);
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
     }
-    // 原子写入：先写 .tmp 再 rename，防止崩溃产生截断文件
-    const tmp = filePath + '.tmp';
-    fs.writeFileSync(
-      tmp,
-      JSON.stringify(data, null, 2),
-      mode === undefined ? 'utf8' : { encoding: 'utf8', mode },
-    );
+    // 原子写入：先写 .tmp → fsync → rename，防止崩溃/掉电产生截断文件。
+    const json = JSON.stringify(data, null, 2);
+    fd = fs.openSync(tmp, 'w', mode === undefined ? 0o666 : mode);
+    fs.writeFileSync(fd, json, 'utf8');
+    fs.fsyncSync(fd);
+    fs.closeSync(fd);
+    fd = undefined;
     // mode 只在**创建**时生效且会被 umask 削掉几位，所以显式 chmod；
     // rename 保留 tmp 的权限，落盘文件因此与 tmp 一致（含"文件已存在被替换"的情况）。
     if (mode !== undefined) fs.chmodSync(tmp, mode);
     renameIntoPlace(tmp, filePath);
+    fsyncDirectory(dir);
     return true;
   } catch (e) {
+    if (fd !== undefined) {
+      try {
+        fs.closeSync(fd);
+      } catch (closeErr) {
+        // fd 已不可用，继续清理 tmp。
+      }
+    }
+    try {
+      fs.unlinkSync(tmp);
+    } catch (unlinkErr) {
+      // tmp 可能根本没创建，或本身是个目录（audit-regression 的故障注入）；忽略。
+    }
     console.error('写入文件失败:', filePath, e.message);
     return false;
   }
@@ -627,6 +678,7 @@ module.exports = {
   ADMIN_TOKEN_HASH,
   readJsonFile,
   writeJsonFile,
+  STORE_CORRUPT_CODE,
   rateLimitStore,
   saveRateLimitStore,
   cleanupRateLimitStore,

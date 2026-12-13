@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/table.js
- * @fileVersion 2
+ * @fileVersion 3
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -88,7 +88,8 @@ function tableVersionError(filePath, found) {
 }
 
 function loadTable(filePath, key) {
-  const raw = readJsonFile(filePath, null);
+  // B59：坏文件必须抛，不能回空表 —— 否则下一次 save 就把"损坏"落成"清空"。
+  const raw = readJsonFile(filePath, null, { onCorrupt: 'throw' });
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   if (raw.version !== TABLE_VERSION) throw tableVersionError(filePath, raw.version);
   if (!raw[key] || typeof raw[key] !== 'object') return {};

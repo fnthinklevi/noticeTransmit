@@ -1,0 +1,138 @@
+'use strict';
+
+/**
+ * B59：落盘无 fsync + 坏文件被当空表再落盘。
+ *
+ * 两条独立缺陷，一起钉：
+ * 1. `writeJsonFile` 原来只写 `.tmp` → chmod → rename，数据块没 fsync。rename 只保证
+ *    "旧文件 / 新文件"二选一，不保证新内容已经落盘 —— 掉电后可能留下零字节或截半文件。
+ * 2. `readJsonFile` 解析失败只 console.error 后回 defaultValue；`loadTable` 于是把截半的
+ *    表读成 `{}`，下一次 save 再把 `{}` 写回去，"损坏"被永久确认成"清空"。
+ *
+ * 修法：write → fsync(数据) → rename → fsync(目录，POSIX)；读取方显式 opt-in
+ * `{ onCorrupt: 'throw' }`，幻念五张表走这条，坏文件原样留在盘上。
+ */
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const bcrypt = require('bcryptjs');
+
+// ========== 测试环境（必须在任何 require 之前设置） ==========
+process.env.NODE_ENV = 'test';
+process.env.ADMIN_TOKEN_HASH = bcrypt.hashSync('test-admin-token-for-b59', 10);
+const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'nt-b59-durability-'));
+process.env.DATA_DIR = DATA_DIR;
+
+const store = require('../lib/store');
+const table = require('../lib/fnthink/table');
+
+describe('B59：落盘持久化与坏文件 fail-closed', () => {
+  beforeEach(() => {
+    for (const f of fs.readdirSync(DATA_DIR)) {
+      fs.rmSync(path.join(DATA_DIR, f), { recursive: true, force: true });
+    }
+  });
+
+  test('writeJsonFile 在 rename 之前 fsync 数据（掉电窗口顺序）', () => {
+    const target = path.join(DATA_DIR, 'durable.json');
+    const order = [];
+    const realFsync = fs.fsyncSync;
+    const realRename = fs.renameSync;
+    fs.fsyncSync = (fd) => {
+      order.push('fsync');
+      return realFsync(fd);
+    };
+    fs.renameSync = (from, to) => {
+      order.push('rename');
+      return realRename(from, to);
+    };
+    try {
+      expect(store.writeJsonFile(target, { a: 1 })).toBe(true);
+    } finally {
+      fs.fsyncSync = realFsync;
+      fs.renameSync = realRename;
+    }
+    expect(order[0]).toBe('fsync');
+    expect(order).toContain('rename');
+    expect(order.indexOf('fsync')).toBeLessThan(order.indexOf('rename'));
+    expect(JSON.parse(fs.readFileSync(target, 'utf8'))).toEqual({ a: 1 });
+    expect(fs.existsSync(target + '.tmp')).toBe(false);
+  });
+
+  test('fsync 失败 ⇒ 不 rename、旧文件原样、返回 false', () => {
+    const target = path.join(DATA_DIR, 'old.json');
+    fs.writeFileSync(target, JSON.stringify({ old: true }), 'utf8');
+    const realFsync = fs.fsyncSync;
+    fs.fsyncSync = () => {
+      const err = new Error('模拟掉盘');
+      err.code = 'EIO';
+      throw err;
+    };
+    try {
+      expect(store.writeJsonFile(target, { new: true })).toBe(false);
+    } finally {
+      fs.fsyncSync = realFsync;
+    }
+    expect(JSON.parse(fs.readFileSync(target, 'utf8'))).toEqual({ old: true });
+    expect(fs.existsSync(target + '.tmp')).toBe(false);
+  });
+
+  test('readJsonFile 默认仍回默认值（可重建数据），显式 onCorrupt 才抛', () => {
+    const file = path.join(DATA_DIR, 'corrupt.json');
+    fs.writeFileSync(file, '{坏', 'utf8');
+    expect(store.readJsonFile(file, { fallback: true })).toEqual({ fallback: true });
+    expect(() => store.readJsonFile(file, null, { onCorrupt: 'throw' })).toThrow(
+      expect.objectContaining({ code: store.STORE_CORRUPT_CODE, path: file }),
+    );
+    // 文件不存在是首次启动，不是损坏：两条路径都回默认值
+    expect(store.readJsonFile(path.join(DATA_DIR, 'absent.json'), null)).toBeNull();
+    expect(
+      store.readJsonFile(path.join(DATA_DIR, 'absent.json'), null, { onCorrupt: 'throw' }),
+    ).toBeNull();
+  });
+
+  test('B59 现场：messages 表截半不再回空表，文件原样不被覆盖', () => {
+    const file = path.join(DATA_DIR, 'fnthink_messages.json');
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ version: 1, messages: { m1: { body: 'A' }, m2: { body: 'B' } } }),
+      'utf8',
+    );
+    const raw = fs.readFileSync(file, 'utf8');
+    const truncated = raw.slice(0, Math.floor(raw.length / 2));
+    fs.writeFileSync(file, truncated, 'utf8');
+
+    expect(() => table.loadTable(file, 'messages')).toThrow(
+      expect.objectContaining({ code: store.STORE_CORRUPT_CODE, path: file }),
+    );
+    // 关键：读失败没有触发任何写，损坏现场保留，两行还能被人工/工具捞回来
+    expect(fs.readFileSync(file, 'utf8')).toBe(truncated);
+    expect(fs.existsSync(file + '.tmp')).toBe(false);
+  });
+
+  test('零字节文件同样视为损坏，不回空表', () => {
+    const file = path.join(DATA_DIR, 'fnthink_endpoints.json');
+    fs.writeFileSync(file, '', 'utf8');
+    expect(() => table.loadTable(file, 'endpoints')).toThrow(
+      expect.objectContaining({ code: store.STORE_CORRUPT_CODE }),
+    );
+    expect(fs.statSync(file).size).toBe(0);
+  });
+
+  test('文件不存在仍回空表（首次启动不是损坏）', () => {
+    expect(table.loadTable(path.join(DATA_DIR, 'absent.json'), 'messages')).toEqual({});
+  });
+
+  test('正常写入：内容完整、无 .tmp 残留', () => {
+    const file = path.join(DATA_DIR, 'roundtrip.json');
+    expect(table.saveTable(file, 'messages', { m: { body: 'x' } })).toEqual({
+      m: { body: 'x' },
+    });
+    expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({
+      version: 1,
+      messages: { m: { body: 'x' } },
+    });
+    expect(fs.existsSync(file + '.tmp')).toBe(false);
+  });
+});

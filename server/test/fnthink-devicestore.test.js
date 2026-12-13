@@ -604,10 +604,14 @@ describe('fnthink 服务端存储（T27）', () => {
     expect(JSON.stringify(back)).not.toContain(PAIR);
   });
 
-  test('空表/坏文件不炸：没有文件时是空表', () => {
+  test('没有文件时是空表；坏文件抛错且不覆盖', () => {
     expect(store.loadDevices()).toEqual({});
     fs.writeFileSync(store.DEVICE_FILE, '{这不是 JSON', 'utf8');
-    expect(store.loadDevices()).toEqual({});
+    // B59：坏文件不再回空表，否则下一次 saveDevices 会把损坏确认成清空
+    expect(() => store.loadDevices()).toThrow(
+      expect.objectContaining({ code: 'FNTHINK_STORE_CORRUPT' }),
+    );
+    expect(fs.readFileSync(store.DEVICE_FILE, 'utf8')).toBe('{这不是 JSON');
   });
 });
 
@@ -626,12 +630,16 @@ describe('B61：三张表的读咽喉只有一个（table.loadTable）', () => {
     expect(src).toContain("loadTable(ENDPOINT_FILE, 'endpoints')");
   });
 
-  test('读数与委托前一致：空表 / 坏文件 / 形状不对都回空表，好表原样回', () => {
+  test('读数：空表 / 坏文件 / 形状不对 / 好表', () => {
     expect(store.loadNonces()).toEqual({});
-    // 坏 JSON ⇒ 空表（readJsonFile 的 defaultValue）
+    // B59：坏 JSON 不再回空表 —— 否则下一次 saveNonces 会把损坏确认成清空。
+    // 文件原样留在盘上，等维护者处理（loadTable 抛错，调用方不会走到写）。
     fs.writeFileSync(store.NONCE_FILE, '{这不是 JSON', 'utf8');
-    expect(store.loadNonces()).toEqual({});
-    // 形状不对（没有 nonces 那一格 / nonces 不是对象）⇒ 空表
+    expect(() => store.loadNonces()).toThrow(
+      expect.objectContaining({ code: 'FNTHINK_STORE_CORRUPT' }),
+    );
+    expect(fs.readFileSync(store.NONCE_FILE, 'utf8')).toBe('{这不是 JSON');
+    // 形状不对（没有 nonces 那一格 / nonces 不是对象）⇒ 空表；这一格是 B60 的载荷形状，未动
     fs.writeFileSync(store.NONCE_FILE, JSON.stringify({ version: 1 }), 'utf8');
     expect(store.loadNonces()).toEqual({});
     fs.writeFileSync(store.NONCE_FILE, JSON.stringify({ version: 1, nonces: 'nope' }), 'utf8');

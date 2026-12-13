@@ -56,12 +56,12 @@
     "date": "2026-11-27"
   },
   "lib/store.js": {
-    "fileVersion": 1,
-    "hash": "f265ab7e5016e95255f8e7d38ad6677634a3e4cdc0c839dbb7cb65269e5111d2",
+    "fileVersion": 2,
+    "hash": "35ff6f366caaf2070d84d5458681fc4dc11993bf2d59b2633a13e248cbdb3c5a",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-10-23"
+    "date": "2026-12-13"
   },
   "lib/token_compare.js": {
     "fileVersion": 1,
@@ -280,8 +280,8 @@
     "date": "2026-10-25"
   },
   "lib/fnthink/table.js": {
-    "fileVersion": 2,
-    "hash": "c69992678d9095f301a5d45796f1764081c91a1acea5983e9f064bc8ef93853e",
+    "fileVersion": 3,
+    "hash": "a2f3f734aca51b3d50502a142b0aea3f2f84062f3667b8642f796f5a35776100",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
