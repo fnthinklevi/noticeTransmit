@@ -9,8 +9,10 @@
  * 2. `readJsonFile` 解析失败只 console.error 后回 defaultValue；`loadTable` 于是把截半的
  *    表读成 `{}`，下一次 save 再把 `{}` 写回去，"损坏"被永久确认成"清空"。
  *
- * 修法：write → fsync(数据) → rename → fsync(目录，POSIX)；读取方显式 opt-in
- * `{ onCorrupt: 'throw' }`，幻念五张表走这条，坏文件原样留在盘上。
+ * 修法：write → fsync(数据) → rename → fsync(目录，POSIX)；`readJsonFile` 默认
+ * fail-closed（坏文件抛 `FNTHINK_STORE_CORRUPT`，原样留在盘上），只有可重建的
+ * sessions / 限流窗口显式传 `{ onCorrupt: 'default' }`。幻念五张表、TOTP、封锁表、
+ * 失败计数、版本文件都走默认这条。
  */
 
 const fs = require('fs');
@@ -78,18 +80,28 @@ describe('B59：落盘持久化与坏文件 fail-closed', () => {
     expect(fs.existsSync(target + '.tmp')).toBe(false);
   });
 
-  test('readJsonFile 默认仍回默认值（可重建数据），显式 onCorrupt 才抛', () => {
+  test('readJsonFile 默认 fail-closed；只有显式 onCorrupt:default 才回默认值', () => {
     const file = path.join(DATA_DIR, 'corrupt.json');
     fs.writeFileSync(file, '{坏', 'utf8');
-    expect(store.readJsonFile(file, { fallback: true })).toEqual({ fallback: true });
-    expect(() => store.readJsonFile(file, null, { onCorrupt: 'throw' })).toThrow(
+    expect(() => store.readJsonFile(file, { fallback: true })).toThrow(
       expect.objectContaining({ code: store.STORE_CORRUPT_CODE, path: file }),
     );
+    expect(store.readJsonFile(file, { fallback: true }, { onCorrupt: 'default' })).toEqual({
+      fallback: true,
+    });
     // 文件不存在是首次启动，不是损坏：两条路径都回默认值
     expect(store.readJsonFile(path.join(DATA_DIR, 'absent.json'), null)).toBeNull();
     expect(
-      store.readJsonFile(path.join(DATA_DIR, 'absent.json'), null, { onCorrupt: 'throw' }),
+      store.readJsonFile(path.join(DATA_DIR, 'absent.json'), null, { onCorrupt: 'default' }),
     ).toBeNull();
+  });
+
+  test('totp 配置损坏不再静默关掉 2FA（fail-closed）', () => {
+    fs.writeFileSync(store.TOTP_FILE, '{坏', 'utf8');
+    expect(() => store.getTotpConfig()).toThrow(
+      expect.objectContaining({ code: store.STORE_CORRUPT_CODE, path: store.TOTP_FILE }),
+    );
+    expect(fs.readFileSync(store.TOTP_FILE, 'utf8')).toBe('{坏');
   });
 
   test('B59 现场：messages 表截半不再回空表，文件原样不被覆盖', () => {
