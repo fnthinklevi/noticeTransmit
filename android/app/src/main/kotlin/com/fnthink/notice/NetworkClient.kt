@@ -12,7 +12,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withPermit
 import okhttp3.CertificatePinner
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -25,16 +24,6 @@ class NetworkClient {
         private const val MAX_RETRIES = 3
         private const val RETRY_DELAY_MS = 2000L
         private const val RATE_LIMIT_RETRY_DELAY_MS = 10_000L // 限流时退避更长
-
-        /**
-         * B14：重定向最多跟几跳（只跟同主机的 307/308）。
-         *
-         * 老行为是 OkHttp 缺省跟随（`followRedirects` = true）：301/302/303 会把 POST 改写成
-         * GET 并丢掉正文，307/308 会把正文连同 `X-Signature` 一起带到 `Location` 指的**另一台
-         * 机器**上；而只要最后一跳回 200 + 一页 HTML/网关页，通用 webhook 就判 SUCCESS ——
-         * 一条从未投出去的推送被记成"已送达"。现在跟随由本层接管，判据见 [redirectDecision]。
-         */
-        private const val MAX_REDIRECT_HOPS = 3
 
         /** T244：单次发送生命周期（含 3 次重试与退避）的 wake lock 硬上限。 */
         internal const val SEND_WAKE_LOCK_MS = 60_000L
@@ -403,32 +392,13 @@ class NetworkClient {
         }
 
         /**
-         * B14：重定向的**唯一**裁决口 —— 要么给出下一跳，要么给出拒跟的原因键。
+         * 发一发（重定向由 [RedirectPolicy] 裁决），签名头与正文在每一跳都原样带着。
          *
-         * 四条规则，全部 fail-closed：
-         *  · `Location` 必须解析得出来；
-         *  · **只跟同主机**：跟随会把 `X-Signature` 与正文带到另一台机器上（对端验不了签，
-         *    而签名与正文已经出门了）—— 换主机就是"这不是同一发了"，判失败；
-         *  · 不从 https 降到 http；
-         *  · 最多 [MAX_REDIRECT_HOPS] 跳（挡环）。
-         *
-         * 只有 307/308 会走到这里：301/302/303 在 HTTP 语义里允许把 POST 改写成 GET 并丢正文，
-         * 那已经不是"把这一条通知再发一遍"，所以不跟（落到解析器的 3xx 分支判失败）。
+         * 老行为是 OkHttp 缺省跟随（`followRedirects` = true）：301/302/303 会把 POST 改写成
+         * GET 并丢掉正文，307/308 会把正文连同 `X-Signature` 一起带到 `Location` 指的**另一台
+         * 机器**上；而只要最后一跳回 200 + 一页 HTML/网关页，通用 webhook 就判 SUCCESS ——
+         * 一条从未投出去的推送被记成"已送达"。
          */
-        private class RedirectDecision(val nextUrl: String?, val problemKey: String?)
-
-        private fun redirectDecision(currentUrl: String, location: String?, hops: Int): RedirectDecision {
-            val base = currentUrl.toHttpUrlOrNull()
-                ?: return RedirectDecision(null, "err.redirectNoLocation")
-            val target = location?.takeIf { it.isNotBlank() }?.let { base.resolve(it) }
-                ?: return RedirectDecision(null, "err.redirectNoLocation")
-            if (target.host != base.host) return RedirectDecision(null, "err.redirectCrossHost")
-            if (base.isHttps && !target.isHttps) return RedirectDecision(null, "err.redirectDowngrade")
-            if (hops >= MAX_REDIRECT_HOPS) return RedirectDecision(null, "err.redirectTooMany")
-            return RedirectDecision(target.toString(), null)
-        }
-
-        /** 发一发（必要时自己跟同主机的 307/308），签名头与正文在每一跳都原样带着。 */
         private fun sendFollowingRedirects(
             signed: WebhookSigner.SignedRequest,
             tag: String,
@@ -448,73 +418,70 @@ class NetworkClient {
                 } else {
                     signed.payload.toRequestBody(contentType.toMediaType())
                 }
-            // ⚠ 不管注入的 client 怎么配（OkHttp 缺省跟随），这一层都先关掉它的跟随再自己判：
-            //   否则 302 会在我们看到之前就被改写成 GET、307 会被发到别的主机上。
-            //   `newBuilder()` 共享连接池 / 线程池 / 拦截器，不新起一套栈。
-            val directClient = httpClient.newBuilder().followRedirects(false).build()
-            var currentUrl = signed.url
-            var hops = 0
-            while (true) {
-                val requestBuilder = Request.Builder()
-                    .url(currentUrl)
-                    .addHeader("User-Agent", "NotificationMonitor/1.0")
-                    .method(method, requestBody)
+            val requestBuilder = Request.Builder()
+                .url(signed.url)
+                .addHeader("User-Agent", "NotificationMonitor/1.0")
+                .method(method, requestBody)
 
-                // 通用 webhook 签名头
-                for ((k, v) in signed.headers) {
-                    requestBuilder.addHeader(k, v)
-                }
-                // 应用通道鉴权头（如飞书 Bearer token，v1.5.73）
-                for ((k, v) in extraHeaders) {
-                    requestBuilder.addHeader(k, v)
-                }
+            // 通用 webhook 签名头
+            for ((k, v) in signed.headers) {
+                requestBuilder.addHeader(k, v)
+            }
+            // 应用通道鉴权头（如飞书 Bearer token，v1.5.73）
+            for ((k, v) in extraHeaders) {
+                requestBuilder.addHeader(k, v)
+            }
 
-                val response = directClient.newCall(requestBuilder.build()).execute()
-                val code = response.code
-                if (code == 307 || code == 308) {
-                    val location = response.header("Location")
-                    response.close()
-                    val decision = redirectDecision(currentUrl, location, hops)
-                    val problemKey = decision.problemKey
-                    if (problemKey != null) {
-                        Log.w(TAG, "$tag HTTP $code redirect refused ($problemKey) hops=$hops")
-                        return WebhookResponseParser.ParseResult(
-                            WebhookResponseParser.DeliveryStatus.HTTP_FAIL,
-                            code,
-                            I18n.msgf("err.redirectRefused", code, I18n.msg(problemKey)),
-                            false
-                        )
-                    }
-                    hops += 1
-                    currentUrl = decision.nextUrl!!
-                    Log.d(TAG, "$tag HTTP $code following same-host redirect hop=$hops")
-                    continue
-                }
+            val response = try {
+                RedirectPolicy.execute(httpClient, requestBuilder.build())
+            } catch (e: RedirectPolicy.Refused) {
+                // 307/308 拒跟：响应已关，按未送达判失败（不重试 —— 同一个 URL 再发还是同一个重定向）
+                Log.w(TAG, "$tag HTTP ${e.code} redirect refused (${e.reasonKey})")
+                return WebhookResponseParser.ParseResult(
+                    WebhookResponseParser.DeliveryStatus.HTTP_FAIL,
+                    e.code,
+                    e.message ?: "",
+                    false
+                )
+            }
 
-                return response.use { resp ->
-                    // okhttp 5 起 `Response.body` 是**非空**的（4.x 是 `ResponseBody?`）⇒
-                    // 这里不再需要 `?.`（留着会吃一条 "unnecessary safe call" 警告）。
-                    //
-                    // R10：原来是 `response.body.string()` —— 整份读进内存，一个回 200 +
-                    // 几百 MB 的端点就能把进程撑爆。现在封顶读，并把「被截断」如实交给解析器
-                    // （2xx 被截断 ⇒ 无法确认送达，不再判成功）。
-                    val (respBody, bodyTruncated) = ResponseBodyReader.readCapped(resp.body)
-                    // T248：限流退避遵循对端官方语义——Slack/Discord 的 Retry-After 头
-                    // （Telegram 的 parameters.retry_after 在体里，由解析器读）
-                    val retryAfter = resp.header("Retry-After")?.trim()?.toIntOrNull()
-                    val parser = WebhookResponseParser.parse(
-                        // 显式声明优先，GENERIC 才按 host 回退（见 resolveWebhookType 注释）。
-                        // ⚠ 用**用户配的那个 URL** 判平台身份，不用最后一跳：同主机跳转不改 host，
-                        //   但 URL 里可能带平台特征（path / query），拿跳转后的地址判会把平台认丢。
-                        resolveWebhookType(webhookType, signed.url),
+            return response.use { resp ->
+                // http→https 升级：301/302/303 不跟随是对的（跟随会降级成 GET 丢正文），
+                // 但对端只是在说「把地址改成 https」—— 换成可执行的文案，别只报「重定向未送达」。
+                val upgrade = RedirectPolicy.upgradeTarget(
+                    signed.url, resp.code, resp.header("Location")
+                )
+                if (upgrade != null) {
+                    Log.w(TAG, "$tag HTTP ${resp.code} https upgrade offered, not followed")
+                    return@use WebhookResponseParser.ParseResult(
+                        WebhookResponseParser.DeliveryStatus.HTTP_FAIL,
                         resp.code,
-                        respBody,
-                        retryAfter,
-                        bodyTruncated,
+                        I18n.msgf("err.redirectUpgrade", resp.code, upgrade.toString()),
+                        false
                     )
-                    Log.d(TAG, "$tag HTTP ${resp.code} (attempt ${attempt + 1}): ${parser.message}")
-                    parser
                 }
+                // okhttp 5 起 `Response.body` 是**非空**的（4.x 是 `ResponseBody?`）⇒
+                // 这里不再需要 `?.`（留着会吃一条 "unnecessary safe call" 警告）。
+                //
+                // R10：原来是 `response.body.string()` —— 整份读进内存，一个回 200 +
+                // 几百 MB 的端点就能把进程撑爆。现在封顶读，并把「被截断」如实交给解析器
+                // （2xx 被截断 ⇒ 无法确认送达，不再判成功）。
+                val (respBody, bodyTruncated) = ResponseBodyReader.readCapped(resp.body)
+                // T248：限流退避遵循对端官方语义——Slack/Discord 的 Retry-After 头
+                // （Telegram 的 parameters.retry_after 在体里，由解析器读）
+                val retryAfter = resp.header("Retry-After")?.trim()?.toIntOrNull()
+                val parser = WebhookResponseParser.parse(
+                    // 显式声明优先，GENERIC 才按 host 回退（见 resolveWebhookType 注释）。
+                    // ⚠ 用**用户配的那个 URL** 判平台身份，不用最后一跳：同主机跳转不改 host，
+                    //   但 URL 里可能带平台特征（path / query），拿跳转后的地址判会把平台认丢。
+                    resolveWebhookType(webhookType, signed.url),
+                    resp.code,
+                    respBody,
+                    retryAfter,
+                    bodyTruncated,
+                )
+                Log.d(TAG, "$tag HTTP ${resp.code} (attempt ${attempt + 1}): ${parser.message}")
+                parser
             }
         }
 

@@ -122,8 +122,16 @@ object AppChannelRegistry {
                 AppChannelTokenHelper.urlEncode(corpid) +
                 "&corpsecret=" + AppChannelTokenHelper.urlEncode(config.secret)
             val request = Request.Builder().url(url).build()
-            client.newCall(request).execute().use { response ->
-                AppChannelsTokenParsers.parseWecomToken(AppChannelsTokenParsers.tokenBodyOf(response.body))
+            // B14 续：secret 在 **query** 里 ⇒ 307/308 跟随会把 corpsecret 带去别处（换主机时
+            // OkHttp 只摘 Authorization，摘不掉 query）。这里与真实推送同一套裁决：
+            // 只跟同源 307/308，其余拒跟即失败。拒跟转成既有的 TokenFetchException 约定。
+            val response = try {
+                RedirectPolicy.execute(client, request)
+            } catch (e: RedirectPolicy.Refused) {
+                throw AppChannelTokenManager.TokenFetchException(e.code, e.message ?: "")
+            }
+            response.use { resp ->
+                AppChannelsTokenParsers.parseWecomToken(AppChannelsTokenParsers.tokenBodyOf(resp.body))
             }
         },
         sendTarget = { config, base, token ->
@@ -177,8 +185,15 @@ object AppChannelRegistry {
                 .toString()
                 .toRequestBody("application/json; charset=utf-8".toMediaType())
             val request = Request.Builder().url(url).post(body).build()
-            client.newCall(request).execute().use { response ->
-                AppChannelsTokenParsers.parseFeishuToken(AppChannelsTokenParsers.tokenBodyOf(response.body))
+            // B14 续：`app_secret` 在**正文**里，而 `baseUrl` 是用户自己填的 —— 缺省跟随会把
+            // 正文连 secret 一起 307 到 `Location` 指的主机。与真实推送同一套裁决。
+            val response = try {
+                RedirectPolicy.execute(client, request)
+            } catch (e: RedirectPolicy.Refused) {
+                throw AppChannelTokenManager.TokenFetchException(e.code, e.message ?: "")
+            }
+            response.use { resp ->
+                AppChannelsTokenParsers.parseFeishuToken(AppChannelsTokenParsers.tokenBodyOf(resp.body))
             }
         },
         sendTarget = { config, base, token ->

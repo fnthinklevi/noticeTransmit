@@ -54,13 +54,21 @@ class ManualTestResponseCapContractTest {
     fun everyManualTestCallGoesThroughTheCappedHelper() {
         for (signature in listOf("internal fun testWebhook(", "internal fun testAppChannel(")) {
             val body = bodyOf(activitySource, signature)
-            val calls = countOf(body, ".execute().use { response ->")
+            // B14 续：发送入口从 `okHttpClient.newCall(...)` 收成 `RedirectPolicy.execute(...)`
+            // （测试与真实推送同一套重定向裁决），所以这里跟着换成新入口来数。
+            val calls = countOf(body, "RedirectPolicy.execute(okHttpClient")
             val capped = countOf(body, "parseTestResponse(")
-            assertTrue("$signature 里没有 .execute().use { response -> —— 提取器取错块了", calls > 0)
+            assertTrue("$signature 里没有 RedirectPolicy.execute(okHttpClient —— 提取器取错块了", calls > 0)
             assertEquals(
-                "$signature 的每一发都必须走 parseTestResponse（封顶读 + 把被截断交给解析器）",
+                "$signature 的每一发都必须走 RedirectPolicy.execute + parseTestResponse" +
+                    "（重定向裁决同口径 + 封顶读 + 把被截断交给解析器）",
                 calls,
                 capped,
+            )
+            assertFalse(
+                "$signature 仍在直连 okHttpClient.newCall —— 那会吃 OkHttp 的缺省跟随" +
+                    "（302 跟到 200 报成功：测试绿、推送红）",
+                body.contains("newCall("),
             )
         }
     }

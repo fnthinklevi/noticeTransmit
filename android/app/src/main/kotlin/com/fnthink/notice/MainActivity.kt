@@ -743,13 +743,16 @@ class MainActivity : FlutterActivity() {
                         .url(url)
                         .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
                     for ((k, v) in headers) request.addHeader(k, v)
-                    okHttpClient.newCall(request.build()).execute().use { response ->
+                    RedirectPolicy.execute(okHttpClient, request.build()).use { response ->
                         // 响应按 host 解析：qyapi→errcode 语义、open.feishu.cn→code 语义
                         val parseResult = parseTestResponse(WebhookPayloadBuilder.detectType(url), response)
                         (WebhookResponseParser.isTestSuccess(parseResult.status)) to
                             parseResult.message
                     }
                 }
+            } catch (e: RedirectPolicy.Refused) {
+                // B14 续：测试与真实推送同一套重定向裁决 —— 拒跟直接回原因，别套成「测试异常」
+                false to (e.message ?: I18n.msg("err.redirectNoLocation"))
             } catch (e: AppChannelTokenManager.TokenFetchException) {
                 false to (e.message ?: I18n.msg("err.tokenFetch"))
             } catch (e: Exception) {
@@ -2080,7 +2083,7 @@ class MainActivity : FlutterActivity() {
                         requestBuilder.addHeader("Authorization", "Bearer $secret")
                     }
                     val request = requestBuilder.build()
-                    okHttpClient.newCall(request).execute().use { response ->
+                    RedirectPolicy.execute(okHttpClient, request).use { response ->
                         val parseResult = parseTestResponse(webhookType, response)
                         Triple(
                             WebhookResponseParser.isTestSuccess(parseResult.status),
@@ -2097,7 +2100,7 @@ class MainActivity : FlutterActivity() {
                         .url(targetUrl)
                         .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
                         .build()
-                    okHttpClient.newCall(request).execute().use { response ->
+                    RedirectPolicy.execute(okHttpClient, request).use { response ->
                         val parseResult = parseTestResponse(webhookType, response)
                         Triple(
                             WebhookResponseParser.isTestSuccess(parseResult.status),
@@ -2117,7 +2120,7 @@ class MainActivity : FlutterActivity() {
                         .post(formBody.toRequestBody("application/x-www-form-urlencoded; charset=utf-8".toMediaType()))
                         .addHeader("User-Agent", "NotificationMonitor/1.0")
                         .build()
-                    okHttpClient.newCall(request).execute().use { response ->
+                    RedirectPolicy.execute(okHttpClient, request).use { response ->
                         val parseResult = parseTestResponse(webhookType, response)
                         Triple(
                             WebhookResponseParser.isTestSuccess(parseResult.status),
@@ -2143,7 +2146,7 @@ class MainActivity : FlutterActivity() {
                             .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
                             .addHeader("User-Agent", "NotificationMonitor/1.0")
                             .build()
-                        okHttpClient.newCall(request).execute().use { response ->
+                        RedirectPolicy.execute(okHttpClient, request).use { response ->
                             val parseResult = parseTestResponse(webhookType, response)
                             Triple(
                                 WebhookResponseParser.isTestSuccess(parseResult.status),
@@ -2188,7 +2191,7 @@ class MainActivity : FlutterActivity() {
                     }
                     val request = requestBuilder.build()
 
-                    okHttpClient.newCall(request).execute().use { response ->
+                    RedirectPolicy.execute(okHttpClient, request).use { response ->
                         val parseResult = parseTestResponse(webhookType, response)
 
                         val signedLabel = if (!secret.isNullOrEmpty()) I18n.msg("test.signedLabel") else ""
@@ -2202,6 +2205,10 @@ class MainActivity : FlutterActivity() {
                         )
                     }
                 }
+            } catch (e: RedirectPolicy.Refused) {
+                // B14 续：测试与真实推送同一套重定向裁决。测试原来吃 OkHttp 缺省跟随，
+                // 302 会跟到 200 报成功 —— 测试绿、推送红，方向相反的假绿。
+                Triple(false, e.message ?: I18n.msg("err.redirectNoLocation"), !secret.isNullOrEmpty())
             } catch (e: Exception) {
                 Triple(
                     false,
