@@ -248,8 +248,8 @@
     "date": "2026-10-11"
   },
   "lib/fnthink/ratelimit.js": {
-    "fileVersion": 3,
-    "hash": "fdae14c68b657278a49bc857dee68e69221ba9fb9f5ccdc91ab5592916119de8",
+    "fileVersion": 4,
+    "hash": "e1e54de5156ec2aab6d6b7d1fccfc3c2a6afda47a1f87e7cc10a01caa91f33d2",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",

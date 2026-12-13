@@ -129,6 +129,101 @@ describe('fnthink 独立限流', () => {
     expect(() => createFnthinkRateLimiter(300)).not.toThrow();
   });
 
+  // B48：漏登记这个事实原先要 31 发（越过控制类 30/分钟）才被说出口。这三条把「第一次点名」
+  // 钉住：第一发就留痕、同一个 kind 只点一次、已登记种类不点名；第 31 发仍补「拦下」那句；
+  // 点名集合有上限（kind 取自 URL 尾段，攻击者能造无限多个）。
+  describe('B48 未登记端点的留痕点名', () => {
+    // 直接驱动中间件：真正的 app 限流器已被上面几条用例计数，没法隔离验证「第一次」。
+    function driver(limiter, ip) {
+      return (p) =>
+        new Promise((resolve) => {
+          const req = {
+            path: p,
+            originalUrl: `/api/fnthink${p}`,
+            ip,
+            headers: {},
+          };
+          const res = {
+            statusCode: 0,
+            body: null,
+            set() {},
+            status(code) {
+              this.statusCode = code;
+              return this;
+            },
+            json(payload) {
+              this.body = payload;
+              resolve({ status: this.statusCode });
+            },
+          };
+          limiter(req, res, () => resolve({ status: 0 }));
+        });
+    }
+
+    function captureWarns() {
+      const warns = [];
+      const spy = jest.spyOn(console, 'warn').mockImplementation((...args) => {
+        warns.push(args.join(' '));
+      });
+      return { warns, restore: () => spy.mockRestore() };
+    }
+
+    const namedOf = (warns) => warns.filter((w) => w.includes('按控制类额度计'));
+    const deniedOf = (warns) => warns.filter((w) => w.includes('已按控制类额度拦下'));
+
+    test('第一发就点名（不等到被拦），同 kind 只点一次，已登记种类不点', async () => {
+      const limiter = createFnthinkRateLimiter(1000);
+      const run = driver(limiter, '203.0.113.61');
+      const { warns, restore } = captureWarns();
+      try {
+        await run('/zzz');
+        expect(namedOf(warns).length).toBe(1);
+        expect(namedOf(warns)[0]).toContain('zzz');
+        // 第二发同一个 kind：不重复
+        await run('/zzz');
+        expect(namedOf(warns).length).toBe(1);
+        // 契约里登记过的控制类端点（register）不点名
+        await run('/register');
+        expect(namedOf(warns).length).toBe(1);
+      } finally {
+        restore();
+      }
+    });
+
+    test('越过控制类额度时仍补一条「拦下」，与第一次点名是两条信息', async () => {
+      const limiter = createFnthinkRateLimiter(1000);
+      const run = driver(limiter, '203.0.113.62');
+      const { warns, restore } = captureWarns();
+      try {
+        for (let i = 0; i < 30; i++) await run('/zzz2');
+        expect(namedOf(warns).length).toBe(1);
+        const over = await run('/zzz2');
+        expect(over.status).toBe(RATE_LIMITED);
+        expect(deniedOf(warns).length).toBe(1);
+        expect(deniedOf(warns)[0]).toContain('zzz2');
+      } finally {
+        restore();
+      }
+    });
+
+    test('点名集合有上限：满额后只留一条「不再逐条」，不无限刷日志', async () => {
+      const limiter = createFnthinkRateLimiter(100000);
+      const run = driver(limiter, '203.0.113.63');
+      const { warns, restore } = captureWarns();
+      try {
+        for (let i = 0; i < 64; i++) await run(`/u${i}`);
+        expect(namedOf(warns).length).toBe(64);
+        await run('/u64');
+        expect(namedOf(warns).length).toBe(64);
+        expect(warns.filter((w) => w.includes('点名已到上限')).length).toBe(1);
+        await run('/u65');
+        expect(warns.filter((w) => w.includes('点名已到上限')).length).toBe(1);
+      } finally {
+        restore();
+      }
+    });
+  });
+
   test('源码守卫：桶分支必须排在通用 /api/ 之前，且前缀白名单只有一处', () => {
     const storeSrc = fs.readFileSync(path.join(__dirname, '../lib/store.js'), 'utf8');
     const middleware = fs.readFileSync(path.join(__dirname, '../lib/middleware.js'), 'utf8');

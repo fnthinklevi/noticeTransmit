@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/ratelimit.js
- * @fileVersion 3
+ * @fileVersion 4
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -58,6 +58,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /// 键基数兜底：记录数随"不同 IP × 不同端点"增长，沿用后台那条"先清过期、仍挤不进就不记账"
 /// 的判据 —— 限流表本身不能变成"一个请求换一条内存记录"的攻击面。
 const MAX_KEYS = 20000;
+
+/// B48：「未登记种类」点名日志的去重上限。kind 取自 URL 尾段（`/api/fnthink/<任意词>`），
+/// 攻击者能让种类数无上限增长；点名是为了给运维看，不需要为每个随机路径各留一行。
+const MAX_NAMED_KINDS = 64;
 
 /// 端点形态（T39）在限流这里是一个单独的种类：它既不是"身份还没证明"（register 那一档），
 /// 也不是"签名已证明的设备"（按设备地址那一档）—— 它是一把共享口令，配额按**端点**计，
@@ -205,6 +209,9 @@ function createFnthinkRateLimiter(maxRequests, overrideWindows, options = {}) {
    *  日档的窗口长度是 DAY_MS，用 2×分钟去扫会把日计数器在两分钟后当垃圾清掉。 */
   const counters = new Map();
   const warned = new Set();
+  // B48：未登记种类的「第一次点名」去重集合（与 deny 那条「拦下」分开：两条信息不同）。
+  const namedKinds = new Set();
+  let namedKindsCapped = false;
 
   function deny(res, now, entry, spanMs, note, windowName) {
     // T187 片2：被限流是一等排障读数。层固定为 ip（本文件只管按 IP 的那两档），
@@ -216,7 +223,8 @@ function createFnthinkRateLimiter(maxRequests, overrideWindows, options = {}) {
     if (windowName) res.set(quotaWindowHeader, windowName);
     if (note && !warned.has(note)) {
       warned.add(note);
-      // 没登记进任何名单的端点：按控制类（最紧的那把）量，并**留痕点名**，不静默。
+      // 没登记进任何名单的端点：按控制类（最紧的那把）量。B48 后「没登记」这件事在**第一发**
+      // 已由上游入口点名；这里补的是「真的被拦下」那一句 —— 两条信息不同，各自去重。
       console.warn(`[fnthink:ratelimit] 端点种类未登记，已按控制类额度拦下：${note}`);
     }
     // 体是空的：契约里 `receipts` 那八个词全是**投递结论**，没有哪一个能表示"被限流"，
@@ -292,6 +300,26 @@ function createFnthinkRateLimiter(maxRequests, overrideWindows, options = {}) {
     // 未登记的种类 ⇒ 按控制类量（宁可限紧），并留痕。
     const window = windows.controlWindow;
     const note = isControl ? null : kind;
+    // B48：漏登记必须**第一次就**说出口。原来唯一那条 warn 挂在 deny 里，要先越过控制类
+    // 额度（30/分钟）才会出现 ⇒ 一个偶尔被碰到的漏登记端点永远不点名。这里按 kind 去重，
+    // 第一次请求即留痕（同一个 kind 只打一条，不随请求数刷屏）；集合给上限，因为 kind 取自
+    // URL 尾段、攻击者能造出无限多个 —— 满额后只再打一条「不再逐条」，不静默。
+    if (note) {
+      if (namedKinds.size < MAX_NAMED_KINDS) {
+        if (!namedKinds.has(note)) {
+          namedKinds.add(note);
+          console.warn(
+            `[fnthink:ratelimit] 端点种类未登记，已按控制类额度计（${window.perMinute}/分钟 · ` +
+              `${window.perDay}/天）：${note}`,
+          );
+        }
+      } else if (!namedKindsCapped) {
+        namedKindsCapped = true;
+        console.warn(
+          `[fnthink:ratelimit] 未登记端点的点名已到上限（${MAX_NAMED_KINDS} 种），后续不再逐条留痕`,
+        );
+      }
+    }
 
     const minuteKey = `${ip}:${kind}:m`;
     const minute = windowEntry(minuteKey, now, WINDOW_MS);
