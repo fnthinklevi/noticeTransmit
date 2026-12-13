@@ -1125,7 +1125,10 @@ describe('B27：URL 里的 endpointId 必须与口令同属一条端点', () => 
 
   test('收单（POST + Bearer）：id 写错 ⇒ 401 空 JSON，不产生消息', async () => {
     const before = Object.keys(ms.loadMessages()).length;
-    const res = await request(app).post(wrongIdPath()).set(bearer()).send({ title: 't', body: 'b' });
+    const res = await request(app)
+      .post(wrongIdPath())
+      .set(bearer())
+      .send({ title: 't', body: 'b' });
     expect(res.status).toBe(unauthorized);
     // 收单这一面失败时回 `{}`（routes.js 的 `json(receipt ? {receipt} : {})`），
     // `/status` 才是 `.end()` 的真空 body —— 两者的"空"不同形，别混着断言。
@@ -1191,7 +1194,10 @@ describe('B27：URL 里的 endpointId 必须与口令同属一条端点', () => 
 
   test('与 IP 拒绝同形：401，运维词只进 callLog 不进响应', async () => {
     const before = (ds.loadEndpoints()[endpoint.id].calls || []).length;
-    const res = await request(app).post(wrongIdPath()).set(bearer()).send({ title: 't', body: 'b' });
+    const res = await request(app)
+      .post(wrongIdPath())
+      .set(bearer())
+      .send({ title: 't', body: 'b' });
     expect(res.status).toBe(unauthorized);
     expect(JSON.stringify(res.body)).toBe('{}');
     const calls = ds.loadEndpoints()[endpoint.id].calls || [];

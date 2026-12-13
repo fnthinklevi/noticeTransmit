@@ -256,8 +256,8 @@
     "date": "2026-12-13"
   },
   "lib/fnthink/routes.js": {
-    "fileVersion": 14,
-    "hash": "b932c84d45f843754377ecb9a402bd51119474a14f6b8d00b34b799e973d0b45",
+    "fileVersion": 15,
+    "hash": "915d460605653eee6d6ca421b3d0952c056dfa3c00c72d62efe572cd169a3386",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",

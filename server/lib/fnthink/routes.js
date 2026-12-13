@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/routes.js
- * @fileVersion 14
+ * @fileVersion 15
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -762,13 +762,7 @@ router.post(
       if (mine.length === 0) return;
       try {
         const latest = loadMessages();
-        const reverted = unmarkReceiptsOnAbortedResponse(
-          contract,
-          latest,
-          auth.sender,
-          mine,
-          res,
-        );
+        const reverted = unmarkReceiptsOnAbortedResponse(contract, latest, auth.sender, mine, res);
         if (reverted.length > 0) saveMessages(latest);
       } catch (e) {
         console.error(
