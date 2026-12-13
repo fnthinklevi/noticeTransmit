@@ -495,7 +495,7 @@ CI 里的 `npm run server:verify` 会核两件事：头块版本与清单一致�
 
 ### 发布 APK 版本更新
 
-> 完整的发版编排见仓库根目录 `base.md` 的发版清单；可复用的自动化脚本是 `.github/scripts/release_local.sh`（构建 → ABI 纯净度校验 → 回填 `version.json` 的 `latestVersion`/`latestBuild`/`downloads`/`fileSizes`/`sha256` → 归档到 `server/public/apks/<版本号>/`），CI 侧构建走 `.github/workflows/build-apk.yml`。以下是手工等价流程。
+> 完整的发版编排见 `docs/base/base.md` 的发版清单（批次审计记录在同目录 `base_audit.md`）；可复用的自动化脚本是 `.github/scripts/release_local.sh`（构建 → ABI 纯净度校验 → 回填 `version.json` 的 `latestVersion`/`latestBuild`/`downloads`/`fileSizes`/`sha256` → 归档到 `server/public/apks/<版本号>/`），CI 侧构建走 `.github/workflows/build-apk.yml`。以下是手工等价流程。
 
 **步骤 1：准备 APK 文件**
 

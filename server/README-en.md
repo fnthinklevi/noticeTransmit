@@ -551,7 +551,7 @@ The self-check reads three places from the same source: `serverVersion*` in `GET
 
 ### Publishing an APK Version Update
 
-> The complete choreography lives in `base.md` at the repo root; the reusable automation is `.github/scripts/release_local.sh` (build → ABI purity check → backfill `latestVersion`/`latestBuild`/`downloads`/`fileSizes`/`sha256` into `version.json` → archive into `server/public/apks/<version>/`), with CI builds in `.github/workflows/build-apk.yml`. The manual equivalent:
+> The complete choreography lives in `docs/base/base.md` (`base_audit.md` holds the dated audit log); the reusable automation is `.github/scripts/release_local.sh` (build → ABI purity check → backfill `latestVersion`/`latestBuild`/`downloads`/`fileSizes`/`sha256` into `version.json` → archive into `server/public/apks/<version>/`), with CI builds in `.github/workflows/build-apk.yml`. The manual equivalent:
 
 **Step 1: Prepare the APKs**
 
