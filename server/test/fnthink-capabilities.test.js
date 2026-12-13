@@ -25,6 +25,7 @@ const {
   grantItemBareRejected,
   grantItemKind,
   grantItemSeparator,
+  grantItemShapeProblem,
   grantItemSplit,
   grantFromNode,
   normalizeConfirmItems,
@@ -388,5 +389,57 @@ describe('整串语法（T134 片4：itemGrammar / requiresArgumentFrom / report
       expect.objectContaining({ reason: 'item:app:launch/other' }),
     );
     expect(decide('app:launch').allowed).toBe(false);
+  });
+
+  test('回传参数的上下界必须是整数：真小数 / 数字串 / 布尔一律拒，整值小数放行（与 Dart 同口径）', () => {
+    // 读口以前只判 `typeof === 'number'` ⇒ `2.5` 服务端照收，而 Dart 侧 `is int` 报问题
+    // （一端放行、一端拒绝）。两端现在同一条口径：整数（含 JSON 的 `2.0`）放行，其余都拒。
+    const withSpec = (base, patch) => {
+      const c = JSON.parse(JSON.stringify(contract));
+      c.capabilities.l2.reports[base] = { ...c.capabilities.l2.reports[base], ...patch };
+      return c;
+    };
+
+    // 真契约不误伤
+    expect(grantItemShapeProblem(contract, 'notifications:report', 'count', '3')).toBeNull();
+    expect(grantItemShapeProblem(contract, 'sms:search', 'keyword', 'abc')).toBeNull();
+
+    // 整值小数（JSON 的 2.0）：两端都放行 —— Number.isInteger(2.0) 为 true
+    expect(
+      grantItemShapeProblem(
+        withSpec('notifications:report', { minItems: 2.0, maxItems: 20.0 }),
+        'notifications:report',
+        'count',
+        '3',
+      ),
+    ).toBeNull();
+    expect(
+      grantItemShapeProblem(
+        withSpec('sms:search', { minChars: 1.0, maxChars: 32.0 }),
+        'sms:search',
+        'keyword',
+        'abc',
+      ),
+    ).toBeNull();
+
+    // 真小数 / 数字串 / 布尔 / null：全部拒（前三种以前服务端照收）
+    for (const bad of [2.5, '2', true, null]) {
+      expect(
+        grantItemShapeProblem(
+          withSpec('notifications:report', { minItems: bad }),
+          'notifications:report',
+          'count',
+          '3',
+        ),
+      ).toBe('bad-report-count:3');
+      expect(
+        grantItemShapeProblem(
+          withSpec('sms:search', { minChars: bad }),
+          'sms:search',
+          'keyword',
+          'abc',
+        ),
+      ).toBe('bad-keyword:abc');
+    }
   });
 });

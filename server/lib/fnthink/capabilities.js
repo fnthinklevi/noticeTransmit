@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/capabilities.js
- * @fileVersion 1
+ * @fileVersion 2
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-10-11
+ * @date        2026-12-13
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -238,7 +238,10 @@ function grantItemShapeProblem(contract, base, kind, argument) {
     const min = spec.minItems;
     const max = spec.maxItems;
     // 契约没声明上下界 ⇒ 一律不认（fail-closed：没有上界的那一条是一条没人核对过的路）。
-    if (count === null || typeof min !== 'number' || typeof max !== 'number') {
+    // 上下界必须是**整数**：与 Dart 侧 `isWholeNumber` 同一条口径（B35 / B38 回执②）——
+    // 数字串与布尔两端都拒、整值小数（JSON 的 `2.0`）两端都放行、真小数（`2.5`）两端都拒。
+    // 以前这里只判 `typeof === 'number'` ⇒ `2.5` 服务端照收而 Dart 报问题（一端放行、一端拒绝）。
+    if (count === null || !Number.isInteger(min) || !Number.isInteger(max)) {
       return `bad-report-count:${trimmed}`;
     }
     if (count < min || count > max) return `bad-report-count:${trimmed}`;
@@ -248,9 +251,10 @@ function grantItemShapeProblem(contract, base, kind, argument) {
     const trimmed = argument.trim();
     const min = spec.minChars;
     const max = spec.maxChars;
+    // 与 count 那一支同一条整数口径（`2.5` 这种长度下界没有意义，两端都必须拒）。
     if (
-      typeof min !== 'number' ||
-      typeof max !== 'number' ||
+      !Number.isInteger(min) ||
+      !Number.isInteger(max) ||
       trimmed.length < min ||
       trimmed.length > max
     ) {

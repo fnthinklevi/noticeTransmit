@@ -3514,6 +3514,97 @@ void main() {
       );
     });
 
+    test('上下界与图像上限的整数口径：整值小数放行，真小数 / 数字串 / 布尔都报（与服务端同一条）', () {
+      // 服务端读口（`grantItemShapeProblem`）按 `Number.isInteger` 判，这里必须同一条口径。
+      // 两个方向以前各偏一格，都是「一端放行、一端拒绝」：
+      // ① 这里只认 `is int` ⇒ JSON 的 `2.0` 服务端放行、这里报；
+      // ② 服务端只判 `typeof === 'number'` ⇒ `2.5` 服务端照收、这里报。
+      const kw = {
+        'argumentKind': 'keyword',
+        'minChars': 1,
+        'maxChars': 32,
+        'title': 'sms-search',
+      };
+
+      // 整值小数（JSON 的 2.0）：两端都放行
+      expect(
+        withL2(
+          reports: {
+            'notifications:report': {
+              ...okSpec,
+              'minItems': 2.0,
+              'maxItems': 20.0,
+            },
+          },
+        ).validate(),
+        isEmpty,
+        reason: '2.0 就是整数 2，服务端 Number.isInteger(2.0) 也放行',
+      );
+      expect(
+        withL2(
+          reports: {
+            'notifications:report': {...kw, 'minChars': 1.0, 'maxChars': 32.0},
+          },
+        ).validate(),
+        isEmpty,
+        reason: '同上（长度下界）',
+      );
+      expect(
+        imageContract({'maxImageBytes': 32768.0}).validate(),
+        isEmpty,
+        reason: '同上（图像上限）',
+      );
+
+      // 真小数 / 数字串 / 布尔：两端都拒
+      for (final bad in const <Object>[2.5, '2', true]) {
+        expect(
+          withL2(
+            reports: {
+              'notifications:report': {...okSpec, 'minItems': bad},
+            },
+          ).validate(),
+          anyElement(contains('minItems 必须是 ≥1')),
+          reason: 'minItems=$bad：服务端读口也必须拒',
+        );
+        expect(
+          withL2(
+            reports: {
+              'notifications:report': {...kw, 'minChars': bad},
+            },
+          ).validate(),
+          anyElement(contains('minChars 必须是 ≥1')),
+          reason: 'minChars=$bad：服务端读口也必须拒',
+        );
+      }
+      expect(
+        imageContract({'maxImageBytes': 32768.5}).validate(),
+        anyElement(contains('maxImageBytes 必须是正整数')),
+        reason: '真小数不许被静默当成上限',
+      );
+
+      // getter 与判据同一条：整值小数读得出来、真小数读成 null（不猜）
+      final whole = withL2(
+        reports: {
+          'notifications:report': {
+            ...okSpec,
+            'minItems': 2.0,
+            'maxItems': 20.0,
+          },
+        },
+      );
+      expect(whole.l2ReportMinItems('notifications:report'), 2);
+      expect(whole.l2ReportMaxItems('notifications:report'), 20);
+      final fractional = withL2(
+        reports: {
+          'notifications:report': {...okSpec, 'minItems': 2.5},
+        },
+      );
+      expect(fractional.l2ReportMinItems('notifications:report'), isNull);
+
+      // 正向：真契约不误伤
+      expect(c.validate(), isEmpty);
+    });
+
     test('title 空着或带斜杠 ⇒ 报出来（它是回传那条消息的标题）', () {
       expect(
         withL2(

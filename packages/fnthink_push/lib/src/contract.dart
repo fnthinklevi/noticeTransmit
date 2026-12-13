@@ -34,6 +34,20 @@ String fnthinkContractFile({String? from}) =>
 /// 向量文件的真实路径（同 [fnthinkContractFile] 的定位规则）。
 String fnthinkVectorsFile({String? from}) => _findUp(fnthinkVectorsPath, from);
 
+/// 契约里凡是「整数」的那一格，两端都按这一条口径判（B35 / B38 回执②）。
+///
+/// JSON 的 `300.0` 在 Dart 里是 double，但它就是整数 300 —— 服务端 `Number.isInteger(300.0)`
+/// 也是 true。只认 `is int` 就会出现「一端放行、一端拒绝」。反过来，服务端若只判
+/// `typeof === 'number'`，真小数（`2.5`）又成了服务端照收、Dart 报问题。
+///
+/// 口径：**数字串与布尔两端都拒；整值小数两端都放行；真小数两端都拒。**
+///
+/// ⚠ 全仓只有这一处实现（不要在别处再抄一份）：签名三格、端点七格与
+/// `capabilities.l2.reports` 的上下界都走它。
+bool isWholeNumber(Object? raw) =>
+    raw is int ||
+    (raw is double && raw.isFinite && raw == raw.truncateToDouble());
+
 /// L3 系统设置表里的**一项**（契约 `capabilities.l3.settings` 的一项）。
 ///
 /// [mode] 是这一项的形态（契约 `capabilities.l3.modes`）：
@@ -460,25 +474,26 @@ class FnthinkContract {
   }
 
   /// 参数（「要几条」）的下界／上界。不是 count 那一种或缺项 ⇒ null。
+  /// 整值小数（JSON 的 `2.0`）按整数读 —— 与服务端 `Number.isInteger` 同口径（[isWholeNumber]）。
   int? l2ReportMinItems(String action) {
     final value = l2Reports[action]?['minItems'];
-    return value is int ? value : null;
+    return isWholeNumber(value) ? (value as num).toInt() : null;
   }
 
   int? l2ReportMaxItems(String action) {
     final value = l2Reports[action]?['maxItems'];
-    return value is int ? value : null;
+    return isWholeNumber(value) ? (value as num).toInt() : null;
   }
 
   /// 参数（「搜什么词」）的长度下界／上界。不是 keyword 那一种或缺项 ⇒ null。
   int? l2ReportMinChars(String action) {
     final value = l2Reports[action]?['minChars'];
-    return value is int ? value : null;
+    return isWholeNumber(value) ? (value as num).toInt() : null;
   }
 
   int? l2ReportMaxChars(String action) {
     final value = l2Reports[action]?['maxChars'];
-    return value is int ? value : null;
+    return isWholeNumber(value) ? (value as num).toInt() : null;
   }
 
   /// 回传结果的形状（T124②）：`text`（缺省）或 `image`。
@@ -510,7 +525,7 @@ class FnthinkContract {
   /// 原始图像字节的上限（base64 **之前**）；不是 image 结果 ⇒ null。
   int? l2ReportMaxImageBytes(String action) {
     final value = l2Reports[action]?['maxImageBytes'];
-    return value is int && value > 0 ? value : null;
+    return isWholeNumber(value) && (value as num) > 0 ? value.toInt() : null;
   }
 
   /// 图像放不进去时，payload 里那一格的字段名（超限不截断，只写这一格）。
@@ -1855,11 +1870,8 @@ class FnthinkContract {
       if (!ok) problems.add(why);
     }
 
-    // JSON 的 `300.0` 在 Dart 里是 double，但它就是整数 300 —— 服务端 `Number.isInteger(300.0)`
-    // 也是 true。若这里只认 `is int`，就会出现「一端放行、一端拒绝」（B38 回执②：方向与那三格相反）。
-    bool isWholeNumber(Object? raw) =>
-        raw is int ||
-        (raw is double && raw.isFinite && raw == raw.truncateToDouble());
+    // `isWholeNumber` 是顶层那一份（见文件头）：签名三格、端点七格与 l2.reports 上下界共用，
+    // 不在这里再抄一份 —— 两份实现漂了不会有任何用例红。
 
     need(unsupportedReason() == null, '协议版本声明不一致：${unsupportedReason()}');
 
@@ -2575,23 +2587,29 @@ class FnthinkContract {
       if (kind == 'count') {
         final minItems = spec is Map ? spec['minItems'] : null;
         final maxItems = spec is Map ? spec['maxItems'] : null;
+        // 整数口径走顶层 `isWholeNumber`（服务端读口是 `Number.isInteger`，同一条）：
+        // 数字串 / 布尔 / 真小数两端都拒，整值小数（JSON 的 `2.0`）两端都放行。
         need(
-          minItems is int && minItems >= 1,
+          isWholeNumber(minItems) && (minItems as num) >= 1,
           'capabilities.l2.reports.${entry.key}.minItems 必须是 ≥1 的整数：$spec',
         );
         need(
-          maxItems is int && minItems is int && maxItems >= minItems,
+          isWholeNumber(maxItems) &&
+              isWholeNumber(minItems) &&
+              (maxItems as num) >= (minItems as num),
           'capabilities.l2.reports.${entry.key}.maxItems 必须 ≥ minItems：$spec',
         );
       } else if (kind == 'keyword') {
         final minChars = spec is Map ? spec['minChars'] : null;
         final maxChars = spec is Map ? spec['maxChars'] : null;
         need(
-          minChars is int && minChars >= 1,
+          isWholeNumber(minChars) && (minChars as num) >= 1,
           'capabilities.l2.reports.${entry.key}.minChars 必须是 ≥1 的整数：$spec',
         );
         need(
-          maxChars is int && minChars is int && maxChars >= minChars,
+          isWholeNumber(maxChars) &&
+              isWholeNumber(minChars) &&
+              (maxChars as num) >= (minChars as num),
           'capabilities.l2.reports.${entry.key}.maxChars 必须 ≥ minChars：$spec',
         );
       } else if (kind == 'none') {
@@ -2672,7 +2690,7 @@ class FnthinkContract {
           'capabilities.l2.reports.${entry.key}.mimeType 今日只认 image/jpeg：$mime',
         );
         need(
-          maxImage is int && maxImage > 0,
+          isWholeNumber(maxImage) && (maxImage as num) > 0,
           'capabilities.l2.reports.${entry.key}.maxImageBytes 必须是正整数',
         );
         need(
@@ -2688,7 +2706,9 @@ class FnthinkContract {
           'capabilities.l2.reports.${entry.key}.omittedValue 必须是非空串：$omittedValue',
         );
         final bodyCap = intOf(const ['limits', 'requestBodyMaxBytes']) ?? 0;
-        final imageCap = maxImage as int;
+        // 整值小数（JSON 的 `32768.0`）在这里落成整数再算 —— 上面那条判据已经按 `isWholeNumber`
+        // 放它过闸了；`as int` 会把 double 直接抛成原生 TypeError（validate() 不该漏这种错）。
+        final imageCap = maxImage is num ? maxImage.toInt() : 0;
         final base64Worst = (imageCap + 2) ~/ 3 * 4;
         need(
           bodyCap > 0 && base64Worst + 4096 <= bodyCap,
