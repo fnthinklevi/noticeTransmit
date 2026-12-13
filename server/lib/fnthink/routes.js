@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/routes.js
- * @fileVersion 9
+ * @fileVersion 10
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -139,6 +139,14 @@ const router = express.Router();
 const LONG_POLL = (contract.presence || {}).longPoll || {};
 /// T185 第二步：SSE 门铃那一段（缺段 = 关）。
 const STREAM = (contract.presence || {}).stream || {};
+
+// B57 回执：表满是**永久状态**（只能靠运维扩表解除），429 本身不带「谁在试」的读数，
+// 指标只有计数。日志按地址码去重、封顶 64（地址码由请求方自选，攻击者能造无限多个），
+// 只点名「想占表的那台」，不记公钥 / 口令 / 正文。
+// ⚠ 与限流那档的 429 靠头区分：容量档既没有 `Retry-After` 也没有额度窗口头 ——
+//   「没有恢复时间可承诺」就是它的语义，不是漏设。
+const CAP_LOG_MAX = 64;
+const capLogged = new Set();
 
 /// 这次 poll 要 hold 多少毫秒。0 = 立刻回答（旧客户端 / 手动「立即收取」都不带这枚头）。
 ///
@@ -956,6 +964,15 @@ router.post(
       // `ratelimit_denied`（那族的 layer×window 是封闭词表），单独记一枚无标签计数器。
       if (code === DEVICE_CAP_CODE) {
         metrics.fnthink.deviceCapDenied.inc();
+        // B57 回执：指标只给「被拒了几次」，日志补「谁在试」。按地址码去重、64 种封顶
+        // （自选地址码可无限造，日志不能跟着无限长）；不记公钥、口令与任何正文。
+        const who = String(auth.addressCode || '');
+        if (who && !capLogged.has(who) && capLogged.size < CAP_LOG_MAX) {
+          capLogged.add(who);
+          console.warn(
+            `[fnthink:ratelimit] 设备表已满（${(contract.limits || {}).devicesMax}），拒绝新登记：device:${who}`,
+          );
+        }
         return res.status(statusCode(contract, 'rateLimited')).json({});
       }
       // 换公钥：业务拒绝，但**必须与"签名不对"逐字节同形**。

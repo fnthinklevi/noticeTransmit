@@ -397,6 +397,10 @@ curl -sS -H 'cf-ipcountry: US' https://notice.fnthink.com/api/version/region
    ```
 
    看到 `notice_process_*` / `notice_http_*` / `notice_security_*` 三族即成立；`curl` 不带口令应回 401。
+   幻念面的业务计数另有 `notice_fnthink_*` 一族（投递迁移 / 限流拒绝 / 设备表满拒绝 / 队列深度等）。
+   `notice_fnthink_device_cap_denied_total` 是**容量**读数（`limits.devicesMax` 满后拒绝新登记），
+   它不带 `layer` / `window`；限流那族 429 有 `Retry-After` 与额度窗口头，这一档两者都没有 ——
+   运维据此分清「额度用完了」与「表满了（只能扩表解除）」。
 3. 反代口径：`/metrics` **不加进** `notice.*` / `push.*` 两个 server block 的 location 白名单。
    跨机器采集时只从内网那侧反代，或者继续让同机采集器打 `127.0.0.1:3456`。
    ⚠ 它同时**不进 IP 封锁豁免名单**（`/health`、`/api/version`、`/api/fnthink` 三条豁免的理由都不适用于它：

@@ -116,15 +116,42 @@ test('满表之前一切正常：两台都登记得上，第二台之后表里�
 test('第三台 ⇒ 429 + 空正文，且表里没有它、也没覆盖任何已有记录', async () => {
   const before = JSON.stringify(devicestore.loadDevices());
   const thirdKey = keypair();
-  const res = await request(app).post('/api/fnthink/register').send(registerBody(THIRD, thirdKey));
-  expect(res.status).toBe(statusCode(contract, 'rateLimited'));
-  // 正文是空的：429 不透露任何身份信息，与限流器那一份形状一致。
-  expect(res.body).toEqual({});
-  // B57：容量上限必须有自己的读数。这个分支既不记 ratelimitDenied（不是窗口限流），
-  // 也不 observe（没有三档 principal 可归因），此前只能从 http_requests_total{status=429} 看总数。
-  const capLine = metrics.render().match(/^notice_fnthink_device_cap_denied_total (\d+)$/m);
-  expect(capLine).not.toBeNull();
-  expect(Number(capLine[1])).toBe(1);
+  const warns = [];
+  const spy = jest.spyOn(console, 'warn').mockImplementation((...args) => {
+    warns.push(args.join(' '));
+  });
+  const capWarns = () => warns.filter((w) => w.includes('设备表已满'));
+  try {
+    const res = await request(app)
+      .post('/api/fnthink/register')
+      .send(registerBody(THIRD, thirdKey));
+    expect(res.status).toBe(statusCode(contract, 'rateLimited'));
+    // 正文是空的：429 不透露任何身份信息，与限流器那一份形状一致。
+    expect(res.body).toEqual({});
+    // B57：容量上限必须有自己的读数。这个分支既不记 ratelimitDenied（不是窗口限流），
+    // 也不 observe（没有三档 principal 可归因），此前只能从 http_requests_total{status=429} 看总数。
+    const capLine = metrics.render().match(/^notice_fnthink_device_cap_denied_total (\d+)$/m);
+    expect(capLine).not.toBeNull();
+    expect(Number(capLine[1])).toBe(1);
+    // B57 回执：日志补「谁在试」，按地址码去重 —— 同一台再来一次不该重复点名。
+    expect(capWarns().length).toBe(1);
+    expect(capWarns()[0]).toContain('device:' + THIRD);
+    const again = await request(app)
+      .post('/api/fnthink/register')
+      .send(registerBody(THIRD, keypair()));
+    expect(again.status).toBe(statusCode(contract, 'rateLimited'));
+    expect(capWarns().length).toBe(1);
+    // 另一台来试 ⇒ 第二条点名（不同地址码）。
+    const FOURTH = '5F6GHJKMNPQRSTVWX9';
+    const other = await request(app)
+      .post('/api/fnthink/register')
+      .send(registerBody(FOURTH, keypair()));
+    expect(other.status).toBe(statusCode(contract, 'rateLimited'));
+    expect(capWarns().length).toBe(2);
+    expect(capWarns()[1]).toContain('device:' + FOURTH);
+  } finally {
+    spy.mockRestore();
+  }
   const after = devicestore.loadDevices();
   expect(after[THIRD]).toBeUndefined();
   expect(Object.keys(after).length).toBe(2);
