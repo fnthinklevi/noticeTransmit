@@ -410,6 +410,10 @@ List<Map<String, dynamic>> _rows(List<Map<String, dynamic>> Function() read) {
 ///
 /// ⚠ 读的是三个服务的**内存列表**（启动链 `main_page` 已装载），这里不做装载 IO：
 /// 回前台要快，而且 `loadChannels()` 会连带写原生（secure storage），不该被一次"顺手检查"触发。
+/// ⚠ 别把上面那句读成"三族都会写原生"（B18，2026-12-13）：只有 webhook / 自建应用两族的
+/// `loadChannels()` 每次都 `_syncToNative()`；**邮件族不写**，它只在「旧存储迁移进库」那一条
+/// 路上同步一次（见 `EmailService.loadChannels`）。这句判据本身仍然成立 —— 这里不装载，
+/// 所以三族哪一种副作用都不会被触发。
 /// ⚠ 仍然是 **stale-only**：真正发请求的只有超过 [ChannelHealthStore.staleness] 的那几条 ——
 /// 进页/回前台不是"必发一轮请求"的借口。三条不变量（只探启用 / 只探过期 / 调用异常不写不可达）
 /// 全在 [ChannelProbeService] 里。

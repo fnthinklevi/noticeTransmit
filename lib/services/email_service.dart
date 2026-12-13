@@ -128,12 +128,27 @@ class EmailService {
   /// 从加密数据库加载邮件通道（含密码），若无数据则从旧存储迁移
   Future<List<EmailChannel>> loadChannels() async {
     var rows = await _db.getEmailChannels();
+    var migrated = false;
     if (rows.isEmpty) {
       rows = await _migrateFromLegacyStorage();
+      migrated = rows.isNotEmpty;
     }
     final channels = rows.map((row) => EmailChannel.fromDbRow(row)).toList();
 
     cachedChannels = List.from(channels);
+
+    // B18（2026-12-13，维护者拍板方案 A）：**只有迁移那一条路**补一次原生同步。
+    //
+    // 病灶：`_migrateFromLegacyStorage` 只落库、不写原生镜像 ⇒ 老版本升级后，界面有通道
+    // 而原生镜像还是旧的/空的 ⇒ 邮件一条都不发，直到用户下一次保存才自愈（从不编辑邮件
+    // 通道的用户就一直不发）。
+    //
+    // 为什么不给 `loadChannels()` 整条读路径都加同步：那是给读路径加写副作用 ——
+    // 进页 / 备份导出（`collectBackupData`）/ 冲突检测（`detectExisting`）都会写一次原生
+    // 镜像（含密码）；而 `saveChannel` / `deleteChannel` / `setEnabled` 都是「先 load 再
+    // save」，加了之后**每次单条写会同步两次**。迁移只在库为空时跑（一次性），精准且无副作用。
+    if (migrated) await _syncToNative(channels);
+
     return channels;
   }
 
@@ -149,7 +164,14 @@ class EmailService {
           .toList();
       if (channels.isNotEmpty) {
         await _db.saveEmailChannels(channels);
-        return channels;
+        // B18（2026-12-13）：**回读库里的行再返回**，不要交出上面这批原件。
+        //
+        // 上面那批是旧存储的 **camelCase** 形状（`toMap` 的产物），而 `loadChannels` 走的
+        // 是 `fromDbRow`（**snake_case**）—— 直接交出去，迁移当次拿到的通道是
+        // 「smtpHost / username / fromEmail / toEmail 全空、只剩 id、name 和 password」
+        // 的残废行；`saveEmailChannels` 已经把它们归一化落库了，回读才是真行。
+        // B18 新加的原生同步推的就是这一批 ⇒ 不回读就是拿残废配置去后台发信。
+        return await _db.getEmailChannels();
       }
     } catch (_) {}
     return [];
