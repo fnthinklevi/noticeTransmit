@@ -50,6 +50,25 @@ describe('fnthink 请求体上限（#130-A3）', () => {
     expect(res.body).toEqual({ receipt: 'rejected_unsigned' });
   });
 
+  // B49：`express.json` 按 content-type 跳过 text/plain，`express.raw` 只对 `/p/` 生效 ⇒
+  // 这种 body「既不被解析也不被体积闸管」。改成在解析之前先看 Content-Length：对所有
+  // content-type 都成立，又不会把错误 content-type 变成一段 Buffer 流进路由。
+  test('B49：非 JSON / 非 /p/ 的 content-type 也受体积闸管（声明大小即 413）', async () => {
+    const big = await request(app)
+      .post('/api/fnthink/message')
+      .set('Content-Type', 'text/plain')
+      .send('x'.repeat(MAX + 4096));
+    expect(big.status).toBe(TOO_LARGE);
+    expect(big.body).toEqual({});
+    // 上限之内的同一形状仍走原来的语义（不解析 ⇒ 身份未证明），不是被闸误伤。
+    const small = await request(app)
+      .post('/api/fnthink/message')
+      .set('Content-Type', 'text/plain')
+      .send('x'.repeat(Math.floor(MAX / 4)));
+    expect(small.status).not.toBe(TOO_LARGE);
+    expect(small.body).toEqual({ receipt: 'rejected_unsigned' });
+  });
+
   test('管理面不受公网那把尺子管（备份导入就是要更大的 body）', async () => {
     // 挑一个未认证也会走到业务判定的入口：它必须回"凭证不对"，而不是"太大"。
     const res = await request(app)

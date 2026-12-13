@@ -1,8 +1,8 @@
 {
   "_why": "服务端版本清单（构建产物）。由 npm run server:manifest 生成；运行时由 lib/serverVersion.js 逐文件 sha256 自检，/health 报 match/drift/unknown。不要手改：改文件请重跑 stamp + manifest。",
   "version": "v1.6.10",
-  "commit": "65d75f96",
-  "generatedAt": "2026-12-13T08:36:42.997Z",
+  "commit": "d50dbdf4",
+  "generatedAt": "2026-12-13T08:38:42.752Z",
   "algorithm": "sha256",
   "fileCount": 42,
   "files": {
@@ -10,7 +10,7 @@
     "lib/fnthink/anomaly.js": "f6a3e2245df92b43adcb7f01869985719b1853717cef8aa3f30c538dc46ac67f",
     "lib/fnthink/backupReplay.js": "acd2539af60f31a0d592505bbe8d7f1f98c1b61833bde63b33bf995a00e330b5",
     "lib/fnthink/bodycrypto.js": "f69c6680fece4fabad83e96dd52f86d58d6ec5fd8e278b98dc3ed7ecf9fd381c",
-    "lib/fnthink/bodylimit.js": "3fa89ba17216cd973b6f019d5fd238580e8968c124c25db2722d36f988c799c2",
+    "lib/fnthink/bodylimit.js": "244b5967daa04c1d3cd0d3bf921ddc8ef32316b3f39d6c7fe9ac857a3c6fef20",
     "lib/fnthink/business_metrics.js": "d8706839a1ded8c37829a0d76ceaf8347915a1a7a565670e4939addb45700ac2",
     "lib/fnthink/capabilities.js": "ca87116de5502c6b0e61e86e8435b402be0863e3ed7508c49d00ab7e9b264b09",
     "lib/fnthink/contract.js": "2007ce726e28006806add49bb32708e5a0d7bcbec9870332d1e4c9bb1a7c444e",

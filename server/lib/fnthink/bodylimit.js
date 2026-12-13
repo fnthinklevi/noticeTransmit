@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/bodylimit.js
- * @fileVersion 1
+ * @fileVersion 2
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-10-31
+ * @date        2026-12-13
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -68,6 +68,19 @@ function createFnthinkBodyLimit() {
   });
   const tooLarge = statusCode(contract, 'requestTooLarge');
   const badRequest = statusCode(contract, 'badRequest');
+  // B49：上面两个 parser 只管 JSON 与 `/p/` 的 raw，别的 content-type 既不被解析也不被
+  // body-parser 的体积闸看住 —— 但「你声明了多大」在解析之前就能判。这里先看 Content-Length，
+  // 超过上限一律 413。于是「body 上限生效」对**所有** content-type 成立，而错误 content-type
+  // 的请求仍然不会变成「一段 Buffer 流进路由」（那正是只给 `/p/` 套 raw 的原因）。
+  // 没有 Content-Length（chunked）的请求不在这里判：非 JSON / 非 `/p/` 的 body 不会被缓冲，
+  // JSON 与 `/p/` 仍有 body-parser 自己边读边卡。
+  const declaredSizeGuard = (req, res, next) => {
+    const raw = req.headers['content-length'];
+    if (raw === undefined) return next();
+    const declared = Number(raw);
+    if (!Number.isFinite(declared) || declared <= max) return next();
+    return res.status(tooLarge).json({});
+  };
   const handler = (err, req, res, next) => {
     // body-parser 的错误都带 `entity.*` / `encoding.*` 的 type；其余错误原样上抛，
     // 本片不该顺手改掉别类错误的形状。
@@ -80,7 +93,12 @@ function createFnthinkBodyLimit() {
     }
     return res.status(badRequest).json({});
   };
-  return { middlewares: [parser, raw, handler], max, code: tooLarge, badCode: badRequest };
+  return {
+    middlewares: [declaredSizeGuard, parser, raw, handler],
+    max,
+    code: tooLarge,
+    badCode: badRequest,
+  };
 }
 
 module.exports = { createFnthinkBodyLimit, bodyMaxBytes };

@@ -213,14 +213,22 @@ for (const rel of files) {
   };
 }
 
-if (changes.length === 0) {
+// ⚠ 头块文本没变 ≠ 记录没变：如果上一次写文件成功、写 meta 失败（或 meta 被回滚、手改），
+// 这次会算出与 meta 不同的 nextMeta，却因为 changes 为空而不落盘 —— fileVersion 从此卡住，
+// 而 --check 只看头块文本，照样报绿。所以 changes 为空时还要把 meta 比一遍。
+const metaText = `${JSON.stringify(nextMeta, null, 2)}\n`;
+const metaStale =
+  !fs.existsSync(META_FILE) || fs.readFileSync(META_FILE, 'utf8') !== metaText;
+
+if (changes.length === 0 && !metaStale) {
   console.log(`✓ ${files.length} 个文件的头块已是最新（${version}）`);
 } else if (CHECK_ONLY) {
-  console.error(`✗ ${changes.length} 个文件的头块缺失或过期（${version}）：`);
+  const stale = changes.length === 0 ? 'tools/server_file_meta.json' : `${changes.length} 个文件的头块`;
+  console.error(`✗ ${stale} 缺失或过期（${version}）：`);
   for (const c of changes) console.error(`  - ${c}`);
   process.exit(1);
 } else {
-  fs.writeFileSync(META_FILE, `${JSON.stringify(nextMeta, null, 2)}\n`, 'utf8');
+  fs.writeFileSync(META_FILE, metaText, 'utf8');
   console.log(
     `✓ 已写 ${changes.length} 个文件的头块（${version}），状态：tools/server_file_meta.json`,
   );

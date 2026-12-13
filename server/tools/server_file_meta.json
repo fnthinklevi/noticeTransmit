@@ -136,12 +136,12 @@
     "date": "2026-09-28"
   },
   "lib/fnthink/bodylimit.js": {
-    "fileVersion": 1,
-    "hash": "eea6494a81417555e59cc68c635daccad7d7731ee0bcb480f86aa0d991564796",
+    "fileVersion": 2,
+    "hash": "9a50734db8ac92f57b754ef521fbd4b6accb33d7c340cbfff9d0e21f4fc00e6b",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-10-31"
+    "date": "2026-12-13"
   },
   "lib/fnthink/business_metrics.js": {
     "fileVersion": 1,
