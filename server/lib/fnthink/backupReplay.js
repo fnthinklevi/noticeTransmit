@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/backupReplay.js
- * @fileVersion 1
+ * @fileVersion 2
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-10-06
+ * @date        2026-12-13
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -22,6 +22,15 @@
 // 这一发在记录上叫什么（标签）。三样都写在契约里，于是三样都从这里读。
 //
 // ⚠ 互斥靠「只返回一个 action」兑现，不靠调用方自觉：两条路径并存 = 同一条消息提醒两次。
+//
+// ⚠ B54：本文件目前是**死镜像、双端零生产调用方** —— `server/lib` 内只有自引用（`require.cache`
+//   从未加载它）；端侧 `decideBackupReplay` 只存在于 `packages/fnthink_push/lib/src/
+//   backup_replay.dart` 与包内自测，App `lib/` 零调用方；`dispatchForDevice` 不传
+//   `hasBackupChannel`，`messagestore.advanceMessage` 唯一生产调用点 `routes.js` 只传 `{ now }`
+//   ⇒ **`hasBackupChannel` 生产恒假**，`step.resend` 全仓无人读。B 档实测：注入
+//   `hasBackupChannel: true` 才出现 `resend="backup_replay"` / `label="备用补推"`。
+//   与 B31 / B40 同族（死镜像）。维护者 2026-12-13 拍板**留实现、改口径** —— 真接线要产品
+//   决策（备用通道补推到底要不要），而删掉会让契约 `waitingOnline` 段那一整套词失去实现侧。
 
 'use strict';
 

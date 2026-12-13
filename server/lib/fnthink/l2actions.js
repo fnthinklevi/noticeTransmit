@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/l2actions.js
- * @fileVersion 1
+ * @fileVersion 2
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-10-03
+ * @date        2026-12-13
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -22,6 +22,13 @@
 //
 // 这一层只做纯解析，**不执行**：服务端不替设备做动作（那正是 T30 那条红线
 // "服务端看不见屏幕前的那个人"）。执行在设备侧那一半。
+//
+// ⚠ B31：本文件目前是**纯镜像、零生产调用方** —— 全仓 `require('./l2actions')` 只命中三个
+//   测试文件，`server/lib/**` 零命中。服务端真正生效的只有 `capabilities.decideCapability`
+//   那三判，它判的是 `grant.items.includes(item)`，**不解析 `<family>:<verb>/<参数>` 这个形状**
+//   （5.4 判据① 已核：发送侧 `type` 恒 `notice`、顶层不放 `item` ⇒ 这一族根本不经过它）。
+//   维护者 2026-12-13 拍板**留实现、改口径**（删掉要连带删三个测试文件；接线则要改「服务端
+//   到底认不认 L2 动作的形状」这个口径，风险大于收益）。`l3settings.js` 同形。
 
 'use strict';
 

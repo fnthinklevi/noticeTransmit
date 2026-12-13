@@ -1,7 +1,7 @@
 {
   "_file": {
     "file": "server/protocol/fnthink-v1.json",
-    "fileVersion": 6,
+    "fileVersion": 5,
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
@@ -321,7 +321,7 @@
       "unifiedpush"
     ],
     "defaultKind": "notification",
-    "_kindWhy": "端点有两种用途，形状必须写在这里而不是靠『是谁建的』去猜：notification＝现有那套解析字段、按 L1 裁决的第三方通知入口；unifiedpush＝不透明字节入口（T190），服务端不解析、不渲染，只把原始 bytes 交给设备上的 distributor 再分发给生态 App。两种端点共用同一张表、同一把口令、同一套同形与限流规则 —— 差别只在『载荷怎么读』这一处，所以它只能是端点的一个字段，不能是第二张表。旧行没有这个键 ⇒ 按 defaultKind 读，不迁移存量。",
+    "_kindWhy": "端点有两种用途，形状必须写在这里而不是靠『是谁建的』去猜：notification＝现有那套解析字段、按 L1 裁决的第三方通知入口；unifiedpush＝不透明字节入口（T190），服务端不解析、不渲染，只把原始 bytes 交给设备上的 distributor 再分发给生态 App。两种端点共用同一张表、同一把口令、同一套同形与限流规则 —— 差别只在『载荷怎么读』这一处，所以它只能是端点的一个字段，不能是第二张表。旧行没有这个键 ⇒ 按 defaultKind 读，不迁移存量。⚠ B52：这里的「服务端不解析」指的只是**载荷**，**不是能力闸** —— opaque 端点仍走 ⑤ `decideCapability`（实测 raw bytes + `?type=action` ⇒ 403、`?level=L3` ⇒ 403），opaque 分支跳过的只是它自己那两道载荷判（`opaque_requires_raw_body` / `payload_too_large`）。行为是 fail-closed；真按字面改实现必须同时在落队处把 `type` 钉成 `notice`，否则 L2 的 type 会被放进队列。维护者 2026-12-13 拍板**改口径、不改实现**。",
     "unifiedpush": {
       "maxPayloadBytes": 3000,
       "_why": "UnifiedPush 的 app server 发到 endpoint 的是任意 bytes（常见是一个很短的唤醒 ping，也可能是短正文）。3000 不是产品档而是**换算出来的**：body 在设备 poll 的 JSON 里以 base64 承载，3000 bytes → 4000 个 ASCII 字符，正好等于 endpoint.ingress.maxBodyChars；再大就会在现有那条『超限明确拒、不截断』的闸上撞红。⚠ 这条关系由契约自洽测试盯着（maxPayloadBytes × 4/3 ≤ maxBodyChars），改一个不动另一个会让合法的 3000 字节载荷永远 400。",
@@ -652,7 +652,7 @@
         "camera:snap",
         "contacts:search"
       ],
-      "actionsWhy": "L2 应用动作的**封闭词表**。两端各持一份枚举映射（设备侧 lib/services/fnthink_l2_actions.dart、服务端 server/lib/fnthink/l2actions.js），而这张表是它们共同的**唯一出处**：一份名单存在两处时，两处各自都对，但对面新加一个动作只有自己认得，表现是服务端把它收进队列、设备端在 apply 段判成 unknown-action，两头日志互相看不懂",
+      "actionsWhy": "L2 应用动作的**封闭词表**。两端各持一份枚举映射（设备侧 lib/services/fnthink_l2_actions.dart、服务端 server/lib/fnthink/l2actions.js），而这张表是它们共同的**唯一出处**：一份名单存在两处时，两处各自都对，但对面新加一个动作只有自己认得，表现是服务端把它收进队列、设备端在 apply 段判成 unknown-action，两头日志互相看不懂。⚠ B31：服务端那一份（`l2actions.js`）目前是**纯镜像、零生产调用方** —— 全仓 `require('./l2actions')` 只命中三个测试文件，`server/lib/**` 零命中；服务端真正生效的只有 `capabilities.decideCapability` 那三判，它判的是 `grant.items.includes(item)`，**不解析 `<family>:<verb>/<参数>` 这个形状**（5.4 判据① 已核：发送侧 `type` 恒 `notice`、顶层不放 `item` ⇒ 这一族根本不经过它）。维护者 2026-12-13 拍板**留实现、改口径** —— 删掉要连带删三个测试文件；接线则要改「服务端到底认不认 L2 动作的形状」这个口径，风险大于收益。`l3settings.js` 同形。",
       "unknownAction": "reject",
       "unknownActionWhy": "认不出的 action 一律拒，不许「认不出就先跳过这一条」：那等于让对端用一个编出来的动作名试探这台设备的边界（探到就等于多一档权限）",
       "unknownActionScope": "这一条只管 L2 的 action；L3 的设置键由 l3.unknownAction 管，两份不共用 —— 共用的话，哪天只改一边就变成一档认不出的东西按另一档的规则处置，而那种偏差在两边各自的用例里都是绿的",
@@ -847,7 +847,8 @@
     "mutuallyExclusive": true,
     "notifySenderProactively": false,
     "backupReplayIdempotencyKey": "message_id",
-    "backupReplayLabel": "备用补推"
+    "backupReplayLabel": "备用补推",
+    "_deadMirrorWhy": "⚠ B54：这一整套词目前**双端零生产调用方** —— `server/lib/fnthink/backupReplay.js` 在 `server/lib` 内只有自引用，端侧 `decideBackupReplay` 只存在于 `packages/fnthink_push/lib/src/backup_replay.dart` 与包内自测、App `lib/` 零调用方；`dispatchForDevice` 不传 `hasBackupChannel`，`messagestore.advanceMessage` 唯一生产调用点只传 `{ now }` ⇒ **`hasBackupChannel` 生产恒假**，`step.resend` 全仓无人读。B 档实测：注入 `hasBackupChannel: true` 才出现 `resend=\"backup_replay\"` / `label=\"备用补推\"`。与 B31（`l2actions` / `l3settings`）/ B40（`canTransition`）同族 —— 死镜像。维护者 2026-12-13 拍板**留实现、改口径**：真接线要产品决策（备用通道补推到底要不要），而删掉会让这一段词失去实现侧。"
   },
   "delivery": {
     "ackIsOnlyProof": true,

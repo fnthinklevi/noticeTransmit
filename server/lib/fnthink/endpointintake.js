@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/endpointintake.js
- * @fileVersion 7
+ * @fileVersion 8
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -455,8 +455,15 @@ function decideIngress(contract, ingress, state, input) {
       logOutcome: 'rejected_method',
     };
   }
-  // T190：unifiedpush 端点只收 POST 原始字节，不走进通知面那两道（⑤ 能力、⑥ 标题正文）。
-  // 判定放在 ④ 之后：口令、IP、postOnly 与目标/配额仍复用同一套规则，差别只在载荷怎么读。
+  // T190：unifiedpush 端点只收 POST 原始字节，**不解析**通知面那套字段（⑥ 标题正文那道在落队
+  // 那侧整段不读）；但 ⑤ 能力闸**照走**。
+  // ⚠ B52：这句注释原先写的是「不走进通知面那两道（⑤ 能力、⑥ 标题正文）」——**与实现不符**。
+  //   实测 raw bytes + `?type=action` ⇒ 403、`?level=L3` ⇒ 403：⑤ 就在下面（`decideCapability`
+  //   那一次），opaque 分支跳过的只是它**自己那两道载荷判**（`opaque_requires_raw_body` /
+  //   `payload_too_large`）。行为是 fail-closed；真按注释 / 契约字面改实现，必须同时在落队处把
+  //   `type` 钉成 `notice`（`handleEndpointIngress` 用的是 `message.type`，对 opaque 不强制）——
+  //   否则 L2 的 type 会被放进队列。维护者 2026-12-13 拍板**改口径、不改实现**。
+  // 判定放在 ④ 之后：口令、IP、postOnly、**能力**与目标/配额仍复用同一套规则，差别只在载荷怎么读。
   const opaque = found.kind === 'unifiedpush';
   if (opaque) {
     // 方法这道**不**跟着干跑跳过：它判的是**路由事实**（不透明入口只收 POST），而探针这一发

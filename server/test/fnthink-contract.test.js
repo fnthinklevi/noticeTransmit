@@ -664,3 +664,37 @@ describe('fnthink 协议契约（服务端侧）', () => {
     expect(() => assertSupported(c)).not.toThrow();
   });
 });
+
+// B31 / B52 / B54：三条「留实现、改口径」的契约文句守卫。
+//
+// 这三条都是**零行为变化**：实现留着，注释与契约文本改成与实现一致。行为没法测，但口径会漂
+// —— 下一位读代码的人看到「服务端不解析」会以为能力闸也不走，看到「两端各持一份枚举映射」
+// 会以为服务端那份真的在生产里跑。所以把三句口径钉在契约测试里：谁把口径改回去，这里就红。
+describe('B31 / B52 / B54：死镜像与口径的契约文句守卫（零行为变化）', () => {
+  const c = loadContract();
+
+  test('B31：服务端那份 l2actions / l3settings 是纯镜像、零生产调用方（不许改回「两端各持一份」）', () => {
+    const why = c.capabilities.l2.actionsWhy;
+    expect(why).toContain('零生产调用方');
+    expect(why).toContain('decideCapability');
+    expect(why).toContain('B31');
+  });
+
+  test('B52：opaque 端点仍走 ⑤ 能力闸 ——「服务端不解析」指的只是载荷（不许改回「不走进那两道」）', () => {
+    const why = c.endpoint._kindWhy;
+    expect(why).toContain('不是能力闸');
+    expect(why).toContain('decideCapability');
+    expect(why).toContain('B52');
+  });
+
+  test('B54：waitingOnline 那一整套词双端零生产调用方，hasBackupChannel 生产恒假', () => {
+    const why = c.waitingOnline._deadMirrorWhy;
+    expect(why).toContain('零生产调用方');
+    expect(why).toContain('hasBackupChannel');
+    expect(why).toContain('B54');
+    // 口径改了，那一整套词本身一个都不许跟着消失。
+    expect(c.waitingOnline.withBackupChannel).toBe('backup_replay');
+    expect(c.waitingOnline.withoutBackupChannel).toBe('queue_resend');
+    expect(c.waitingOnline.backupReplayIdempotencyKey).toBe('message_id');
+  });
+});

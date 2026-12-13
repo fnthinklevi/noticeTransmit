@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/l3settings.js
- * @fileVersion 1
+ * @fileVersion 2
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-10-05
+ * @date        2026-12-13
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -19,6 +19,11 @@
 // 但"哪几项设置算数"必须同源。
 //
 // 这一层**只解析不执行**（与 T50 的 l2actions 同一红线：服务端看不见屏幕前的那个人）。
+//
+// ⚠ B31：本文件目前是**纯镜像、零生产调用方** —— 全仓 `require('./l3settings')` 只命中三个
+//   测试文件，`server/lib/**` 零命中。服务端真正生效的只有 `capabilities.decideCapability`
+//   那三判，它判的是 `grant.items.includes(item)`，**不解析这一层的东西**。
+//   维护者 2026-12-13 拍板**留实现、改口径**（与 `l2actions.js` 同形同口径）。
 
 'use strict';
 
