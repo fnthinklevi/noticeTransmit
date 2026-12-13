@@ -21,7 +21,7 @@ process.env.ADMIN_TOKEN_HASH = bcrypt.hashSync('test-admin-token-for-fnthink', 1
 const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'nt-fnthink-test-'));
 process.env.DATA_DIR = DATA_DIR;
 
-const { loadContract } = require('../lib/fnthink/contract');
+const { loadContract, isContractAvailabilityError } = require('../lib/fnthink/contract');
 const store = require('../lib/fnthink/devicestore');
 
 const contract = loadContract();
@@ -281,6 +281,37 @@ describe('fnthink 服务端存储（T27）', () => {
       );
       expect(devices[ADDR].grantsBy).toEqual({});
       expect(store.loadDevices()[ADDR].grantsBy).toEqual({});
+    });
+
+    // B38 补充：上下界来自契约，客户端发不出「不是整数的上下界」—— 这一格只可能是契约坏。
+    // 写表闸必须把它与「用户填错」分开：前者按 R77 那条通道降级（503），后者是 400 语义。
+    test('契约上下界坏 ⇒ 抛可降级的 shapeError；用户填错仍是普通错误', () => {
+      const broken = JSON.parse(JSON.stringify(contract));
+      broken.capabilities.l2.reports['notifications:report'].minItems = 2.5;
+      const devices = {};
+      store.registerDevice(contract, devices, { addressCode: ADDR, publicKey: PUB }, NOW);
+
+      let contractErr;
+      try {
+        store.approvePeer(broken, devices, ADDR, PEER, 'L2', ['notifications:report/3'], NOW);
+      } catch (e) {
+        contractErr = e;
+      }
+      expect(contractErr).toBeTruthy();
+      expect(isContractAvailabilityError(contractErr)).toBe(true);
+      expect(contractErr.code).toBe('FNTHINK_CONTRACT_SHAPE');
+      expect(devices[ADDR].grantsBy).toEqual({});
+
+      let userErr;
+      try {
+        store.approvePeer(contract, devices, ADDR, PEER, 'L2', ['notifications:report/abc'], NOW);
+      } catch (e) {
+        userErr = e;
+      }
+      expect(userErr).toBeTruthy();
+      expect(isContractAvailabilityError(userErr)).toBe(false);
+      expect(String(userErr.message)).toMatch(/bad-report-count:abc/);
+      expect(devices[ADDR].grantsBy).toEqual({});
     });
 
     test('授权不能挂在没有记录的设备上，也不能写给一个不像地址码的东西', () => {

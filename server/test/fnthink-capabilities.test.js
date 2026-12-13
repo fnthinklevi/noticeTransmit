@@ -28,6 +28,7 @@ const {
   grantItemShapeProblem,
   grantItemSplit,
   grantFromNode,
+  isContractReason,
   normalizeConfirmItems,
 } = require('../lib/fnthink/capabilities');
 
@@ -422,24 +423,37 @@ describe('整串语法（T134 片4：itemGrammar / requiresArgumentFrom / report
       ),
     ).toBeNull();
 
-    // 真小数 / 数字串 / 布尔 / null：全部拒（前三种以前服务端照收）
+    // 真小数 / 数字串 / 布尔 / null：上下界那一格只可能是契约坏（B38 补充）——
+    // 返回可区分的契约信号，不再与「用户参数越界」共用 bad-report-count / bad-keyword。
     for (const bad of [2.5, '2', true, null]) {
-      expect(
-        grantItemShapeProblem(
-          withSpec('notifications:report', { minItems: bad }),
-          'notifications:report',
-          'count',
-          '3',
-        ),
-      ).toBe('bad-report-count:3');
-      expect(
-        grantItemShapeProblem(
-          withSpec('sms:search', { minChars: bad }),
-          'sms:search',
-          'keyword',
-          'abc',
-        ),
-      ).toBe('bad-keyword:abc');
+      const countProblem = grantItemShapeProblem(
+        withSpec('notifications:report', { minItems: bad }),
+        'notifications:report',
+        'count',
+        '3',
+      );
+      expect(isContractReason(countProblem)).toBe(true);
+      expect(countProblem).not.toMatch(/^bad-report-count:/);
+      const keywordProblem = grantItemShapeProblem(
+        withSpec('sms:search', { minChars: bad }),
+        'sms:search',
+        'keyword',
+        'abc',
+      );
+      expect(isContractReason(keywordProblem)).toBe(true);
+      expect(keywordProblem).not.toMatch(/^bad-keyword:/);
     }
+
+    // 两格同时坏时，用户能自己修的那一格优先说（契约问题留给服务端看日志）。
+    const brokenBounds = withSpec('notifications:report', { minItems: 2.5 });
+    expect(grantItemShapeProblem(brokenBounds, 'notifications:report', 'count', 'abc')).toBe(
+      'bad-report-count:abc',
+    );
+    expect(normalizeConfirmItems(brokenBounds, ['notifications:report/abc'])).toEqual({
+      reason: 'bad-report-count:abc',
+    });
+    // 同一个坏契约 + 合法数字 ⇒ 契约信号一路传到 normalize 的 reason 出口。
+    const passed = normalizeConfirmItems(brokenBounds, ['notifications:report/3']);
+    expect(isContractReason(passed.reason)).toBe(true);
   });
 });

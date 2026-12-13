@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/devicestore.js
- * @fileVersion 7
+ * @fileVersion 8
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -50,7 +50,7 @@ const {
 // 逐条清单的形状闸（T134 片2 起、片4 起是整串）：**不写进本文件的第二份名单** ——
 // 取值域、切串、每一项要不要参数、参数成不成形，全在 capabilities 那一枚判据里（现取现判）。
 // 这里只保留"抛而不是抹掉"这一层语义：写盘的是授权表，坏串进去了没人会再来问一次。
-const { normalizeConfirmItems } = require('./capabilities');
+const { normalizeConfirmItems, isContractReason } = require('./capabilities');
 
 const DEVICE_FILE = path.join(DATA_DIR, 'fnthink_devices.json');
 const NONCE_FILE = path.join(DATA_DIR, 'fnthink_nonces.json');
@@ -164,6 +164,14 @@ function assertItemNames(contract, items) {
   }
   const normalized = normalizeConfirmItems(contract, items);
   if (normalized.reason) {
+    // B38 补充：上下界 / 长度上下限来自契约，客户端发不出「不是整数的上下界」——
+    // 这一格只可能是**契约坏**，按 R77 那条通道回 503（契约不可用），而不是 500，
+    // 也不是「用户勾错了」（400，events 那两条路径在写表之前就把它拦下了）。
+    if (isContractReason(normalized.reason)) {
+      throw shapeError(
+        `逐条清单的契约形状坏了（${normalized.reason}）：授权不能按一份读不出的契约写下去`,
+      );
+    }
     throw new Error(`逐条清单不合法（${normalized.reason}）：授权不能写给一个表达不了的东西`);
   }
   return normalized.items;

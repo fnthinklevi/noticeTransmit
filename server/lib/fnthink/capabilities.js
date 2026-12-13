@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/capabilities.js
- * @fileVersion 2
+ * @fileVersion 3
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -228,6 +228,17 @@ function grantItemKind(contract, base) {
 /// 参数成不成形（四类形状各一条判据，**不许合成一条"长度对不对"**）。
 /// 理由串与设备侧逐字同一批前缀（`reportArgumentProblem` / `rejectChannelTarget` /
 /// `grantItemProblem`）：两端各写一份迟早漂，而漂的表现是"A 看到的拒因与 B 记下的不是一句话"。
+///
+/// ⚠ 「契约自己坏了」与「用户参数不合规」必须能分开（B38 补充）：上下界来自契约，
+///   客户端**发不出**「不是整数的上下界」—— 那一格只可能是部署 / 契约问题，
+///   写表那道闸要把它答成 503（`devicestore.assertItemNames`），不是"你勾错了"（400）。
+///   前缀而不是布尔：`reason` 还会进日志与事件回执，保留「坏在哪一格」的读数。
+const CONTRACT_REASON_PREFIX = 'contract-shape:';
+
+function isContractReason(reason) {
+  return typeof reason === 'string' && reason.startsWith(CONTRACT_REASON_PREFIX);
+}
+
 function grantItemShapeProblem(contract, base, kind, argument) {
   const caps = contract.capabilities || {};
   const l2 = caps.l2 || {};
@@ -237,12 +248,18 @@ function grantItemShapeProblem(contract, base, kind, argument) {
     const count = /^-?\d+$/.test(trimmed) ? Number(trimmed) : null;
     const min = spec.minItems;
     const max = spec.maxItems;
+    // 先判"用户这一串数字不合法"（输入错），再判"契约上下界坏了"（契约错）：
+    // 一条请求同时踩两格时，用户能自己修的那一格优先说，契约问题留给服务端看日志。
+    if (count === null) return `bad-report-count:${trimmed}`;
     // 契约没声明上下界 ⇒ 一律不认（fail-closed：没有上界的那一条是一条没人核对过的路）。
     // 上下界必须是**整数**：与 Dart 侧 `isWholeNumber` 同一条口径（B35 / B38 回执②）——
     // 数字串与布尔两端都拒、整值小数（JSON 的 `2.0`）两端都放行、真小数（`2.5`）两端都拒。
     // 以前这里只判 `typeof === 'number'` ⇒ `2.5` 服务端照收而 Dart 报问题（一端放行、一端拒绝）。
-    if (count === null || !Number.isInteger(min) || !Number.isInteger(max)) {
-      return `bad-report-count:${trimmed}`;
+    if (!Number.isInteger(min) || !Number.isInteger(max)) {
+      return (
+        `${CONTRACT_REASON_PREFIX}${base}.minItems/maxItems 必须是整数` +
+        `（实际 ${JSON.stringify(min)} / ${JSON.stringify(max)}）`
+      );
     }
     if (count < min || count > max) return `bad-report-count:${trimmed}`;
     return null;
@@ -252,14 +269,13 @@ function grantItemShapeProblem(contract, base, kind, argument) {
     const min = spec.minChars;
     const max = spec.maxChars;
     // 与 count 那一支同一条整数口径（`2.5` 这种长度下界没有意义，两端都必须拒）。
-    if (
-      !Number.isInteger(min) ||
-      !Number.isInteger(max) ||
-      trimmed.length < min ||
-      trimmed.length > max
-    ) {
-      return `bad-keyword:${trimmed}`;
+    if (!Number.isInteger(min) || !Number.isInteger(max)) {
+      return (
+        `${CONTRACT_REASON_PREFIX}${base}.minChars/maxChars 必须是整数` +
+        `（实际 ${JSON.stringify(min)} / ${JSON.stringify(max)}）`
+      );
     }
+    if (trimmed.length < min || trimmed.length > max) return `bad-keyword:${trimmed}`;
     // 控制字符（含 NUL 与 DEL）：一句话在对面读起来会断成两截，而 item 是整串比对的键。
     for (let i = 0; i < trimmed.length; i += 1) {
       const code = trimmed.charCodeAt(i);
@@ -356,6 +372,7 @@ function normalizeConfirmItems(contract, raw) {
 }
 
 module.exports = {
+  CONTRACT_REASON_PREFIX,
   confirmItemVocabulary,
   decideCapability,
   endpointGrant,
@@ -365,6 +382,7 @@ module.exports = {
   grantItemShapeProblem,
   grantItemSplit,
   grantFromNode,
+  isContractReason,
   // 档位比较开给配对（#131）：级别顺序的出处只能有一个（capabilities.levels 的位置）。
   // 各写一份 rank 表，改档位顺序时只会红一边 —— T30-A 就是为了删掉 pairing.dart 里那份私有表。
   levelRank,
