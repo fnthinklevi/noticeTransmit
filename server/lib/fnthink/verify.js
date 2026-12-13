@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/verify.js
- * @fileVersion 1
+ * @fileVersion 2
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-10-08
+ * @date        2026-12-13
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -129,7 +129,7 @@ function acceptIncoming(contract, state, input) {
   if (id.outcome) return id.outcome;
   // `device`（发送方自己那一行）在这里**不再参与授权**：过去那行上的 grant 是收单唯一的依据，
   // 于是登记本身就是许可。现在授权读的是被投那台的 grantsBy（见下面那段配对关系）。
-  const { sender, canonical } = id;
+  const { sender } = id;
 
   // ── 以下是"身份已被证明"的区域，可以照实说（T27/T28 那条同形规则到此为止）──
   const denied = (receipt, reason) =>
@@ -143,9 +143,22 @@ function acceptIncoming(contract, state, input) {
   // 授权判定要用的 item 必须**出现在已签字节里**：签名覆盖的是 body，
   // 从一个没签过的字段里读"要执行哪个动作"，等于给中间人（或给服务端自己的一次误接）
   // 留一个"借一条已签通知触发一个没签过的动作"的口子。
+  //
+  // ⚠ 搜索范围只到 `body` 这一段（B39）：过去搜的是**整串**待签字节，于是 item 也能落在
+  //   `version` / `type` / `target` / `ts` / `nonce` 那五段里 —— 那五段不是内容，在那里
+  //   "找到"一个动作名不证明发送方想执行它（最省事的一格：item='notice' 命中 type 段）。
+  // ⚠ 也不能改成 title 那种**整段比对**：item 按设计是正文里的一个**片段**
+  //   （`app:a/b` 出现在「执行 app:a/b」里，见 fnthink-verify.test.js 那条），整段会把
+  //   合法的片段判成没签过。两条规则服务的是两件事：标题是"一整行要不要上屏"，
+  //   item 是"这条正文有没有点这个动作"。
   const item = typeof input.item === 'string' ? input.item : '';
-  if (item !== '' && canonical.toString('utf8').indexOf(item) < 0) {
-    return denied('rejected_capability', 'unsigned-item');
+  if (item !== '') {
+    // 走到这里说明 canonicalBytes 已经成功过（六段齐全、都不含分隔符），所以 body 就是
+    // 待签字节里那一段本身，不必再拆一次串。
+    const signedBody = String((input.fields || {}).body);
+    if (signedBody.indexOf(item) < 0) {
+      return denied('rejected_capability', 'unsigned-item');
+    }
   }
   // ── 配对关系（#131 第三片）：被投那台允许这台发送方吗 ──
   // 判在 **target 的 grantsBy** 上（契约 pairing.relationshipStoredOn / enforcedAt）。

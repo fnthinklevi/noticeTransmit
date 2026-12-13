@@ -288,12 +288,12 @@
     "date": "2026-12-13"
   },
   "lib/fnthink/verify.js": {
-    "fileVersion": 1,
-    "hash": "d582e164e52439645d0c8bdcb4fd1b1ba1413337a7b897c64154e18b09f4288b",
+    "fileVersion": 2,
+    "hash": "ba3c9c0e26b90a1f0b4b8db4cf0f4621d189ac155f8b41e91ba19f6ac0e5eec9",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-10-08"
+    "date": "2026-12-13"
   },
   "lib/fnthink/version_echo.js": {
     "fileVersion": 2,

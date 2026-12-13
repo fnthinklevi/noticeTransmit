@@ -29,7 +29,7 @@
     "lib/fnthink/senderquota.js": "7f9a3e279930d38b082551aaa62fc5171cec5e63f2c94d1bb140d03795fac94e",
     "lib/fnthink/streams.js": "6f292640af68f67c1585f26a11b25e9e3e5898d879ea085b81ff7b100941a251",
     "lib/fnthink/table.js": "81924063d69ec7b5a39125169ef11d2fcf65a7ebddb9203e88234f6856ce437c",
-    "lib/fnthink/verify.js": "3d8055756af0ceb6fd1ebcf27d1a5c3c023a1866703463f608d292b9ba334b97",
+    "lib/fnthink/verify.js": "fdc0dba513082ec3d49e7259c5b51daa21c110a85a7c4135a0b421d8e86f5f4d",
     "lib/fnthink/version_echo.js": "bf7cabd3d8fa12f8fce47519bfcbbc830cc53dd37a5f55a382e927f61da26a9a",
     "lib/fnthink/waiters.js": "5d7d4331870eaea2966ce4775bfb56e16a3bd7a07c1f5727a89959fdc6a4f455",
     "lib/metrics.js": "7e6c54fdb298a890e4b03a3e936ffdf09aef807760231b94069f999cc242892a",

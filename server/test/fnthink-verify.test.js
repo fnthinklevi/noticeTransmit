@@ -433,6 +433,34 @@ describe('fnthink 验签与裁决（T29-B）', () => {
     expect(out.receipt).toBe('rejected_capability');
   });
 
+  test('B39：item 只有落在 `body` 段里才算「签过」—— 命中 type / target 等段一律拒', () => {
+    // type='notice' 是 L1 ⇒ 能力裁决根本不看 item，所以这里"拒"只可能来自 unsigned-item 那道闸。
+    // 改造前 item='notice' 会命中待签字节里的 type 段（子串匹配搜的是整串），因而放行。
+    const state = deviceState({ maxLevel: 'L2', items: [] });
+    const pack = signable(kp, fields({ type: 'notice', body: '机箱温度 63℃' }));
+    const out = verify.acceptIncoming(contract, state, {
+      senderAddress: SENDER,
+      signature: pack.signature,
+      fields: pack.fields,
+      item: 'notice',
+      now: pack.now,
+    });
+    expect(out).toEqual({ ok: false, status: 403, receipt: 'rejected_capability' });
+    expect(state.rejects[SENDER].lastReason).toBe('unsigned-item');
+
+    // 对照：同一段字节，item 是 body 里的一个**片段** ⇒ 放行。
+    // 断言"片段"这一格是故意的：item 不是待签的独立字段，它本来就是正文里的一段动作名，
+    // 所以这里不许被改成 title 那种整段比对。
+    const ok = verify.acceptIncoming(contract, state, {
+      senderAddress: SENDER,
+      signature: pack.signature,
+      fields: pack.fields,
+      item: '机箱温度',
+      now: pack.now,
+    });
+    expect(ok).toEqual({ ok: true, status: 202, receipt: 'queued' });
+  });
+
   test('L3 设置：收单段放行（确认留给设备），请求自称"已确认"不改变结果', () => {
     const state = deviceState({ maxLevel: 'L3', items: ['setting:x'] });
     const results = [false, true].map((claim) => {
