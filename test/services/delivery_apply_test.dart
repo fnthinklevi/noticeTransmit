@@ -362,4 +362,171 @@ void main() {
       );
     });
   });
+
+  /// B6：原生重试队列把条目**丢掉**（purge / applyCap）时的条件回传。
+  ///
+  /// 丢掉 ≠ 该记录该变失败：手动补推成功的记录其队列条目可能还在队列里（补推不清队列），
+  /// 无条件覆盖会把一条已经送达的格子改回失败 —— 那比停在 `queued` 等 30 分钟清扫更坏。
+  group('applyDelivery – onlyIfUnsettled（B6 队列丢弃条件回传）', () {
+    test('仍未终态（pending / queued）⇒ 落 failed', () {
+      for (final status in ['pending', 'queued']) {
+        final out = NotificationService.applyDelivery(
+          kotlinType: 'DINGTALK',
+          existing: {
+            'chan:dingtalk': {'status': status, 'message': ''},
+          },
+          normalized: 'failed',
+          message: '自动补发失败：重试队列已满',
+          onlyIfUnsettled: true,
+        );
+        expect(out['chan:dingtalk'], {
+          'status': 'failed',
+          'message': '自动补发失败：重试队列已满',
+        }, reason: status);
+      }
+    });
+
+    test('已终态 ⇒ 原样返回传入的实例（调用方据此不写库、不落送达日志）', () {
+      for (final status in [
+        'success',
+        'delivered',
+        'displayed',
+        'failed',
+        'intercepted',
+        'paused',
+      ]) {
+        final existing = <String, dynamic>{
+          'chan:dingtalk': {'status': status, 'message': '原话'},
+        };
+        final out = NotificationService.applyDelivery(
+          kotlinType: 'DINGTALK',
+          existing: existing,
+          normalized: 'failed',
+          message: '自动补发失败：重试队列已满',
+          onlyIfUnsettled: true,
+        );
+        expect(
+          identical(out, existing),
+          isTrue,
+          reason: '$status 已终态，条件回传一个字都不许改；必须原样返回同一实例',
+        );
+      }
+    });
+
+    test('202 已受理的 queued 算终态，不许被队列丢弃改写成失败', () {
+      final existing = <String, dynamic>{
+        'chan:dingtalk': {'status': 'queued', 'message': '', 'httpCode': 202},
+      };
+      final out = NotificationService.applyDelivery(
+        kotlinType: 'DINGTALK',
+        existing: existing,
+        normalized: 'failed',
+        message: '自动补发失败：重试次数已用尽',
+        onlyIfUnsettled: true,
+      );
+      expect(
+        identical(out, existing),
+        isTrue,
+        reason: '服务端已经收下这一条；改写成失败会把它写进「没发出去的」并放它重推',
+      );
+    });
+
+    test('没有这一格 ⇒ 仍要写（这一发本来就是来给它定终态的）', () {
+      final out = NotificationService.applyDelivery(
+        kotlinType: 'DINGTALK',
+        existing: <String, dynamic>{},
+        normalized: 'failed',
+        message: '自动补发失败：重试队列已满',
+        onlyIfUnsettled: true,
+      );
+      expect(out['chan:dingtalk'], {
+        'status': 'failed',
+        'message': '自动补发失败：重试队列已满',
+      });
+    });
+
+    test('脏数据（那一格不是 Map）⇒ 仍要写，不许因此永远停在发送中', () {
+      final out = NotificationService.applyDelivery(
+        kotlinType: 'DINGTALK',
+        existing: <String, dynamic>{'chan:dingtalk': '坏掉的存量'},
+        normalized: 'failed',
+        message: '自动补发失败：重试队列已满',
+        onlyIfUnsettled: true,
+      );
+      expect((out['chan:dingtalk'] as Map)['status'], 'failed');
+    });
+
+    test('⚠ 不带 onlyIfUnsettled 时仍然无条件覆盖（重放成功必须能把 failed 翻成 success）', () {
+      final existing = <String, dynamic>{
+        'chan:dingtalk': {'status': 'failed', 'message': '超时'},
+      };
+      final out = NotificationService.applyDelivery(
+        kotlinType: 'DINGTALK',
+        existing: existing,
+        normalized: 'success',
+        message: '重放成功',
+      );
+      expect(identical(out, existing), isFalse);
+      expect(out['chan:dingtalk'], {'status': 'success', 'message': '重放成功'});
+    });
+
+    test('伪通道展开时逐格判：已终态的那一格原样保留', () {
+      final out = NotificationService.applyDelivery(
+        kotlinType: 'MERGE',
+        existing: {
+          'chan:dingtalk': {'status': 'success', 'message': '已送达'},
+          'chan:email': {'status': 'pending', 'message': ''},
+        },
+        normalized: 'failed',
+        message: '丢了',
+        onlyIfUnsettled: true,
+      );
+      expect(out['chan:dingtalk'], {'status': 'success', 'message': '已送达'});
+      expect(out['chan:email'], {'status': 'failed', 'message': '丢了'});
+    });
+
+    test('伪通道展开时全部已终态 ⇒ 原样返回传入的实例', () {
+      final existing = <String, dynamic>{
+        'chan:dingtalk': {'status': 'success', 'message': '已送达'},
+        'chan:email': {'status': 'failed', 'message': '550 拒收'},
+      };
+      final out = NotificationService.applyDelivery(
+        kotlinType: 'MERGE',
+        existing: existing,
+        normalized: 'failed',
+        message: '丢了',
+        onlyIfUnsettled: true,
+      );
+      expect(identical(out, existing), isTrue);
+    });
+
+    test('deliveryCellStillUnsettled 是这一发唯一的判据', () {
+      expect(NotificationService.deliveryCellStillUnsettled(null), isTrue);
+      expect(NotificationService.deliveryCellStillUnsettled('脏数据'), isTrue);
+      expect(
+        NotificationService.deliveryCellStillUnsettled({'status': 'pending'}),
+        isTrue,
+      );
+      expect(
+        NotificationService.deliveryCellStillUnsettled({'status': 'queued'}),
+        isTrue,
+      );
+      expect(
+        NotificationService.deliveryCellStillUnsettled({
+          'status': 'queued',
+          'httpCode': 202,
+        }),
+        isFalse,
+        reason: '202 已受理是终态',
+      );
+      expect(
+        NotificationService.deliveryCellStillUnsettled({'status': 'success'}),
+        isFalse,
+      );
+      expect(
+        NotificationService.deliveryCellStillUnsettled({'status': 'failed'}),
+        isFalse,
+      );
+    });
+  });
 }

@@ -777,6 +777,12 @@ class NotificationService {
   ///   0 时保留上一次的值 —— 别让一条后来不带取证的结果把失败证据擦掉。
   /// ⚠ 这两个读数只写在**单通道**分支上：伪通道（`FILTER` / `SMS` / `MERGE`）那一发是聚合
   ///   投递，把它试了几次记到成员通道名下等于给每个通道编一个它没做过的事实。
+  /// - [onlyIfUnsettled]：这一发是**「原生队列把它丢了」的条件回传**（B6：重试队列的
+  ///   `purge` / `applyCap`，状态词 `DROPPED`）。丢掉 ≠ 该记录该变失败 —— 手动补推成功的
+  ///   记录其队列条目可能还在队列里（补推不清队列），无条件覆盖会把一条**已经送达**的格子
+  ///   改回失败，那比停在 `queued` 等 30 分钟清扫更坏。所以这一发**只在那一格仍未终态时
+  ///   才写**（判据 [deliveryCellStillUnsettled]）；已是终态 ⇒ **原样返回传入的那个实例**，
+  ///   调用方据 `identical` 认「这一次什么都不该写」，连送达日志也不落。
   static Map<String, dynamic> applyDelivery({
     required String kotlinType,
     required Map<String, dynamic> existing,
@@ -786,6 +792,7 @@ class NotificationService {
     int httpCode = 0,
     int attempts = 0,
     int elapsedMs = 0,
+    bool onlyIfUnsettled = false,
   }) {
     final key = channelDeliveryKey(kotlinType);
     final slug = channelKey(kotlinType);
@@ -797,6 +804,7 @@ class NotificationService {
         message,
         viaBackup,
         httpCode,
+        onlyIfUnsettled,
       );
     }
     if (slug == kMergedChannelKey) {
@@ -807,7 +815,11 @@ class NotificationService {
         message,
         viaBackup,
         httpCode,
+        onlyIfUnsettled,
       );
+    }
+    if (onlyIfUnsettled && !deliveryCellStillUnsettled(existing[key])) {
+      return existing;
     }
     final updated = Map<String, dynamic>.from(existing);
     updated[key] = _entry(
@@ -820,6 +832,21 @@ class NotificationService {
       elapsedMs,
     );
     return updated;
+  }
+
+  /// 这一格是不是**仍未终态**（B6 条件回传的唯一判据）。
+  ///
+  /// 认 [unsettledStatuses]（`pending` / `queued`）两档，但 **202 已受理的 `queued` 不算**：
+  /// 它已经是终态（判据见 [deliveryCellIsAcceptedOnly]），再被「队列把它丢了」改写成失败，
+  /// 会把一条已经被服务端收下的通知写进「没发出去的」，还会让重推资格把它算成可以再发一次。
+  ///
+  /// **没有这一格**（null / 不是 Map）算仍未终态：这一发本来就是来给它定终态的，
+  /// 判成「已终态」等于让这一格永远停在「发送中」。
+  static bool deliveryCellStillUnsettled(Object? info) {
+    if (info is! Map) return true;
+    final status = info['status']?.toString() ?? '';
+    if (!unsettledStatuses.contains(status)) return false;
+    return !deliveryCellIsAcceptedOnly(info);
   }
 
   /// 单个通道的送达条目：`{status, message}`（+ 粘滞的 `viaBackup` / `httpCode` /
@@ -860,22 +887,32 @@ class NotificationService {
   }
 
   /// 伪通道回传的展开：已有通道全部置同一终态；无已有通道时以 [key] 建一条占位。
+  ///
+  /// [onlyIfUnsettled]（B6 条件回传）时逐格判：已是终态的那一格**原样保留**，全部已是
+  /// 终态 ⇒ 原样返回传入的实例（调用方据此不写库、不落送达日志）。
   static Map<String, dynamic> _fanOutToAllChannels(
     Map<String, dynamic> existing,
     String key,
     String status,
     String message,
     bool viaBackup,
-    int httpCode,
-  ) {
+    int httpCode, [
+    bool onlyIfUnsettled = false,
+  ]) {
     if (existing.isEmpty) {
       return <String, dynamic>{
         key: _entry(status, message, null, viaBackup, httpCode),
       };
     }
+    if (onlyIfUnsettled &&
+        existing.values.every((v) => !deliveryCellStillUnsettled(v))) {
+      return existing;
+    }
     return <String, dynamic>{
       for (final k in existing.keys)
-        k: _entry(status, message, existing[k], viaBackup, httpCode),
+        k: onlyIfUnsettled && !deliveryCellStillUnsettled(existing[k])
+            ? existing[k]
+            : _entry(status, message, existing[k], viaBackup, httpCode),
     };
   }
 
@@ -901,6 +938,11 @@ class NotificationService {
     // 合并成员卡「发送中」这类问题因此不可观测。此处记录被跳过的 id 供排查。
     // SUCCESS → 成功；QUEUED（已入本机待发队列）→ queued；
     // PAUSED（用户暂停推送，未实际发送）→ paused；其余 → failed
+    //
+    // B6：原生重试队列把这一条**丢掉**（purge 超预算/超期、applyCap 挤出）时回传 `DROPPED`。
+    // 它落到 `failed`，但走**条件回传** —— 那一格若已终态（典型：用户手动补推成功，
+    // 而补推不清队列）就什么都不写。理由见 [applyDelivery] 的 [onlyIfUnsettled]。
+    final onlyIfUnsettled = status == 'DROPPED';
     final normalized = switch (status) {
       'SUCCESS' => 'success',
       'QUEUED' => 'queued',
@@ -909,32 +951,43 @@ class NotificationService {
       // 与发送层的 SUCCESS 分开：这两档说的是「对端已经取走/显示」，不是「本机交出去了」。
       'DELIVERED' => peerDeliveredStatus,
       'DISPLAYED' => peerDisplayedStatus,
+      'DROPPED' => 'failed',
       _ => 'failed',
     };
     // 送达键：deliveryStatus 的键与 webhook_delivery_log.tag 共用同一串，
     // 同一通道在历史页与送达健康统计里才是同一个身份。
     final deliveryKey = channelDeliveryKey(kotlinType);
+    // B6：条件回传判定「这一格已是终态」时 [applyDelivery] 原样返回传入的实例 ——
+    // 这时**什么都不该写**：送达格不动，送达日志也不落（落一条 failed 等于替一条
+    // 已经送达的记录记一次失败）。
+    var skipped = false;
     if (idx >= 0) {
+      final before = _records[idx].deliveryStatus;
       final updated = applyDelivery(
         kotlinType: kotlinType,
-        existing: _records[idx].deliveryStatus,
+        existing: before,
         normalized: normalized,
         message: message,
         viaBackup: viaBackup,
         httpCode: httpCode,
         attempts: attempts,
         elapsedMs: elapsedMs,
+        onlyIfUnsettled: onlyIfUnsettled,
       );
-      final newRecord = _records[idx].copyWith(deliveryStatus: updated);
-      _records[idx] = newRecord;
-      try {
-        await DatabaseHelper().updateNotificationDelivery(
-          newRecord.id,
-          updated,
-        );
-      } catch (e) {
-        // DB 持久化失败不影响内存送达状态显示
-        debugPrint('更新送达状态到 DB 失败: $e');
+      if (identical(updated, before)) {
+        skipped = true;
+      } else {
+        final newRecord = _records[idx].copyWith(deliveryStatus: updated);
+        _records[idx] = newRecord;
+        try {
+          await DatabaseHelper().updateNotificationDelivery(
+            newRecord.id,
+            updated,
+          );
+        } catch (e) {
+          // DB 持久化失败不影响内存送达状态显示
+          debugPrint('更新送达状态到 DB 失败: $e');
+        }
       }
     } else {
       // N9-兜底：内存未命中（分页未加载 / 内存裁剪 / 时序竞态）不等于记录不存在——
@@ -946,27 +999,39 @@ class NotificationService {
           final rec = NotificationRecord.fromMap(row);
           // 与内存命中分支共用同一份纯函数裁决（历史上这里是逐分支手抄的第二份，
           // 只靠注释维系同步 —— 改一处忘另一处即静默分叉）。
+          final before = rec.deliveryStatus;
           final updated = applyDelivery(
             kotlinType: kotlinType,
-            existing: rec.deliveryStatus,
+            existing: before,
             normalized: normalized,
             message: message,
             viaBackup: viaBackup,
             httpCode: httpCode,
             attempts: attempts,
             elapsedMs: elapsedMs,
+            onlyIfUnsettled: onlyIfUnsettled,
           );
-          await DatabaseHelper().updateNotificationDelivery(
-            notificationId,
-            updated,
-          );
-          debugPrint(
-            '[updateDelivery] 兜底更新 DB 记录 id=$notificationId → $normalized',
-          );
+          if (identical(updated, before)) {
+            skipped = true;
+          } else {
+            await DatabaseHelper().updateNotificationDelivery(
+              notificationId,
+              updated,
+            );
+            debugPrint(
+              '[updateDelivery] 兜底更新 DB 记录 id=$notificationId → $normalized',
+            );
+          }
         }
       } catch (e) {
         debugPrint('送达状态 DB 兜底更新失败: $e');
       }
+    }
+    if (skipped) {
+      debugPrint(
+        '[updateDelivery] 条件回传跳过（该格已终态）id=$notificationId type=$kotlinType',
+      );
+      return;
     }
     // 送达日志只记终态（paused 未实际发送，不落日志）
     if (normalized != 'paused') {

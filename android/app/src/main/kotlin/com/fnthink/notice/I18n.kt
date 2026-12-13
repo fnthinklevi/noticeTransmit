@@ -632,6 +632,11 @@ object I18n {
         "err.noWebhook" to "未配置 Webhook 通道",
         "err.emailQueueRemoved" to "自动补发失败：邮件通道已删除或停用",
         "err.emailResent" to "邮件发送成功（自动补发）",
+        // B6：重试队列把条目丢掉时的终态理由（webhook 队列与邮件队列共用）。
+        // 措辞只说"为什么不再补发"，不编"发送失败"——这一发可能早被用户手动补推成了，
+        // 那一格由 Dart 侧的条件回传判据决定写不写（见 applyDelivery 的 onlyIfUnsettled）。
+        "err.retryQueueDroppedCap" to "自动补发失败：重试队列已满，最早的一条被挤掉",
+        "err.retryQueueDroppedStale" to "自动补发失败：重试次数已用尽或排队已超期",
         "err.pushException" to "推送异常: {0}",
         "err.testEmailException" to "测试邮件异常: {0}",
         // 通知/前台服务
@@ -760,6 +765,8 @@ object I18n {
         "err.noWebhook" to "No Webhook channel configured",
         "err.emailQueueRemoved" to "Automatic resend failed: the email channel was removed or disabled",
         "err.emailResent" to "Email sent (automatic resend)",
+        "err.retryQueueDroppedCap" to "Automatic resend failed: the retry queue was full and the oldest entry was dropped",
+        "err.retryQueueDroppedStale" to "Automatic resend failed: retries were exhausted or the entry expired",
         "err.pushException" to "Push error: {0}",
         "err.testEmailException" to "Test email error: {0}",
         "notif.channelName" to "Background service",

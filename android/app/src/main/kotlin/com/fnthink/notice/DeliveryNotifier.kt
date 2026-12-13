@@ -10,6 +10,19 @@ import android.content.Intent
  * 通知 / 短信 / 电话 / 邮件四条推送链路共用，保证首页推送记录逐条送达状态一致。
  */
 object DeliveryNotifier {
+    /**
+     * B6：重试队列把条目**丢掉**（purge 超预算/超期、applyCap 挤出）时的条件回传状态词。
+     *
+     * 它不是 [WebhookResponseParser.DeliveryStatus] 里的任何一档 —— 那一族说的是"这一发
+     * 试过了、结果如何"，而这一发说的是"本机队列不再补发这一条"。两者的区别是能不能
+     * 无条件覆盖历史格：手动补推成功的记录其队列条目可能还在队列里（补推不清队列），
+     * 无条件回传失败会把一条已经送达的格子改回失败。
+     *
+     * Dart 侧 `updateDelivery` 认这个词并落到 `failed`，但走 `applyDelivery(onlyIfUnsettled: true)`
+     * ——**只在那一格仍未终态时才写**（见 `lib/services/notification_service.dart`）。
+     */
+    const val STATUS_DROPPED = "DROPPED"
+
     fun notify(
         context: Context,
         notificationId: String,

@@ -46,15 +46,44 @@ object EmailRetryQueueLogic {
             now - item.createdAt <= MAX_AGE_MS &&
             now >= item.nextAttemptAt
 
-    /** 清扫：丢弃已超重放次数 / 已过期的条目（其历史记录保持「推送失败」如实状态） */
-    fun purge(items: List<EmailRetryItem>, now: Long): List<EmailRetryItem> =
-        items.filter { it.attempts < MAX_ATTEMPTS && now - it.createdAt <= MAX_AGE_MS }
+    /** 一次清扫 / 限幅的结果：留下的 + **被丢掉的**（丢掉的那几条要说得出是谁）。 */
+    data class DropResult(val kept: List<EmailRetryItem>, val dropped: List<EmailRetryItem>)
 
-    /** 上限保护：超出 [MAX_RECORDS] 时保留最新（按 createdAt 降序取前 N） */
-    fun applyCap(items: List<EmailRetryItem>): List<EmailRetryItem> {
-        if (items.size <= MAX_RECORDS) return items
-        return items.sortedByDescending { it.createdAt }.take(MAX_RECORDS)
+    /**
+     * 清扫：留下未超重放次数且未过期的条目，其余算**被丢掉**。
+     *
+     * ⚠ 丢掉 ≠ 该记录有了终态：入队成功那一刻 ChannelFanout 已把该记录的回传改判成
+     * QUEUED（与 webhook 队列同一条 T241 纪律），所以被丢掉的那几条历史格会停在 QUEUED，
+     * 直到 Dart 侧 30 分钟超时清扫把它标成 `failed(no-receipt)`。
+     *
+     * B6：调用方拿到 `dropped` 后逐条回传 [DeliveryNotifier.STATUS_DROPPED]
+     * （条件回传，见 [EmailRetryQueue.notifyDropped]）。
+     */
+    fun purgeWithDropped(items: List<EmailRetryItem>, now: Long): DropResult {
+        val kept = ArrayList<EmailRetryItem>(items.size)
+        val dropped = ArrayList<EmailRetryItem>()
+        for (item in items) {
+            if (item.attempts < MAX_ATTEMPTS && now - item.createdAt <= MAX_AGE_MS) {
+                kept.add(item)
+            } else {
+                dropped.add(item)
+            }
+        }
+        return DropResult(kept, dropped)
     }
+
+    fun purge(items: List<EmailRetryItem>, now: Long): List<EmailRetryItem> =
+        purgeWithDropped(items, now).kept
+
+    /** 上限保护：超出 [MAX_RECORDS] 时保留最新（按 createdAt 降序取前 N），其余算被丢掉。 */
+    fun applyCapWithDropped(items: List<EmailRetryItem>): DropResult {
+        if (items.size <= MAX_RECORDS) return DropResult(items, emptyList())
+        val sorted = items.sortedByDescending { it.createdAt }
+        return DropResult(sorted.take(MAX_RECORDS), sorted.drop(MAX_RECORDS))
+    }
+
+    fun applyCap(items: List<EmailRetryItem>): List<EmailRetryItem> =
+        applyCapWithDropped(items).kept
 
     /** 重放失败后的下次可重放时间：固定冷却 30 分钟 */
     fun nextAttemptAfter(now: Long): Long = now + COOLDOWN_MS
@@ -173,14 +202,25 @@ object EmailRetryQueue {
             nextAttemptAt = EmailRetryQueueLogic.nextAttemptAfter(now),
             createdAt = now,
         )
-        synchronized(lock) {
+        val dropped = synchronized(lock) {
             val items = EmailRetryQueueLogic.parse(
                 prefs.getString(SECURE_KEY, "[]") ?: "[]"
             ).filterNot { it.configId == configId && it.recordId == recordId } + item
-            val capped = EmailRetryQueueLogic.applyCap(items)
+            val capped = EmailRetryQueueLogic.applyCapWithDropped(items)
             // 与 RetryQueue 同一条纪律：commit()（apply 在进程被杀时可能整笔丢失——
             // 丢「入队」= 失败邮件永不重放，丢「出队」= 同一封信重复寄）
-            prefs.edit().putString(SECURE_KEY, EmailRetryQueueLogic.toJson(capped)).commit()
+            prefs.edit().putString(SECURE_KEY, EmailRetryQueueLogic.toJson(capped.kept)).commit()
+            capped.dropped
+        }
+        if (dropped.isNotEmpty()) {
+            // B6：被上限挤掉的那几条不再重放 —— 说得出丢的是谁，并给历史格一个终态说法。
+            // （日志保持 ASCII：本仓的 CJK 棘轮只许 I18n.kt 之外的字面量变薄。）
+            Log.w(
+                TAG,
+                "email retry queue over cap: dropped ${dropped.size} oldest " +
+                    "(record=${dropped.joinToString { it.recordId }})",
+            )
+            notifyDropped(context, dropped, I18n.msg("err.retryQueueDroppedCap"))
         }
         Log.i(TAG, "邮件重试入队: configId=$configId record=$recordId")
         RetryReplayAlarm.schedule(context)
@@ -227,11 +267,14 @@ object EmailRetryQueue {
             return
         }
         val now = System.currentTimeMillis()
+        var purgedDropped: List<EmailRetryItem> = emptyList()
         val (replayable, rest) = synchronized(lock) {
             val items = EmailRetryQueueLogic.parse(
                 prefs.getString(SECURE_KEY, "[]") ?: "[]"
             )
-            val cleaned = EmailRetryQueueLogic.purge(items, now)
+            val purged = EmailRetryQueueLogic.purgeWithDropped(items, now)
+            purgedDropped = purged.dropped
+            val cleaned = purged.kept
             if (cleaned.size != items.size) {
                 prefs.edit().putString(SECURE_KEY, EmailRetryQueueLogic.toJson(cleaned)).commit()
             }
@@ -250,12 +293,43 @@ object EmailRetryQueue {
             }
             due to cleaned
         }
+        if (purgedDropped.isNotEmpty()) {
+            // B6：超重放次数 / 已过期被丢掉的那几条不再重放 —— 说得出丢的是谁，并给终态说法。
+            Log.w(
+                TAG,
+                "email retry queue purge: dropped ${purgedDropped.size} " +
+                    "(record=${purgedDropped.joinToString { it.recordId }})",
+            )
+            notifyDropped(context, purgedDropped, I18n.msg("err.retryQueueDroppedStale"))
+        }
         if (replayable.isEmpty()) return
         // T239：取出即重排了冷却，排下一颗闹钟兜底
         RetryReplayAlarm.schedule(context)
         Log.i(TAG, "重放邮件队列：${replayable.size} 条")
         for (item in replayable) {
             sendOne(context, item)
+        }
+    }
+
+    /**
+     * B6：把被队列**丢掉**（purge 超次数/超期、applyCap 挤出）的条目逐条回传终态。
+     *
+     * 与 [RetryQueue] 同一份判据：状态词用 [DeliveryNotifier.STATUS_DROPPED] 而不是
+     * `BIZ_FAIL` —— 这一发是**条件回传**，Dart 侧 `applyDelivery(onlyIfUnsettled: true)`
+     * 只在那一格仍未终态时才写（手动补推成功的记录其队列条目可能还在队列里）。
+     *
+     * `recordId` 为空的条目没有落点，跳过。在锁外调用。
+     */
+    private fun notifyDropped(context: Context, dropped: List<EmailRetryItem>, reason: String) {
+        for (item in dropped) {
+            if (item.recordId.isEmpty()) continue
+            DeliveryNotifier.notifyRaw(
+                context = context,
+                notificationId = item.recordId,
+                type = "EMAIL",
+                status = DeliveryNotifier.STATUS_DROPPED,
+                message = reason,
+            )
         }
     }
 

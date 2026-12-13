@@ -85,9 +85,10 @@ object RetryQueueLogic {
      * QUEUED（T241「已转入自动重试」），所以被丢掉的那几条历史格会停在 QUEUED，直到
      * Dart 侧 30 分钟超时清扫（启动 / 回前台）把它标成 `failed(no-receipt)`。
      *
-     * ⚠ 这里**故意不**回传终态：手动补推成功的记录，其队列条目可能还在队列里
-     * （补推不清队列），回传失败会把已经送达的格子改回失败。正确的修法是"仅当该格
-     * 仍未终态时才写入"，那要动 Dart 侧送达判据，见 docs 附录 B。
+     * B6：调用方（[enqueue] / [replayIfEligible]）拿到 `dropped` 后**逐条回传**
+     * [DeliveryNotifier.STATUS_DROPPED]，那一格不必再等 30 分钟。回传是**条件**的
+     * （Dart 侧 `onlyIfUnsettled`）：手动补推成功的记录其队列条目可能还在队列里
+     * （补推不清队列），无条件覆盖会把已经送达的格子改回失败 —— 那比停在 QUEUED 更坏。
      */
     fun purgeWithDropped(items: List<RetryItem>, now: Long): DropResult {
         val kept = ArrayList<RetryItem>(items.size)
@@ -293,13 +294,15 @@ object RetryQueue {
             capped.dropped
         }
         if (dropped.isNotEmpty()) {
-            // R6：被上限挤掉的那几条不再重放，其历史格停在 QUEUED 等 Dart 侧清扫定终态
-            // —— 这里至少要说得出丢的是谁（原先这一刀连日志都没有）。
+            // R6：被上限挤掉的那几条不再重放 —— 这里至少要说得出丢的是谁（原先这一刀连日志都没有）。
             Log.w(
                 TAG,
                 "retry queue over cap: dropped ${dropped.size} oldest " +
                     "(record=${dropped.joinToString { it.recordId }})",
             )
+            // B6：丢掉要给历史格一个终态说法，否则那一格停在 QUEUED，
+            // 要等 Dart 侧 30 分钟超时清扫才变 failed(no-receipt)。
+            notifyDropped(context, dropped, I18n.msg("err.retryQueueDroppedCap"))
         }
         Log.i(TAG, "重试入队: ${NetworkClient.sanitizeUrlHost(url)} record=$recordId")
         // T239：入队成功即排重放闹钟（AllowWhileIdle，Doze 官方点名机制；Flyme 不投递
@@ -427,13 +430,14 @@ object RetryQueue {
             due to cleaned
         }
         if (purgedDropped.isNotEmpty()) {
-            // R6：超预算 / 超 24h 被丢掉的那几条不再重放，其历史格停在 QUEUED 等 Dart 侧
-            // 清扫定终态 —— 这里至少要说得出丢的是谁。
+            // R6：超预算 / 超 24h 被丢掉的那几条不再重放 —— 这里至少要说得出丢的是谁。
             Log.w(
                 TAG,
                 "retry queue purge: dropped ${purgedDropped.size} " +
                     "(record=${purgedDropped.joinToString { it.recordId }})",
             )
+            // B6：同 enqueue 那一刀 —— 丢掉要给终态说法，且是条件回传。
+            notifyDropped(context, purgedDropped, I18n.msg("err.retryQueueDroppedStale"))
         }
         if (replayable.isEmpty()) return
         // T239：本轮取出即重排了冷却（attempts++ + nextAttemptAt），排下一颗闹钟兜底
@@ -441,6 +445,31 @@ object RetryQueue {
         Log.i(TAG, "重放失败队列：${replayable.size} 条")
         for (item in replayable) {
             sendOne(context, item)
+        }
+    }
+
+    /**
+     * B6：把被队列**丢掉**（purge 超预算/超期、applyCap 挤出）的条目逐条回传终态。
+     *
+     * 状态词用 [DeliveryNotifier.STATUS_DROPPED] 而不是 `BIZ_FAIL`：这一发是**条件回传** ——
+     * Dart 侧 `applyDelivery(onlyIfUnsettled: true)` 只在那一格仍未终态（`pending` / `queued`，
+     * 且不是 202 已受理）时才写。手动补推成功的记录其队列条目可能还在队列里（补推不清队列），
+     * 无条件回传失败会把已经送达的格子改回失败。
+     *
+     * `recordId` 为空的条目没有落点，跳过（与 `sendOne` 重放成功那条分支同一句判据）。
+     * 在锁外调用：通知走广播 + 持久化队列，不该占着队列锁。
+     */
+    private fun notifyDropped(context: Context, dropped: List<RetryItem>, reason: String) {
+        for (item in dropped) {
+            if (item.recordId.isEmpty()) continue
+            DeliveryNotifier.notifyRaw(
+                context = context,
+                notificationId = item.recordId,
+                type = item.webhookType,
+                status = DeliveryNotifier.STATUS_DROPPED,
+                message = reason,
+                channelUrl = item.url,
+            )
         }
     }
 
