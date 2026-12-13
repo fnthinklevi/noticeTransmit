@@ -103,7 +103,15 @@ class NonInvasiveProbeContractTest {
                 block.contains(forbidden)
             )
         }
-        assertTrue("必须真的完成认证握手，否则探测没有结论", block.contains(".connect("))
+        // B22 之后连接挪进了与实发共用的 connectTransport（回退必须只发生在连接阶段，
+        // 探测与实发不能各连各的）—— 判据跟着意图走：探测必须**经由一个真的会 connect 的入口**，
+        // 而不是要求字面量 `.connect(` 写在本函数里。
+        assertTrue(
+            "必须真的完成认证握手，否则探测没有结论",
+            block.contains("connectTransport(") &&
+                blockAfter(emailSender, "private fun connectTransport(")
+                    .contains("transport.connect(")
+        )
         assertTrue(
             "会话必须与实发共用 sessionFor（否则探测通≠实发通）",
             block.contains("sessionFor(")

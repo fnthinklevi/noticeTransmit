@@ -233,12 +233,11 @@ object EmailSender {
 
     fun verifyConnection(config: EmailConfig): ProbeOutcome {
         return try {
-            val transport = sessionFor(config).getTransport("smtp")
-            try {
-                transport.connect(config.smtpHost, config.smtpPort, config.username, config.password)
-            } finally {
-                runCatching { transport.close() }
-            }
+            // 与实发共用 [connectTransport]：探测与实发的连接口径必须逐字相同 —— 只给实发加
+            // B22 回退会造出「探测说通、真发不通」的反向分裂，而那种分裂在界面上只是徽标与
+            // 实收不一致，没有任何报错。
+            val transport = connectTransport(config, sessionFor(config))
+            runCatching { transport.close() }
             ProbeOutcome(true, I18n.msg("email.probeOk"), false)
         } catch (e: Exception) {
             val msg = classifyError(e)
@@ -250,8 +249,12 @@ object EmailSender {
     /**
      * 邮件会话（props + 认证器）的**唯一构造点**：实发、测试、非侵入探测三条路
      * 必须用同一份 SSL/STARTTLS 口径，否则"探测说通、实发不通"这类分裂无法避免。
+     *
+     * [tlsProtocols] 默认 null = **不加** `mail.smtp.ssl.protocols`（沿用 JVM 默认协商）。
+     * 只有 B22 的连接阶段回退会显式传 `"TLSv1.2"` —— 永久钉死会把本来正常的 QQ 587
+     * 用户一起降级，所以它只能是「第二次连接」的那一份会话，不能是默认那一份。
      */
-    internal fun sessionFor(config: EmailConfig): Session {
+    internal fun sessionFor(config: EmailConfig, tlsProtocols: String? = null): Session {
         val props = Properties().apply {
             put("mail.smtp.host", config.smtpHost)
             put("mail.smtp.port", config.smtpPort.toString())
@@ -268,6 +271,11 @@ object EmailSender {
             put("mail.smtp.connectiontimeout", "15000")
             put("mail.smtp.timeout", "15000")
             put("mail.smtp.writetimeout", "15000")
+
+            // B22 回退专用：默认不写 ⇒ 默认会话仍走 JVM 自动协商（不降级）。
+            if (tlsProtocols != null) {
+                put("mail.smtp.ssl.protocols", tlsProtocols)
+            }
         }
 
         return Session.getInstance(props, object : Authenticator() {
@@ -277,9 +285,72 @@ object EmailSender {
         })
     }
 
+    /**
+     * B22：exmail 的 587 STARTTLS 在 JVM 协商到 TLS 1.3 时，服务器对「TLS 之后的第二个
+     * EHLO」**不回任何字节** ⇒ 连接阶段读超时（≈16s，多次复现；纯 JVM socket 版同样卡 ⇒
+     * 与 JavaMail 会话形状无关）。同机 Python（同样协商 TLS 1.3）四种组合全部正常，临时会话
+     * 钉 `mail.smtp.ssl.protocols=TLSv1.2` 后 3.8s 真发成功 ⇒ 病根在 JVM 侧的握手后时序。
+     *
+     * 回退只在**连接阶段**做一次：
+     * - 只对 STARTTLS 路径（`useSSL == false`）—— 465 直连默认不受影响，降级只会白等一轮；
+     * - 只在 connect 抛**读超时**时换一份钉 TLSv1.2 的会话再连一次；
+     * - connect 成功之后的任何失败**不回退**（那时已经在发信路上，重连 = 可能双发）；
+     * - 认证失败 / DNS / 连接被拒一律原样抛出（换协议救不了，只白等一轮）。
+     *
+     * 实发与探测共用这一个入口 —— 只给实发加回退会造出「探测说通、真发不通」的反向分裂。
+     */
+    private fun connectTransport(config: EmailConfig, session: Session): Transport {
+        val transport = session.getTransport("smtp")
+        try {
+            transport.connect(config.smtpHost, config.smtpPort, config.username, config.password)
+            return transport
+        } catch (e: Exception) {
+            runCatching { transport.close() }
+            if (!shouldFallbackToTls12(config, e)) throw e
+            Log.w(
+                TAG,
+                "STARTTLS connect read-timed-out on ${config.smtpHost}:${config.smtpPort}; retry once with TLSv1.2",
+            )
+            val retry = sessionFor(config, tlsProtocols = "TLSv1.2").getTransport("smtp")
+            try {
+                retry.connect(config.smtpHost, config.smtpPort, config.username, config.password)
+                return retry
+            } catch (retryError: Exception) {
+                runCatching { retry.close() }
+                throw retryError
+            }
+        }
+    }
+
+    /**
+     * B22 回退判据：**STARTTLS 路径 + 连接阶段读超时**。
+     *
+     * 读超时认 `SocketTimeoutException` 且 message 含 "read"（JavaMail 实际抛的是
+     * `MessagingException: Exception reading response <- SocketTimeoutException: Read timed out`）。
+     * `Connect timed out`（TCP 建连超时）**不算** —— 那不是 TLS 1.3 那个病，换协议只会白等 15s。
+     *
+     * 代价说明：读超时若发生在 AUTH 途中，回退会多一次认证尝试（不是连续认证**失败**，
+     * 服务器是卡住没回话，不会计入厂商的封禁计数）。
+     */
+    internal fun shouldFallbackToTls12(config: EmailConfig, e: Throwable): Boolean {
+        if (config.useSSL) return false
+        var cur: Throwable? = e
+        var depth = 0
+        while (cur != null && depth < 8) {
+            if (cur is java.net.SocketTimeoutException &&
+                cur.message.orEmpty().contains("read", ignoreCase = true)
+            ) {
+                return true
+            }
+            cur = cur.cause
+            depth++
+        }
+        return false
+    }
+
     private fun sendEmail(config: EmailConfig, subject: String, body: String) {
         // 组 3.1 判据②：授权码读不到就拒发，绝不拿空密码去连 —— 理由见 [MissingPasswordException]。
-        // 必须在 sessionFor / Transport.send **之前**：挪到后面就等于"先连了再说"。
+        // 必须在 sessionFor / 连接 **之前**：挪到后面就等于"先连了再说"。
         if (config.password.isEmpty()) throw MissingPasswordException()
 
         val session = sessionFor(config)
@@ -295,7 +366,16 @@ object EmailSender {
             setHeader("X-Priority", "3")
         }
 
-        Transport.send(message)
+        // 显式 transport 而不是 Transport.send：后者把「连接」与「发信」糊成一步，连接阶段的
+        // 读超时就没法单独识别（B22 回退必须只发生在连接阶段，见 [connectTransport]）。
+        // 其余口径与 Transport.send 一致：sendMessage 内部会在未保存时调 saveChanges()，
+        // 收件人为空同样抛 SendFailedException("No recipient addresses")。
+        val transport = connectTransport(config, session)
+        try {
+            transport.sendMessage(message, message.allRecipients)
+        } finally {
+            runCatching { transport.close() }
+        }
     }
 
     /**
