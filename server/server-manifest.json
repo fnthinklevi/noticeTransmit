@@ -1,8 +1,8 @@
 {
   "_why": "服务端版本清单（构建产物）。由 npm run server:manifest 生成；运行时由 lib/serverVersion.js 逐文件 sha256 自检，/health 报 match/drift/unknown。不要手改：改文件请重跑 stamp + manifest。",
   "version": "v1.6.10",
-  "commit": "7392ae3c",
-  "generatedAt": "2026-12-13T07:52:43.860Z",
+  "commit": "6e7e4da6",
+  "generatedAt": "2026-12-13T07:53:12.648Z",
   "algorithm": "sha256",
   "fileCount": 42,
   "files": {
@@ -13,7 +13,7 @@
     "lib/fnthink/bodylimit.js": "3fa89ba17216cd973b6f019d5fd238580e8968c124c25db2722d36f988c799c2",
     "lib/fnthink/business_metrics.js": "d8706839a1ded8c37829a0d76ceaf8347915a1a7a565670e4939addb45700ac2",
     "lib/fnthink/capabilities.js": "9e3e83d201aef64e6fd48136ee8f9c2d6c3da7c903ede16d06aeeab5cdd14403",
-    "lib/fnthink/contract.js": "6a96a7126acc5aa9b49550dc51e6a1c9dcb22f0c81201787769afb3b13600968",
+    "lib/fnthink/contract.js": "2007ce726e28006806add49bb32708e5a0d7bcbec9870332d1e4c9bb1a7c444e",
     "lib/fnthink/credentials.js": "115867cf69b182083512b42ebe73c7dfd257cd41f0238e15a17e76ebe9d3d83a",
     "lib/fnthink/delivery.js": "67c55f8dc539a085077c364c0431e4f46255da14ba45cdd70fe4205b04358fd7",
     "lib/fnthink/devicestore.js": "32a5e77c44f3567209335d7b8f300593a0acbb085a56802ad59721b41adcd138",
@@ -25,7 +25,7 @@
     "lib/fnthink/pairing.js": "13582fddb1fd219d41dd2f72a81c5d62b9dca8380190fffed94856cda9902492",
     "lib/fnthink/pairstore.js": "6eba215f5dffe2cd7d4c73712ed6cc56eecaed3a745df9efd640e89b84ceab2a",
     "lib/fnthink/ratelimit.js": "e75d0a11a31930b8c35d7c65c7995a2e5949047c6f4e68adc24a2634112e8030",
-    "lib/fnthink/routes.js": "0d6e009b06cd3885becd175157975daf64b39f4c507fb13376e8aa1eab768ccd",
+    "lib/fnthink/routes.js": "235e5c28d77ee2a3bcda9bcb2cf98ecb5a486035f3d4195a309d40fdeec3e244",
     "lib/fnthink/senderquota.js": "55de5a0528977c8165734c0e5fb4df4b206b3102a0103947dc5efcb66bb7f787",
     "lib/fnthink/streams.js": "6f292640af68f67c1585f26a11b25e9e3e5898d879ea085b81ff7b100941a251",
     "lib/fnthink/table.js": "f44d3477085d4aa2c2a7dad15a30dfb242249bde96b7a9d07a59b6e0d3baed4b",

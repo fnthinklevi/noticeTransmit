@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/contract.js
- * @fileVersion 10
+ * @fileVersion 11
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -188,8 +188,26 @@ function assertSupported(contract) {
       ),
     );
   }
+  // 心跳间隔（B46）：它是端侧判死的唯一输入（`isStreamStale` 用
+  // `heartbeatSeconds × 2500 ms` 判「静默断了」），也是 routes.js 唯一一处 setInterval 的周期。
+  // 以前这一格「缺席也放行」（`value === undefined` 就 continue），routes.js 再用
+  // `Math.max(5, Number(…) || 20)` 补一个硬下界与一个默认值 —— 契约给 1 时服务端每 5s
+  // 才 ping，而端侧 2.5s 就判死 ⇒ 每条流都被误判 degraded；缺格时两端一个用 20、一个
+  // （Dart streamSpec「不补默认值」）直接拒。这里对齐 Dart：**必须是正整数**，不补默认值，
+  // 且严格小于边缘回源超时。
+  const heartbeat = stream.heartbeatSeconds;
+  if (!(Number.isInteger(heartbeat) && heartbeat >= 1 && heartbeat < gatewayTimeout)) {
+    throw tagged(
+      CONTRACT_SHAPE,
+      new Error(
+        `presence.stream.heartbeatSeconds 必须是 1–${gatewayTimeout - 1} 的整数：` +
+          `${JSON.stringify(heartbeat)}（端侧 isStreamStale 用 heartbeatSeconds × 2500ms 判死；` +
+          '不许补默认值 —— 与 Dart streamSpec 同一口径）',
+      ),
+    );
+  }
+  // longPoll 的两格可缺省；在的时候同样不许越过边缘回源超时。
   for (const [name, value] of [
-    ['presence.stream.heartbeatSeconds', stream.heartbeatSeconds],
     ['presence.longPoll.waitSeconds', longPoll.waitSeconds],
     ['presence.longPoll.maxWaitSeconds', longPoll.maxWaitSeconds],
   ]) {

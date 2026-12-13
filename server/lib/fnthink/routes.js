@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/routes.js
- * @fileVersion 7
+ * @fileVersion 8
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-12-12
+ * @date        2026-12-13
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -803,7 +803,10 @@ router.get('/stream', (req, res) => {
   // 不写这一下，它只能等客户端 `safetyPollSeconds`（60 秒）兜底。
   // 重复 wake 是安全的：客户端那一侧会合并成"立刻 poll 一轮"。
   wake();
-  const heartbeatSeconds = Math.max(5, Number(STREAM.heartbeatSeconds) || 20);
+  // 心跳间隔的唯一真值是契约（B46）：启动闸已保证它是正整数且严格小于边缘回源超时。
+  // 这里不再有 `Math.max(5, …)` 硬下界与 `|| 20` 兜底 —— 硬下界会把小于 2 的契约值抬到
+  // 5s，而端侧 `isStreamStale` 用 `heartbeatSeconds × 2500ms` 判死 ⇒ 每条流都被误判 degraded。
+  const heartbeatSeconds = STREAM.heartbeatSeconds;
   const timer = setInterval(() => {
     try {
       res.write(': ping\n\n');

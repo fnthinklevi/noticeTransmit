@@ -536,4 +536,46 @@ describe('fnthink 协议契约（服务端侧）', () => {
       expect(isContractAvailabilityError(err)).toBe(true);
     }
   });
+
+  test('SSE 心跳间隔必须存在且是正整数，routes 不再兜底（B46）', () => {
+    // 以前这一格「缺席也放行」，routes.js 再用 Math.max(5, Number(…) || 20) 补硬下界与默认值：
+    // 契约给 1 时服务端 5s 才 ping，而端侧 isStreamStale 用 heartbeatSeconds × 2500ms 判死
+    // ⇒ 每条流都被误判 degraded；缺格时两端一个用 20、一个（Dart streamSpec 不补默认值）直接拒。
+    for (const patch of [
+      (x) => {
+        delete x.presence.stream.heartbeatSeconds;
+      },
+      (x) => {
+        x.presence.stream.heartbeatSeconds = 0;
+      },
+      (x) => {
+        x.presence.stream.heartbeatSeconds = '20';
+      },
+      (x) => {
+        x.presence.stream.heartbeatSeconds = 1.5;
+      },
+    ]) {
+      const broken = JSON.parse(JSON.stringify(c));
+      patch(broken);
+      let err = null;
+      try {
+        assertSupported(broken);
+      } catch (e) {
+        err = e;
+      }
+      expect(err && err.code).toBe(CONTRACT_SHAPE);
+      expect(isContractAvailabilityError(err)).toBe(true);
+    }
+    // 下界与 Dart 同口径：正整数（1 合法，不偷偷抬到 2）
+    const one = JSON.parse(JSON.stringify(c));
+    one.presence.stream.heartbeatSeconds = 1;
+    expect(() => assertSupported(one)).not.toThrow();
+    // 正向：真契约通过
+    expect(c.presence.stream.heartbeatSeconds).toBe(20);
+    expect(() => assertSupported(c)).not.toThrow();
+    // routes.js 直接取契约值，不许再出现 Math.max 硬下界 / || 20 兜底
+    const src = fs.readFileSync(path.join(__dirname, '../lib/fnthink/routes.js'), 'utf8');
+    const line = src.split('\n').find((l) => l.includes('const heartbeatSeconds ='));
+    expect(line).toBe('  const heartbeatSeconds = STREAM.heartbeatSeconds;');
+  });
 });
