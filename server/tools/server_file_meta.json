@@ -160,8 +160,8 @@
     "date": "2026-12-13"
   },
   "lib/fnthink/contract.js": {
-    "fileVersion": 12,
-    "hash": "bd4102be34127e0725ddb799a6b130d635ae713896606d480d21015988913fff",
+    "fileVersion": 13,
+    "hash": "0479f6ead7e379659e23bbf3f5346eb71e2857a1d0c22faaaae48678fb2946e4",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",

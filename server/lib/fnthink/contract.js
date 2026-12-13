@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/contract.js
- * @fileVersion 12
+ * @fileVersion 13
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi

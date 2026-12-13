@@ -13,7 +13,7 @@
     "lib/fnthink/bodylimit.js": "244b5967daa04c1d3cd0d3bf921ddc8ef32316b3f39d6c7fe9ac857a3c6fef20",
     "lib/fnthink/business_metrics.js": "d8706839a1ded8c37829a0d76ceaf8347915a1a7a565670e4939addb45700ac2",
     "lib/fnthink/capabilities.js": "ca87116de5502c6b0e61e86e8435b402be0863e3ed7508c49d00ab7e9b264b09",
-    "lib/fnthink/contract.js": "c1ab1ab66dbd9c266a1a72b4c2ea499b50497c8a7c7f860d4afc0efd98c4ade4",
+    "lib/fnthink/contract.js": "bb7c4aa97e9eebbea9ccd18fe9c34874304770f1da5768e66f8eafe993a5fd20",
     "lib/fnthink/credentials.js": "115867cf69b182083512b42ebe73c7dfd257cd41f0238e15a17e76ebe9d3d83a",
     "lib/fnthink/delivery.js": "67c55f8dc539a085077c364c0431e4f46255da14ba45cdd70fe4205b04358fd7",
     "lib/fnthink/devicestore.js": "c7363573050314e6d482417d66f91f0c143dca53618fb486f8122884cadb1ad6",
