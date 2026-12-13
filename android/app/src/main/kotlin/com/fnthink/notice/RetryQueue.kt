@@ -1,6 +1,7 @@
 package com.fnthink.notice
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.PowerManager
@@ -234,7 +235,23 @@ object RetryQueue {
         }
     }
 
-    private fun prefs(context: Context) = SecurePrefs.get(context)
+    /**
+     * 队列落盘的**唯一**入口，且**加密不可用就不给**（附录 B / B19）。
+     *
+     * `SecurePrefs.get` 在 `EncryptedSharedPreferences.create` 抛异常（KeyStore 异常）时
+     * 会**降级成普通 SharedPreferences**（同一个文件名），而 `putString` 在那条路上照样
+     * "成功" —— 于是通知正文会落成明文。项目对授权码（`EmailManager.writeEncryptedPasswords`
+     * 先问 `isEncrypted`）与邮件重试队列（R21 `EmailRetryQueue.securePrefsOrNull`）早已是
+     * fail-closed，webhook / 自建应用这条队列同一纪律：加密不可用 ⇒ 不入队、不重写、不重放
+     * （调用方回传原失败原因，界面照常有话可说）。
+     */
+    private fun securePrefsOrNull(context: Context): SharedPreferences? {
+        if (!SecurePrefs.isEncrypted(context)) {
+            Log.e(TAG, "retry queue refused: secure storage unavailable")
+            return null
+        }
+        return SecurePrefs.get(context)
+    }
 
     /**
      * 入队（NetworkClient 重试耗尽时调用）：去重按 url+recordId，上限 50 保留最新。
@@ -282,7 +299,8 @@ object RetryQueue {
             headers = HttpHeaders.normalize(extraHeaders),
         )
         val dropped = synchronized(lock) {
-            val prefs = prefs(context)
+            // B19：加密存储不可用 ⇒ 不入队（载荷含通知正文，落明文违背项目加密原则）。
+            val prefs = securePrefsOrNull(context) ?: return false
             val items = RetryQueueLogic.parse(
                 prefs.getString(SECURE_KEY, "[]") ?: "[]"
             ).filterNot { it.url == url && it.recordId == recordId } + item
@@ -316,7 +334,7 @@ object RetryQueue {
         val context = appContext ?: return 0L
         return synchronized(lock) {
             RetryQueueLogic.parse(
-                prefs(context).getString(SECURE_KEY, "[]") ?: "[]"
+                securePrefsOrNull(context)?.getString(SECURE_KEY, "[]") ?: "[]"
             )
                 .filter {
                     it.attempts < it.queueReplays &&
@@ -405,7 +423,8 @@ object RetryQueue {
         val now = System.currentTimeMillis()
         var purgedDropped: List<RetryItem> = emptyList()
         val (replayable, rest) = synchronized(lock) {
-            val prefs = prefs(context)
+            // B19：加密存储不可用 ⇒ 本轮不重放（读不到队列，也绝不写明文）。
+            val prefs = securePrefsOrNull(context) ?: return
             val items = RetryQueueLogic.parse(
                 prefs.getString(SECURE_KEY, "[]") ?: "[]"
             )
@@ -476,7 +495,8 @@ object RetryQueue {
     /** 单条重放：成功 → 移出队列 + 回传记录状态；失败 → 保留（attempts 已在取出时递增） */
     /** 成功后从队列移除（webhook 与应用通道重放共用） */
     fun removeSuccess(context: Context, itemId: String) {
-        val prefs = prefs(context)
+        // B19：加密存储不可用 ⇒ 队列里本来也读不到条目，无事可做。
+        val prefs = securePrefsOrNull(context) ?: return
         synchronized(lock) {
             val items = RetryQueueLogic.parse(
                 prefs.getString(SECURE_KEY, "[]") ?: "[]"
@@ -514,7 +534,8 @@ object RetryQueue {
             onResult = { result ->
                 if (result.status == WebhookResponseParser.DeliveryStatus.SUCCESS) {
                     synchronized(lock) {
-                        val prefs = prefs(context)
+                        // B19：加密存储不可用 ⇒ 不写盘（写下去就是明文）。
+                        val prefs = securePrefsOrNull(context) ?: return@synchronized
                         val items = RetryQueueLogic.parse(
                             prefs.getString(SECURE_KEY, "[]") ?: "[]"
                         ).filterNot { it.id == item.id }

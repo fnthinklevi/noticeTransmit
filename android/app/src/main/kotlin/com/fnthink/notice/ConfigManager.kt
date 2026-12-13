@@ -194,6 +194,8 @@ class ConfigManager(private val context: Context) {
 
     /** 全量解析（不按角色过滤）：读不到 / 解析失败时返回空表。 */
     private fun parseAppChannelConfigs(): List<AppChannelConfig> {
+        // B19：加密存储不可用 ⇒ 读不到可信配置（降级后的普通 prefs 读不到密文那份）。
+        if (!SecurePrefs.isEncrypted(context)) return emptyList()
         val json = try {
             SecurePrefs.get(context)
                 .getString("secure_app_channels", null)
@@ -276,13 +278,18 @@ class ConfigManager(private val context: Context) {
     fun setAppChannels(channels: List<JSONObject>) {
         val array = JSONArray()
         for (obj in channels) array.put(obj)
-        try {
-            SecurePrefs.get(context)
-                .edit()
-                .putString("secure_app_channels", array.toString())
-                .apply()
-        } catch (e: Exception) {
-            Log.e(TAG, "写入加密自建应用通道失败", e)
+        // B19：加密存储不可用 ⇒ 不写加密那份（写下去就是把 secret 落成明文）。
+        if (SecurePrefs.isEncrypted(context)) {
+            try {
+                SecurePrefs.get(context)
+                    .edit()
+                    .putString("secure_app_channels", array.toString())
+                    .apply()
+            } catch (e: Exception) {
+                Log.e(TAG, "写入加密自建应用通道失败", e)
+            }
+        } else {
+            Log.e(TAG, "refused to write app channels: secure storage unavailable")
         }
         val sanitized = JSONArray()
         for (i in 0 until array.length()) {
@@ -297,6 +304,8 @@ class ConfigManager(private val context: Context) {
 
     /** 从加密存储读取完整 webhook 通道 JSON（与 flutter_secure_storage 同文件同密钥） */
     private fun getEncryptedWebhookChannels(): String? {
+        // B19：加密存储不可用 ⇒ 读不到可信配置。
+        if (!SecurePrefs.isEncrypted(context)) return null
         return try {
             SecurePrefs.get(context)
                 .getString("secure_webhook_channels", null)
