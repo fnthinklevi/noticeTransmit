@@ -698,3 +698,28 @@ describe('B31 / B52 / B54：死镜像与口径的契约文句守卫（零行为�
     expect(c.waitingOnline.backupReplayIdempotencyKey).toBe('message_id');
   });
 });
+
+// B39：item 那道闸的口径 —— 只认已签 `body` 段里的**片段**。
+//
+// 与 B31/B52/B54 同一个形状（"实现是对的，契约字面比实现松"）：文本只说「item 必须来自
+// 签过名的载荷」，读者会以为落在 `target` / `ts` 段也算，而实现是拒的。这一句没有行为可测，
+// 只能钉文本 —— 谁把口径改回宽的那一版，这里就红。
+describe('B39：item 只认已签 `body` 段里的片段（契约文句守卫）', () => {
+  const c = loadContract();
+
+  test('itemRequiredFromLevelWhy 说清三件事：body 段、片段、不整串搜索', () => {
+    const why = c.capabilities.itemRequiredFromLevelWhy;
+    expect(why).toContain('B39');
+    expect(why).toContain('已签');
+    expect(why).toContain('`body` 段');
+    expect(why).toContain('片段');
+    expect(why).toContain('unsigned-item');
+    // 段名只许有一个去处：这一句点名的实现函数，改名要两边一起改
+    expect(why).toContain('signedBodyText');
+  });
+
+  test('l2.itemFormatWhy 指向同一处，不留第二份口径', () => {
+    expect(c.capabilities.l2.itemFormatWhy).toContain('B39');
+    expect(c.capabilities.l2.itemFormatWhy).toContain('itemRequiredFromLevelWhy');
+  });
+});

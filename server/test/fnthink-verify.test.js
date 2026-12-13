@@ -54,10 +54,13 @@ function fields(over) {
 
 // 契约的字段名是 v/type/target/ts/nonce/body；这里用 canonicalOrder 驱动，
 // 免得测试自己变成第二份"顺序与字段名"的拷贝。
-function signable(kp, f, nowMs) {
+// `useContract` 只给"钉坏契约"的用例用：那时必须按**那份契约**签，否则先撞验签失败、
+// 根本走不到被测的那一段（看着红，红的却不是它）。
+function signable(kp, f, nowMs, useContract) {
+  const c = useContract || contract;
   const map = {};
-  for (const key of canonicalOrder(contract)) map[key] = f[key]; // 字段名就用契约那一套，不在测试里改名
-  const canonical = verify.canonicalBytes(contract, map);
+  for (const key of canonicalOrder(c)) map[key] = f[key]; // 字段名就用契约那一套，不在测试里改名
+  const canonical = verify.canonicalBytes(c, map);
   const signature = crypto.sign(null, canonical, kp.privateKey).toString('base64');
   return { fields: map, signature, canonical, now: nowMs === undefined ? NOW : nowMs };
 }
@@ -433,24 +436,34 @@ describe('fnthink 验签与裁决（T29-B）', () => {
     expect(out.receipt).toBe('rejected_capability');
   });
 
-  test('B39：item 只有落在 `body` 段里才算「签过」—— 命中 type / target 等段一律拒', () => {
+  test('B39：item 只有落在 `body` 段里才算「签过」—— 其余五段一律拒', () => {
     // type='notice' 是 L1 ⇒ 能力裁决根本不看 item，所以这里"拒"只可能来自 unsigned-item 那道闸。
-    // 改造前 item='notice' 会命中待签字节里的 type 段（子串匹配搜的是整串），因而放行。
+    // 改造前 item 会命中待签字节里的**任意一段**（子串匹配搜的是整串），因而放行。
     const state = deviceState({ maxLevel: 'L2', items: [] });
-    const pack = signable(kp, fields({ type: 'notice', body: '机箱温度 63℃' }));
-    const out = verify.acceptIncoming(contract, state, {
-      senderAddress: SENDER,
-      signature: pack.signature,
-      fields: pack.fields,
-      item: 'notice',
-      now: pack.now,
-    });
-    expect(out).toEqual({ ok: false, status: 403, receipt: 'rejected_capability' });
-    expect(state.rejects[SENDER].lastReason).toBe('unsigned-item');
+    const base = fields({ type: 'notice', body: '机箱温度 63℃' });
+    const segments = canonicalOrder(contract).filter((key) => key !== 'body');
+    // 循环是按"其余各段"写的：契约的六键若增删改名，这条先红，别让循环静默少跑几段。
+    expect(segments).toEqual(['version', 'type', 'target', 'ts', 'nonce']);
+    for (const key of segments) {
+      const seg = String(base[key]);
+      // 前提：正文里不出现这一段的值 —— 否则"拒"可能只是巧合（其实是没命中 body）
+      expect(base.body.indexOf(seg)).toBe(-1);
+      const pack = signable(kp, base);
+      const out = verify.acceptIncoming(contract, state, {
+        senderAddress: SENDER,
+        signature: pack.signature,
+        fields: pack.fields,
+        item: seg,
+        now: pack.now,
+      });
+      expect([key, out]).toEqual([key, { ok: false, status: 403, receipt: 'rejected_capability' }]);
+      expect(state.rejects[SENDER].lastReason).toBe('unsigned-item');
+    }
 
     // 对照：同一段字节，item 是 body 里的一个**片段** ⇒ 放行。
     // 断言"片段"这一格是故意的：item 不是待签的独立字段，它本来就是正文里的一段动作名，
     // 所以这里不许被改成 title 那种整段比对。
+    const pack = signable(kp, base);
     const ok = verify.acceptIncoming(contract, state, {
       senderAddress: SENDER,
       signature: pack.signature,
@@ -459,6 +472,44 @@ describe('fnthink 验签与裁决（T29-B）', () => {
       now: pack.now,
     });
     expect(ok).toEqual({ ok: true, status: 202, receipt: 'queued' });
+  });
+
+  test('B39：判据是「item 在不在这段正文里」，不是「item 不许等于 type」', () => {
+    // 正文里真的点了那个词 ⇒ 算签过。这一格是片段语义的自然结果，**故意钉住**：
+    // 下一位若把它读成"item 等于 type 就该拒"，会顺手加一条与片段语义冲突的判据。
+    const state = deviceState({ maxLevel: 'L2', items: [] });
+    const pack = signable(kp, fields({ type: 'notice', body: '执行 notice 动作' }));
+    const out = verify.acceptIncoming(contract, state, {
+      senderAddress: SENDER,
+      signature: pack.signature,
+      fields: pack.fields,
+      item: 'notice',
+      now: pack.now,
+    });
+    expect(out).toEqual({ ok: true, status: 202, receipt: 'queued' });
+  });
+
+  test('B39：契约的 canonicalOrder 没有正文段 ⇒ 当场红，不静默拿字面量 `undefined` 去比', () => {
+    // 失效模式：`String((input.fields || {}).body)` 对缺段会得到 'undefined'，于是
+    // item='undefined' 反而放行 —— 改了契约、什么都没变红。这条钉的是"段名必须来自契约"。
+    const broken = JSON.parse(JSON.stringify(contract));
+    broken.signature.canonicalOrder = broken.signature.canonicalOrder.filter((k) => k !== 'body');
+    const pack = signable(kp, fields(), NOW, broken); // 按**坏契约**签：否则先撞验签、走不到这道闸
+    expect(() =>
+      verify.acceptIncoming(broken, stateFor(kp), {
+        senderAddress: SENDER,
+        signature: pack.signature,
+        fields: pack.fields,
+        item: 'undefined',
+        now: pack.now,
+      }),
+    ).toThrow(/canonicalOrder/);
+    // 直接问函数也一样：坏契约上没有"正文段"这个答案，不许返回一个字符串糊过去
+    expect(() => verify.signedBodyText(broken, pack.fields)).toThrow(/canonicalOrder/);
+    // 好契约上它必须真的返回那一段正文（不是另造一份、也不是别的段）
+    const good = {};
+    for (const key of canonicalOrder(contract)) good[key] = fields()[key];
+    expect(verify.signedBodyText(contract, good)).toBe('机箱温度 63℃');
   });
 
   test('L3 设置：收单段放行（确认留给设备），请求自称"已确认"不改变结果', () => {

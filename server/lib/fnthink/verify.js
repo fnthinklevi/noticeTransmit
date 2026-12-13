@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/verify.js
- * @fileVersion 2
+ * @fileVersion 3
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -80,6 +80,29 @@ function canonicalBytes(contract, fields) {
   return Buffer.from(parts.join(separator), 'utf8');
 }
 
+/// 「正文那一段」的可比字符串 —— item 只在这里找（B39）。
+///
+/// 段名**不写死** `fields.body`：canonicalOrder 里没有这一格时，`String(undefined)` 会变成
+/// 字面量 `'undefined'`，于是 `item='undefined'` 反倒能过 —— 一道 fail-open 的闸，而它的
+/// 表现是"改了契约、什么都没变红"。那样的契约本实现解释不了，必须当场红（与
+/// pairing.enforcedAt 那条同一条纪律：声明了却执行不了的形状不许静默走另一条路）。
+const SIGNED_BODY_KEY = 'body';
+
+function signedBodyText(contract, fields) {
+  const order = (contract.signature || {}).canonicalOrder || [];
+  if (!order.includes(SIGNED_BODY_KEY)) {
+    throw new Error(
+      `契约 signature.canonicalOrder 里没有 "${SIGNED_BODY_KEY}"：item 只能在已签的正文段里找（B39）`,
+    );
+  }
+  const value = (fields || {})[SIGNED_BODY_KEY];
+  if (value === undefined || value === null) {
+    // canonicalBytes 已经拦过缺段，这里兜的是"有人单独调这个函数"的路径。
+    throw new Error(`签名字段 "${SIGNED_BODY_KEY}" 缺失：item 那道闸无处可比`);
+  }
+  return String(value);
+}
+
 /// 只做密码学判断，不碰设备表（调用方负责"公钥从哪来"）。
 function verifySignature(contract, publicKeyB64, canonical, signatureB64) {
   try {
@@ -153,9 +176,9 @@ function acceptIncoming(contract, state, input) {
   //   item 是"这条正文有没有点这个动作"。
   const item = typeof input.item === 'string' ? input.item : '';
   if (item !== '') {
-    // 走到这里说明 canonicalBytes 已经成功过（六段齐全、都不含分隔符），所以 body 就是
-    // 待签字节里那一段本身，不必再拆一次串。
-    const signedBody = String((input.fields || {}).body);
+    // 走到这里说明 canonicalBytes 已经成功过（六段齐全、都不含分隔符），所以正文那一段就是
+    // 待签字节里那一段本身，不必再拆一次串。**段名从契约取**（见 signedBodyText）。
+    const signedBody = signedBodyText(contract, input.fields);
     if (signedBody.indexOf(item) < 0) {
       return denied('rejected_capability', 'unsigned-item');
     }
@@ -276,6 +299,8 @@ function counted(contract, state, input, outcome, reason) {
 module.exports = {
   publicKeyFromRaw,
   canonicalBytes,
+  // item 那道闸取"正文段"的唯一出处（B39）：段名不一致要当场红，不许退化成字面量比较。
+  signedBodyText,
   verifySignature,
   acceptIncoming,
   // 给 clientEvents（poll / ack / probe）共用的两段：身份段与重放段。

@@ -1,8 +1,8 @@
 {
   "_why": "服务端版本清单（构建产物）。由 npm run server:manifest 生成；运行时由 lib/serverVersion.js 逐文件 sha256 自检，/health 报 match/drift/unknown。不要手改：改文件请重跑 stamp + manifest。",
   "version": "v1.6.10",
-  "commit": "bf3e1127",
-  "generatedAt": "2026-12-13T09:27:14.582Z",
+  "commit": "56ced0bf",
+  "generatedAt": "2026-12-13T09:28:56.695Z",
   "algorithm": "sha256",
   "fileCount": 42,
   "files": {
@@ -29,7 +29,7 @@
     "lib/fnthink/senderquota.js": "7f9a3e279930d38b082551aaa62fc5171cec5e63f2c94d1bb140d03795fac94e",
     "lib/fnthink/streams.js": "6f292640af68f67c1585f26a11b25e9e3e5898d879ea085b81ff7b100941a251",
     "lib/fnthink/table.js": "81924063d69ec7b5a39125169ef11d2fcf65a7ebddb9203e88234f6856ce437c",
-    "lib/fnthink/verify.js": "fdc0dba513082ec3d49e7259c5b51daa21c110a85a7c4135a0b421d8e86f5f4d",
+    "lib/fnthink/verify.js": "5ec52635999ded4feafb49fae2c7599ef48808d9cc40aa9d4f741322515e45de",
     "lib/fnthink/version_echo.js": "bf7cabd3d8fa12f8fce47519bfcbbc830cc53dd37a5f55a382e927f61da26a9a",
     "lib/fnthink/waiters.js": "5d7d4331870eaea2966ce4775bfb56e16a3bd7a07c1f5727a89959fdc6a4f455",
     "lib/metrics.js": "7e6c54fdb298a890e4b03a3e936ffdf09aef807760231b94069f999cc242892a",
@@ -46,7 +46,7 @@
     "lib/token_compare.js": "9db82b3c2fe0e655a63b667e691ed519a0dbdc782562c899d57d667c605610b3",
     "package-lock.json": "349cda8e40a83df78272fab6ceed0131849d2cf6556560379ddd77a32af8fda7",
     "package.json": "1a9abae386859f061348de8c7c8c957eb2b50a84dac3ded0a8cef321e094048a",
-    "protocol/fnthink-v1.json": "5cd802e52251e3b91a8069d6e543ee69c0fbbafc8b6ea61e1e9cb06e5d472e03",
+    "protocol/fnthink-v1.json": "d55b6b569360209e7ad89d3b64f2fa40ddba6962e6752bc4471c272d19642ae1",
     "server.js": "d84b2ba0645b5092019f05508c56100f8b5756e360a312a9194446aee7c90117"
   }
 }

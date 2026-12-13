@@ -1,7 +1,7 @@
 {
   "_file": {
     "file": "server/protocol/fnthink-v1.json",
-    "fileVersion": 7,
+    "fileVersion": 8,
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
@@ -567,7 +567,7 @@
     "unknownMessageType": "reject",
     "unknownMessageTypeWhy": "认不出的 type 一律拒，不许「先收下、能做什么做什么」：那等于把词表的解释权交给对端。⚠ 这里的「对端」指**签名面的设备**（有身份、有档位、能申请动作），端点那一面不在这一条的适用范围内：它在收单之前就把词表外的取值折成 `endpoint.ingress.unknownTypeAs`，所以设备与这条裁决永远只见到词表内的词（折价本身的两条方向性判据住在那一段）。把端点那一路也写成「一律拒」换来的不是安全，是这一面当不了通用 webhook —— 而第三方载荷里的 `type` 是它自己的通知分类，不是向我们申请的协议动作。",
     "itemRequiredFromLevel": "L2",
-    "itemRequiredFromLevelWhy": "从这一档起，光有级别不够，还要 signed 载荷里的 item 在这台设备逐条勾选过的清单里（levelMeaning 里那句「逐条勾选」的可执行形式）",
+    "itemRequiredFromLevelWhy": "从这一档起，光有级别不够，还要 signed 载荷里的 item 在这台设备逐条勾选过的清单里（levelMeaning 里那句「逐条勾选」的可执行形式）。⚠ B39：item 还必须**出现在已签的 `body` 段里**，而且只认正文那一段里的**片段** —— 不整串搜索待签字节（那样 `version`／`type`／`target`／`ts`／`nonce` 那五段里「找到」一个动作名也算签过，而那五段不是内容，在那里找到不证明发送方想执行它），也不整段比对（item 本来就不是一整行）。落在那五段里的 item 一律 `rejected_capability` + 留痕 `unsigned-item`，实现见 `server/lib/fnthink/verify.js` 的 `signedBodyText`（段名从 `signature.canonicalOrder` 取，缺这一格当场红）。",
     "grantDefaults": {
       "maxLevel": "L1",
       "items": []
@@ -657,7 +657,7 @@
       "unknownActionWhy": "认不出的 action 一律拒，不许「认不出就先跳过这一条」：那等于让对端用一个编出来的动作名试探这台设备的边界（探到就等于多一档权限）",
       "unknownActionScope": "这一条只管 L2 的 action；L3 的设置键由 l3.unknownAction 管，两份不共用 —— 共用的话，哪天只改一边就变成一档认不出的东西按另一档的规则处置，而那种偏差在两边各自的用例里都是绿的",
       "itemFormat": "<family>:<verb>",
-      "itemFormatWhy": "逐条勾选的清单里那一项就是 item，由 action 与它指向的东西拼成：listener 家族那两条没有参数（启停整个监听服务），channel:toggle 带通道标识，device_state:push 不带（推的是整份设备状态）。**参数不许留在签名之外的地方** —— item 必须来自签过名的载荷，否则改一改参数就能换一个已勾选的项",
+      "itemFormatWhy": "逐条勾选的清单里那一项就是 item，由 action 与它指向的东西拼成：listener 家族那两条没有参数（启停整个监听服务），channel:toggle 带通道标识，device_state:push 不带（推的是整份设备状态）。**参数不许留在签名之外的地方** —— item 必须来自签过名的载荷，否则改一改参数就能换一个已勾选的项。⚠ B39 之后这句要读窄：只认已签 `body` 段里的片段（不整串搜索、不整段比对），见 `capabilities.itemRequiredFromLevelWhy`。",
       "requiresArgumentFrom": [
         "channel:toggle",
         "notifications:report",
