@@ -184,12 +184,12 @@
     "date": "2026-11-28"
   },
   "lib/fnthink/devicestore.js": {
-    "fileVersion": 3,
-    "hash": "a54186167d4b1da0721f743ad4b09f731e470086cd7cf37c26433d40355d88a8",
+    "fileVersion": 4,
+    "hash": "3603d766f91c2b5f5c69e256381884d9a1270a646342d73e68079d06664df230",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-12-12"
+    "date": "2026-12-13"
   },
   "lib/fnthink/endpointintake.js": {
     "fileVersion": 4,

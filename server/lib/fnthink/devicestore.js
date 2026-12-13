@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/devicestore.js
- * @fileVersion 3
+ * @fileVersion 4
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-12-12
+ * @date        2026-12-13
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -60,9 +60,16 @@ const ENDPOINT_FILE = path.join(DATA_DIR, 'fnthink_endpoints.json');
 /// 与 contract.js 那三类契约错误同一套理由 —— 按种类判，不比对错误文案。
 const DEVICE_CAP_CODE = 'FNTHINK_DEVICE_CAP';
 /// 端点数量到上限（每台 / 全局）。与设备上限同一个处理方向：只拒新的，绝不挤掉已有端点。
-const ENDPOINT_CAP_CODE = 'FNTHINK_ENDPOINT_CAP'; /// 登记这一步的两种**业务拒绝**（换公钥 / 顺手改授权）也各自带 code：
-/// 它们的消息文本里有地址码，是给运维日志看的；一路冒到 errorMiddleware 就会变成
-/// 一次 500 + "这个地址码已经绑过另一把钥匙"，而 /register 是公网面 —— 那就是枚举器。
+const ENDPOINT_CAP_CODE = 'FNTHINK_ENDPOINT_CAP';
+/// 登记这一步的业务拒绝（换公钥）带 code：它的消息文本里有地址码，是给运维日志看的；
+/// 一路冒到 errorMiddleware 就会变成一次 500 + "这个地址码已经绑过另一把钥匙"，
+/// 而 /register 是公网面 —— 那就是枚举器。
+///
+/// （原先这里写「换公钥 / 顺手改授权**两种**业务拒绝各带 code」。后者的
+/// `DEVICE_GRANT_LOCK_CODE = 'FNTHINK_DEVICE_GRANT_LOCK'` 已在 `18929cb5`（#131 第三片收口，
+/// 2026-09-28）连同它守的拒绝分支一起删掉 —— 登记从此**不写任何授权**（`registerDevice`
+/// 改成 `delete record.grant`，授权搬到被投那台的 `grantsBy`），等价保证从「拒绝改」
+/// 变成「结构上无法改」。现在这一枚是登记这步唯一带 code 的业务拒绝。）
 const DEVICE_KEY_SWAP_CODE = 'FNTHINK_DEVICE_KEY_SWAP';
 
 /// 「那台自己报上来的名字」这一格的长度（T128 片3，唯一作者）。
