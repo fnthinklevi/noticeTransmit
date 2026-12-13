@@ -1,7 +1,7 @@
 {
   "_file": {
     "file": "server/protocol/fnthink-v1.json",
-    "fileVersion": 6,
+    "fileVersion": 7,
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
@@ -1371,6 +1371,9 @@
     "dedupeDuplicateOn": [
       "delivered"
     ],
-    "_dedupeDuplicateOnWhy": "B42：契约文本与实现**从第一天起就不一致** —— 文本写「已终态也判 duplicate」，而 `enqueue` 的匹配条件是 `!isTerminal` ⇒ 终态行根本不参与匹配，于是三种终态（`delivered` / `expired` / `dropped`）+ 同 dedupeId 实测都判 `new`、表里多出一行、正文将再投一次（契约文本与那一行是同一个提交 `c24afec9` 写进来的）。维护者 2026-12-13 拍板：**只对 `delivered` 判重** —— 投成的那条不该被同一事件再提醒一次（幂等该有的样子）；而 `expired` / `dropped` 是「没投成」，允许重发才符合直觉（调用方换一份正文重报同一次事件是正常操作）。⚠ 这一格是**名单**而不是写死的状态名：实现里出现 `state === 'delivered'` 就是第二份判据，而 `delivery.js` 那一串注释反复在防的正是这个。另一条修法（按旧文本去掉终态过滤）未选 —— 它与 B41 耦合：终态行若不清理，同一个 dedupe_id 对同一台设备**永久作废**，调用方必须换 id 或不带。"
+    "_dedupeDuplicateOnWhy": "B42：契约文本与实现**从第一天起就不一致** —— 文本写「已终态也判 duplicate」，而 `enqueue` 的匹配条件是 `!isTerminal` ⇒ 终态行根本不参与匹配，于是三种终态（`delivered` / `expired` / `dropped`）+ 同 dedupeId 实测都判 `new`、表里多出一行、正文将再投一次（契约文本与那一行是同一个提交 `c24afec9` 写进来的）。维护者 2026-12-13 拍板：**只对 `delivered` 判重** —— 投成的那条不该被同一事件再提醒一次（幂等该有的样子）；而 `expired` / `dropped` 是「没投成」，允许重发才符合直觉（调用方换一份正文重报同一次事件是正常操作）。⚠ 这一格是**名单**而不是写死的状态名：实现里出现 `state === 'delivered'` 就是第二份判据，而 `delivery.js` 那一串注释反复在防的正是这个。另一条修法（按旧文本去掉终态过滤）未选 —— 它与 B41 耦合：终态行若不清理，同一个 dedupe_id 对同一台设备**永久作废**，调用方必须换 id 或不带。",
+    "dedupeGroupBy": "sender",
+    "_dedupeGroupByWhy": "B43：去重按 **(device, sender, dedupe_id)** 分组，不只看 (device, dedupe_id)。原先没有这一格，实测：A 发一条 `queued`（dedupeId 可猜），B（另一台已配对设备）用**同一个** dedupeId 发给同一台 ⇒ 命中 A 那一行、`refreshed` 把正文换成 B 的、`sender` 也变成 B —— A 的正文被静默覆盖、A 的那条不会再被投递、回执也只回 B 手里。`dedupe_id` 本身仍是顶层未签名字段（这是协议形状，本条不改），但至少它只在自己这一格里生效。⚠ 这一格是**代码里照写的取值**：实现出现 `dedupeGroupBy === 'sender'` 之外的分组就是第二份判据（源码守卫钉住）。"
+
   }
 }

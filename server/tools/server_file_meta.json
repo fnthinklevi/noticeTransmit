@@ -224,12 +224,12 @@
     "date": "2026-10-05"
   },
   "lib/fnthink/messagestore.js": {
-    "fileVersion": 3,
-    "hash": "bdbad028442ddb9bfe91366109bc534ce97d2f754536b75f238f1a632afbadfe",
+    "fileVersion": 4,
+    "hash": "7c8c1dcfe9513a479521e025e5a4f74a76763d248c881a440866c68685f38edb",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-12-12"
+    "date": "2026-12-13"
   },
   "lib/fnthink/pairing.js": {
     "fileVersion": 1,
@@ -328,8 +328,8 @@
     "date": "2026-10-19"
   },
   "protocol/fnthink-v1.json": {
-    "fileVersion": 6,
-    "hash": "a2f652211a926d917fbe25629a2d3bdce33fdf6c4fb94a871115e973a2626caf",
+    "fileVersion": 7,
+    "hash": "63aa40c7422d27b37bb8b364b579637595944dedf1c12d34c2f6d2ba824be4de",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",

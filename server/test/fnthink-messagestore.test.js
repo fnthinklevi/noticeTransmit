@@ -1544,3 +1544,47 @@ describe('B42：dedupe 的终态语义 —— 只对 delivered 判重', () => {
     expect(body).toContain('duplicateOn.includes(m.state)');
   });
 });
+
+describe('B43：dedupe 按发送方分组（A 的正文不会被 B 覆盖）', () => {
+  const send = (messages, at, sender, body) =>
+    store.enqueue(
+      contract,
+      messages,
+      { device: 'DEV-1', sender, type: 'notice', body, dedupeId: 'guessable' },
+      at,
+      KEY,
+    );
+
+  test('契约把分组写在 dedupeGroupBy，且实现读的是那一格', () => {
+    expect(contract.privacy.dedupeGroupBy).toBe('sender');
+    const src = fs.readFileSync(
+      path.join(__dirname, '..', 'lib', 'fnthink', 'messagestore.js'),
+      'utf8',
+    );
+    expect(src).toContain("dedupeGroupBy === 'sender'");
+  });
+
+  test('A 的 queued 行：B 用同一个 dedupeId 发同一台 ⇒ B 得 new，A 的正文与 sender 都不变', () => {
+    const messages = fresh();
+    const a = send(messages, T0, 'SENDER-A', 'A-的正文');
+    expect(a.action).toBe('new');
+    const b = send(messages, T0 + 1000, 'SENDER-B', 'B-的正文');
+    // 修前这里是 `refreshed`：A 的正文被换成 B 的、sender 也变成 B，A 那条不会再被投递。
+    expect(b.action).toBe('new');
+    expect(b.message.messageId).not.toBe(a.message.messageId);
+    expect(Object.keys(messages)).toHaveLength(2);
+    const rowA = messages[a.message.messageId];
+    expect(rowA.sender).toBe('SENDER-A');
+    expect(rowA.body).toBe(a.message.body);
+    expect(rowA.body).not.toBe(b.message.body);
+  });
+
+  test('同一个 sender 仍按原语义 refreshed（分组不是"一律不覆盖"）', () => {
+    const messages = fresh();
+    const a1 = send(messages, T0, 'SENDER-A', '第一版');
+    const a2 = send(messages, T0 + 500, 'SENDER-A', '第二版');
+    expect(a2.action).toBe('refreshed');
+    expect(Object.keys(messages)).toHaveLength(1);
+    expect(messages[a1.message.messageId].body).toBe(a2.message.body);
+  });
+});

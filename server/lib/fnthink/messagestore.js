@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/messagestore.js
- * @fileVersion 5
+ * @fileVersion 4
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -314,11 +314,20 @@ function enqueue(contract, messages, input, now, envKey) {
   // ⚠ 名单来自契约：在这里写死任何一个终态名都是第二份判据。
   const duplicateOn = ((contract || {}).privacy || {}).dedupeDuplicateOn || [];
 
+  // B43：去重**按发送方分组**（契约 `privacy.dedupeGroupBy = 'sender'`）。不加这一格时，
+  // A 发一条 `queued`（dedupeId 可猜），B（另一台已配对设备）用同一个 dedupeId 发同一台 ⇒
+  // 命中 A 那行、`refreshed` 覆盖掉 A 的正文与 `sender` —— A 的那条不会再被投递、
+  // 回执也回不到 A 手里。`dedupeId` 本身还是顶层未签名字段（协议形状，这一条不改），
+  // 但至少它只在自己这一格里生效。分组方式读契约，不在这里写死。
+  const sender = String(input.sender || '');
+  const groupBySender = ((contract || {}).privacy || {}).dedupeGroupBy === 'sender';
+
   if (dedupeId) {
     const digest = dedupeDigest(dedupeId);
     const existing = Object.values(messages).find(
       (m) =>
         m.device === device &&
+        (!groupBySender || String(m.sender || '') === sender) &&
         m.dedupeIdDigest === digest &&
         (!delivery.isTerminal(contract, m.state) || duplicateOn.includes(m.state)),
     );
