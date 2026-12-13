@@ -439,7 +439,7 @@ It hardcodes the mechanical steps that are known to work:
 - **Stage 5** CI-equivalent self-checks (`flutter test`, `:app:testDebugUnitTest`,
   `check_version_consistency.sh`, format, analyze, `npm test` in `server/`).
 
-**Not covered** (manual): `update.md` / `base.md` wording and audit entries, website content
+**Not covered** (manual): `update.md` / `docs/base/base.md` + `docs/base/base_audit.md` wording and audit entries, website content
 completeness, git commit/tag, server deployment.
 
 ### 10.3 Publish & deploy

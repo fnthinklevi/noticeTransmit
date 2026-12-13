@@ -7,7 +7,7 @@
 >
 > **证书固定当前状态：默认关闭，且只存在于原生侧**（`ENABLE_CERT_PINNING` 默认 false，Debug 构建被 `build.gradle.kts` 强制覆盖为 false），线上依赖 Cloudflare CDN 保护。**Dart 侧不做证书固定**（B11，2026-12-13）：原先挂在 `badCertificateCallback` 上的指纹比对机制是反的 —— 该钩子只在标准 TLS 校验**失败**时才被调用，合法 CA 签发的证书从不比对指纹，而指纹匹配时返回 `true` 等于「放行一个本来会被拒的证书」；该段已删除。本文档为启用与轮换时的操作手册，避免轮换不当导致存量客户端无法连接。
 >
-> 权威总览见 `base.md` §3.5「SSL 证书固定（PinnedHttpClient）」。
+> 权威总览见 `docs/base/base.md` §3.5「SSL 证书固定（PinnedHttpClient）」。
 
 ## 1. 固定点与配置来源
 
@@ -38,7 +38,7 @@ openssl s_client -connect notice.fnthink.top:443 -servername notice.fnthink.top 
 
 两个 host（`notice.fnthink.top`、`xget.fnthink.top`）：原生侧会把同一批 pin 同时应用到两个 host。
 
-> ⚠️ 直接抓 CDN 边缘得到的指纹会随 Cloudflare 自动轮换而失效。推荐先在 Cloudflare → SSL/TLS → Origin Server 上传自有长期源站证书，固定源站证书（`base.md` §3.5 步骤 1）。
+> ⚠️ 直接抓 CDN 边缘得到的指纹会随 Cloudflare 自动轮换而失效。推荐先在 Cloudflare → SSL/TLS → Origin Server 上传自有长期源站证书，固定源站证书（`docs/base/base.md` §3.5 步骤 1）。
 
 ## 3. 启用证书固定（首次）
 
@@ -73,7 +73,7 @@ openssl s_client -connect notice.fnthink.top:443 -servername notice.fnthink.top 
 - [ ] 双 pin 过渡版本已发布且覆盖达标后才切服务端
 - [ ] 已用「错误 pin 应断连」反向验证固定真的生效
 - [ ] 原生 Debug 构建不受影响（`build.gradle.kts` 强制 `ENABLE_CERT_PINNING=false`）；Dart 侧不做固定，无开关可言
-- [ ] base.md §3.5「SSL 证书固定」小节与本 runbook 同步更新
+- [ ] docs/base/base.md §3.5「SSL 证书固定」小节与本 runbook 同步更新
 
 ## 7. APK 签名密钥轮换（应用内更新的可信根）
 

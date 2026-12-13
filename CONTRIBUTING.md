@@ -420,7 +420,7 @@ bash .github/scripts/release_local.sh <A.B.C>       # 例：release_local.sh 1.6
 - **阶段 5** CI 等价自检（`flutter test`、`:app:testDebugUnitTest`、
   `check_version_consistency.sh`、format、analyze、`server` 的 `npm test`）。
 
-**不覆盖**的人工步骤：`update.md` / `base.md` 文案撰写与审计、官网内容完备性判断、
+**不覆盖**的人工步骤：`update.md` / `docs/base/base.md` + `docs/base/base_audit.md` 文案撰写与审计、官网内容完备性判断、
 git 提交打 tag、服务端部署。
 
 ### 10.3 发布与部署

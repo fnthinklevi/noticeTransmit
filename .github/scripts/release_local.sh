@@ -7,7 +7,7 @@
 # 覆盖：版本一致性预检 → format/analyze → 4 APK 构建+纯净度验证 → fileSize 回填
 #       version.json + 归档同步 → update.md/徽章缺项检查 → CI 等价自检
 #       → **模拟器全功能点击 + 备份导入导出往返（阶段 6，硬闸门）** → 汇总报告。
-# 不覆盖（人工步骤）：update.md/base.md 文案撰写、官网内容完备性判断、git 操作、部署、
+# 不覆盖（人工步骤）：update.md / docs/base/base.md / base_audit.md 文案撰写、官网内容完备性判断、git 操作、部署、
 #       真机（实体手机）覆盖升级与真实推送自检。
 set -uo pipefail
 
@@ -316,7 +316,7 @@ check_update_entry "$VER" "$BUILD" && ok "update.md 条目存在（v$VER_FULL）
 check_version_json_sync "$VER" "$BUILD" && ok "version.json latestVersion/latestBuild == v$VER_FULL"
 check_release_notes "$VER" "$BUILD" && ok "下载弹窗说明取自本次条目（version.json changelog 首行 == update.md 标题行）"
 grep -q "badge/Version/$VER/" README.md && grep -q "badge/Version/$VER/" README-en.md && ok "README 双语徽章已同步" || fail "README 徽章未同步"
-warn "人工确认项：官网 index.html 是否需要内容/文案更新（版本号已动态化，常规发版免更新）；base.md 审计条目与技术栈校准；隐私政策（如涉数据采集变更）"
+warn "人工确认项：官网 index.html 是否需要内容/文案更新（版本号已动态化，常规发版免更新）；docs/base/base_audit.md 审计条目 / docs/base/base.md 技术栈校准；隐私政策（如涉数据采集变更）"
 
 # ── 阶段 5：CI 等价自检（步骤 9.1）────────────────────────────────────────
 hr; echo "── 阶段 5：CI 等价自检 ──"
@@ -390,7 +390,7 @@ fi
 hr
 if [ $FAIL -eq 0 ]; then
     echo -e "${GREEN}🎉 v$VER 发版机械步骤全部通过（$PASS 项）${NC}"
-    echo "剩余人工步骤：base.md 审计条目/官网完备性确认 → git 提交打 tag → 部署 server/public"
+    echo "剩余人工步骤：docs/base/base_audit.md 审计条目/官网完备性确认 → git 提交打 tag → 部署 server/public"
     # 口径（2026-12-06 维护者确认）：tag 带 v 前缀，触发 build-apk.yml 的 `v*` 过滤器，
     # 由 GitHub Actions 构建 4 包并创建 Release；本地包只做真机验证与 server/public 归档。
     if git rev-parse -q --verify "refs/tags/v$VER" >/dev/null; then
