@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/table.js
- * @fileVersion 1
+ * @fileVersion 2
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-09-28
+ * @date        2026-12-13
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -28,6 +28,8 @@ const { alphabetFromContract, lengthFromContract, normalize } = require('./crede
 
 const FILE_MODE = 0o600;
 const TABLE_VERSION = 1;
+/// B60：表头版本不认识时给一个可判种类，调用方不必比对错误文案。
+const TABLE_VERSION_CODE = 'FNTHINK_TABLE_VERSION';
 
 /// 会被当成"存了明文凭证"的字段名；以 `Digest` 结尾的除外（那正是允许落盘的形式）。
 const SECRETISH = /pairingcode|secret|token|privatekey|passphrase|pin/i;
@@ -74,9 +76,22 @@ function looksLikeCredential(contract, text) {
   return lengths.includes(normalized.length);
 }
 
+/// 表头版本坏了不许当空表：空表会在下一次 saveTable 被落盘，等于把
+/// "未知版本"确认成"清空"（B60）。读不到文件仍回空表 —— 那是首次启动，不是损坏。
+function tableVersionError(filePath, found) {
+  const err = new Error(
+    `${filePath} 的 version=${JSON.stringify(found)}，本进程只认 ${TABLE_VERSION}：` +
+      '拒绝按空表继续（继续会在下一次落盘把新版本数据覆盖掉）',
+  );
+  err.code = TABLE_VERSION_CODE;
+  return err;
+}
+
 function loadTable(filePath, key) {
   const raw = readJsonFile(filePath, null);
-  if (!raw || typeof raw !== 'object' || !raw[key] || typeof raw[key] !== 'object') return {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  if (raw.version !== TABLE_VERSION) throw tableVersionError(filePath, raw.version);
+  if (!raw[key] || typeof raw[key] !== 'object') return {};
   return raw[key];
 }
 
@@ -101,6 +116,7 @@ module.exports = {
   DATA_DIR,
   FILE_MODE,
   TABLE_VERSION,
+  TABLE_VERSION_CODE,
   assertNoPlaintextSecrets,
   contractForWrite,
   loadTable,
