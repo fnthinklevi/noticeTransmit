@@ -32,7 +32,11 @@ class ChannelHealth {
   /// 而「明文 HTTP 被系统拒绝」与「网络抖动」完全是两回事，用户得能分辨（见 2.1 / R9）。
   final String? failureKind;
 
-  /// 这是这条通道**连续第几次**成功探测（失败那一次记 0）。
+  /// 这是这条通道**连续第几次能当发送侧证据**的探测（不成立的那一次记 0）。
+  ///
+  /// ⚠ 「成功」不是"探通"：webhook 那一族只认 2xx/3xx（B15），401/405 是"端点活着、
+  /// 这一发过不去"；没有 HTTP 码的族（应用通道换 token / SMTP 认证）已经走完一次认证，
+  /// 可达即证据。
   ///
   /// 为什么由写记录这一侧算，而不是让原生自己数（原生确实数失败次数，见
   /// `ChannelAvailability.noteResult`）：探测结果只有写的那一次同时看得见旧值与新值，
@@ -137,25 +141,35 @@ class ChannelHealthStore {
   /// 记一次探测结果（内存 + prefs）。失败只记日志：健康度是派生缓存，
   /// 写不进去下次再探就是，不该把保存/测试流程带崩。
   ///
-  /// 顺手把 [ChannelHealth.okSuccesses] 算出来：连着的成功往上加、一次失败归零 ——
-  /// 这一句必须在这里，因为"上一次是什么"只有写这一次的这里同时握得到两份值。
+  /// 顺手把 [ChannelHealth.okSuccesses] 算出来：连着的**发送侧证据**往上加、一次不算就归零
+  /// —— 这一句必须在这里，因为"上一次是什么"只有写这一次的这里同时握得到两份值。
+  ///
+  /// [countsAsSendEvidence] 由原生探测回包交过来（webhook 那一族是
+  /// `ProbeResult.countsAsSendEvidence()`：只认 2xx/3xx，401/405 不算）。**B15 的第二出口**：
+  /// 切回判据（`ChannelRouting.RECOVERY_SUCCESS_COUNT`）读的就是这份计数 —— 这里若按
+  /// [reachable] 记，凭据填错的主通道只要连着"探通"三次就会被自动切回来，而 `release()`
+  /// 还会顺带清空发送侧的失败计数。调用点没交这个布尔时（手动测试那一发、其它族的探测）
+  /// 按 [reachable] 记：那些要么是真请求成功、要么已经走完一次认证，可达本身就是证据。
   Future<void> record(
     String family,
     String id, {
     required bool reachable,
     required int latencyMs,
     int? httpCode,
+    bool? countsAsSendEvidence,
     String? failureKind,
   }) async {
     if (id.isEmpty) return;
     final prev = of(family, id);
+    // B15：数的是「连续第几次能当发送侧证据」，不是「探通了几次」。
+    final hasSendEvidence = reachable && (countsAsSendEvidence ?? true);
     final health = ChannelHealth(
       reachable: reachable,
       latencyMs: latencyMs,
       httpCode: httpCode,
       probedAt: DateTime.now().millisecondsSinceEpoch,
       failureKind: reachable ? null : failureKind,
-      okSuccesses: !reachable
+      okSuccesses: !hasSendEvidence
           ? 0
           // 失败那一次已经把计数写成 0 了 ⇒ 这里只需要问"有没有前一份记录"，
           // 再判一次 `prev.reachable` 是同一件事写两遍（还会让人以为 0 不是从失败来的）。

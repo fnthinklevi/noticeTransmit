@@ -165,6 +165,13 @@ class ChannelProbeService {
             latencyMs:
                 (r['latencyMs'] as num?)?.toInt() ?? watch.elapsedMilliseconds,
             httpCode: (r['httpCode'] as num?)?.toInt(),
+            // B15 的第二出口：自动切回判据读的是「连续几次发送侧证据」，不是「探通几次」。
+            // 判据只有一个作者（原生 `ProbeResult.countsAsSendEvidence()`，只认 2xx/3xx）——
+            // 这里只搬运，不再从 httpCode 反推一份 2xx/3xx。原生没给（旧版本 / 这一族没有码）
+            // ⇒ null，由 `record` 按可达记。
+            countsAsSendEvidence: r['countsAsSendEvidence'] is bool
+                ? r['countsAsSendEvidence'] as bool
+                : null,
             // R9-A-2：失败原因分类（原生 `ChannelHealthProbe.FailureKind` 的 wire 值）。
             // 原生没给 / 给了非字符串 ⇒ null，界面按「只是不可达」处理，不猜。
             failureKind: r['failureKind'] is String

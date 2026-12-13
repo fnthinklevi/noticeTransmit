@@ -281,6 +281,30 @@ class ChannelRoutingDecisionTest {
     }
 
     @Test
+    fun `锁存期：可达的 401 探测不算成功证据（B15 的第二出口）`() {
+        // Dart 那一侧把 `countsAsSendEvidence=false` 的探测记成 0 次连续成功
+        // （`ChannelHealthStore.record`）；这里钉住路由不再只看 `reachable` 就造出切回。
+        // 反过来的形状（本条要防的）：401/405 也算成功 ⇒ 凭据填错的主通道被三次
+        // 自动探测拉回来、`release()` 还顺带清空失败计数 ⇒ 推送继续失败而徽标正常。
+        val d = ChannelRouting.route(
+            listOf(
+                Member(
+                    key = "webhook:wh-1",
+                    role = ChannelRole.PRIMARY,
+                    available = false,
+                    recovery = ChannelRouting.Recovery(true, now - 60_000L, 0),
+                ),
+                backupOk,
+            ),
+            backupEngaged = true,
+            engagedAtMs = latchAt,
+        )
+        assertFalse("三次 401 只是三次「端点活着」，不能当切回证据", d.releasedBackup)
+        assertTrue(d.engagedBackup)
+        assertEquals(listOf("app:app-1"), d.keys)
+    }
+
+    @Test
     fun `锁存期：降级之前就已经连着的成功不算证据`() {
         // 这条是"刚降级就立刻切回去"那件事的唯一拦网：主通道时好时坏时，
         // 降级那一刻手上往往已经挂着三五次成功了 —— 那说的是降级**之前**的事。

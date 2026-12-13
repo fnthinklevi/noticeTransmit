@@ -118,6 +118,29 @@ void main() {
       expect(record?.latencyMs, 8000);
     });
 
+    test('原生说「不是发送侧证据」要原样带进记录：可达的 401 不许攒成切回证据（B15 第二出口）', () async {
+      results = [
+        {
+          'reachable': true,
+          'latencyMs': 12,
+          'httpCode': 401,
+          'countsAsSendEvidence': false,
+        },
+      ];
+      await service().probeStale('webhook', [target(id: 'wrong-secret')]);
+      final record = health.of('webhook', 'wrong-secret');
+      expect(
+        record?.reachable,
+        isTrue,
+        reason: '徽标仍要说「连得上」—— 401 在「连不连得上」这一格里仍然是可达的',
+      );
+      expect(
+        record?.okSuccesses,
+        0,
+        reason: '切回判据只认发送侧证据；这一次搬运丢了，401 三次就会把主通道拉回来',
+      );
+    });
+
     test('原生给的失败原因分类要如实带进记录（R9-A-2）', () async {
       results = [
         {

@@ -47,7 +47,9 @@ object ChannelRouting {
      *
      * @param fresh 这份读数没过时效（`STALENESS_MS`）且 `reachable`
      * @param probedAt 读数写下的时刻（用来判"是不是降级之后新写的"）
-     * @param okSuccesses 这是这条通道连续第几次成功探测（计数在写记录那一次算好，见同处注释）
+     * @param okSuccesses 这是这条通道连续第几次**能当发送侧证据**的成功探测（webhook 只认
+     *   2xx/3xx，401/405 不算，见 B15；没有 HTTP 码的族按认证/握手成功记）。计数在写记录
+     *   那一次算好，见同处注释
      */
     data class Recovery(val fresh: Boolean, val probedAt: Long, val okSuccesses: Int)
 

@@ -1,5 +1,6 @@
 package com.fnthink.notice
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -58,6 +59,27 @@ class ProbeSendEvidenceContractTest {
         """.trimIndent()
         val body = bodyOf(reverted, "internal fun probeChannelHealth(")
         assertFalse("判据对「退回 reachable」的样本不敏感", passesSample(body))
+    }
+
+    @Test
+    fun probeReachableOnlyAppearsInTheBadgeField() {
+        // 上一条只禁 `if (probe.reachable)` 这一个精确形状；`countsAsSendEvidence() || probe.reachable`
+        // 这类「又把它加回判据」的写法能整条绕过。回包里那一行是**唯一**允许出现的地方，
+        // 所以直接数出现次数：多一次就红，少一次（徽标读数丢了）也红。
+        val body = bodyOf(activitySource, "internal fun probeChannelHealth(")
+        assertEquals(
+            "probe.reachable 只允许出现在回包那一行（徽标读数）；多一次就是把「连得上」又拿回当判据（B15 复发）",
+            1,
+            Regex("""probe\.reachable""").findAll(body).count(),
+        )
+        assertTrue(
+            "回包必须仍然带徽标读数 \"reachable\" to probe.reachable（不许被顺手改丢）",
+            body.contains("\"reachable\" to probe.reachable"),
+        )
+        assertTrue(
+            "回包必须把「是不是发送侧证据」这个布尔交出去（Dart 的切回计数读它，B15 第二出口）",
+            body.contains("\"countsAsSendEvidence\" to probe.countsAsSendEvidence()"),
+        )
     }
 
     private fun passesSample(body: String): Boolean =

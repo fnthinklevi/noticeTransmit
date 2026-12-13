@@ -698,7 +698,10 @@ class MainActivity : FlutterActivity() {
                     mapOf(
                         "reachable" to reason.isEmpty(),
                         "latencyMs" to (System.currentTimeMillis() - start).toInt(),
-                        "reason" to reason
+                        "reason" to reason,
+                        // B15：换 token 成功已经真认证过一次，可达本身就是发送侧证据
+                        // （自动切回判据读的就是这个布尔，见 `ChannelHealthStore.record`）。
+                        "countsAsSendEvidence" to reason.isEmpty(),
                     )
                 )
             }
@@ -2046,6 +2049,10 @@ class MainActivity : FlutterActivity() {
                         "reachable" to probe.reachable,
                         "latencyMs" to probe.latencyMs,
                         "httpCode" to probe.httpCode,
+                        // B15 的第二出口：徽标读 `reachable`（连不连得上），自动切回判据读
+                        // 这个布尔（这一发过不过得了）。判据只有一处，Dart 不再自己从
+                        // httpCode 反推一份 2xx/3xx —— 两处写法迟早漂开。
+                        "countsAsSendEvidence" to probe.countsAsSendEvidence(),
                         // 失败原因分类（ASCII wire 值，Dart 侧翻成人话）；可达时为 null。
                         "failureKind" to probe.failureKind?.wire,
                     )
@@ -2306,6 +2313,8 @@ class MainActivity : FlutterActivity() {
                         "reachable" to outcome.ok,
                         "latencyMs" to (System.currentTimeMillis() - start).toInt(),
                         "reason" to outcome.message,
+                        // B15：SMTP 握手 + 认证成功同样是发送侧证据（这一族没有 HTTP 码）。
+                        "countsAsSendEvidence" to outcome.ok,
                         // T115 护栏②：这一族只有认证失败会引来厂商临时封禁，而 Dart 侧
                         // 看不见异常类型，所以由这里明说一个布尔，而不是让它去猜那句中文。
                         "authFailure" to outcome.authFailure,

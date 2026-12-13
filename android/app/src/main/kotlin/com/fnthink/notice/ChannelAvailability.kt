@@ -73,10 +73,11 @@ object ChannelAvailability {
     /**
      * Dart 健康记录里我们关心的三个字段（latency/httpCode 对路由没有意义，不读）。
      *
-     * [okSuccesses] 是「这条记录是第几次连续成功探测」——**计数住在 Dart 那一侧**
-     * （`ChannelHealthStore.record` 写新记录时按旧记录算出来），原因见下面 [readHealth]：
-     * 只有写的那一次同时看得见旧值与新值，而原生在路由现场反复读到同一份记录时
-     * 并不能分辨"这是第几次看见它"。
+     * [okSuccesses] 是「这条记录是第几次连续**能当发送侧证据**的探测」——webhook 只认
+     * 2xx/3xx（401/405 不算，B15），没有 HTTP 码的族按认证/握手成功记；**计数住在 Dart
+     * 那一侧**（`ChannelHealthStore.record` 写新记录时按旧记录算出来），原因见下面
+     * [readHealth]：只有写的那一次同时看得见旧值与新值，而原生在路由现场反复读到同一份
+     * 记录时并不能分辨"这是第几次看见它"。
      */
     data class HealthRecord(
         val reachable: Boolean,

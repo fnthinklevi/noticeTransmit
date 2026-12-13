@@ -119,6 +119,57 @@ void main() {
       expect(await probe(true), 1, reason: '归零后重新开始，不接着上次那个数');
     });
 
+    test('401/405 只是「端点活着」：原生说不是发送证据就记 0（B15 第二出口）', () async {
+      final store = ChannelHealthStore();
+      await store.load();
+
+      Future<int> probe(int code, {required bool evidence}) async {
+        await store.record(
+          'webhook',
+          'wh_1',
+          reachable: true,
+          latencyMs: 10,
+          httpCode: code,
+          countsAsSendEvidence: evidence,
+        );
+        return store.of('webhook', 'wh_1')!.okSuccesses;
+      }
+
+      expect(
+        await probe(401, evidence: false),
+        0,
+        reason: '凭据填错恰好长这样；拿它当切回证据会把刚因连续失败降下去的主通道拉回来',
+      );
+      expect(
+        await probe(405, evidence: false),
+        0,
+        reason: 'HEAD 不被收也只是一次「端点活着」，这一发过不去',
+      );
+      expect(await probe(200, evidence: true), 1);
+      expect(await probe(302, evidence: true), 2, reason: '3xx 仍在 B15 认可的口径内');
+      expect(await probe(500, evidence: false), 0, reason: '5xx 更不算，一次不成立就归零');
+      expect(await probe(204, evidence: true), 1, reason: '归零后从 1 重新数');
+      expect(
+        store.of('webhook', 'wh_1')!.reachable,
+        isTrue,
+        reason: '徽标口径不变：401 仍然是「连得上」（reachable 与「这一发过不过得了」是两件事）',
+      );
+    });
+
+    test('调用点没交那个布尔时仍按可达记（手动测试 / 没有 HTTP 码的族）', () async {
+      final store = ChannelHealthStore();
+      await store.load();
+
+      Future<int> probe(bool ok) async {
+        await store.record('app', 'app_1', reachable: ok, latencyMs: 10);
+        return store.of('app', 'app_1')!.okSuccesses;
+      }
+
+      expect(await probe(true), 1, reason: '换 token / SMTP 认证成功本身就是发送侧证据');
+      expect(await probe(true), 2);
+      expect(await probe(false), 0, reason: '失败照旧归零');
+    });
+
     test('计数随记录落盘：进程重启（新实例 + load）之后接着数', () async {
       final first = ChannelHealthStore();
       await first.load();
