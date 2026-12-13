@@ -497,5 +497,19 @@ describe('整串语法（T134 片4：itemGrammar / requiresArgumentFrom / report
     // 同一个坏契约 + 合法数字 ⇒ 契约信号一路传到 normalize 的 reason 出口。
     const passed = normalizeConfirmItems(brokenBounds, ['notifications:report/3']);
     expect(isContractReason(passed.reason)).toBe(true);
+
+    // keyword 那一支同一条次序（B38 补充收口）：带控制字符是「与契约无关的用户错」，
+    // 上下界坏掉时也要先说它 —— 两支不再一个先说用户错、一个先说契约坏。
+    const brokenKeyword = withSpec('sms:search', { minChars: 2.5 });
+    expect(grantItemShapeProblem(brokenKeyword, 'sms:search', 'keyword', 'ab\u0007')).toBe(
+      'bad-keyword:ab\u0007',
+    );
+    expect(normalizeConfirmItems(brokenKeyword, ['sms:search/ab\u0007'])).toEqual({
+      reason: 'bad-keyword:ab\u0007',
+    });
+    // 干净的 keyword + 坏上下界 ⇒ 仍是契约信号（长度那一格没法判，因为尺子本身坏了）。
+    const cleanKeyword = grantItemShapeProblem(brokenKeyword, 'sms:search', 'keyword', 'abc');
+    expect(isContractReason(cleanKeyword)).toBe(true);
+    expect(cleanKeyword).not.toMatch(/^bad-keyword:/);
   });
 });

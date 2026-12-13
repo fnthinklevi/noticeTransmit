@@ -230,9 +230,12 @@ function grantItemKind(contract, base) {
 /// `grantItemProblem`）：两端各写一份迟早漂，而漂的表现是"A 看到的拒因与 B 记下的不是一句话"。
 ///
 /// ⚠ 「契约自己坏了」与「用户参数不合规」必须能分开（B38 补充）：上下界来自契约，
-///   客户端**发不出**「不是整数的上下界」—— 那一格只可能是部署 / 契约问题，
-///   写表那道闸要把它答成 503（`devicestore.assertItemNames`），不是"你勾错了"（400）。
-///   前缀而不是布尔：`reason` 还会进日志与事件回执，保留「坏在哪一格」的读数。
+///   客户端**发不出**「不是整数的上下界」—— 那一格只可能是部署 / 契约问题。
+///   两道闸都答 503：起进程时 `contract.assertSupported` 先拦（坏上下界的契约会让协议面降级成
+///   503，进程照常起、`/health` 照常 200），写表那道闸 `devicestore.assertItemNames` 兜第二道；
+///   都不是"你勾错了"（400）。
+///   前缀而不是布尔：`reason` 只进服务端留痕（`events.deniedWith` 写进 `state.rejects`，
+///   **绝不进响应体**），前缀是为了让留痕读得出「坏在哪一格」。
 const CONTRACT_REASON_PREFIX = 'contract-shape:';
 
 function isContractReason(reason) {
@@ -248,8 +251,9 @@ function grantItemShapeProblem(contract, base, kind, argument) {
     const count = /^-?\d+$/.test(trimmed) ? Number(trimmed) : null;
     const min = spec.minItems;
     const max = spec.maxItems;
-    // 先判"用户这一串数字不合法"（输入错），再判"契约上下界坏了"（契约错）：
-    // 一条请求同时踩两格时，用户能自己修的那一格优先说，契约问题留给服务端看日志。
+    // 次序与 keyword 那一支同一条：**与契约无关的用户错 → 契约坏 → 依赖上下界的用户错**。
+    // 一条请求同时踩两格时，用户能自己修的那一格优先说（count 是「不是数字」，keyword 是
+    // 「带控制字符」）；契约问题留给服务端留痕。
     if (count === null) return `bad-report-count:${trimmed}`;
     // 契约没声明上下界 ⇒ 一律不认（fail-closed：没有上界的那一条是一条没人核对过的路）。
     // 上下界必须是**整数**：与 Dart 侧 `isWholeNumber` 同一条口径（B35 / B38 回执②）——
@@ -268,6 +272,13 @@ function grantItemShapeProblem(contract, base, kind, argument) {
     const trimmed = argument.trim();
     const min = spec.minChars;
     const max = spec.maxChars;
+    // 与 count 那一支同一条次序：**与契约无关的用户错 → 契约坏 → 依赖上下界的用户错**。
+    // 控制字符（含 NUL 与 DEL）就是那一格「与契约无关的用户错」——一句话在对面读起来会断成
+    // 两截，而 item 是整串比对的键；所以上下界坏掉时也要先说它（用户改得了的那一格先说）。
+    for (let i = 0; i < trimmed.length; i += 1) {
+      const code = trimmed.charCodeAt(i);
+      if (code < 0x20 || code === 0x7f) return `bad-keyword:${trimmed}`;
+    }
     // 与 count 那一支同一条整数口径（`2.5` 这种长度下界没有意义，两端都必须拒）。
     if (!Number.isInteger(min) || !Number.isInteger(max)) {
       return (
@@ -276,11 +287,6 @@ function grantItemShapeProblem(contract, base, kind, argument) {
       );
     }
     if (trimmed.length < min || trimmed.length > max) return `bad-keyword:${trimmed}`;
-    // 控制字符（含 NUL 与 DEL）：一句话在对面读起来会断成两截，而 item 是整串比对的键。
-    for (let i = 0; i < trimmed.length; i += 1) {
-      const code = trimmed.charCodeAt(i);
-      if (code < 0x20 || code === 0x7f) return `bad-keyword:${trimmed}`;
-    }
     return null;
   }
   if (kind === 'channelTarget') {
