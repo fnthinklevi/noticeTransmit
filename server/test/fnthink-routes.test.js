@@ -543,10 +543,7 @@ describe('POST /api/fnthink/poll 长轮询（T185）', () => {
     // 组 7・7.7 判据② 的另一半：反代与边缘是**看到响应头**才决定"这条流不缓冲"的，
     // 而 `: connected` 那一发紧跟在后面 —— 头若被 Node 攒到第一次 write 才发，边缘就可能
     // 先按普通响应处理。行为用例测不出这一档（头与首帧几乎同时到），所以按源码钉。
-    const src = fs.readFileSync(
-      path.join(__dirname, '..', 'lib', 'fnthink', 'routes.js'),
-      'utf8',
-    );
+    const src = fs.readFileSync(path.join(__dirname, '..', 'lib', 'fnthink', 'routes.js'), 'utf8');
     const at = src.indexOf("'X-Accel-Buffering': 'no'");
     expect(at).toBeGreaterThan(0);
     const block = src.slice(at, at + 400);

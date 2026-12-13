@@ -150,7 +150,11 @@ describe('没带关联键的那一发不动收件箱（R37）', () => {
     ds.registerDevice(
       contract,
       devices,
-      { addressCode: OWNER, publicKey: der.subarray(der.length - 32).toString('base64'), name: '本机' },
+      {
+        addressCode: OWNER,
+        publicKey: der.subarray(der.length - 32).toString('base64'),
+        name: '本机',
+      },
       Date.now(),
     );
     ds.saveDevices(devices);
@@ -185,7 +189,9 @@ describe('没带关联键的那一发不动收件箱（R37）', () => {
 
   test('⚠ 真机记下 mismatch 之后，第三方端点收单**不许**把它冲成 match', async () => {
     // 1. 一台带着旧版的设备来过。
-    await request(app).post('/api/fnthink/poll').send({ [field]: 99, fields: {} });
+    await request(app)
+      .post('/api/fnthink/poll')
+      .send({ [field]: 99, fields: {} });
     expect((await request(app).get('/health')).body[healthKey]).toBe('mismatch');
 
     // 2. 一个第三方（NAS / curl / 群晖）往端点里丢了一条 —— 它永远不会带 contractVersion。
@@ -199,7 +205,9 @@ describe('没带关联键的那一发不动收件箱（R37）', () => {
   });
 
   test('端点探针（App 自己的干跑，body 是空的）同样不动', async () => {
-    await request(app).post('/api/fnthink/poll').send({ [field]: 99, fields: {} });
+    await request(app)
+      .post('/api/fnthink/poll')
+      .send({ [field]: 99, fields: {} });
     expect((await request(app).get('/health')).body[healthKey]).toBe('mismatch');
 
     const probe = await request(app)
@@ -211,13 +219,19 @@ describe('没带关联键的那一发不动收件箱（R37）', () => {
   });
 
   test('带了的照旧记：match / mismatch / unreadable 三档经 HTTP 各走一遍', async () => {
-    await request(app).post('/api/fnthink/poll').send({ [field]: contract.contractVersion, fields: {} });
+    await request(app)
+      .post('/api/fnthink/poll')
+      .send({ [field]: contract.contractVersion, fields: {} });
     expect((await request(app).get('/health')).body[healthKey]).toBe('match');
 
-    await request(app).post('/api/fnthink/poll').send({ [field]: contract.contractVersion + 7, fields: {} });
+    await request(app)
+      .post('/api/fnthink/poll')
+      .send({ [field]: contract.contractVersion + 7, fields: {} });
     expect((await request(app).get('/health')).body[healthKey]).toBe('mismatch');
 
-    await request(app).post('/api/fnthink/poll').send({ [field]: '1', fields: {} });
+    await request(app)
+      .post('/api/fnthink/poll')
+      .send({ [field]: '1', fields: {} });
     expect((await request(app).get('/health')).body[healthKey]).toBe('unreadable');
   });
 });
