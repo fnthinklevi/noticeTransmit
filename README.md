@@ -140,7 +140,7 @@
 - 🎲 **安全随机数** —— 使用 `crypto.randomUUID()` 生成会话 ID
 - 🗄️ **SQLite 加密** —— 通知记录、通道配置与送达日志（schema v27，12 张表）全部经 SQLCipher AES-256 加密，密钥由 flutter_secure_storage 托管于 AndroidKeyStore
 - 🔑 **Webhook 密钥安全** —— Webhook URL（含钉钉/企微/飞书认证 key）使用 AndroidKeyStore 加密存储
-- 🔐 **SSL 证书固定** —— 双端 HTTP 客户端（Dart `PinnedHttpClient` + Kotlin `NetworkClient` 的 OkHttp `CertificatePinner`）均已就位，**默认未启用**（须注入 `CERT_PINS` / `ENABLE_CERT_PINNING`，Debug 构建恒关闭），当前通过 CDN 间接保护；轮换与启用流程见 [docs/cert_rotation_runbook.md](docs/cert_rotation_runbook.md)
+- 🔐 **SSL 证书固定（仅原生侧）** —— Kotlin `NetworkClient` 的 OkHttp `CertificatePinner` 已就位，**默认未启用**（须注入 `CERT_PINS` + `ENABLE_CERT_PINNING`，Debug 构建恒关闭），当前通过 CDN 间接保护；轮换与启用流程见 [docs/cert_rotation_runbook.md](docs/cert_rotation_runbook.md)。**Dart 侧不做证书固定**（B11，2026-12-13）：原先挂在 `badCertificateCallback` 上的那段只在标准 TLS 校验**失败**时才被调用 —— 合法证书从不比对指纹，指纹匹配反而是「放行一个本来会被拒的证书」，等于开后门；已删除。更新链路的可信根是安装前的 **APK 签名校验**（可信根 = 本机已装应用的签名，独立于任何分发服务器）
 - 🧩 **小部件广播防护** —— 桌面小部件的启停广播受签名级自定义权限 `com.fnthink.notice.permission.WIDGET_CONTROL` 保护，第三方应用因签名不匹配无法伪造 `TOGGLE_PUSH`
 - 🔒 **HTTPS 强制** —— `network_security_config.xml` 禁止明文传输
 - 🔒 **完整隐私政策** —— 应用内置 11 章节隐私政策；首次启动的弹窗里《隐私政策》可直接点开读全文（**同意之前就能读**），之后随时可在「更多」页再看

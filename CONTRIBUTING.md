@@ -331,7 +331,9 @@ flutter gen-l10n
   新增环境变量请在 `server/README.md` 的环境变量表中补充。
 - 服务端加密（`ENCRYPTION_KEY`）须为 **64 位十六进制**（AES-256-GCM），非法格式会被忽略并以明文存储 TOTP secret，提交前请自检。
 - CORS 默认仅放行无 `Origin` 的请求（原生 App / curl）；浏览器跨域访问需显式配置 `ALLOWED_ORIGINS` 白名单，不要设为 `*`。
-- 证书固定（`CERT_PINS` + `ENABLE_CERT_PINNING`，Dart 侧走 `--dart-define`）是**默认关闭的框架**，
+- 证书固定（`CERT_PINS` + `ENABLE_CERT_PINNING`）是**默认关闭的框架，且只作用于原生侧**（OkHttp
+  CertificatePinner）。Dart 侧不做证书固定（B11，2026-12-13 已删掉 `badCertificateCallback` 那段反的机制），
+  不要往 Dart 侧加回去 —— 那个钩子只在标准 TLS 校验失败时才被调用，做不了固定。
   启用与轮换流程见 `docs/cert_rotation_runbook.md`，不要把 pin 值写进任何入库文件。
 
 ### 9.1 Android 发布签名：PR 工作不需要密钥

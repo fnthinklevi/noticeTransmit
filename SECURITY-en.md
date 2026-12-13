@@ -67,10 +67,17 @@ This document describes the security-support scope, vulnerability-reporting proc
 - **Push-toggle state isolation** (v1.5.50+): when push is paused via the foreground notification
   action, monitoring continues but webhook sending is skipped; state persists to SharedPreferences and
   survives restarts.
-- **Certificate-pinning framework (disabled by default)**: `CERT_PINS` + `ENABLE_CERT_PINNING`
-  (OkHttp CertificatePinner on the native side; `pinned_http_client.dart` on the Dart side via
-  `--dart-define`). Always off in the debug variant. Enablement and rotation are described in
-  `docs/cert_rotation_runbook.md`.
+- **Certificate-pinning framework (disabled by default, native side only)**: `CERT_PINS` +
+  `ENABLE_CERT_PINNING` (OkHttp CertificatePinner, SPKI pins). Always off in the debug variant.
+  Enablement and rotation are described in `docs/cert_rotation_runbook.md`.
+  **The Dart side does no certificate pinning** (B11, 2026-12-13): the fingerprint comparison that
+  `pinned_http_client.dart` used to hang on `badCertificateCallback` was backwards — that hook only
+  fires when standard TLS validation **fails**, so a certificate issued by a valid CA never had its
+  fingerprint checked, while a fingerprint match returned `true`, i.e. "accept a certificate that
+  would have been rejected". That block has been removed; the update chain's root of trust is the
+  pre-install **APK signature check** (anchored on the already-installed app's signing certificate,
+  independent of any distribution server), and `pinned_http_client.dart` now only sets a browser
+  User-Agent (to avoid Cloudflare 403).
 
 ### 3.2 Admin server (`server/`, Node.js 24 + Express 5)
 

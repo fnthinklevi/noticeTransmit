@@ -351,9 +351,12 @@ This project is a **notification listener & forwarder**; security and privacy ar
 - **Server secret management (`.env`)**: `server/.env` is ignored by `.gitignore` and never enters the repo; only `server/.env.example` (placeholders/notes) is committed. The real `.env` is provided locally or via CI Secret. **Never commit production secrets** (`ADMIN_TOKEN_HASH`, `ENCRYPTION_KEY`, etc.). Document any new environment variable in `server/README.md`'s env table.
 - Server encryption (`ENCRYPTION_KEY`) must be **64 hex chars** (AES-256-GCM); an invalid format is ignored and the TOTP secret is stored in plaintext — self-check before committing.
 - CORS allows only origin-less (native / curl) requests by default; browser cross-origin access requires an explicit `ALLOWED_ORIGINS` allowlist — never `*`.
-- Certificate pinning (`CERT_PINS` + `ENABLE_CERT_PINNING`, `--dart-define` on the Dart side) is a
-  **framework that ships disabled**. Enablement and rotation are documented in
-  `docs/cert_rotation_runbook.md`; never write pin values into a tracked file.
+- Certificate pinning (`CERT_PINS` + `ENABLE_CERT_PINNING`) is a **framework that ships disabled and only
+  applies to the native side** (OkHttp CertificatePinner). The Dart side does no certificate pinning
+  (B11, 2026-12-13 removed the backwards `badCertificateCallback` block) — do not add it back: that
+  hook only fires when standard TLS validation fails, so it cannot pin anything.
+  Enablement and rotation are documented in `docs/cert_rotation_runbook.md`; never write pin values
+  into a tracked file.
 
 ### 9.1 Android Release Signing: PR Work Needs No Keys
 

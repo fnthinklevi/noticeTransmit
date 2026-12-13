@@ -59,9 +59,13 @@
   StatusCode=0、Bark code=200 等）判断真实送达结果，HTTP 2xx 但业务失败不再误报为「已发送」。
   （v1.5.69 修复：Bark 业务失败原先因响应无 `ok` 字段被恒判成功）
 - **推送启停状态隔离**（v1.5.50+）：前台通知一键暂停推送时，监听继续但 webhook 发送被跳过，状态持久化到 SharedPreferences，重启后恢复。
-- **证书固定框架（默认关闭）**：`CERT_PINS` + `ENABLE_CERT_PINNING`（原生 OkHttp
-  CertificatePinner；Dart 侧 `pinned_http_client.dart` 经 `--dart-define` 注入）。Debug 变体恒关闭。
-  启用与轮换流程见 `docs/cert_rotation_runbook.md`。
+- **证书固定框架（默认关闭，仅原生侧）**：`CERT_PINS` + `ENABLE_CERT_PINNING`（原生 OkHttp
+  CertificatePinner，SPKI pin）。Debug 变体恒关闭。启用与轮换流程见 `docs/cert_rotation_runbook.md`。
+  **Dart 侧不做证书固定**（B11，2026-12-13）：`pinned_http_client.dart` 原先挂在
+  `badCertificateCallback` 上的指纹比对机制是反的 —— 该钩子只在标准 TLS 校验**失败**时才会被调用，
+  合法 CA 签发的证书从不比对指纹，而指纹匹配时返回 `true` 等于「放行一个本来会被拒的证书」。
+  该段已删除；更新链路的可信根是安装前的 **APK 签名校验**（可信根 = 本机已装应用的签名证书，
+  独立于任何分发服务器），`pinned_http_client.dart` 现在只负责浏览器 UA（防 Cloudflare 403）。
 
 ### 3.2 管理端（`server/`，Node.js 24 + Express 5）
 
