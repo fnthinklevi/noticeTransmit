@@ -16,11 +16,13 @@ import java.io.File
  * 为什么"不记"是可接受的 —— 两台真机实测（2026-09-23 魅族 / 2026-12-13 魅族 + 小米）：
  *  - MEIZU 21 / Flyme 12.7 / Android 16：拒绝后再枚举**不再弹系统框**（直接返回 0 条，页面落到
  *    自己的引导态）；把 ROM 里那一项改回「允许」之后**下一次枚举立刻**回到 92 条。
- *  - Xiaomi 2410DPN6CC / HyperOS V816 / Android 17：拒绝后同样**不弹框**，但枚举给的是**半截列表**
- *    （217 → 206 条，系统只在 logcat 留一行 `MIUILOG- Permission Denied getInstalledApplications`）；
- *    改回「允许」后下一次刷新立刻回到 217 条。半截列表让 Dart 侧 `newApps.isEmpty` 判据失效、
- *    页面不进引导态 —— 这是已知限制（无法从条数反推"被拒绝还是卸载"），不是"该记住拒绝"的理由：
- *    记住只会把"少几个应用"冻进缓存，用户后来给的权限永远不生效。
+ *  - Xiaomi 2410DPN6CC / HyperOS V816 / Android 17：拒绝后同样**不弹框**，但枚举不返空 —— 现场两次
+ *    量到少 11 条（217 → 206），系统只在 logcat 留一行 `MIUILOG- Permission Denied
+ *    getInstalledApplications`。**2026-12-13 晚复核把这 11 条差打回去了**：允许/拒绝两态各抓一遍
+ *    包名集合，两次都是同样的 209 个包；`com.android.settings` 与桌面应用在拒绝态照常可见；
+ *    `dumpsys package` 的 `QUERY_ALL_PACKAGES` install 权限位始终 `granted=true`。⇒ 这条路是
+ *    "日志拒绝、数据照给"，应用侧没有可靠信号（B69 已按"不修、留档"收口，别再试哨兵判据）。
+ *    改回「允许」后下一次刷新立刻回到 217 条。
  *
  * 所以这条守卫钉的是"决定"，不是"实现细节"：谁要把 `lastAppListScanDenied` 接进
  * [MainActivity.appListPermissionState]，必须先推翻上面这些实测（先给一台"拒绝后既不返回 0 条、
