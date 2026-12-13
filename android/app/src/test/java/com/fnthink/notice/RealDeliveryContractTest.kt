@@ -11,6 +11,8 @@ import org.junit.Before
 import org.junit.Test
 import java.net.InetSocketAddress
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * 组 2.6「真实投递（B 档）」的取证用例：对**本机自建最小接收端**打真实 socket，
@@ -264,21 +266,116 @@ class RealDeliveryContractTest {
         assertEquals(I18n.msgf("err.httpRedirect", 304, ""), result.message)
     }
 
+    // ── B14：重定向由发送层自己判（只跟同主机 307/308） ──────────────────
+
     @Test
-    fun `302 被 OkHttp 跟随到 200 ⇒ SUCCESS（B14 现状留痕）`() {
+    fun `302 ⇒ HTTP_FAIL 且**不跟随**（跟随会把 POST 改写成 GET 并丢掉正文）`() {
+        val landed = AtomicInteger(0)
         route("/redirect") { exchange ->
             respond(exchange, 302, "", mapOf("Location" to "/landing"))
         }
-        route("/landing") { exchange -> respond(exchange, 200, """{"ok":true}""") }
+        route("/landing") { exchange ->
+            landed.incrementAndGet()
+            respond(exchange, 200, """{"ok":true}""")
+        }
 
         val result = send("/redirect")
 
-        // 现状：OkHttp 默认 followRedirects(true)，302 的 POST 会被改成 GET 再发（正文被丢掉），
-        // 对端回 200 ⇒ 这一发判成功。这不是"判定错"，是"跟随重定向"本身的后果 ——
-        // 要不要 `followRedirects(false)` 是附录 B 的 B14，本用例只负责把现状钉住，
-        // 免得将来改了行为却没人记得这里发生过什么。
+        // B14：老行为是 OkHttp 缺省跟随 ⇒ 302 的 POST 被改成 GET 重发、正文丢掉，
+        // 对端回 200 就判 SUCCESS（一条从未投出去的推送被记成"已送达"）。
+        assertEquals(WebhookResponseParser.DeliveryStatus.HTTP_FAIL, result.status)
+        assertEquals(302, result.httpCode)
+        assertFalse(result.retryable)
+        assertEquals(
+            I18n.msgf("err.httpRedirect", 302, ""),
+            result.message,
+        )
+        // 关键判据：跟随这件事**根本没有发生** —— 落点一次都没被打到。
+        assertEquals("302 不该被跟随：跟随那一刻 POST 已经变成 GET", 0, landed.get())
+    }
+
+    @Test
+    fun `同主机 307 ⇒ 跟随，且方法 正文 与签名头逐跳保留`() {
+        val seen = AtomicReference<Triple<String, String, String?>>()
+        route("/hop") { exchange ->
+            respond(exchange, 307, "", mapOf("Location" to "/final"))
+        }
+        route("/final") { exchange ->
+            val body = exchange.requestBody.readBytes().toString(Charsets.UTF_8)
+            seen.set(
+                Triple(
+                    exchange.requestMethod,
+                    body,
+                    exchange.requestHeaders.getFirst("X-Signature"),
+                ),
+            )
+            respond(exchange, 200, """{"ok":true}""")
+        }
+
+        val payload = """{"title":"t","body":"b"}"""
+        val result = NetworkClient.sendOnce(
+            WebhookSigner.SignedRequest(
+                "$baseUrl/hop",
+                payload,
+                mapOf("X-Signature" to "sig-1"),
+            ),
+            tag = "real-delivery",
+            attempt = 0,
+            httpClient = client,
+        )
+
+        // 307/308 的语义就是"方法、正文一个字都不许改"—— 这条路径上的用户靠它工作（B14 原文）。
         assertEquals(WebhookResponseParser.DeliveryStatus.SUCCESS, result.status)
-        assertEquals(200, result.httpCode)
+        val hop = seen.get()
+            ?: throw AssertionError("307 没有被跟随：第二跳一次都没到")
+        assertEquals("POST", hop.first)
+        assertEquals(payload, hop.second)
+        assertEquals("sig-1", hop.third)
+    }
+
+    @Test
+    fun `跨主机 307 ⇒ HTTP_FAIL（签名与正文不送过去）`() {
+        val landed = AtomicInteger(0)
+        route("/cross") { exchange ->
+            respond(
+                exchange, 307, "",
+                mapOf("Location" to "http://localhost:${server.address.port}/elsewhere"),
+            )
+        }
+        route("/elsewhere") { exchange ->
+            landed.incrementAndGet()
+            respond(exchange, 200, "ok")
+        }
+
+        val result = send("/cross")
+
+        assertEquals(WebhookResponseParser.DeliveryStatus.HTTP_FAIL, result.status)
+        assertEquals(307, result.httpCode)
+        assertFalse(result.retryable)
+        assertEquals(
+            I18n.msgf("err.redirectRefused", 307, I18n.msg("err.redirectCrossHost")),
+            result.message,
+        )
+        assertEquals("换主机就不跟：这一发不是同一发，签名与正文都不该出门", 0, landed.get())
+    }
+
+    @Test
+    fun `307 环 ⇒ 第 4 跳前停住，判 HTTP_FAIL（不无限跟）`() {
+        for (i in 1..4) {
+            route("/loop$i") { exchange ->
+                respond(exchange, 307, "", mapOf("Location" to "/loop${i + 1}"))
+            }
+        }
+        route("/loop5") { exchange -> respond(exchange, 200, "ok") }
+
+        val result = send("/loop1")
+
+        assertEquals(WebhookResponseParser.DeliveryStatus.HTTP_FAIL, result.status)
+        assertEquals(307, result.httpCode)
+        assertEquals(
+            I18n.msgf("err.redirectRefused", 307, I18n.msg("err.redirectTooMany")),
+            result.message,
+        )
     }
 
     @Test
