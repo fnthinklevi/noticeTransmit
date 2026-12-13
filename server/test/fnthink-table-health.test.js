@@ -105,3 +105,62 @@ describe('B60-O1/O2/O3：表坏了要可见、可降级、可分流', () => {
     expect(res.body.error).not.toContain('version mismatch');
   });
 });
+
+describe('B59 观察：存储损坏对外同样给稳定代号', () => {
+  // 与表版本错同族：都是数据/部署坏了，不该落进无差别 500 —— 否则客户端分不出
+  // 「等重启修数据」和「代码 bug 重试无用」，运维也只能翻日志猜。
+  test('errorMiddleware：FNTHINK_STORE_CORRUPT ⇒ error=fnthink_store_corrupt，不带路径', async () => {
+    const express = require('express');
+    const { errorMiddleware } = require('../lib/middleware');
+    const probe = express();
+    probe.get('/boom', () => {
+      const e = new Error(`读取失败（文件存在但不可解析）: ${DATA_DIR}/totp.json`);
+      e.code = 'FNTHINK_STORE_CORRUPT';
+      throw e;
+    });
+    probe.use(errorMiddleware);
+    const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await request(probe).get('/boom');
+    spy.mockRestore();
+    expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ code: -5, error: 'fnthink_store_corrupt' });
+    // 路径只在日志里，不进响应体（development 也不漏）。
+    expect(JSON.stringify(res.body)).not.toContain(DATA_DIR);
+  });
+
+  test('asyncHandler：同样落到同一个稳定代号', async () => {
+    const express = require('express');
+    const { asyncHandler, errorMiddleware } = require('../lib/middleware');
+    const probe = express();
+    probe.get(
+      '/boom',
+      asyncHandler(async () => {
+        const e = new Error('totp.json 不可解析');
+        e.code = 'FNTHINK_STORE_CORRUPT';
+        throw e;
+      }),
+    );
+    probe.use(errorMiddleware);
+    const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await request(probe).get('/boom');
+    spy.mockRestore();
+    expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({ code: -5, error: 'fnthink_store_corrupt' });
+    expect(JSON.stringify(res.body)).not.toContain('totp.json');
+  });
+
+  test('普通代码 bug 不被误标成存储损坏', async () => {
+    const express = require('express');
+    const { errorMiddleware } = require('../lib/middleware');
+    const probe = express();
+    probe.get('/boom', () => {
+      throw new Error('TypeError: x is not a function');
+    });
+    probe.use(errorMiddleware);
+    const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await request(probe).get('/boom');
+    spy.mockRestore();
+    expect(res.status).toBe(500);
+    expect(res.body.error).toBeUndefined();
+  });
+});

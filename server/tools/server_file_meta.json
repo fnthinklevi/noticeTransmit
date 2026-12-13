@@ -24,8 +24,8 @@
     "date": "2026-12-13"
   },
   "lib/middleware.js": {
-    "fileVersion": 3,
-    "hash": "dd36b93097a2b856777b240ff723940a3f6ee7331a757cc281592b44685c0fee",
+    "fileVersion": 4,
+    "hash": "e9f26d785604e6e8c797a926ec9979a447222e212b74dafb76ff83cb34e4e3c3",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",

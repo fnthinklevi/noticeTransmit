@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/middleware.js
- * @fileVersion 3
+ * @fileVersion 4
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -39,6 +39,17 @@ function tableVersionUnavailable(res) {
     code: -5,
     message: '服务器内部错误',
     error: 'fnthink_table_version',
+  });
+}
+
+/// 落盘文件读不动 / 不可解析（`FNTHINK_STORE_CORRUPT`）与表版本错同族：都是**部署/数据坏了**，
+/// 不是代码 bug，对外同样给稳定代号、不带路径与原文。此前只有表版本错有代号，这一档落进
+/// 无差别 500（production 下正文连原因都没有），客户端只能靠中文文案猜（B59 回执观察）。
+function storeCorruptUnavailable(res) {
+  return res.status(500).json({
+    code: -5,
+    message: '服务器内部错误',
+    error: 'fnthink_store_corrupt',
   });
 }
 
@@ -198,6 +209,10 @@ function asyncHandler(fn) {
         console.error('Fnthink table version mismatch:', err.message);
         return tableVersionUnavailable(res);
       }
+      if (err && err.code === store.STORE_CORRUPT_CODE) {
+        console.error('Fnthink store corrupt while serving:', err.message);
+        return storeCorruptUnavailable(res);
+      }
       console.error('Async route error:', err.message, err.stack);
       res.status(500).json({
         code: -5,
@@ -256,6 +271,12 @@ async function authMiddleware(req, res, next) {
     res.setHeader('x-session-id', newSessionId);
     next();
   } catch (err) {
+    // authMiddleware 里读 totp.json 也在 try 内：坏文件同样给稳定代号，别让后台
+    // 只看到「服务器内部错误」而无从判断是数据坏了还是代码 bug。
+    if (err && err.code === store.STORE_CORRUPT_CODE) {
+      console.error('Fnthink store corrupt (auth):', err.message);
+      return storeCorruptUnavailable(res);
+    }
     console.error('authMiddleware error:', err.message);
     return res.status(500).json({ code: -5, message: '服务器内部错误' });
   }
@@ -272,6 +293,10 @@ function errorMiddleware(err, req, res, next) {
   if (err && err.code === TABLE_VERSION_CODE) {
     console.error('Fnthink table version mismatch (unhandled):', err.message);
     return tableVersionUnavailable(res);
+  }
+  if (err && err.code === store.STORE_CORRUPT_CODE) {
+    console.error('Fnthink store corrupt (unhandled):', err.message);
+    return storeCorruptUnavailable(res);
   }
   console.error('Unhandled error:', err.message, err.stack);
   res.status(500).json({

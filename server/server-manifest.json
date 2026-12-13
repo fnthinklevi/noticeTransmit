@@ -33,7 +33,7 @@
     "lib/fnthink/version_echo.js": "bf7cabd3d8fa12f8fce47519bfcbbc830cc53dd37a5f55a382e927f61da26a9a",
     "lib/fnthink/waiters.js": "5d7d4331870eaea2966ce4775bfb56e16a3bd7a07c1f5727a89959fdc6a4f455",
     "lib/metrics.js": "41819eb1bf5c9767daf5745baa7159de77df1bf61ca274390b9f000abd4958a9",
-    "lib/middleware.js": "54a2f451db785de67c34ae72e6e8bb211a16a48b93faf336daff3a0d02368cfb",
+    "lib/middleware.js": "048fe5c5c773098add2a1c3053a1cc691a292dc9dab4be07ac0a8e81b7d12edf",
     "lib/otp.js": "87e115263806e58aafc8421bc3183639055d7c5e2bf2b7a271d3d7e9a312039a",
     "lib/routes/alerts.js": "f690fd28f3b00e165af7db29751015aa191581184ec3703b7fe905dc24364dcb",
     "lib/routes/auth.js": "6d49ce26e8fe7880ad90f2978e2357efac62535957f6383601a05973a1a716bd",
