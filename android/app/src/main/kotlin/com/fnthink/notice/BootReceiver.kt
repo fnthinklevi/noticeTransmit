@@ -21,9 +21,14 @@ class BootReceiver : BroadcastReceiver() {
         Log.d(TAG, "Received action: $action")
 
         when (action) {
+            // B63：这里**故意不接** `ACTION_LOCKED_BOOT_COMPLETED`。
+            // 清单里 BootReceiver 没有 `android:directBootAware="true"`，该广播在用户
+            // 解锁前根本不会投递到本进程 —— 接它只会得到一个"看起来支持、实际永远
+            // 不进"的分支。要真支持，先得解决解锁前的读数问题：服务 onCreate 会读
+            // SharedPreferences（凭据加密的那份此时读不到）/ 初始化 I18n /
+            // PushToggleManager，整条启动路径都得有一条设备保护存储的分支，那是另一件事。
             Intent.ACTION_BOOT_COMPLETED,
-            Intent.ACTION_MY_PACKAGE_REPLACED,
-            Intent.ACTION_LOCKED_BOOT_COMPLETED -> {
+            Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 // goAsync：onReceive 返回后进程优先级立刻回落、随时可能被系统回收，
                 // 那时 3 秒后的 postDelayed 根本不会执行 → 开机不自启（表现为
                 // 「重启手机后一条通知都没收到」）。挂住 PendingResult 让延迟任务跑完。
@@ -64,10 +69,12 @@ class BootReceiver : BroadcastReceiver() {
      *    会挪位置的：handle 没跟着换时，最坏的表现不是"起不了引擎"，而是**进到另一个 Dart 函数里**。
      *    正确的重建时机是 App 自己下一次开起来（那才会重写 handle 并按开关重排），不是在这儿拿
      *    一份过期的线索去敲门。
-     *  - `LOCKED_BOOT_COMPLETED` ⇒ **不补也不撤**。这一支跑在用户解锁之前，而 Dart 写的那两份
-     *    读数（开关、闹钟自己的节奏）都在**凭据加密**的存储里，这时候读到的是空的 ——
-     *    拿它当"用户关掉了"会把一次正常重启误判成关掉，还会顺手清掉那份节奏。
-     *    宁可等 `BOOT_COMPLETED`（紧接着就来），不在这儿猜。
+     *  - `LOCKED_BOOT_COMPLETED` ⇒ **不接**（B63）。清单没给 directBootAware ⇒ 广播不会来；
+     *    这里那第三条注释保留下来，是为了说明"哪天真的加了 directBootAware"也不能在
+     *    这一支重排闹钟：它跑在用户解锁之前，而 Dart 写的那两份读数（开关、闹钟自己的节奏）
+     *    都在**凭据加密**的存储里，这时候读到的是空的 —— 拿它当"用户关掉了"会把一次正常
+     *    重启误判成关掉，还会顺手清掉那份节奏。宁可等 `BOOT_COMPLETED`（紧接着就来），
+     *    不在这儿猜。
      */
     private fun reArmPresence(context: Context, action: String) {
         val alarm = FnthinkPresenceAlarm(context)

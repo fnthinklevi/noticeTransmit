@@ -612,7 +612,9 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <!-- B63：这里**故意不声明** LOCKED_BOOT_COMPLETED —— 本 receiver 没有
+                     android:directBootAware="true"，声明了也收不到；实现侧对应分支已删。
+                     哪天要真支持解锁前启动，得先给解锁前可用的读数路径（见 BootReceiver 注释）。 -->
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </receiver>
