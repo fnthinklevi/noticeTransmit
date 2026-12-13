@@ -2,50 +2,19 @@
 
 > 每个版本条目均为中英双版：先完整中文版，分隔线后为逐条对应的英文翻译。
 
-### v1.6.11+197 - 2026-12-13
+### v1.6.11+197 - 2026-12-14
 
-**液态玻璃视觉与底栏收口（1.6.11 build 197）**
+**液态玻璃视觉、投递可靠性修正与「更新内容」弹窗（1.6.11 build 197）**
 
-🧊 底部导航
+🧊 液态玻璃与底栏
 - 底部 tab 栏改为液态玻璃胶囊，背景层与表单、输入、进度、选择、动作条等弹层同步玻璃化
-
-🪟 子页叠影
 - 修复进入电量、温度、设备状态等子页时，上一页透过新页面产生的画面重叠
-
-🧩 底栏浮层
 - 底栏改为浮层，去掉椭圆外的大底面遮罩；只有胶囊本身覆盖内容，周围不再压一层暗带
-
-📜 滚动余量
 - 三个主 tab 底部留出滚动余量，滚到最后一行时不再被胶囊永久挡住
-
-现在非常欢迎各位来参与项目给我支持和改进建议！
-
----
-
-**Liquid-glass visuals and bottom-bar refinements (1.6.11 build 197)**
-
-🧊 Bottom navigation
-- The bottom tab bar now uses a liquid-glass capsule; the background layer and form, input, progress, picker and action-sheet overlays are glass-styled to match
-
-🪟 Subpage ghosting
-- Fixed the overlap where the previous page showed through when opening Battery, Temperature or Device Status subpages
-
-🧩 Floating bottom bar
-- The bottom bar now floats above content: the large backing plate outside the capsule is gone, so only the capsule covers content and no dark band remains around it
-
-📜 Scroll inset
-- The three main tabs reserve bottom scroll inset, so the last row is no longer trapped under the capsule
-
-Everyone is very welcome to join the project and share support and improvement suggestions!
-
----
-
-### v1.6.10+189 - 2026-12-12
-
-**投递可靠性修正与「更新内容」弹窗（1.6.10 build 189）**
 
 🆕 更新内容弹窗
 - 每次升级后的第一次打开会弹出「这次更新带来了什么」；「更多 → 更新内容」是常驻入口，随时可以回看
+- 1.6.11 起升级后第一次打开一定弹出，不再受上次已读记录影响
 
 ⏱️ 延迟与聚合
 - 仍在延迟队列里排队的通知，不再被超时清扫记成「推送失败」
@@ -60,12 +29,21 @@ Everyone is very welcome to join the project and share support and improvement s
 - 历史并页按 id 去重；详情「送达记录」行的状态词与点色收归一处
 - 来电在电话链拿不到号码时不再被丢掉；邮件读不到授权码时拒发
 
+现在非常欢迎各位来参与项目给我支持和改进建议！
+
 ---
 
-**Delivery reliability fixes and a what's-new popup (1.6.10 build 189)**
+**Liquid glass visuals, delivery reliability fixes and a what's-new popup (1.6.11 build 197)**
+
+🧊 Liquid glass and the bottom bar
+- The bottom tab bar now uses a liquid-glass capsule; the background layer and form, input, progress, picker and action-sheet overlays are glass-styled to match
+- Fixed the overlap where the previous page showed through when opening Battery, Temperature or Device Status subpages
+- The bottom bar now floats above content: the large backing plate outside the capsule is gone, so only the capsule covers content and no dark band remains around it
+- The three main tabs reserve bottom scroll inset, so the last row is no longer trapped under the capsule
 
 🆕 What's new popup
-- The first launch after every upgrade now shows what changed; More → What's new is a permanent entry you can reopen anytime
+- The first launch after every upgrade shows what changed; More → What's new is a permanent entry you can reopen anytime
+- From 1.6.11, the popup always opens on the first launch after an upgrade, even if the previous release's notes were already read
 
 ⏱️ Delayed and merged pushes
 - Notices still queued for delayed delivery are no longer swept as "failed" while they wait
@@ -79,6 +57,8 @@ Everyone is very welcome to join the project and share support and improvement s
 - Probe failures now say why in plain words (Chinese and English)
 - History paging deduplicates by id; the delivery-log row's status word and colour come from one source
 - Calls are no longer dropped when the phone chain has no number; email refuses to send without an auth code
+
+Everyone is very welcome to join the project and share support and improvement suggestions!
 
 ---
 

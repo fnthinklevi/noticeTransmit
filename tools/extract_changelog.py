@@ -56,7 +56,8 @@ def extract(text: str, ver: str, build: str) -> dict:
         raise KeyError(f'v{ver} 条目里没有 --- 分隔符（update.md 双语约定）')
 
     zh_block = block[:sep.start()].strip()
-    en_block = block[sep.end():].strip()
+    # 版本区块末尾可能还带一个指向下一条目的 `---`；它不是英文正文，去掉
+    en_block = re.sub(r'\n?---\s*$', '', block[sep.end():]).strip()
 
     # ④ 切分标题行（必须是加粗 **xxx**）和正文
     def _parse(b: str, label: str) -> tuple[str, str]:
