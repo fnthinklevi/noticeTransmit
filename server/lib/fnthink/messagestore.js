@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/messagestore.js
- * @fileVersion 5
+ * @fileVersion 6
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi

@@ -1,8 +1,8 @@
 {
   "_why": "服务端版本清单（构建产物）。由 npm run server:manifest 生成；运行时由 lib/serverVersion.js 逐文件 sha256 自检，/health 报 match/drift/unknown。不要手改：改文件请重跑 stamp + manifest。",
   "version": "v1.6.10",
-  "commit": "56ced0bf",
-  "generatedAt": "2026-12-13T09:28:56.695Z",
+  "commit": "66746741",
+  "generatedAt": "2026-12-13T09:35:28.650Z",
   "algorithm": "sha256",
   "fileCount": 42,
   "files": {
@@ -21,7 +21,7 @@
     "lib/fnthink/events.js": "b9a87a6c91920c5f2eca076ee2770c02f9b464600d9baba5e0f7cbb4182912f9",
     "lib/fnthink/l2actions.js": "3d659ff89835c8bee0ca64b91d3c3d995acc3dd238def4912d39b754e396dafe",
     "lib/fnthink/l3settings.js": "95209e1a7f69c96c29b5cb4d4e25afefa9c513cca5a5fd90a98be807d7cf3457",
-    "lib/fnthink/messagestore.js": "e175e48c10b75c7863980edf631ce58b5a6d590b3e38011cb1fb3b808621e410",
+    "lib/fnthink/messagestore.js": "56eea0e08c83feb401048b9e23479ec2e5b3cd4cba61417bb37f0250b626b048",
     "lib/fnthink/pairing.js": "13582fddb1fd219d41dd2f72a81c5d62b9dca8380190fffed94856cda9902492",
     "lib/fnthink/pairstore.js": "6eba215f5dffe2cd7d4c73712ed6cc56eecaed3a745df9efd640e89b84ceab2a",
     "lib/fnthink/ratelimit.js": "e897843d2de334241a240f694570654dbafeb8cba1c4f3bbd6bd0c0b3940ea42",
