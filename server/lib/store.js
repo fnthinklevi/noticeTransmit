@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/store.js
- * @fileVersion 3
+ * @fileVersion 4
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -102,6 +102,11 @@ if (!ADMIN_TOKEN_HASH) {
 /// 只有可重建的状态（会话 / 限流窗口）才显式传 `{ onCorrupt: 'default' }` ——
 /// 丢它们的代价只是重新登录 / 计数清零，而丢消息表、TOTP、封锁表不是。
 const STORE_CORRUPT_CODE = 'FNTHINK_STORE_CORRUPT';
+
+/// B62：这些文件里装的是会话 id、TOTP secret（没配 `ENCRYPTION_KEY` 时是明文）、
+/// 客户端 IP、失败计数 —— 与幻念五张表同档，落盘一律 0600。不传 `mode` 时
+/// `writeJsonFile` 走 `0o666 & ~umask`（通常 0644），同机其他用户可直接读走。
+const SENSITIVE_FILE_MODE = 0o600;
 
 function corruptStoreError(filePath, cause) {
   const err = new Error(`读取失败（文件存在但不可解析）: ${filePath}: ${cause.message}`);
@@ -247,7 +252,7 @@ function saveRateLimitStore() {
     }
   }
   if (Object.keys(slim).length > 0) {
-    if (!writeJsonFile(RATE_LIMIT_FILE, slim)) {
+    if (!writeJsonFile(RATE_LIMIT_FILE, slim, { mode: SENSITIVE_FILE_MODE })) {
       console.error('[persist] 限流表写入失败：重启后窗口计数清零，被限流的 IP 会立刻放行');
     }
   } else {
@@ -356,7 +361,7 @@ function saveSessions() {
   // 写盘失败必须在这里点明是哪张表：writeJsonFile 内部只打路径，而"会话没落盘"与
   // "封锁记录没落盘"的后果完全不同（前者=重启后要重新登录，后者=封过的 IP 解封）。
   // 同一个 return false 不该被三种调用方咽成同一种沉默。
-  if (!writeJsonFile(SESSIONS_FILE, sessions)) {
+  if (!writeJsonFile(SESSIONS_FILE, sessions, { mode: SENSITIVE_FILE_MODE })) {
     console.error('[persist] 会话表写入失败：重启后已登录的后台会话全部失效，需重新登录');
   }
 }
@@ -407,7 +412,7 @@ function getBlockedIPs() {
       ? saved.filter((item) => item && item.unblockTime > now)
       : [];
     if (Array.isArray(saved) && blockedIPsCache.length !== saved.length) {
-      writeJsonFile(BLOCK_FILE, blockedIPsCache);
+      writeJsonFile(BLOCK_FILE, blockedIPsCache, { mode: SENSITIVE_FILE_MODE });
     }
   }
   return blockedIPsCache;
@@ -415,7 +420,7 @@ function getBlockedIPs() {
 
 function saveBlockedIPs(ips) {
   blockedIPsCache = Array.isArray(ips) ? ips : [];
-  if (!writeJsonFile(BLOCK_FILE, blockedIPsCache)) {
+  if (!writeJsonFile(BLOCK_FILE, blockedIPsCache, { mode: SENSITIVE_FILE_MODE })) {
     // 这一条最安静也最危险：isIpBlocked 在读路径上就会调它（过期条目剔除），
     // 失败被咽掉意味着"这次该解封的没解封、该续期的没续期"，而日志里一个字都没有。
     console.error(
@@ -484,7 +489,7 @@ function saveFailedAttempts(data) {
       cleaned[ip] = record;
     }
   }
-  if (!writeJsonFile(FAILED_ATTEMPTS_FILE, cleaned)) {
+  if (!writeJsonFile(FAILED_ATTEMPTS_FILE, cleaned, { mode: SENSITIVE_FILE_MODE })) {
     // 丢的是"还差几次就封 IP"那张账：重启后攻击者白送一整轮尝试，而封锁策略
     // 全靠它计数。这类静默失败比会话丢失更接近安全事件，所以单独点出来。
     console.error('[persist] 2FA 失败计数写入失败：重启后失败次数清零，封锁策略从零开始计');
@@ -613,7 +618,7 @@ function saveTotpConfig(config) {
   if (saveConfig.secret) {
     saveConfig.secret = encryptSecret(saveConfig.secret);
   }
-  return writeJsonFile(TOTP_FILE, saveConfig);
+  return writeJsonFile(TOTP_FILE, saveConfig, { mode: SENSITIVE_FILE_MODE });
 }
 
 // ========== 恢复码原子消费 ==========
@@ -699,6 +704,7 @@ module.exports = {
   readJsonFile,
   writeJsonFile,
   STORE_CORRUPT_CODE,
+  SENSITIVE_FILE_MODE,
   rateLimitStore,
   saveRateLimitStore,
   cleanupRateLimitStore,

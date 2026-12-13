@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/routes/version.js
- * @fileVersion 4
+ * @fileVersion 5
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -460,7 +460,9 @@ router.post('/api/admin/version', authMiddleware, (req, res) => {
         safe.sha256 = existing.sha256;
       }
     }
-    const success = store.writeJsonFile(store.VERSION_FILE, safe);
+    const success = store.writeJsonFile(store.VERSION_FILE, safe, {
+      mode: store.SENSITIVE_FILE_MODE,
+    });
     res.json({
       code: success ? 0 : -1,
       message: success ? '保存成功' : '保存失败',

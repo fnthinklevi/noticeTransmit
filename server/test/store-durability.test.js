@@ -171,3 +171,93 @@ describe('B59：落盘持久化与坏文件 fail-closed', () => {
     expect(callAt).toBeLessThan(catchAt);
   });
 });
+
+describe('B62：敏感状态文件按 0600 落盘', () => {
+  beforeEach(() => {
+    for (const f of fs.readdirSync(DATA_DIR)) {
+      fs.rmSync(path.join(DATA_DIR, f), { recursive: true, force: true });
+    }
+  });
+
+  /// 量「这一次写有没有显式 chmod 0600」：`writeJsonFile` 只在传了 mode 时才 chmod，
+  /// 所以 Windows 上（stat 恒 666）也能量到意图，不必把整条用例跳过。
+  const chmodModesFor = (fn) => {
+    const spy = jest.spyOn(fs, 'chmodSync');
+    try {
+      fn();
+      return spy.mock.calls.map((c) => c[1]);
+    } finally {
+      spy.mockRestore();
+    }
+  };
+
+  test('会话 / 封锁表 / 失败计数 / 限流表 / TOTP 五处落盘都带 0600', () => {
+    expect(store.SENSITIVE_FILE_MODE).toBe(0o600);
+
+    store.sessions['b62-probe'] = {
+      createdAt: Date.now(),
+      authenticated: true,
+      twoFAVerified: false,
+    };
+    expect(chmodModesFor(() => store.saveSessions())).toContain(0o600);
+
+    expect(
+      chmodModesFor(() =>
+        store.saveBlockedIPs([{ ip: '203.0.113.7', unblockTime: Date.now() + 60000 }]),
+      ),
+    ).toContain(0o600);
+
+    expect(chmodModesFor(() => store.saveFailedAttempts({}))).toContain(0o600);
+
+    store.rateLimitStore['198.51.100.9:static'] = { count: 1, windowStart: Date.now() };
+    expect(chmodModesFor(() => store.saveRateLimitStore())).toContain(0o600);
+
+    expect(
+      chmodModesFor(() => store.saveTotpConfig({ enabled: false, secret: '', recoveryCodes: [] })),
+    ).toContain(0o600);
+
+    delete store.sessions['b62-probe'];
+    delete store.rateLimitStore['198.51.100.9:static'];
+  });
+
+  test('POSIX 上真读落盘权限（Windows 的 stat.mode 恒 666，跳过这一格）', () => {
+    store.sessions['b62-probe'] = {
+      createdAt: Date.now(),
+      authenticated: true,
+      twoFAVerified: false,
+    };
+    store.saveSessions();
+    store.saveBlockedIPs([{ ip: '203.0.113.8', unblockTime: Date.now() + 60000 }]);
+    store.saveFailedAttempts({});
+    store.saveTotpConfig({ enabled: false, secret: '', recoveryCodes: [] });
+    delete store.sessions['b62-probe'];
+
+    if (process.platform === 'win32') return;
+    for (const f of [
+      store.SESSIONS_FILE,
+      store.BLOCK_FILE,
+      store.FAILED_ATTEMPTS_FILE,
+      store.TOTP_FILE,
+    ]) {
+      expect(fs.statSync(f).mode & 0o777).toBe(0o600);
+    }
+  });
+
+  test('版本文件那一处（routes/version.js）走同一个 mode', () => {
+    const src = fs.readFileSync(path.join(__dirname, '../lib/routes/version.js'), 'utf8');
+    expect(src).toMatch(
+      /writeJsonFile\(store\.VERSION_FILE, safe, \{\s*mode: store\.SENSITIVE_FILE_MODE,?\s*\}\)/,
+    );
+  });
+
+  test('store.js 里不再有「敏感文件不带 mode」的落盘', () => {
+    const src = fs.readFileSync(path.join(__dirname, '../lib/store.js'), 'utf8');
+    // 除幻念五张表（走 table.js 的 FILE_MODE）外，store.js 自己写的每一处都必须显式带 mode。
+    const calls = src.match(/writeJsonFile\([^)]*\)/g) || [];
+    const sensitive = calls.filter((c) =>
+      /(RATE_LIMIT_FILE|SESSIONS_FILE|BLOCK_FILE|FAILED_ATTEMPTS_FILE|TOTP_FILE)/.test(c),
+    );
+    expect(sensitive.length).toBeGreaterThanOrEqual(6);
+    for (const c of sensitive) expect(c).toContain('mode: SENSITIVE_FILE_MODE');
+  });
+});
