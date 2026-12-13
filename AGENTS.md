@@ -1,0 +1,135 @@
+# AGENTS.md — 本仓库的 Agent 工作约定
+
+> 说明：本文件是仓库级 Agent 约定，文件名用业界通行的 **`AGENTS.md`**（复数、全大写）。`agent.md` / `Agent.md` 这类写法多数工具不会自动读取，请不要另建同名变体。
+> 适用对象：任何在本仓工作的 agent（Claude Code / Codex / Cursor / 豆包 等）以及接手维护的人。
+> 本文件只写「怎么干活」，项目技术事实以 `docs/base/base.md` 为准。
+
+---
+
+## 0. 开工前先读什么
+
+1. 本文件（`AGENTS.md`）。
+2. `docs/base/base.md` —— 技术底座**主册**：技术栈、架构、MethodChannel 清单、数据库 schema、开发与构建规范、标准发版流程（§10.2）、测试基线（§12.3）、部署（§14）。
+3. 需要知道「这件事以前怎么处理的、踩过什么坑」时，读 `docs/base/base_audit.md` —— 批次**审计分册**：编号 51–327 的 242 条历史条目 + 13 条版本校准说明，开头有「编号索引」（编号 → 日期 → 主题），先查索引再翻正文。
+4. 专项手册：`docs/server_deploy_and_update_guide.md`（服务端部署/更新）、`docs/cert_rotation_runbook.md`（证书轮换）、`docs/release_regression_matrix.md`（发版回归矩阵）。
+
+**冲突优先级**：代码 / 配置 / 测试的现读结果 **>** 本文件 **>** `base.md` 的陈述。文档与代码不一致时以代码为准，并在同一批里把文档改对（别只留一句"文档过时了"）。
+
+> 两册 base 文档在 `.gitignore` 的 `docs/*` 范围内，**不入 git、禁止上传 GitHub**，但仍必须在本机维护 —— 看不到它们在 `git status` 里，不等于可以不更新。
+
+---
+
+## 1. 四条硬规矩（每次都适用）
+
+1. **完成重大任务或发版前，必须更新两个文件**：`docs/base/base.md`（主册）**和** `docs/base/base_audit.md`（审计分册）。缺任何一个都不算完成。
+   - 主册：只改技术事实 / 流程 / 结构 / 版本号 / 元信息，**不追加批次条目**。
+   - 审计分册：本次工作的审计条目**只追加**到末尾，编号在原最大编号上 +1（当前最大 327，下一条 328），首行格式沿用 `（N）**标题（日期）= 主题**`；同时在文首「编号索引」表末尾补一行。
+2. **每完成一个任务或一处修复，当场 `git commit`，不留未提交改动。** 一项工作一次提交，不要把多件事攒在一起。
+3. **验证与修复由主 agent 直接做，不使用子 agent 分工。** 结论必须来自现读证据（跑测试 / 读源码 / grep / 实跑命令），不接受"应该没问题"。
+4. **提交只带本任务的路径**：`git add -- <paths>` 或 `git commit -- <paths>`。工作区可能同时有别的队列/会话的在途改动，**不裹进自己的提交、不 checkout/restore 别人的文件**；`git status --short` 里出现的无关改动在交付说明里点明即可。**不 push**，除非用户当次显式授权（授权是按次、按分支的，不是常驻）。
+
+---
+
+## 2. 项目是什么
+
+Android 端「通知推送助手」：监听通知栏消息 → 规则引擎过滤/聚合 → 推送到企业微信、钉钉、飞书、邮件、Telegram、Bark、幻念推送等通道；配套一个 Node.js 更新/分发服务端与官网。Flutter 负责 UI 与服务层，Kotlin 负责通知监听、通道发送、保活与原生能力，MethodChannel 双向通信。
+
+关键目录：
+
+| 路径 | 内容 |
+|---|---|
+| `lib/` | Dart：`pages/`（页面）、`services/`（服务层，业务主体）、`models/`、`widgets/`、`database/`、`l10n/` |
+| `android/app/src/main/kotlin/com/fnthink/notice/` | Kotlin：`channels/`（8 Handler + `ChannelDispatcher`，共 129 个方法）、服务、保活、通道发送 |
+| `android/app/src/test/` | Kotlin 单测（含大量**读源码文本**的静态契约守卫） |
+| `server/` | Express 5 服务端 + `public/`（官网/后台静态页）+ `protocol/fnthink-v1.json`（跨端契约单一真值）+ `tools/`（头块 stamp / manifest） |
+| `packages/fnthink_push/` | 幻念推送协议的共享 Dart 包 |
+| `test/`、`integration_test/` | Dart 单测 / 模拟器全功能闸门 |
+| `.github/workflows/`、`.github/scripts/` | CI 与本地发版脚本（`release_local.sh` / `release_emulator.sh` / `check_format.sh` / `check_version_consistency.sh`） |
+| `docs/base/` | 主册 `base.md` + 审计分册 `base_audit.md`（本地维护，不入库） |
+
+版本基线（以现读为准，别照抄）：Flutter 3.47.7 / Dart 3.13.5、AGP 9.4.1 / Gradle 9.8.2 / Kotlin 2.4.21、JDK 21、Node 24 LTS、minSdk 24 / targetSdk 37、DB schema v27 / 12 表。
+
+---
+
+## 3. 常用命令（Windows / PowerShell；bash 脚本走 Git Bash）
+
+```powershell
+# Dart 单测（改 lib/ test/ 后）
+flutter test
+
+# Kotlin 单测（改 android/ 后；gradlew 在 android/ 下）
+cd android; .\gradlew.bat :app:testDebugUnitTest; cd ..
+
+# 静态分析（判据：No issues found!；CI 是 --fatal-infos，error/warning/info 全红）
+flutter analyze --fatal-infos
+
+# 三路格式闸门：dart format(lib,test) + ktlint + prettier；--fix 就地修
+& "d:\Program Files\Git\bin\bash.exe" .github/scripts/check_format.sh
+
+# 版本号四处一致性（pubspec / update_manager.dart / MainActivity.kt / server/data/version.json）
+& "d:\Program Files\Git\bin\bash.exe" .github/scripts/check_version_consistency.sh
+
+# 服务端 HTTP 契约测试（仓库根没有 package.json，必须在 server/ 下跑）
+cd server; npm test; cd ..
+
+# 改了 server/ 必跑：头块 stamp → 清单 → 复核，并与代码同批提交
+cd server; npm run server:stamp; npm run server:manifest; npm run server:verify; cd ..
+
+# 本地半自动发版（构建 4 包 + 纯净度/版本号/模拟器闸门 + 回填 version.json）
+& "d:\Program Files\Git\bin\bash.exe" .github/scripts/release_local.sh A.B.C
+```
+
+口径要点：
+- `server/` 头块里的 `@version` / `@fileVersion` **禁止手改**，由 `server:stamp` 生成；`server:verify` 只判红、不自动改。
+- 服务端只能在本地/CI 跑 stamp / manifest；服务器上没有 `server/tools/` 与 `.git`。
+- 公开文档里的读数（例数 / 文件数 / LOC）由 `python tools/gen_readings.py --collect` 现算，别手抄旧数。
+- 单架构 APK 必须纯净：`FLUTTER_TARGET_PLATFORM` 与 `--target-platform` 同时给；融合包要先置空变量 + `gradlew --stop` 再显式传三平台。
+
+---
+
+## 4. 代码与文案规范（最容易被判红的几条）
+
+- **中英双语必须同批**：任何新增 UI 文案都要在 `lib/l10n/arb/` 的中英两套 ARB 里同时加 key（逐 key 同步，漏翻由一致性脚本拦截）；官网新增中文文案必须在 `server/public/i18n.js` 登记英文词条（`tools/check_site_i18n.py` 守卫）。
+- **升级不得改用户设置**：新版本只允许在配置项不存在时写默认值；改键名必须带旧值迁移；结构化配置新增字段要向后兼容。发版前做一次真机覆盖升级自检（见 §10.2「升级设置保留要求」）。
+- **静态守卫读源码文本**：Kotlin 侧大量测试断言源码里的精确子串。不要为了"格式好看"重排这些调用点，否则测试红的是语义假象。
+- **数据库迁移只向前兼容**：schema 变更走 `onUpgrade` 增量迁移，不许重建空库、不许丢历史记录；迁移脚本要有测试。
+- **契约单真值**：跨端字段以 `server/protocol/fnthink-v1.json` 为准，客户端/服务端/向量表三处断言；不要在一端"顺手"改名。
+- **注释与文档写事实**：写明「为什么」和踩过的坑；不确定的数字先跑命令再写。
+
+---
+
+## 5. Git 提交规范
+
+- 提交信息用**中文**，一行说清「改了什么、为什么」，必要时带审计编号前缀。
+  常见样式：`R107：B17 —— 两把尺的取舍改成「留两把」，并把缺的那条兜底写进注释`、`发版脚本：接上服务端版本清单闸门`、`格式收口：xxx 按 Prettier 整理（零逻辑变化）`。
+- **一次提交一件事**；"格式化全仓"与"逻辑修改"分开提交，保证 diff 可审。
+- 只提交本任务文件（见 §1 第 4 条）；提交前 `git status --short` 自查。
+- 禁止：`git reset --hard`、`git checkout -- .`、强推、改写已推送历史、未经授权 push、提交密钥/`.env`/恢复码/内部文档。
+- 若某文件被 `.gitignore` 忽略（如 `docs/base/*`、`update.md`），改动只在本机生效 —— 仍要改，并在交付说明里写清"未入库"。
+
+---
+
+## 6. 发版（详见 `docs/base/base.md` §10.2，这里只列不可跳的闸门）
+
+发版前**必须**完成，任何一项红都不许发：
+
+1. 版本号四处同步（`pubspec.yaml` / `lib/update_manager.dart` / `MainActivity.kt` / `server/data/version.json`），README 徽章同批。
+2. 若动了 `server/`：`server:stamp` + `server:manifest` + `server:verify` 与代码同批提交。
+3. `check_format.sh` 三路绿、`flutter analyze --fatal-infos` 零问题。
+4. 六套测试/闸门：`flutter test`、`gradlew :app:testDebugUnitTest`、`check_version_consistency.sh`、`npm test`、`server:verify`、模拟器全功能闸门（`release_emulator.sh`，4 包构建后跑）。
+5. APK 纯净度 + `aapt` 版本号逐个核对；`version.json` 回填真实 fileSize / sha256。
+6. `update.md` 中英条目（中文在前、`---` 分隔、英文逐条对应）；「更新内容」弹窗的发版前确认（§10.2 步骤 8.1）。
+7. **更新 `docs/base/base.md` 与 `docs/base/base_audit.md`**（§10.2 步骤 12）：主册改版本号/文档版本/技术栈新增项；审计分册追加本批条目 + 索引一行。
+8. 检查所有对外 markdown 是否过时；`git tag vA.B.C` 并 push tag 才会触发 CI 出 Release（本地 `release_local.sh` 不推 tag、不触 CI）。
+
+---
+
+## 7. 重大任务 / 发版的"完成"定义
+
+一项工作只有在同时满足下面全部条件时才算完成，否则如实说明未完成的部分：
+
+- [ ] 代码/文档改动已落盘，且**只含本任务文件**；
+- [ ] 相关闸门实跑过（至少覆盖改动面：Dart / Kotlin / server / 文档），并贴出关键读数；
+- [ ] `docs/base/base.md` 与 `docs/base/base_audit.md` **都已更新**（重大任务或发版场景；审计条目编号续接、索引补行）；
+- [ ] 已 `git commit`，工作区无本任务遗留改动；
+- [ ] 交付说明里写清：改了什么、验证证据、未做什么、哪些文件因 gitignore 未入库。
