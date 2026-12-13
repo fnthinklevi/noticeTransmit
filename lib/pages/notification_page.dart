@@ -139,7 +139,9 @@ class NotificationPage extends StatelessWidget {
       appBar: AppBar(title: Text(l10n.appName)),
       body: PullToRefreshList(
         onRefresh: onRefresh,
-        padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
+        // 末尾 126 = 原 24 + 浮底栏 102：底栏叠在 body 上（extendBody），
+        // 不留这段 inset 的话最后一张卡会被胶囊压住、再也滚不出来。
+        padding: const EdgeInsets.fromLTRB(16, 24, 16, 126),
         children: [
           const SizedBox(height: 40),
           Center(

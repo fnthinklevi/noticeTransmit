@@ -822,6 +822,10 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     return Scaffold(
       // 背景层住在 AppRoot 的 CupertinoApp.builder 里；页面自己不铺底色。
       backgroundColor: Colors.transparent,
+      // 底栏是浮在内容上的玻璃胶囊：body 必须一直铺到屏幕底，否则 Scaffold 会把
+      // 内容在底栏顶部裁掉，椭圆上方就出现一条「没有内容」的暗带（不是玻璃遮罩，
+      // 是 body 被截断）。extendBody 之后只有胶囊本体挡内容，周围仍能透出列表。
+      extendBody: true,
       // ⚠ 撤销入口那一半（契约 `delay.cancelChannels` 的 `inAppBanner`）。
       //   放在 **IndexedStack 之上**而不是某一页里：指令可能被任何一个 tab 收到，
       //   而把它挂在某一页上就意味着「只有那一页开着才撤得掉」——

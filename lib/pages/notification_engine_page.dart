@@ -176,7 +176,8 @@ class _NotificationEnginePageState extends State<NotificationEnginePage> {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.notificationEngineTitle)),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        // 末尾 126 = 原 24 + 浮底栏 102；底栏是 overlay，不留 inset 最后一行会压在胶囊下。
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 126),
         children: [
           HelpNoteRow(
             noteKey: 'engine-page-desc',
