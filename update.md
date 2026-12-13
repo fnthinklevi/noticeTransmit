@@ -2,6 +2,44 @@
 
 > 每个版本条目均为中英双版：先完整中文版，分隔线后为逐条对应的英文翻译。
 
+### v1.6.11+197 - 2026-12-13
+
+**液态玻璃视觉与底栏收口（1.6.11 build 197）**
+
+🧊 底部导航
+- 底部 tab 栏改为液态玻璃胶囊，背景层与表单、输入、进度、选择、动作条等弹层同步玻璃化
+
+🪟 子页叠影
+- 修复进入电量、温度、设备状态等子页时，上一页透过新页面产生的画面重叠
+
+🧩 底栏浮层
+- 底栏改为浮层，去掉椭圆外的大底面遮罩；只有胶囊本身覆盖内容，周围不再压一层暗带
+
+📜 滚动余量
+- 三个主 tab 底部留出滚动余量，滚到最后一行时不再被胶囊永久挡住
+
+现在非常欢迎各位来参与项目给我支持和改进建议！
+
+---
+
+**Liquid-glass visuals and bottom-bar refinements (1.6.11 build 197)**
+
+🧊 Bottom navigation
+- The bottom tab bar now uses a liquid-glass capsule; the background layer and form, input, progress, picker and action-sheet overlays are glass-styled to match
+
+🪟 Subpage ghosting
+- Fixed the overlap where the previous page showed through when opening Battery, Temperature or Device Status subpages
+
+🧩 Floating bottom bar
+- The bottom bar now floats above content: the large backing plate outside the capsule is gone, so only the capsule covers content and no dark band remains around it
+
+📜 Scroll inset
+- The three main tabs reserve bottom scroll inset, so the last row is no longer trapped under the capsule
+
+Everyone is very welcome to join the project and share support and improvement suggestions!
+
+---
+
 ### v1.6.10+189 - 2026-12-12
 
 **投递可靠性修正与「更新内容」弹窗（1.6.10 build 189）**
