@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/metrics.js
- * @fileVersion 2
+ * @fileVersion 3
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-12-12
+ * @date        2026-12-13
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -374,6 +374,15 @@ const fnthinkRatelimitDenied = counter('notice_fnthink_ratelimit_denied_total', 
   labelNames: ['layer', 'window'],
 });
 
+// B57：设备表上限（`limits.devicesMax`）是**容量上限**，不是额度窗口 —— 它既不属于三档
+// principal（无 device/ip/endpoint 主体可归因），也没有可承诺的 `Retry-After`。所以它不进
+// `ratelimit_denied`（那族标签是封闭词表：layer×window，硬塞一个 `window="cap"` 会让
+// 「按窗口限流」这个语义失效），单独一枚无标签计数器。
+const fnthinkDeviceCapDenied = counter('notice_fnthink_device_cap_denied_total', {
+  help: 'POST /register refused because the device table is full (limits.devicesMax).',
+});
+fnthinkDeviceCapDenied.inc(0);
+
 // ========== 渲染 ==========
 
 function renderSeriesLines(family, s, extraLabel) {
@@ -550,5 +559,6 @@ module.exports = {
   fnthink: {
     deliveryTransitions: fnthinkDeliveryTransitions,
     ratelimitDenied: fnthinkRatelimitDenied,
+    deviceCapDenied: fnthinkDeviceCapDenied,
   },
 };

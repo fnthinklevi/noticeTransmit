@@ -40,6 +40,7 @@ process.env.FNTHINK_CONTRACT = CONTRACT_COPY;
 const request = require('supertest');
 const app = require('../lib/app');
 const store = require('../lib/store');
+const metrics = require('../lib/metrics');
 const devicestore = require('../lib/fnthink/devicestore');
 const {
   loadContract,
@@ -94,6 +95,15 @@ test('这份夹具是真契约的副本，只改了 devicesMax 这一个数', ()
   expect(JSON.stringify(withoutCap)).toBe(JSON.stringify(real));
 });
 
+// B57：设备表上限是容量上限而非额度窗口。它必须有一枚自己的读数（无标签、预置 0，
+// 否则 PromQL 要写 absent() 才知道"这条线存在"），且**不进** ratelimit_denied 那个封闭词表。
+test('B57：上限计数器在建表时就以 0 出现，且没有被塞进 ratelimit_denied 的窗口词表', () => {
+  const text = metrics.render();
+  expect(text).toMatch(/^# HELP notice_fnthink_device_cap_denied_total /m);
+  expect(text).toMatch(/^notice_fnthink_device_cap_denied_total 0$/m);
+  expect(text).not.toMatch(/notice_fnthink_ratelimit_denied_total\{[^}]*window="cap"/);
+});
+
 test('满表之前一切正常：两台都登记得上，第二台之后表里就是两行', async () => {
   await request(app).post('/api/fnthink/register').send(registerBody(FIRST, firstKey)).expect(200);
   await request(app)
@@ -110,6 +120,11 @@ test('第三台 ⇒ 429 + 空正文，且表里没有它、也没覆盖任何已
   expect(res.status).toBe(statusCode(contract, 'rateLimited'));
   // 正文是空的：429 不透露任何身份信息，与限流器那一份形状一致。
   expect(res.body).toEqual({});
+  // B57：容量上限必须有自己的读数。这个分支既不记 ratelimitDenied（不是窗口限流），
+  // 也不 observe（没有三档 principal 可归因），此前只能从 http_requests_total{status=429} 看总数。
+  const capLine = metrics.render().match(/^notice_fnthink_device_cap_denied_total (\d+)$/m);
+  expect(capLine).not.toBeNull();
+  expect(Number(capLine[1])).toBe(1);
   const after = devicestore.loadDevices();
   expect(after[THIRD]).toBeUndefined();
   expect(Object.keys(after).length).toBe(2);

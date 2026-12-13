@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/routes.js
- * @fileVersion 8
+ * @fileVersion 9
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -41,6 +41,7 @@
 
 const express = require('express');
 
+const metrics = require('../metrics');
 const { asyncHandler } = require('../middleware');
 const {
   loadContract,
@@ -950,8 +951,11 @@ router.post(
       );
     } catch (e) {
       const code = e && e.code;
-      // 只有"实例满了"这一种可以说出去（429 不透露任何身份信息，且本来就带 Retry-After）。
+      // 只有"实例满了"这一种可以说出去（429 不透露任何身份信息）。B57：这一档是**容量上限**
+      // 而不是额度窗口（没有可承诺的 Retry-After —— 只能靠运维扩表解除），所以它不记
+      // `ratelimit_denied`（那族的 layer×window 是封闭词表），单独记一枚无标签计数器。
       if (code === DEVICE_CAP_CODE) {
+        metrics.fnthink.deviceCapDenied.inc();
         return res.status(statusCode(contract, 'rateLimited')).json({});
       }
       // 换公钥：业务拒绝，但**必须与"签名不对"逐字节同形**。
