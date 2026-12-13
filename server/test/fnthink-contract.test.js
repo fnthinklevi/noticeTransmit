@@ -578,4 +578,89 @@ describe('fnthink 协议契约（服务端侧）', () => {
     const line = src.split('\n').find((l) => l.includes('const heartbeatSeconds ='));
     expect(line).toBe('  const heartbeatSeconds = STREAM.heartbeatSeconds;');
   });
+
+  test('L2 回传参数的上下界进启动闸：非整数 / 缺格 / 自相矛盾都在启动期拒（B38 补充）', () => {
+    // 以前这一段只有 Dart 侧 `validate()` 校验：上下界不是整数时服务照常起来，
+    // 请求期把「契约坏」判成「用户填错」——`events` 在写表之前回 400 `rejected_capability`
+    // （R87 在写表闸新加的 `contract-shape:` 信号因此在生产里到不了）。
+    const reports = c.capabilities.l2.reports;
+    const countBase = Object.keys(reports).find((k) => reports[k].argumentKind === 'count');
+    const keywordBase = Object.keys(reports).find((k) => reports[k].argumentKind === 'keyword');
+    expect(countBase).toBeTruthy();
+    expect(keywordBase).toBeTruthy();
+
+    for (const [base, key, value] of [
+      [countBase, 'minItems', 2.5],
+      [countBase, 'minItems', '2'],
+      [countBase, 'minItems', true],
+      [countBase, 'minItems', null],
+      [countBase, 'minItems', 0],
+      [countBase, 'minItems', -1],
+      [countBase, 'maxItems', 2.5],
+      [countBase, 'maxItems', 0],
+      [keywordBase, 'minChars', 2.5],
+      [keywordBase, 'minChars', 0],
+      [keywordBase, 'maxChars', '32'],
+      [keywordBase, 'maxChars', 0],
+    ]) {
+      const broken = JSON.parse(JSON.stringify(c));
+      broken.capabilities.l2.reports[base][key] = value;
+      let err = null;
+      try {
+        assertSupported(broken);
+      } catch (e) {
+        err = e;
+      }
+      expect({ base, key, value, code: err && err.code }).toEqual({
+        base,
+        key,
+        value,
+        code: CONTRACT_SHAPE,
+      });
+      expect(isContractAvailabilityError(err)).toBe(true);
+      expect(err.message).toContain(`capabilities.l2.reports.${base}.${key}`);
+    }
+
+    // 缺格同样拒：请求期那一格是 fail-closed（没声明上下界一律不认），启动闸不能比它宽
+    for (const [base, key] of [
+      [countBase, 'minItems'],
+      [countBase, 'maxItems'],
+      [keywordBase, 'minChars'],
+      [keywordBase, 'maxChars'],
+    ]) {
+      const broken = JSON.parse(JSON.stringify(c));
+      delete broken.capabilities.l2.reports[base][key];
+      let err = null;
+      try {
+        assertSupported(broken);
+      } catch (e) {
+        err = e;
+      }
+      expect(err && err.code).toBe(CONTRACT_SHAPE);
+      expect(isContractAvailabilityError(err)).toBe(true);
+      expect(err.message).toContain(`capabilities.l2.reports.${base}.${key}`);
+    }
+
+    // 自相矛盾（max < min）与拼错的 argumentKind 都要拒 —— 后者会让这一格整条绕过
+    const contradictory = JSON.parse(JSON.stringify(c));
+    contradictory.capabilities.l2.reports[countBase].minItems = 20;
+    contradictory.capabilities.l2.reports[countBase].maxItems = 1;
+    expect(() => assertSupported(contradictory)).toThrow(/maxItems/);
+    const typo = JSON.parse(JSON.stringify(c));
+    typo.capabilities.l2.reports[countBase].argumentKind = 'countt';
+    expect(() => assertSupported(typo)).toThrow(/argumentKind/);
+
+    // reports 整张表缺格 / 不是对象也要拒
+    const noReports = JSON.parse(JSON.stringify(c));
+    delete noReports.capabilities.l2.reports;
+    expect(() => assertSupported(noReports)).toThrow(/capabilities\.l2\.reports/);
+    const arrayReports = JSON.parse(JSON.stringify(c));
+    arrayReports.capabilities.l2.reports = [];
+    expect(() => assertSupported(arrayReports)).toThrow(/capabilities\.l2\.reports/);
+
+    // none / channelTarget 不带上下界，不受这一格影响；真契约通过
+    expect(reports['location:get'].argumentKind).toBe('none');
+    expect(reports['channel:toggle'].argumentKind).toBe('channelTarget');
+    expect(() => assertSupported(c)).not.toThrow();
+  });
 });

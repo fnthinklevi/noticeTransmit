@@ -435,6 +435,67 @@ function assertSupported(contract) {
   for (const name of REQUIRED_STATUS_CODES) {
     statusCode(contract, name); // 缺格 ⇒ shapeError，文案里带名字
   }
+  // ── L2 回传参数的上下界（B38 补充）──
+  // 这一段此前**只有 Dart 侧 `validate()` 校验**（`packages/fnthink_push/lib/src/contract.dart`
+  // 「capabilities.l2.reports」一节），服务端启动闸一格不看。上下界坏掉时服务照常起来，
+  // 请求期把「契约坏」判成「用户填错」——`events` 在写表之前就把 reason 折成
+  // 400 `rejected_capability`（R87 在写表闸新加的 `contract-shape:` 信号因此在生产里到不了），
+  // 排查时看不出是契约坏了。与签名段同一条纪律：两端对同一份契约「能不能用」必须同一套口径。
+  // 口径逐条对齐 Dart：count 看 minItems/maxItems、keyword 看 minChars/maxChars，
+  // 必须是整数（`Number.isInteger` —— 整值小数 `2.0` 两端都放行、真小数 `2.5` 两端都拒）、
+  // 下界 ≥1、上界 ≥ 下界。`argumentKind` 只认 Dart 那四个词：拼错的 kind 会让这一格**整条绕过**，
+  // 那是新判据自己带进来的 fail-open。
+  const l2Reports = ((contract.capabilities || {}).l2 || {}).reports;
+  if (!l2Reports || typeof l2Reports !== 'object' || Array.isArray(l2Reports)) {
+    throw tagged(
+      CONTRACT_SHAPE,
+      new Error(
+        `capabilities.l2.reports 必须是对象（实为 ${JSON.stringify(l2Reports)}）：` +
+          'L2 回传动作的上下界只从这一张表读，缺了它每一次带 items 的请求都会被判成「用户填错」',
+      ),
+    );
+  }
+  for (const [base, spec] of Object.entries(l2Reports)) {
+    const kind =
+      spec && typeof spec === 'object' && !Array.isArray(spec) ? spec.argumentKind : null;
+    if (kind !== 'count' && kind !== 'keyword' && kind !== 'none' && kind !== 'channelTarget') {
+      throw tagged(
+        CONTRACT_SHAPE,
+        new Error(
+          `capabilities.l2.reports.${base}.argumentKind 必须是 count、keyword、none 或 channelTarget` +
+            `（实为 ${JSON.stringify(kind)}）`,
+        ),
+      );
+    }
+    // none / channelTarget 的形状各有自己的单点（`l2.channelTargetShape`），不住这一格。
+    const bounds =
+      kind === 'count'
+        ? ['minItems', 'maxItems']
+        : kind === 'keyword'
+          ? ['minChars', 'maxChars']
+          : null;
+    if (!bounds) continue;
+    const [minKey, maxKey] = bounds;
+    const min = spec[minKey];
+    const max = spec[maxKey];
+    if (!(Number.isInteger(min) && min >= 1)) {
+      throw tagged(
+        CONTRACT_SHAPE,
+        new Error(
+          `capabilities.l2.reports.${base}.${minKey} 必须是 ≥1 的整数（实为 ${JSON.stringify(min)}）`,
+        ),
+      );
+    }
+    if (!(Number.isInteger(max) && max >= min)) {
+      throw tagged(
+        CONTRACT_SHAPE,
+        new Error(
+          `capabilities.l2.reports.${base}.${maxKey} 必须是不小于 ${minKey} 的整数` +
+            `（实为 ${JSON.stringify(max)}）`,
+        ),
+      );
+    }
+  }
   // ── 事件规则名单（B33 回执②）──
   // 两个读点都在验签之后的事件处理里，启动期原先没人读 ⇒ 缺这一格时服务照常起来、
   // 带签名的事件请求才炸。这里读一遍，把"契约缺格"提前到启动闸。
