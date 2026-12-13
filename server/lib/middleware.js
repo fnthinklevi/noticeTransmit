@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/middleware.js
- * @fileVersion 1
+ * @fileVersion 2
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-10-31
+ * @date        2026-12-13
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -23,6 +23,13 @@ const bcrypt = require('bcryptjs');
 
 const metrics = require('./metrics');
 const store = require('./store');
+const { isContractAvailabilityError } = require('./fnthink/contract');
+
+/// 契约不可用时的对外形状：与 `routes/alerts.js`、`routes/ops.js` 那几处 503 逐字同形。
+/// 不带 `message`（development 也不带）：协议面契约坏的细节只进日志，不发给公网。
+function contractUnavailable(res) {
+  return res.status(503).json({ error: 'fnthink_protocol_unavailable' });
+}
 
 // ========== 安全 HTTP 头 ==========
 
@@ -169,6 +176,13 @@ async function verifyToken(token) {
 function asyncHandler(fn) {
   return (req, res, next) => {
     Promise.resolve(fn(req, res, next)).catch((err) => {
+      // 契约缺格/读不到是**部署问题**，不是代码 bug：协议面必须答成与启动降级同一套 503，
+      // 而不是冒成 500（那会把「契约文件是旧的」伪装成「服务出错了」，且 development 下
+      // 把契约文案漏给公网）。B33 把标签打对了，这条链在请求期直到这里才接上。
+      if (isContractAvailabilityError(err)) {
+        console.error('Contract unavailable while serving:', err.message, err.stack);
+        return contractUnavailable(res);
+      }
       console.error('Async route error:', err.message, err.stack);
       res.status(500).json({
         code: -5,
@@ -235,6 +249,11 @@ async function authMiddleware(req, res, next) {
 // ========== 全局错误处理 ==========
 
 function errorMiddleware(err, req, res, next) {
+  // 同上：任何漏到全局处理器的契约可用性错误（没被路由自己 consult 的那种）也答 503。
+  if (isContractAvailabilityError(err)) {
+    console.error('Contract unavailable (unhandled):', err.message, err.stack);
+    return contractUnavailable(res);
+  }
   console.error('Unhandled error:', err.message, err.stack);
   res.status(500).json({
     code: -5,

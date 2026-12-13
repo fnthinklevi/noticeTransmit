@@ -10,6 +10,7 @@ const path = require('path');
 
 const {
   SUPPORTED_MAJOR,
+  REQUIRED_STATUS_CODES,
   CONTRACT_FILE,
   CONTRACT_SHAPE,
   loadContract,
@@ -425,6 +426,76 @@ describe('fnthink 协议契约（服务端侧）', () => {
     substring.signature.onFailure.receipt = 'unsigned';
     expect(() => assertSupported(substring)).toThrow(/receipts/);
 
+    // 正向：真契约通过
+    expect(() => assertSupported(c)).not.toThrow();
+  });
+
+  test('statusCodes 表进启动闸：缺名字与非法值都在启动期拒（B33 回执①）', () => {
+    // 以前这张表一格不验：缺一个只在请求期读的名字（forbidden/unauthorized/duplicate/
+    // expired/badRequest）时服务照常起来，协议面每个走到那一格的请求回 500。
+    const missing = JSON.parse(JSON.stringify(c));
+    delete missing.statusCodes.forbidden;
+    let err = null;
+    try {
+      assertSupported(missing);
+    } catch (e) {
+      err = e;
+    }
+    expect(err).not.toBeNull();
+    expect(err.message).toContain('forbidden');
+    expect(err.code).toBe(CONTRACT_SHAPE);
+    expect(isContractAvailabilityError(err)).toBe(true);
+
+    // 值必须是 100–599 的整数：数字串 / 越界 / 小数都拒
+    for (const [name, value] of [
+      ['forbidden', '403'],
+      ['forbidden', 99],
+      ['queued', 600],
+      ['badRequest', 400.5],
+    ]) {
+      const broken = JSON.parse(JSON.stringify(c));
+      broken.statusCodes[name] = value;
+      expect(() => assertSupported(broken)).toThrow(/100–599/);
+    }
+
+    const notObject = JSON.parse(JSON.stringify(c));
+    notObject.statusCodes = [];
+    expect(() => assertSupported(notObject)).toThrow(/statusCodes 必须是对象/);
+
+    // 说明键（`_` 开头）与 indistinguishable 名单不是码，不参与数值校验
+    expect(() => assertSupported(c)).not.toThrow();
+  });
+
+  test('启动闸的必需名字清单与生产调用点一一对应（新增调用点必须同步）', () => {
+    // 清单在 contract.js 里，但"协议面会读哪些名字"的事实散在调用点上：
+    // 扫一遍 `statusCode(contract, 'x')` 源码，两边的集合必须相等。
+    const dir = path.join(__dirname, '../lib/fnthink');
+    const found = new Set();
+    const walk = (d) => {
+      for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
+        const full = path.join(d, entry.name);
+        if (entry.isDirectory()) {
+          if (entry.name === 'node_modules') continue;
+          walk(full);
+          continue;
+        }
+        if (!entry.name.endsWith('.js') || entry.name === 'contract.js') continue;
+        const src = fs.readFileSync(full, 'utf8');
+        for (const m of src.matchAll(/statusCode\(\s*contract\s*,\s*'([^']+)'/g)) found.add(m[1]);
+      }
+    };
+    walk(dir);
+    expect([...found].sort()).toEqual([...REQUIRED_STATUS_CODES].sort());
+  });
+
+  test('selfOnlyRules 的元素形状也进启动闸（B33 回执②）', () => {
+    // 两个读点都在验签之后的事件处理里，启动期原先没人读 —— 缺这一格/形状坏的契约
+    // 服务照常起来，带签名的事件请求才炸。现在一并提前到启动闸。
+    for (const bad of [[], ['a', 'a'], ['a', ''], ['a', 1]]) {
+      const broken = JSON.parse(JSON.stringify(c));
+      broken.clientEvents.selfOnlyRules = bad;
+      expect(() => assertSupported(broken)).toThrow(/selfOnlyRules/);
+    }
     // 正向：真契约通过
     expect(() => assertSupported(c)).not.toThrow();
   });

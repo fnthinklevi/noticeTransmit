@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/contract.js
- * @fileVersion 7
+ * @fileVersion 9
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -29,6 +29,26 @@ const path = require('path');
 /// 本模块实现的协议主版本。与契约文件里的 `contractVersion` 不一致就必须拒绝，
 /// 而不是"能读多少算多少"——半懂不懂地解释一个新协议比直接报错危险得多。
 const SUPPORTED_MAJOR = 1;
+
+/// 协议面会读的状态码名字。**不是第二份状态码表**（数值仍然只从契约读），
+/// 只回答"启动闸要知道哪些名字必须有"。
+///
+/// 来源是 51 处 `statusCode(contract, name)` 调用点：routes.js 27、endpointintake 10、
+/// events 5、verify 5、bodylimit 2、ratelimit 1、senderquota 1。
+/// 以前这张表一格不验，缺 `forbidden` 这类**只在请求期读**的名字时服务照常起来，
+/// 协议面每个走到那一格的请求回 500（`asyncHandler` 当年不看标签）；
+/// 缺 `requestTooLarge` / `rateLimited` 这种**模块顶层**读的名字时，模块加载就抛。
+/// 新增调用点时必须把名字加进来 —— `fnthink-contract.test.js` 有一例扫源码对账。
+const REQUIRED_STATUS_CODES = [
+  'badRequest',
+  'duplicate',
+  'expired',
+  'forbidden',
+  'queued',
+  'rateLimited',
+  'requestTooLarge',
+  'unauthorized',
+];
 
 /// 契约文件位置：默认取 `server/protocol/`（随 server/ 一起部署）；非常规布局
 /// 可以用 `FNTHINK_CONTRACT` 把它指过去。
@@ -347,6 +367,35 @@ function assertSupported(contract) {
       ),
     );
   }
+  // ── 状态码表（B33 回执①）──
+  // 这张表是协议面的硬依赖：51 处 `statusCode(contract, name)` 全部从它取数。
+  // 以前一格都不验 —— 缺名字的表现按读取时点分成两种，两种都不是"503 降级"：
+  //   · 模块顶层读（bodylimit 的 requestTooLarge/badRequest、senderquota 的 rateLimited）
+  //     ⇒ 模块加载直接抛；
+  //   · 请求期读（routes.js / endpointintake / events / verify）⇒ 请求回 500。
+  // 现在形状 + 必需名字在启动闸里一次验完：契约缺格 ⇒ 明确 503，不再等到某个请求才暴露。
+  // 名字清单只列"协议面会读哪些键"，数值仍只从契约读 —— 不是第二份状态码表。
+  const codes = contract.statusCodes;
+  if (!codes || typeof codes !== 'object' || Array.isArray(codes)) {
+    throw tagged(CONTRACT_SHAPE, new Error(`statusCodes 必须是对象：${JSON.stringify(codes)}`));
+  }
+  for (const [name, value] of Object.entries(codes)) {
+    // `_` 开头是解释键；`indistinguishable` 是「哪几个名字必须同形」的名单，不是码。
+    if (name.startsWith('_') || name === 'indistinguishable') continue;
+    if (!(typeof value === 'number' && Number.isInteger(value) && value >= 100 && value <= 599)) {
+      throw tagged(
+        CONTRACT_SHAPE,
+        new Error(`statusCodes.${name} 必须是 100–599 的整数：${JSON.stringify(value)}`),
+      );
+    }
+  }
+  for (const name of REQUIRED_STATUS_CODES) {
+    statusCode(contract, name); // 缺格 ⇒ shapeError，文案里带名字
+  }
+  // ── 事件规则名单（B33 回执②）──
+  // 两个读点都在验签之后的事件处理里，启动期原先没人读 ⇒ 缺这一格时服务照常起来、
+  // 带签名的事件请求才炸。这里读一遍，把"契约缺格"提前到启动闸。
+  selfOnlyRules(contract);
   return contract;
 }
 
@@ -449,6 +498,12 @@ function selfOnlyRules(contract) {
       '契约缺 clientEvents.selfOnlyRules（不补默认名单：补了就等于在代码里发明一种作用范围）',
     );
   }
+  if (rules.some((rule) => typeof rule !== 'string' || rule === '')) {
+    throw shapeError(`clientEvents.selfOnlyRules 的元素必须是非空字符串：${JSON.stringify(rules)}`);
+  }
+  if (new Set(rules).size !== rules.length) {
+    throw shapeError(`clientEvents.selfOnlyRules 有重复项：${JSON.stringify(rules)}`);
+  }
   return rules.slice();
 }
 
@@ -526,6 +581,7 @@ function onlineThresholdMs(contract, pollIntervalSeconds) {
 
 module.exports = {
   SUPPORTED_MAJOR,
+  REQUIRED_STATUS_CODES,
   CONTRACT_FILE,
   CONTRACT_MISSING,
   CONTRACT_UNPARSEABLE,

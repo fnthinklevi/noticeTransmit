@@ -24,12 +24,12 @@
     "date": "2026-12-12"
   },
   "lib/middleware.js": {
-    "fileVersion": 1,
-    "hash": "ace18b3a675ea42377479ce9e6b93990bfa0d71a68655a44afa5302de933a66b",
+    "fileVersion": 2,
+    "hash": "44a72aafc671b4ad936c84d5a6ef9a86b3608fb86b5376d675a588d9036e197b",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-10-31"
+    "date": "2026-12-13"
   },
   "lib/otp.js": {
     "fileVersion": 1,
@@ -160,8 +160,8 @@
     "date": "2026-10-11"
   },
   "lib/fnthink/contract.js": {
-    "fileVersion": 7,
-    "hash": "9d7d332a9d78ed76696570da19b862b6f6559297361d7b2a629594bed667764d",
+    "fileVersion": 9,
+    "hash": "7bba0e006802c8bf7da473b56abf03c76cf4e93f58e20146597a78facbd72b42",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
