@@ -898,7 +898,7 @@ class MainActivity : FlutterActivity() {
      *
      * ⚠ **只用于清缓存，不许并进 [appListPermissionState]** —— 记死拒绝会让「用户后来在 ROM
      * 权限页里给的权限」永远不生效（本机静态信号恒 `UNKNOWN`，没有任何信号能纠回来）。
-     * 推导与两次真机实测见 [appListPermissionState] 的 KDoc（B65）。
+     * 推导与两台真机实测见 [appListPermissionState] 的 KDoc（B65）。
      */
     @Volatile
     internal var lastAppListScanDenied = false
@@ -1057,17 +1057,24 @@ class MainActivity : FlutterActivity() {
      *     照样判"已授予"，其数据源还被 `getInstalledApps()` 当"补足"用，于是"系统明确拒绝、
      *     应用仍列出 121 个桌面应用"。该函数已删除；裁决改由纯函数 [AppListVisibility] 负责。
      *
-     * ⚠️ **这里刻意不读 [lastAppListScanDenied]（B65 的结论，2026-09-23 与 2026-12-13 两次实测）**：
-     *  这台机器上 `permissionToOp` 恒 null ⇒ 静态信号永远是 `UNKNOWN`，唯一的拒绝证据只可能来自
-     *  扫描本身。把它并进来就等于「记死」：用户在 ROM 权限页里把「读取应用列表」改回允许之后，
-     *  应用没有任何信号能把那个记忆改回来（Flutter 侧缓存清不掉、进程重启才恢复）。
-     *  现行做法是**每次都重新问一次系统**，而这一次问的代价经实测可以忽略 ——
-     *  MEIZU 21 / Flyme 12.7 / Android 16 上：ROM 拒绝后再枚举**不会再弹系统框**（直接返回 0 条），
-     *  把权限改回「允许」之后**下一次枚举立刻**就回到 92 条（不需要重启、不需要清缓存）。
+     * ⚠️ **这里刻意不读 [lastAppListScanDenied]（B65 的结论，2026-12-13 两台真机实测）**：
+     *  两台机的 `permissionToOp` 都是 null（小米上 `appops get … QUERY_ALL_PACKAGES` 直接回
+     *  `No operations.`）⇒ 静态信号永远 `UNKNOWN`，唯一的拒绝证据只可能来自扫描本身。把它并进来
+     *  就等于「记死」：用户在 ROM 权限页里把「读取应用列表」改回允许之后，应用没有任何信号能把
+     *  那个记忆改回来（Flutter 侧缓存清不掉、进程重启才恢复）。
+     *  现行做法是**每次都重新问一次系统**；实测两台机都**不会重弹系统框**（不存在"每进一次页就弹
+     *  一次框"的死循环），所以这次白枚举的代价可以忽略，换来的是"用户给权限后立刻生效"：
+     *   - MEIZU 21 / Flyme 12.7 / Android 16：拒绝后再枚举 ⇒ 返回 0 条，页面落到自己的引导态
+     *     （点引导按钮跳「通知推送助手」应用详情页，不是系统框）；改回允许 ⇒ 下一次枚举立刻回到 92 条。
+     *   - Xiaomi 2410DPN6CC / HyperOS V816 / Android 17：拒绝后再枚举 ⇒ **静默的半截列表**
+     *     （217 → 206 条，系统只在 logcat 留一行 `MIUILOG- Permission Denied getInstalledApplications`，
+     *     无系统框、焦点始终在本应用）。列表非空 ⇒ Dart 侧 `newApps.isEmpty` 的判据不成立 ⇒
+     *     **不进引导态**，用户看到的是"少了几个应用、但没有任何解释"的列表。这是**已知限制**、
+     *     不是本函数的缺陷：ROM 的拒绝在枚举结果上只表现为"少几条"，应用无法从条数反推
+     *     "是被拒绝还是用户卸载了"。改回允许 ⇒ 下一次刷新立刻回到 217 条（不需要重启）。
      *  代价与收益对比如下，别把这条改回"记住拒绝"：
      *   - 记住 ⇒ 少一次白枚举，但用户后来给的那次权限永远不生效（本机无任何信号可纠）；
-     *   - 不记 ⇒ 拒绝期间每次进页白枚举一次（`getInstalledApplications` 返回 0，本地系统调用，
-     *     不弹框不联网），换来自愈。
+     *   - 不记 ⇒ 拒绝期间每次进页白枚举一次（本地系统调用，不弹框不联网），换来自愈。
      *  守卫：`AppListPermissionRatchetTest` 钉住本函数正文不许出现 `lastAppListScanDenied`。
      */
     internal fun appListPermissionState(): AppListState {
