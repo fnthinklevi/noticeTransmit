@@ -17,7 +17,7 @@
     "lib/fnthink/credentials.js": "115867cf69b182083512b42ebe73c7dfd257cd41f0238e15a17e76ebe9d3d83a",
     "lib/fnthink/delivery.js": "67c55f8dc539a085077c364c0431e4f46255da14ba45cdd70fe4205b04358fd7",
     "lib/fnthink/devicestore.js": "c7363573050314e6d482417d66f91f0c143dca53618fb486f8122884cadb1ad6",
-    "lib/fnthink/endpointintake.js": "368c105612d73b79b1e552ca617010b3db946b4b9f3cdf3c3647cd102fc89669",
+    "lib/fnthink/endpointintake.js": "55565ffce5df90fefea5cc3f28c152c06ac95ebadb8c89b336d8c6048cfac58e",
     "lib/fnthink/events.js": "b9a87a6c91920c5f2eca076ee2770c02f9b464600d9baba5e0f7cbb4182912f9",
     "lib/fnthink/l2actions.js": "5bed7584b3d22e45a9ce387a71e53db5c6ea203a20f9458b45328f72ff5739a1",
     "lib/fnthink/l3settings.js": "5a27bc66521628564ea2f0171c1f58e351e029d6d9b0f415e4b7c0991b59a4d7",
