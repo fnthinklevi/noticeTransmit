@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/devicestore.js
- * @fileVersion 6
+ * @fileVersion 7
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -681,7 +681,9 @@ function isOnline(contract, record, now, pollIntervalSeconds) {
       : pollIntervalSeconds;
   const multiplier = presence.onlineThresholdMultiplier;
   if (typeof poll !== 'number' || typeof multiplier !== 'number') {
-    throw new Error('presence 段缺 pollIntervalSeconds.default 或 onlineThresholdMultiplier');
+    // B32：契约缺格不是代码 bug —— 启动闸（contract.assertSupported）已覆盖这两格，
+    // 这里再判一次只为防御热改契约；按可降级的那一类抛（B33 同一条纪律）。
+    throw shapeError('presence 段缺 pollIntervalSeconds.default 或 onlineThresholdMultiplier');
   }
   return now - record.lastSeenAt <= poll * multiplier * 1000;
 }

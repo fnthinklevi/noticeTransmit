@@ -1,8 +1,8 @@
 {
   "_why": "服务端版本清单（构建产物）。由 npm run server:manifest 生成；运行时由 lib/serverVersion.js 逐文件 sha256 自检，/health 报 match/drift/unknown。不要手改：改文件请重跑 stamp + manifest。",
   "version": "v1.6.10",
-  "commit": "0be77b22",
-  "generatedAt": "2026-12-13T07:43:32.312Z",
+  "commit": "19006d1d",
+  "generatedAt": "2026-12-13T07:48:36.549Z",
   "algorithm": "sha256",
   "fileCount": 42,
   "files": {
@@ -13,10 +13,10 @@
     "lib/fnthink/bodylimit.js": "3fa89ba17216cd973b6f019d5fd238580e8968c124c25db2722d36f988c799c2",
     "lib/fnthink/business_metrics.js": "d8706839a1ded8c37829a0d76ceaf8347915a1a7a565670e4939addb45700ac2",
     "lib/fnthink/capabilities.js": "9e3e83d201aef64e6fd48136ee8f9c2d6c3da7c903ede16d06aeeab5cdd14403",
-    "lib/fnthink/contract.js": "bb37031a56470c04f50af7ea7c64dce7fe36f1652aa0fa4d55181847f5d0c037",
+    "lib/fnthink/contract.js": "6a96a7126acc5aa9b49550dc51e6a1c9dcb22f0c81201787769afb3b13600968",
     "lib/fnthink/credentials.js": "115867cf69b182083512b42ebe73c7dfd257cd41f0238e15a17e76ebe9d3d83a",
     "lib/fnthink/delivery.js": "67c55f8dc539a085077c364c0431e4f46255da14ba45cdd70fe4205b04358fd7",
-    "lib/fnthink/devicestore.js": "8412789dbb1085d4d8eb70741c181c12446c0f72df0db8cbe088c1bfc8f7cb2b",
+    "lib/fnthink/devicestore.js": "32a5e77c44f3567209335d7b8f300593a0acbb085a56802ad59721b41adcd138",
     "lib/fnthink/endpointintake.js": "0a02cf3b05416d224bea6a86fea0e97fee108229f2ca6b22975d9a369279d3f2",
     "lib/fnthink/events.js": "a4a68ba33c9b403656d8a708b5926bb86f74de96e001d8034dbb1f19ef49dca2",
     "lib/fnthink/l2actions.js": "5bed7584b3d22e45a9ce387a71e53db5c6ea203a20f9458b45328f72ff5739a1",

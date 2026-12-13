@@ -160,8 +160,8 @@
     "date": "2026-10-11"
   },
   "lib/fnthink/contract.js": {
-    "fileVersion": 9,
-    "hash": "7bba0e006802c8bf7da473b56abf03c76cf4e93f58e20146597a78facbd72b42",
+    "fileVersion": 10,
+    "hash": "33ce7bed479bce5c100516bd3939343fa5f67fcad2c00460015b1e0a695d644f",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
@@ -184,8 +184,8 @@
     "date": "2026-11-28"
   },
   "lib/fnthink/devicestore.js": {
-    "fileVersion": 6,
-    "hash": "d2460178c026f5985f97d65476d9410a0345cfe307d166a00f52c96d7bf40a56",
+    "fileVersion": 7,
+    "hash": "b9608834b84d5770d147fe68ee11370d78ad554fde9d22ef06a1c63be1c8830b",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",

@@ -23,7 +23,6 @@ const {
   selfOnlyRules,
   aliasesFor,
   pickField,
-  onlineThresholdMs,
 } = require('../lib/fnthink/contract');
 
 describe('fnthink 协议契约（服务端侧）', () => {
@@ -324,9 +323,7 @@ describe('fnthink 协议契约（服务端侧）', () => {
     expect(pickField(c, 'title', { subject: 404 })).toBe('404');
   });
 
-  test('在线阈值 = 3 × 拉取间隔（poll 即心跳，不另设协议）', () => {
-    expect(onlineThresholdMs(c)).toBe(60000);
-    expect(onlineThresholdMs(c, 30)).toBe(90000);
+  test('poll 即心跳；提频档不许比常态更慢（在线阈值换算只在 devicestore）', () => {
     expect(c.presence.separateHeartbeatProtocol).toBe(false);
     // T88：常态下界被压到 5s、与提频档同值 ⇒ 这里判的是"不许比常态更慢"，等号放行。
     // 真正要拦住的是倒挂（提频比常态还快不起来），而不是相等；Dart 侧 contract.dart 的
@@ -498,5 +495,45 @@ describe('fnthink 协议契约（服务端侧）', () => {
     }
     // 正向：真契约通过
     expect(() => assertSupported(c)).not.toThrow();
+  });
+
+  test('在线阈值换算只有一份实现（B32）：contract 不再导出第二份，启动闸覆盖它的两个输入', () => {
+    // 契约 presence 段明文：三态的唯一作者是 devicestore.devicePresence
+    // （在线 = onlineThresholdMultiplier × 拉取间隔 内 poll 过）。
+    // 这里钉住「第二份不许回来」：contract 模块不再有 onlineThresholdMs。
+    const contractModule = require('../lib/fnthink/contract');
+    expect(contractModule.onlineThresholdMs).toBeUndefined();
+    // 正向：真契约两格都合法
+    expect(c.presence.pollIntervalSeconds.default).toBe(20);
+    expect(c.presence.onlineThresholdMultiplier).toBe(3);
+    // 缺格 / 类型错 / 非正整数 ⇒ 启动闸按 SHAPE 拒（以前要等第一个读在线状态的请求才炸）
+    for (const patch of [
+      (x) => {
+        delete x.presence.pollIntervalSeconds.default;
+      },
+      (x) => {
+        x.presence.pollIntervalSeconds.default = '20';
+      },
+      (x) => {
+        delete x.presence.onlineThresholdMultiplier;
+      },
+      (x) => {
+        x.presence.onlineThresholdMultiplier = 3.5;
+      },
+      (x) => {
+        x.presence.onlineThresholdMultiplier = 0;
+      },
+    ]) {
+      const broken = JSON.parse(JSON.stringify(c));
+      patch(broken);
+      let err = null;
+      try {
+        assertSupported(broken);
+      } catch (e) {
+        err = e;
+      }
+      expect(err && err.code).toBe(CONTRACT_SHAPE);
+      expect(isContractAvailabilityError(err)).toBe(true);
+    }
   });
 });

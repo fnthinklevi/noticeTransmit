@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/contract.js
- * @fileVersion 9
+ * @fileVersion 10
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -18,8 +18,14 @@
 // 两份常量一开始一致，第一次改动只落到一边，而它不会报错，只会表现成
 // "设备按 7 天排队、服务端第 3 天就删了"这类查不出来的缺陷。
 //
-// 这里只放取值与两条真正会跑的逻辑（字段容错取词、在线阈值换算），
-// 不放业务：端点、投递状态机、能力分级各自在后续任务里实现，都从这里读表。
+// 这里只放取值与一条真正会跑的逻辑（字段容错取词），不放业务：端点、投递状态机、
+// 能力分级各自在后续任务里实现，都从这里读表。
+//
+// ⚠ 在线阈值换算**不在本文件**：它的唯一作者是 `devicestore.devicePresence`
+// （契约 presence 段明文：「在线/离线/未知三态的唯一作者是服务端 devicestore.devicePresence，
+// 在线 = onlineThresholdMultiplier × 拉取间隔 内 poll 过」）。B32 之前这里还有一份
+// `onlineThresholdMs`，零生产调用方、只被自己的测试钉着 —— 两份各算各的，算错一格
+// 不会有任何用例红。已删除，别再加回来。
 
 'use strict';
 
@@ -163,6 +169,25 @@ function assertSupported(contract) {
     );
   }
   const gatewayTimeout = Math.min(edgeoneSeconds, cloudflareSeconds);
+  // 在线阈值换算的输入（B32）：唯一作者是 devicestore.isOnline / devicePresence，
+  // 但这两格以前启动闸不看 —— 缺格/类型错时服务照常起来，第一个读在线状态的管理面请求
+  // 才抛。放进启动闸：契约缺格 ⇒ 503 降级，与 B33 同一条纪律。
+  const pollDefault = (presence.pollIntervalSeconds || {}).default;
+  if (!(typeof pollDefault === 'number' && pollDefault > 0)) {
+    throw tagged(
+      CONTRACT_SHAPE,
+      new Error(`presence.pollIntervalSeconds.default 必须是正数：${JSON.stringify(pollDefault)}`),
+    );
+  }
+  const onlineMultiplier = presence.onlineThresholdMultiplier;
+  if (!(Number.isInteger(onlineMultiplier) && onlineMultiplier > 0)) {
+    throw tagged(
+      CONTRACT_SHAPE,
+      new Error(
+        `presence.onlineThresholdMultiplier 必须是正整数：${JSON.stringify(onlineMultiplier)}`,
+      ),
+    );
+  }
   for (const [name, value] of [
     ['presence.stream.heartbeatSeconds', stream.heartbeatSeconds],
     ['presence.longPoll.waitSeconds', longPoll.waitSeconds],
@@ -565,20 +590,6 @@ function resolvePath(contract, dotted) {
   return node;
 }
 
-/// 在线阈值 = 倍数 × 拉取间隔（毫秒）。不另设心跳协议：poll 即心跳。
-function onlineThresholdMs(contract, pollIntervalSeconds) {
-  const presence = contract.presence || {};
-  const poll =
-    pollIntervalSeconds === undefined
-      ? (presence.pollIntervalSeconds || {}).default
-      : pollIntervalSeconds;
-  const multiplier = presence.onlineThresholdMultiplier;
-  if (typeof poll !== 'number' || typeof multiplier !== 'number') {
-    throw new Error('presence 段缺 pollIntervalSeconds.default 或 onlineThresholdMultiplier');
-  }
-  return poll * multiplier * 1000;
-}
-
 module.exports = {
   SUPPORTED_MAJOR,
   REQUIRED_STATUS_CODES,
@@ -599,7 +610,6 @@ module.exports = {
   resolvePath,
   aliasesFor,
   pickField,
-  onlineThresholdMs,
   versionEchoSpec,
   compareClientContractVersion,
   carriesClientContractVersion,
