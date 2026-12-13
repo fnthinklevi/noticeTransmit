@@ -1950,26 +1950,10 @@ const Set<String> kHandRolledCupertinoDialogSites = <String>{
 ///   于是它们**既不在旧台账、也没有守卫** —— 加一处不会红，减一处也没人记。
 ///   本册把它钉成「只许变薄」：新增一律红，逐文件枚数相等。
 ///
-/// ⚠ **换法尚未定**：SnackBar 在 Cupertino 里**没有对应控件**（`CupertinoApp` 下它仍走
-///   Material 样式），所以换它要先有一个自己的轻提示装配点（`IosDialogActions`
-///   那族已经有 `showInfo` 一类，但那是对话框不是轻提示）。在那之前，本册只管「别变多」。
-const Map<String, int> kMaterialRouteSites = <String, int>{
-  'lib/pages/app_channel_list_page.dart': 1,
-  'lib/pages/email_settings_page.dart': 1,
-  'lib/pages/fnthink_channel_list_page.dart': 1,
-  // 这一格从台账里删掉，不是漏记：T100 第一刀把两枚入口行（接收入页 / 绑定入页）换成
-  // `CupertinoPageRoute`、片2 又把远程执行那三行交给 `FnthinkEntryRow` ⇒ 该文件现在 0 枚。
-  // 变薄，不是搬家。
-  'lib/pages/main_page.dart': 1,
-  // 5 枚：4 枚原有入口 + 1 枚在线反馈（FeedbackPage，2026-12-06）。
-  // 幻念那一格仍走注入回调（`main_page_actions.dart`），不在本文件里就地 push。
-  'lib/pages/more_page.dart': 5,
-  // 这一格同样是从台账里买断式删掉：hub 那三行（T100 片2）改走 `FnthinkEntryRow`，
-  // 而这个文件里**没有第二处** MaterialPageRoute ⇒ 0 枚。
-  'lib/pages/rule_edit_page.dart': 1,
-  'lib/pages/rule_list_page.dart': 3,
-  'lib/pages/webhook_channel_list_page.dart': 1,
-};
+/// 2026-12-13 液态玻璃第二批：全站页面路由统一换成 `AppPageRoute`（`GlassPageRoute`
+/// 子类，自带一层背景，堵住透明页面叠在上一页上的穿透），这本账清零。以后谁要再
+/// 自己搭 `MaterialPageRoute`，差集那一条会当场红。
+const Map<String, int> kMaterialRouteSites = <String, int>{};
 
 /// 幻念那几张页里"蓝字无框"的裸 `TextButton` 台账（T100 片2 立，只许变薄）。
 ///

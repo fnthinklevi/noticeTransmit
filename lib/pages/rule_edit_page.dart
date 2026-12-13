@@ -18,6 +18,7 @@ import '../widgets/ios_option_picker.dart';
 
 import 'package:notice_transmit/widgets/ios_dialog_actions.dart';
 import 'package:notice_transmit/widgets/ios_form_dialog.dart';
+import 'package:notice_transmit/widgets/app_page_route.dart';
 
 // R3 拆分：iOS 选择器/条件行/动作行组件与条件/动作编辑对话框（part 共享私有类名）
 part 'rule_edit_widgets.dart';
@@ -526,7 +527,7 @@ class _RuleEditPageState extends State<RuleEditPage> {
   Future<void> _openAppScopePicker() async {
     final excluded = await Navigator.push<List<String>>(
       context,
-      MaterialPageRoute(
+      AppPageRoute(
         builder: (_) =>
             _AppScopePickerPage(initialExcluded: _rule.excludedPackages),
       ),

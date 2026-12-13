@@ -30,6 +30,8 @@ import '../services/fnthink_settings.dart';
 import '../widgets/ios_dialog_actions.dart';
 import 'fnthink_receive_page.dart';
 
+import 'package:notice_transmit/widgets/app_page_route.dart';
+
 /// 拿不到页面自己那份 settings 时用的读口。**不查 GetIt**：这个模块在 widget 测试里也要能跑，
 /// 而测试未必装过 service locator；契约是随包资源（pubspec 的 assets 那一行），测试里读得到。
 /// 装载器自带缓存，所以这里是"第一次点才读一次资源"。
@@ -56,9 +58,8 @@ Future<FnthinkSettings?> _settingsFromBundle() async {
 
 /// 打开同意入口那一页（`FnthinkReceivePage`）—— 门这一处与 hub 那一行都指向同一页。
 Future<void> openFnthinkConsentPage(BuildContext context) {
-  return Navigator.of(
-    context,
-  ).push(CupertinoPageRoute<void>(builder: (_) => const FnthinkReceivePage()));
+  return Navigator.of(context)
+      .push(AppPageRoute<void>(builder: (_) => const FnthinkReceivePage()));
 }
 
 /// 返回 `true` = 已同意过（放行，调用方照原样往下走）；

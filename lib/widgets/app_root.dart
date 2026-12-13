@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../l10n/app_localizations.dart';
 import '../theme/app_colors.dart';
@@ -47,31 +48,34 @@ class AppRoot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Localizations(
-      locale: locale,
-      delegates: const <LocalizationsDelegate<dynamic>>[
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      child: ScaffoldMessenger(
-        child: Theme(
-          data: dark ? AppTheme.darkTheme() : AppTheme.lightTheme(),
-          child: CupertinoApp(
-            title: title ?? 'NoticeTransmit',
-            navigatorKey: navigatorKey,
-            locale: locale,
-            supportedLocales: AppLocalizations.supportedLocales,
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            // 全站背景层：只画一次，页面 Scaffold 透明后透出。
-            builder: (context, child) =>
-                AppBackground(child: child ?? const SizedBox.shrink()),
-            theme: CupertinoThemeData(
-              brightness: dark ? Brightness.dark : Brightness.light,
-              primaryColor: AppColors.blue,
-              scaffoldBackgroundColor: Colors.transparent,
+    return LiquidGlassWidgets.wrap(
+      adaptiveQuality: true,
+      child: Localizations(
+        locale: locale,
+        delegates: const <LocalizationsDelegate<dynamic>>[
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        child: ScaffoldMessenger(
+          child: Theme(
+            data: dark ? AppTheme.darkTheme() : AppTheme.lightTheme(),
+            child: CupertinoApp(
+              title: title ?? 'NoticeTransmit',
+              navigatorKey: navigatorKey,
+              locale: locale,
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              // 全站背景层：只画一次，页面 Scaffold 透明后透出。
+              builder: (context, child) =>
+                  AppBackground(child: child ?? const SizedBox.shrink()),
+              theme: CupertinoThemeData(
+                brightness: dark ? Brightness.dark : Brightness.light,
+                primaryColor: AppColors.blue,
+                scaffoldBackgroundColor: Colors.transparent,
+              ),
+              home: home,
             ),
-            home: home,
           ),
         ),
       ),

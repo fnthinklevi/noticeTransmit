@@ -20,6 +20,8 @@ import '../widgets/ios_dialog_actions.dart';
 import '../widgets/ios_input_dialog.dart';
 import 'remote_trigger_filter_page.dart';
 
+import 'package:notice_transmit/widgets/app_page_route.dart';
+
 /// 远程执行的**凭据设置页**（片3b-2）。
 ///
 /// 这一页只有两件事：总开关、凭据。**延时窗口那一格也在这里**（契约把它算成远程执行的
@@ -405,7 +407,7 @@ class _RemoteCredentialSettingsPageState
     final current = _localTriggerFilter ?? await settings.localTriggerFilter();
     if (!mounted) return;
     final result = await Navigator.of(context).push<Map<String, dynamic>>(
-      CupertinoPageRoute<Map<String, dynamic>>(
+      AppPageRoute<Map<String, dynamic>>(
         builder: (_) => RemoteTriggerFilterPage(
           initialMode: current.mode,
           enabledPackages: current.packages.toList(),

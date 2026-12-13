@@ -29,6 +29,8 @@ import 'fnthink_settings_page.dart';
 import 'fnthink_endpoint_page.dart';
 import 'temperature_page.dart';
 
+import 'package:notice_transmit/widgets/app_page_route.dart';
+
 /// 「通知引擎」tab 的骨架页（T15）。
 ///
 /// 这一格管的是**设备侧触发**的告警：电量、温度。与「更多 → 规则约束」不是一回事 ——
@@ -133,9 +135,9 @@ class _NotificationEnginePageState extends State<NotificationEnginePage> {
   /// 用户在那边打开之后回到 hub，这一行必须立刻不再是灰的。
   Future<void> _openRemotePage() async {
     final deps = widget.remoteDeps ?? FnthinkRemoteDeps.fromLocator();
-    await Navigator.of(context).push(
-      CupertinoPageRoute<void>(builder: (_) => FnthinkRemotePage(deps: deps)),
-    );
+    await Navigator.of(
+      context,
+    ).push(AppPageRoute<void>(builder: (_) => FnthinkRemotePage(deps: deps)));
     if (!mounted) return;
     await _readRemoteGate();
   }
@@ -465,8 +467,7 @@ class _NotificationEnginePageState extends State<NotificationEnginePage> {
       // 转场走 Cupertino：这本「Material 路由站点」台账只许变薄，而 hub 这三行
       // 就是它在**这个文件里的全部**（换完这一格从账上删掉，不是留 0）。
       onTap: () =>
-          Navigator.of(context)
-              .push(CupertinoPageRoute<void>(builder: (_) => page)),
+          Navigator.of(context).push(AppPageRoute<void>(builder: (_) => page)),
     );
   }
 

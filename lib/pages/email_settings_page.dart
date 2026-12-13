@@ -23,6 +23,8 @@ import '../widgets/ios_dialog_actions.dart';
 import '../widgets/pull_to_refresh_list.dart';
 import '../widgets/app_text_selection_menu.dart';
 
+import 'package:notice_transmit/widgets/app_page_route.dart';
+
 /// 邮件通道的必填项清单（T03）。
 ///
 /// 表单的**已生效值**（key = 描述符的存储键名）。
@@ -588,7 +590,7 @@ class _EmailSettingsPageState extends State<EmailSettingsPage> {
     }
     await Navigator.push<void>(
       context,
-      MaterialPageRoute(
+      AppPageRoute(
         builder: (_) => _EmailEditorPage(
           descriptor: descriptor,
           existing: existing,

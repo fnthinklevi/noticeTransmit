@@ -25,6 +25,8 @@ import '../services/fnthink_webhook_targets.dart';
 import 'fnthink_consent_gate.dart';
 import 'fnthink_peers_page.dart';
 
+import 'package:notice_transmit/widgets/app_page_route.dart';
+
 /// 「发一条」那两档收成一张页（T98 片④）。
 ///
 /// ## 为什么是一张页而不是两件事
@@ -879,9 +881,8 @@ class _FnthinkSendPageState extends State<FnthinkSendPage> {
   /// 空名单那条出路（T123）：推到「设备配对」那一页。
   /// ⚠ 用无参构造（它自己从 locator 取依赖）：发送页没有那一包依赖，也不该替它装配。
   Future<void> _openPeersPage() async {
-    await Navigator.of(
-      context,
-    ).push(CupertinoPageRoute<void>(builder: (_) => const FnthinkPeersPage()));
+    await Navigator.of(context)
+        .push(AppPageRoute<void>(builder: (_) => const FnthinkPeersPage()));
     // 回来重读一次名单：用户很可能就是去那边配对完回来的。
     await _loadPeers();
   }

@@ -15,6 +15,8 @@ import 'rule_edit_page.dart';
 import 'rule_tester_page.dart';
 import '../widgets/ios_dialog_actions.dart';
 
+import 'package:notice_transmit/widgets/app_page_route.dart';
+
 class RuleListPage extends StatefulWidget {
   final List<NotificationRule> rules;
   final Function(List<NotificationRule>) onSave;
@@ -50,7 +52,7 @@ class _RuleListPageState extends State<RuleListPage> {
   Future<void> _openTester() async {
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const RuleTesterPage()),
+      AppPageRoute(builder: (_) => const RuleTesterPage()),
     );
   }
 
@@ -68,7 +70,7 @@ class _RuleListPageState extends State<RuleListPage> {
 
     final result = await Navigator.push<NotificationRule>(
       context,
-      MaterialPageRoute(builder: (context) => RuleEditPage(rule: newRule)),
+      AppPageRoute(builder: (context) => RuleEditPage(rule: newRule)),
     );
     if (!mounted) return;
 
@@ -83,7 +85,7 @@ class _RuleListPageState extends State<RuleListPage> {
   void _editRule(NotificationRule rule) async {
     final result = await Navigator.push<NotificationRule>(
       context,
-      MaterialPageRoute(builder: (context) => RuleEditPage(rule: rule)),
+      AppPageRoute(builder: (context) => RuleEditPage(rule: rule)),
     );
     if (!mounted) return;
 

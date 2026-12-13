@@ -669,7 +669,7 @@ extension _HistoryPageDetails on _HistoryPageState {
     final sendTo = widget.inboxSendTo ?? _sendViaCoordinator;
     final listPeers = widget.inboxListPeers ?? _listRoster;
     await Navigator.of(context).push(
-      CupertinoPageRoute<void>(
+      AppPageRoute<void>(
         builder: (_) => FnthinkSendPage(
           preselectedPeer: peer.peerAddress,
           prefillTitle: title,

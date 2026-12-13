@@ -1,5 +1,4 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -17,6 +16,8 @@ import 'package:workmanager/workmanager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/native_payload_stubs.dart';
+
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 /// Q1 真机/模拟器集成冒烟测试：主链路按步拆成 4 个独立用例。
 ///
@@ -181,7 +182,7 @@ void main() {
     GetIt.instance.registerSingleton<UpdateService>(_StubUpdateService());
 
     await tester.pumpWidget(const MyApp());
-    await waitUntil(tester, find.byType(NavigationBar));
+    await waitUntil(tester, find.byType(GlassTabBar));
     // 后面所有断言都依赖中文文案，这里先验证语言预置真的生效：
     // 失败时报"语言回落"而不是"0 widgets with text 首页"，避免排查方向被带偏。
     // ⚠ 用 waitUntil 而不是 pump 一次就断言：LocaleService 应用语言与首帧装配是异步的，
@@ -370,20 +371,14 @@ void main() {
     // tab 切换 → 通知页「短信监听」卡片 → 验证码开关（mock 捕获 setSmsSetting）
     // ⚠ 入口是**通知仪表盘上的卡片**（标题 l10n.smsMonitor = 短信监听），不在更多页：
     //   原实现先点「更多」再找「短信监听设置」（那是点进去之后的页面标题），必然 0 命中。
-    // tab 一律限定在 NavigationBar 里点：页面上别处也有同样的字样（例如首页卡片
+    // tab 一律限定在 GlassTabBar 里点：页面上别处也有同样的字样（例如首页卡片
     // 标题里的"更多"），不限定就会点到不响应的元素上，红在下一句、排查方向被带偏。
     await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text('更多'),
-      ),
+      find.descendant(of: find.byType(GlassTabBar), matching: find.text('更多')),
     );
     await pumpFor(tester, const Duration(seconds: 1));
     await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text('首页'),
-      ),
+      find.descendant(of: find.byType(GlassTabBar), matching: find.text('首页')),
     );
     await pumpFor(tester, const Duration(seconds: 1));
     await tester.tap(find.text('短信监听'));

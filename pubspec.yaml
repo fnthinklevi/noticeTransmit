@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and build-number is used as the build suffix.
-version: 1.6.10+189
+version: 1.6.10+190
 license: apache-2.0
 
 environment:
@@ -38,6 +38,10 @@ dependencies:
   # 将来出现第二个消费者或独立发版节奏时，整包平移成独立仓库。
   fnthink_push:
     path: packages/fnthink_push
+  # 液态玻璃（demo 同款）：iOS 26/27 的折射镜片、浮动 tab bar。
+  # 只用于底部导航与页面转场；背景/弹层仍是自建件。
+  # 版本钉死，避免上游大版本改变 shader/尺寸口径。
+  liquid_glass_widgets: 1.28.0
   # gen-l10n 生成代码的运行时依赖（见 l10n.yaml）
   intl: any
 

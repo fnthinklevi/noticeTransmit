@@ -28,10 +28,10 @@ void main() {
     return to < 0 ? head : head.substring(0, to);
   }
 
-  /// main_page.dart 里 destinations 列表的实际顺序（按 label 表达式出现次序取）
+  /// main_page.dart 里 tabs 列表的实际顺序（按 label 表达式出现次序取）
   List<String> navLabelKeys(String src) =>
       RegExp(r'label: l10n\.(\w+)')
-          .allMatches(sliceBetween(src, 'destinations: [', '],\n'))
+          .allMatches(sliceBetween(src, 'tabs: [', '],'))
           .map((m) => m.group(1)!)
           .toList();
 
@@ -91,7 +91,7 @@ void main() {
     }
   });
 
-  test('每个被点的 tab 都存在"限定 NavigationBar"的写法', () {
+  test('每个被点的 tab 都存在"限定 GlassTabBar"的写法', () {
     // 比对前折叠空白：格式化器会把 finder 折行或并成一行，按字面多行匹配会静默失效。
     final files = {
       'walkthrough': gateSource('release_walkthrough_test.dart'),
@@ -110,9 +110,9 @@ void main() {
         expect(
           flat,
           contains(
-            "of: find.byType(NavigationBar), matching: find.text('$label')",
+            "of: find.byType(GlassTabBar), matching: find.text('$label')",
           ),
-          reason: '$name 点「$label」tab 没有把 finder 限定在 NavigationBar 内',
+          reason: '$name 点「$label」tab 没有把 finder 限定在 GlassTabBar 内',
         );
       }
     });
@@ -137,7 +137,7 @@ void main() {
           bare.hasMatch(flat),
           isFalse,
           reason:
-              '$name 里有裸点「$label」tab 的写法 ⇒ 必须 find.descendant 限定在 NavigationBar 内',
+              '$name 里有裸点「$label」tab 的写法 ⇒ 必须 find.descendant 限定在 GlassTabBar 内',
         );
       }
     }

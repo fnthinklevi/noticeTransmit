@@ -25,6 +25,8 @@ import 'feedback_page.dart';
 import 'stats_page.dart';
 import 'widget_guide_page.dart';
 
+import 'package:notice_transmit/widgets/app_page_route.dart';
+
 /// 同步语言到原生端，更新桌面应用名
 /// system 模式按当前系统语言解析（与 LocaleService.currentLocale 保持一致），
 /// 避免系统英文时错误同步为中文
@@ -257,9 +259,7 @@ class MorePage extends StatelessWidget {
               subtitle: _deviceStatusSubtitle(l10n),
               onTap: () => Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (context) => const DeviceSnapshotPage(),
-                ),
+                AppPageRoute(builder: (context) => const DeviceSnapshotPage()),
               ),
               context: context,
             ),
@@ -271,7 +271,7 @@ class MorePage extends StatelessWidget {
               subtitle: l10n.widgetGuideDesc,
               onTap: () => Navigator.push(
                 context,
-                MaterialPageRoute(
+                AppPageRoute(
                   builder: (context) => WidgetGuidePage(
                     // 传入厂商用于品牌适配（当前品牌路径置顶 + 失败时品牌引导）
                     manufacturer:
@@ -289,7 +289,7 @@ class MorePage extends StatelessWidget {
               subtitle: l10n.pushStatsDesc,
               onTap: () => Navigator.push(
                 context,
-                MaterialPageRoute(builder: (context) => const StatsPage()),
+                AppPageRoute(builder: (context) => const StatsPage()),
               ),
               context: context,
             ),
@@ -334,9 +334,7 @@ class MorePage extends StatelessWidget {
               subtitle: l10n.backupRestoreSubtitle,
               onTap: () => Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (context) => const BackupRestorePage(),
-                ),
+                AppPageRoute(builder: (context) => const BackupRestorePage()),
               ),
               context: context,
             ),
@@ -357,7 +355,7 @@ class MorePage extends StatelessWidget {
               subtitle: l10n.onlineFeedbackDesc,
               onTap: () => Navigator.push(
                 context,
-                MaterialPageRoute(builder: (context) => const FeedbackPage()),
+                AppPageRoute(builder: (context) => const FeedbackPage()),
               ),
               context: context,
             ),

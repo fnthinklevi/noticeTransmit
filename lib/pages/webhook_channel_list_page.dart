@@ -18,6 +18,8 @@ import '../widgets/ios_dialog_actions.dart';
 import '../widgets/pull_to_refresh_list.dart';
 import 'webhook_settings_page.dart';
 
+import 'package:notice_transmit/widgets/app_page_route.dart';
+
 /// Webhook 通道**列表页**（T07-B：三族通道统一成「列表页 → 单通道详情页」）。
 ///
 /// 这一页只回答"有哪些通道、各自什么状态"，编辑交给 [WebhookSettingsPage] 的单通道形态。
@@ -284,9 +286,7 @@ class _WebhookChannelListPageState extends State<WebhookChannelListPage> {
   Future<void> _openDetail({String? channelId}) async {
     await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => WebhookSettingsPage(channelId: channelId),
-      ),
+      AppPageRoute(builder: (_) => WebhookSettingsPage(channelId: channelId)),
     );
     if (!mounted) return;
     await _refresh();

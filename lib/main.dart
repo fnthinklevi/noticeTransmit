@@ -23,6 +23,8 @@ import 'services/fnthink_receive_coordinator.dart';
 import 'services/fnthink_fanout_entrypoint.dart';
 import 'services/fnthink_service_entrypoint.dart';
 
+import 'package:notice_transmit/widgets/app_page_route.dart';
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   // 初始化 WorkManager（用于每日通知归档）
@@ -311,11 +313,11 @@ class MyAppState extends State<MyApp> with WidgetsBindingObserver {
               padding: const EdgeInsets.only(top: 10),
               child: PrivacyGateBody(
                 // 用 Cupertino 转场推它：全文页本身仍是 Material 的 Scaffold，但
-                // 根组件已是 CupertinoApp，不该再往「MaterialPageRoute 只许变薄」那本
+                // 根组件已是 CupertinoApp，不该再往「AppPageRoute 只许变薄」那本
                 // 台账里加一处（见 ui_style_guards_test.dart 的 kMaterialRouteSites）。
-                onOpenPolicy: () => Navigator.of(ctx).push(
-                  CupertinoPageRoute(builder: (_) => const PrivacyPolicyPage()),
-                ),
+                onOpenPolicy: () => Navigator.of(
+                  ctx,
+                ).push(AppPageRoute(builder: (_) => const PrivacyPolicyPage())),
               ),
             ),
           ),

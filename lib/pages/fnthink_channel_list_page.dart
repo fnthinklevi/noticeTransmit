@@ -17,6 +17,8 @@ import '../widgets/pull_to_refresh_list.dart';
 import 'fnthink_channel_settings_page.dart';
 import 'fnthink_consent_gate.dart';
 
+import 'package:notice_transmit/widgets/app_page_route.dart';
+
 /// 幻念通道**列表页** —— 与 webhook／自建应用／邮件三族同一形状（维护者 2026-10-06 定：
 /// 「更多」页推送通道分组里这一格要和组内的 webhook 一致，点进来就是通道列表，
 /// 新建／样式／健康度都走既有抽象通道，各种设置挪到设置页去）。
@@ -104,7 +106,7 @@ class _FnthinkChannelListPageState extends State<FnthinkChannelListPage> {
   /// 详情页回来一律以库里的内容为准（与另外三族同一口径）。
   Future<void> _openDetail({FnthinkChannel? channel}) async {
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      AppPageRoute<void>(
         builder: (_) => FnthinkChannelSettingsPage(
           channel: channel,
           service: widget.service,

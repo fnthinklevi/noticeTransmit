@@ -34,6 +34,8 @@ import '../widgets/ios_input_dialog.dart';
 import 'fnthink_peer_detail_page.dart';
 import 'fnthink_send_page.dart';
 
+import 'package:notice_transmit/widgets/app_page_route.dart';
+
 /// 这一页要碰的三样依赖。
 ///
 /// 与 `FnthinkSettingsDeps` 分开而不是复用它：那一包还带 presence 与健康度读口，
@@ -931,7 +933,7 @@ class _FnthinkPeersPageState extends State<FnthinkPeersPage> {
     final contract = _contract;
     if (contract == null) return;
     await Navigator.of(context).push(
-      CupertinoPageRoute<void>(
+      AppPageRoute<void>(
         builder: (_) => FnthinkPeerDetailPage(
           contract: contract,
           peer: peer,
@@ -1197,7 +1199,7 @@ class _FnthinkPeersPageState extends State<FnthinkPeersPage> {
   Future<void> _sendTo(FnthinkPeer peer) async {
     if (_busy) return;
     await Navigator.of(context).push(
-      CupertinoPageRoute<void>(
+      AppPageRoute<void>(
         builder: (_) => FnthinkSendPage(
           preselectedPeer: peer.peerAddress,
           deps: FnthinkSendDeps(

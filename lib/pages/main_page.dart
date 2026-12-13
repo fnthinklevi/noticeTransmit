@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../l10n/app_localizations.dart';
 import '../database/database_helper.dart';
@@ -42,7 +43,6 @@ import '../models/fnthink_remote_execution_record.dart';
 import '../services/fnthink_channel_mirror.dart';
 import '../services/fnthink_channel_service.dart';
 import '../theme/app_colors.dart';
-import '../widgets/app_glass.dart';
 import 'notification_page.dart';
 import 'channel_status_page.dart';
 import 'fnthink_remote_page.dart';
@@ -65,6 +65,8 @@ import 'update_server_page.dart';
 import '../widgets/ios_input_dialog.dart';
 import '../widgets/ios_progress_dialog.dart';
 import '../widgets/update_dialog_body.dart';
+
+import 'package:notice_transmit/widgets/app_page_route.dart';
 
 // R3 拆分：容器页按域拆分（part 共享 State 私有成员，行为零变化）
 // main_page_update: 更新检查/弹窗/下载安装
@@ -663,7 +665,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   Future<T?> _pushPage<T>(Widget page) {
     if (!mounted) return Future<T?>.value(null);
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    return Navigator.push<T>(context, MaterialPageRoute(builder: (_) => page));
+    return Navigator.push<T>(context, AppPageRoute(builder: (_) => page));
   }
 
   void _setupMethodChannel() {
@@ -851,45 +853,37 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
           ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
-          child: GlassSurface(
-            variant: GlassSurfaceVariant.chrome,
-            borderRadius: const BorderRadius.all(Radius.circular(26)),
-            child: NavigationBar(
-              selectedIndex: _currentIndex,
-              onDestinationSelected: (index) {
-                ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                // 切到「更多」那一tab 时重取幻念通道那一份读数（T103）：新建／删除／启停都发生在
-                // 从引擎 hub 或从这一页本身 push 出去的页面里，回到这一tab 就得报最新的数。
-                if (index == 2) unawaited(_refreshFnthinkChannels());
-                setState(() => _currentIndex = index);
-              },
-              destinations: [
-                NavigationDestination(
-                  icon: const Icon(CupertinoIcons.house),
-                  selectedIcon: const Icon(CupertinoIcons.house_fill),
-                  label: l10n.tabHome,
-                ),
-                // 中间这一格是「通知引擎」：电量 / 温度 / 设备状态这类**设备侧触发**的告警
-                // 都归它（内容骨架 = T15）。本批只换导航形状，child 暂时仍是电量页 ——
-                // 顺序上先立形状，是为了让集成测试的 tab 文案只被改动一次。
-                NavigationDestination(
-                  icon: const Icon(CupertinoIcons.bolt),
-                  selectedIcon: const Icon(CupertinoIcons.bolt_fill),
-                  label: l10n.tabNotificationEngine,
-                ),
-                NavigationDestination(
-                  icon: const Icon(CupertinoIcons.ellipsis),
-                  selectedIcon: const Icon(CupertinoIcons.ellipsis),
-                  label: l10n.tabMore,
-                ),
-              ],
-            ),
+      bottomNavigationBar: GlassTabBar.bottom(
+        selectedIndex: _currentIndex,
+        onTabSelected: (index) {
+          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+          // 切到「更多」那一tab 时重取幻念通道那一份读数（T103）：新建／删除／启停都发生在
+          // 从引擎 hub 或从这一页本身 push 出去的页面里，回到这一tab 就得报最新的数。
+          if (index == 2) unawaited(_refreshFnthinkChannels());
+          setState(() => _currentIndex = index);
+        },
+        // demo 同款：显式铺满整行，否则 GlassTabBar 默认 ~70dp 会把三格居中、指示器偏左。
+        tabWidth: (MediaQuery.sizeOf(context).width - 58) / 3,
+        tabs: [
+          GlassTab(
+            icon: const Icon(CupertinoIcons.house),
+            activeIcon: const Icon(CupertinoIcons.house_fill),
+            label: l10n.tabHome,
           ),
-        ),
+          // 中间这一格是「通知引擎」：电量 / 温度 / 设备状态这类**设备侧触发**的告警
+          // 都归它（内容骨架 = T15）。本批只换导航形状，child 暂时仍是电量页 ——
+          // 顺序上先立形状，是为了让集成测试的 tab 文案只被改动一次。
+          GlassTab(
+            icon: const Icon(CupertinoIcons.bolt),
+            activeIcon: const Icon(CupertinoIcons.bolt_fill),
+            label: l10n.tabNotificationEngine,
+          ),
+          GlassTab(
+            icon: const Icon(CupertinoIcons.ellipsis),
+            activeIcon: const Icon(CupertinoIcons.ellipsis),
+            label: l10n.tabMore,
+          ),
+        ],
       ),
     );
   }

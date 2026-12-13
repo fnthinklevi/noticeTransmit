@@ -68,6 +68,8 @@ import 'package:workmanager/workmanager.dart';
 
 import 'support/native_payload_stubs.dart';
 
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+
 /// ㊻ 发版硬闸门：**所有**用户可达页面各点一遍 + 每条 CRUD 各走一次 +
 /// 备份**真的**导出成文件再导回来。与 `smoke_test.dart`（7 步主链路）互补，不重复它。
 ///
@@ -359,11 +361,7 @@ void main() {
       );
       // ③ 底部批量栏的「取消」按钮存在（FnthinkInlineAction onPressed: _exitSelectMode）
       // l10n.cancel 在中文环境是"取消"
-      expect(
-        find.text('取消'),
-        findsWidgets,
-        reason: '选择模式底部批量栏没出现（取消按钮不在）',
-      );
+      expect(find.text('取消'), findsWidgets, reason: '选择模式底部批量栏没出现（取消按钮不在）');
       // ④ 点取消退出选择模式
       await _tap(tester, find.text('取消').first, '选择模式→取消');
       await _settle(tester);
@@ -736,7 +734,7 @@ void main() {
         await _tap(
           tester,
           find.descendant(
-            of: find.byType(NavigationBar),
+            of: find.byType(GlassTabBar),
             matching: find.text('更多'),
           ),
           '底部 tab→更多',
@@ -1406,7 +1404,7 @@ void main() {
       await _tap(
         tester,
         find.descendant(
-          of: find.byType(NavigationBar),
+          of: find.byType(GlassTabBar),
           matching: find.text('通知引擎'),
         ),
         '底部 tab→通知引擎(约束开关)',
@@ -1759,11 +1757,11 @@ void main() {
       await _backToHomeQuietly(tester);
       // ⚠ 必须真的点一下 tab：主界面是 IndexedStack，停在更多/通知引擎时，首页的卡
       // "在树上但不在屏幕上" ⇒ 滚到底也找不到（5.9 第一次红的真因）。
-      // 与 `_openMoreRow` 同一个规矩：tab 一律**限定在 NavigationBar 里**找。
+      // 与 `_openMoreRow` 同一个规矩：tab 一律**限定在 GlassTabBar 里**找。
       await _tap(
         tester,
         find.descendant(
-          of: find.byType(NavigationBar),
+          of: find.byType(GlassTabBar),
           matching: find.text('首页'),
         ),
         '底部 tab→首页',
@@ -2089,7 +2087,7 @@ void main() {
         isTrue,
         reason: '电量规则没落库（标题→规则→prefs+原生同步链路）',
       );
-      // 电量页现在是**push 出来的子页**（T15），NavigationBar 不在这条路由的子树里
+      // 电量页现在是**push 出来的子页**（T15），GlassTabBar 不在这条路由的子树里
       // ⇒ 不能靠点 tab 回去（实测：pages=[BatteryPage] nav=false，"找不到首页"就是它）。
       // 出页只能弹栈，交给下面的 _backToHomeQuietly（它同时要求回到根路由）。
       await _backToHomeQuietly(tester);
@@ -2554,7 +2552,7 @@ void _diagnose(WidgetTester t, String where) {
         .join(' / ');
     debugPrint(
       'GATE-DIAG($where) pages=[$pages] '
-      'nav=${find.byType(NavigationBar).evaluate().isNotEmpty} '
+      'nav=${find.byType(GlassTabBar).evaluate().isNotEmpty} '
       'dialog=${find.byType(Dialog).evaluate().isNotEmpty} '
       'sheet=${find.byType(BottomSheet).evaluate().isNotEmpty}',
     );
@@ -2699,9 +2697,7 @@ Future<void> _longPress(WidgetTester t, Finder f, String why) async {
       await _settle(t, seconds: 2);
     }
   } else {
-    debugPrint(
-      'GATE-DIAG(FAB 不存在 $why) 跳过 FAB 诊断（当前页无 FloatingActionButton）',
-    );
+    debugPrint('GATE-DIAG(FAB 不存在 $why) 跳过 FAB 诊断（当前页无 FloatingActionButton）');
   }
   await _must(t, _menuUp(t), '$why 长按后动作表（三种按法都没开=手势真的不生效）', f);
 }
@@ -2718,15 +2714,15 @@ bool _menuUp(WidgetTester t) =>
     find.byType(BottomSheet).evaluate().isNotEmpty ||
     // 统一选择态证据：有 Checkbox 且至少一枚被选中
     find
-        .byWidgetPredicate(
-          (w) => w is Checkbox && (w.value == true || w.value == false),
-        )
-        .evaluate()
-        .isNotEmpty &&
-    find
-        .byWidgetPredicate((w) => w is Checkbox && w.value == true)
-        .evaluate()
-        .isNotEmpty;
+            .byWidgetPredicate(
+              (w) => w is Checkbox && (w.value == true || w.value == false),
+            )
+            .evaluate()
+            .isNotEmpty &&
+        find
+            .byWidgetPredicate((w) => w is Checkbox && w.value == true)
+            .evaluate()
+            .isNotEmpty;
 
 /// 删除的二次确认（T06）。**这条 helper 本身就是守卫**：没有确认框它当场红，
 /// 于是"某条删除路径偷偷绕开了咽喉"在闸门上就是可见的，而不是靠人记住。
@@ -2860,7 +2856,7 @@ Future<void> _type(WidgetTester t, Finder f, String text, String why) async {
 /// Snackbar 文案、对话框按钮撞在一起，tap 直接抛 "matched 2 widgets"。
 Finder _appBarText(String label) => find.descendant(
   of: find.byWidgetPredicate(
-    (w) => w is AppBar || w.runtimeType.toString().contains('NavigationBar'),
+    (w) => w is AppBar || w.runtimeType.toString().contains('GlassTabBar'),
   ),
   matching: find.text(label),
 );
@@ -3051,9 +3047,9 @@ Future<void> _assemble(
   await tester.pumpWidget(const MyApp());
   _mark('装配 ④ MyApp 已 pump，开始等首帧与描述符');
   await _settle(tester, seconds: 3);
-  _frameProbe('装配 ⑤ 首帧落定（NavigationBar 断言之前）');
+  _frameProbe('装配 ⑤ 首帧落定（GlassTabBar 断言之前）');
   expect(
-    find.byType(NavigationBar),
+    find.byType(GlassTabBar),
     findsOneWidget,
     reason: '闸门第 0 步：主界面未出现（装配链断了/隐私弹窗没跳过）',
   );
@@ -3225,14 +3221,14 @@ Future<void> _onPage(WidgetTester t, Type pageType, String label) async {
   expect(t.takeException(), isNull, reason: '$label 渲染过程中抛了异常');
 }
 
-/// 弹到只剩主界面（底部 NavigationBar 可见）。不依赖任何本地化返回按钮文案。
+/// 弹到只剩主界面（底部 GlassTabBar 可见）。不依赖任何本地化返回按钮文案。
 Future<void> _backToHome(WidgetTester t) async {
   for (var i = 0; i < 16; i++) {
-    // ⚠ 只看 NavigationBar 不够：对话框/底部弹层盖在主界面之上时它仍在树上，
+    // ⚠ 只看 GlassTabBar 不够：对话框/底部弹层盖在主界面之上时它仍在树上，
     // 于是"已回主界面"被误判，下一节是在弹窗里找按钮（第 11 轮 13 节全红的真因）。
     final modalUp = _modalUp(t);
     if (!modalUp &&
-        find.byType(NavigationBar).evaluate().isNotEmpty &&
+        find.byType(GlassTabBar).evaluate().isNotEmpty &&
         find.byType(NotificationPage).evaluate().isNotEmpty) {
       await _settle(t);
       return;
@@ -3248,7 +3244,7 @@ Future<void> _backToHome(WidgetTester t) async {
     await _settle(t);
   }
   expect(
-    find.byType(NavigationBar).evaluate().isNotEmpty,
+    find.byType(GlassTabBar).evaluate().isNotEmpty,
     isTrue,
     reason: '返回不了主界面（路由栈没清空）',
   );
@@ -3278,7 +3274,7 @@ Future<void> _openMoreRow(WidgetTester t, String label) async {
   // 之后找到的"设备名称"其实是通知页上的同名文字，点了自然没有弹层。
   await _tap(
     t,
-    find.descendant(of: find.byType(NavigationBar), matching: find.text('更多')),
+    find.descendant(of: find.byType(GlassTabBar), matching: find.text('更多')),
     '底部 tab→更多',
   );
   await _waitUntil(t, find.byType(MorePage), '更多页(打开 $label)');
@@ -3312,15 +3308,12 @@ Future<void> _openFnthinkSettings(WidgetTester t) async {
 /// 「通知引擎」tab 里的入口（T15 骨架页：电量告警 / 温度告警）。
 ///
 /// 与 `_openMoreRow` 同一套规矩：IndexedStack 让这页永远在树上，不在屏幕上的时候
-/// 点不到 ⇒ 先限定在 NavigationBar 里点 tab，再把行限定在本页里找（首页卡片上也有
+/// 点不到 ⇒ 先限定在 GlassTabBar 里点 tab，再把行限定在本页里找（首页卡片上也有
 /// "电量/温度"这类字样）。
 Future<void> _openEngineRow(WidgetTester t, String label) async {
   await _tap(
     t,
-    find.descendant(
-      of: find.byType(NavigationBar),
-      matching: find.text('通知引擎'),
-    ),
+    find.descendant(of: find.byType(GlassTabBar), matching: find.text('通知引擎')),
     '底部 tab→通知引擎',
   );
   await _waitUntil(t, find.byType(NotificationEnginePage), '通知引擎页(打开 $label)');

@@ -17,6 +17,8 @@ import '../widgets/ios_dialog_actions.dart';
 import '../widgets/pull_to_refresh_list.dart';
 import 'app_channel_settings_page.dart';
 
+import 'package:notice_transmit/widgets/app_page_route.dart';
+
 /// 自建应用通道**列表页**（T07：三族通道统一成「列表页 → 单通道详情页」）。
 ///
 /// 这一页只负责"有哪些通道、各自什么状态"，编辑交给 [AppChannelSettingsPage] 的
@@ -280,7 +282,7 @@ class _AppChannelListPageState extends State<AppChannelListPage> {
   Future<void> _openDetail({String? channelId, String? newAppType}) async {
     await Navigator.push(
       context,
-      MaterialPageRoute(
+      AppPageRoute(
         builder: (_) => AppChannelSettingsPage(
           channelId: channelId,
           newAppType: newAppType,

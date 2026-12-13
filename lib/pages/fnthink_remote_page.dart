@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 
@@ -23,6 +22,8 @@ import '../widgets/help_note_button.dart';
 import 'fnthink_send_page.dart';
 import 'remote_credential_settings_page.dart';
 import 'remote_history_page.dart';
+
+import 'package:notice_transmit/widgets/app_page_route.dart';
 
 /// 远程控制页要用到的那一小包依赖。
 ///
@@ -88,16 +89,14 @@ class FnthinkRemotePage extends StatefulWidget {
 class _FnthinkRemotePageState extends State<FnthinkRemotePage> {
   Future<void> _openRemoteCredentialSettings() async {
     await Navigator.of(context).push(
-      CupertinoPageRoute<void>(
-        builder: (_) => const RemoteCredentialSettingsPage(),
-      ),
+      AppPageRoute<void>(builder: (_) => const RemoteCredentialSettingsPage()),
     );
   }
 
   Future<void> _openRemoteSend() async {
     final coordinator = widget.deps.coordinator;
     await Navigator.of(context).push(
-      CupertinoPageRoute<void>(
+      AppPageRoute<void>(
         // T98 片④：这一格开的不再是另一张"指令发送页"，而是与名单行、收件详情**同一张**
         // 发送页，只是停在指令档 —— 三处入口从此没有"两种形状"。
         builder: (_) => FnthinkSendPage(
@@ -122,7 +121,7 @@ class _FnthinkRemotePageState extends State<FnthinkRemotePage> {
     final coordinator = widget.deps.coordinator;
     final loader = coordinator.loadRemoteExecutions;
     await Navigator.of(context).push(
-      CupertinoPageRoute<void>(
+      AppPageRoute<void>(
         builder: (_) => RemoteHistoryPage(
           deps: RemoteHistoryDeps(
             loadRecords: (direction) async => await loader?.call(direction),
@@ -207,9 +206,7 @@ class _FnthinkRemotePageState extends State<FnthinkRemotePage> {
           title: l10n.fnthinkShortcutsTitle,
           subtitle: l10n.remoteExecShort,
           onTap: () => Navigator.of(context).push(
-            CupertinoPageRoute<void>(
-              builder: (_) => const FnthinkShortcutsPage(),
-            ),
+            AppPageRoute<void>(builder: (_) => const FnthinkShortcutsPage()),
           ),
         ),
         // T124 片C：远程「读这台的数据」那几项的本机那一半 —— 每一项默认关、单独开。
@@ -220,9 +217,7 @@ class _FnthinkRemotePageState extends State<FnthinkRemotePage> {
           title: l10n.fnthinkReadPageTitle,
           subtitle: l10n.fnthinkReadEntryShort,
           onTap: () => Navigator.of(context).push(
-            CupertinoPageRoute<void>(
-              builder: (_) => const FnthinkReadCapsPage(),
-            ),
+            AppPageRoute<void>(builder: (_) => const FnthinkReadCapsPage()),
           ),
         ),
       ],
