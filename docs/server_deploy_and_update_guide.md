@@ -1515,10 +1515,23 @@ expiresAt receipt receiptSentAt hasBody targetLastSeenAt trail trailDropped`。
 
 零。没有新公网 URL，设备侧行为一字未动 —— 多出来的只有运维能读的一条管理面 GET。
 
+#### 8.15 续二（R67 / B44）：`storedFields` 补 `receipt` / `receiptSentAt`
+
+`retention.storedFields` 原来漏了这两列（它们只登记在 `messagestore` 的 `MACHINE_OWNED` 里），
+落盘的键与契约名单对不上 ⇒ 契约侧的"每行键 ⊆ 名单"守卫对终态行是假绿。现在两列都在契约名单里，
+`server-manifest.json` / `server_file_meta.json` 已随之重新盖章（`_file.fileVersion` 1→2）。
+
+**纯增键，两端都不读这两键做行为**：这一批不是"不带契约就 503"的那种（服务端启动闸不校验这两列，
+旧契约配新代码照跑）。但 `server-manifest.json` 认的是文件哈希，所以照旧 —— 上传 `server/` 时把
+`server/protocol/fnthink-v1.json` 一起带上，别让线上契约与 `server/` 差一个版本（`npm run server:verify` 会对不上）。
 
 ---
 
 ## 9. 变更记录
+
+- 2026-12-13（R67 / B44）：8.15 续二 —— `retention.storedFields` 补 `receipt` / `receiptSentAt`
+  两列；"每行键 ⊆ 名单"的动态断言从两处（queued / delivered）扩到逐态（含 expired / dropped /
+  waiting_online / 回执已报的 `receiptSentAt` 行）。纯增键、不改两端行为；`server/` 与契约仍须同批上传（见 8.15 续二）。
 
 - 2026-09-29（第六版）：8.15 续 —— **投递时间线（T45 第二片）落地**：每行多出 `trail`（`{state, at, event}`
   的有界列表）与 `trailDropped`。`trail:null` 说的是"这一行比留痕那一列更早"，与 `[]`（一步没走过）

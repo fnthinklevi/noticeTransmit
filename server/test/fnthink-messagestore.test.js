@@ -769,6 +769,64 @@ describe('回执账（T35）', () => {
     );
   });
 
+  test('每一种状态的行都 ⊆ storedFields（B44 回执①：只钉 delivered 仍会漏）', () => {
+    // R67 的动态断言原来只有两处（`:173` queued 行、`:765` delivered 行）。而机器字段是按
+    // **迁移**写上去的：expired / dropped / waiting_online / 回执已报（`receiptSentAt`）那几态
+    // 今天恰好都 ⊆ 名单，却没有一条用例钉住 —— 将来加一个只在 expired / dropped 才写的机器
+    // 字段，B44 的假绿会原样重演。
+    const shapeOk = (row, label) => {
+      const unknown = Object.keys(row).filter((k) => !contract.retention.storedFields.includes(k));
+      expect({ label, unknown }).toEqual({ label, unknown: [] });
+    };
+
+    const messages = {};
+    const { message: m1 } = putFrom(messages, SENDER, 'DEV-SHAPE', 5000);
+    shapeOk(messages[m1.messageId], 'queued');
+
+    store.advanceMessage(contract, messages, m1.messageId, 'dispatch', { now: T0 + 10 });
+    expect(messages[m1.messageId].state).toBe('delivering');
+    shapeOk(messages[m1.messageId], 'delivering');
+
+    store.advanceMessage(contract, messages, m1.messageId, 'ack_ok', { now: T0 + 20 });
+    expect(messages[m1.messageId].state).toBe('delivered');
+    shapeOk(messages[m1.messageId], 'delivered（未报回执）');
+
+    // `receiptSentAt` 只在回执真报出去那一刻写 —— 这一栏只有这里覆盖得到
+    expect(store.receiptsForSender(contract, messages, SENDER, T0 + 30, 50).length).toBe(1);
+    expect(messages[m1.messageId].receiptSentAt).toBe(T0 + 30);
+    shapeOk(messages[m1.messageId], 'delivered（回执已报，带 receiptSentAt）');
+
+    const { message: m2 } = putFrom(messages, SENDER, 'DEV-SHAPE2', 5001);
+    store.advanceMessage(contract, messages, m2.messageId, 'ttl_elapsed', { now: T0 + 40 });
+    expect(messages[m2.messageId].state).toBe('expired');
+    shapeOk(messages[m2.messageId], 'expired');
+
+    // waiting_online：把重试预算跑光（与「不能当成结论报」那条同形）
+    const { message: m3 } = putFrom(messages, SENDER, 'DEV-SHAPE3', 5002);
+    const budget = 1 + contract.limits.deliveryRetryTotal;
+    for (let i = 0; i < budget; i++) {
+      store.advanceMessage(contract, messages, m3.messageId, 'dispatch', {
+        now: T0 + 50 + i * 10,
+      });
+      store.advanceMessage(
+        contract,
+        messages,
+        m3.messageId,
+        i + 1 < budget ? 'ack_fail' : 'no_ack',
+        { now: T0 + 55 + i * 10 },
+      );
+    }
+    expect(messages[m3.messageId].state).toBe('waiting_online');
+    shapeOk(messages[m3.messageId], 'waiting_online');
+
+    // dropped：被上限挤位（正文已按契约删掉，行还在）
+    const max = contract.retention.pendingPerDeviceMax;
+    for (let i = 0; i < max + 1; i++) putFrom(messages, SENDER, 'DEV-BULK-SHAPE', 7000 + i);
+    const droppedRow = Object.values(messages).find((row) => row.state === 'dropped');
+    expect(droppedRow).toBeDefined();
+    shapeOk(droppedRow, 'dropped');
+  });
+
   test('回执只报一次：第二次取是空的（同一条结果每次 poll 刷屏不是"送达可见"）', () => {
     const messages = {};
     const { message } = putFrom(messages, SENDER, 'DEV-1', 2);
@@ -992,14 +1050,19 @@ describe('回执账（T35）', () => {
     expect(store.receiptsForSender(contract, messages, SENDER, T0 + 1, 2).length).toBe(2);
   });
 
-  test('就算有人把 receipt 写进契约的 storedFields，MACHINE_OWNED 仍是第二道闸', () => {
-    // 这条是被自己的反证逼出来的：把 'receipt' 从 MACHINE_OWNED 里删掉时**没有一顶用例变红**
-    // —— 因为 storedFields 本来就不含 receipt，白名单先把它拦下了，于是那道闸今天不可观察。
-    // 不可观察不等于没用：它防的是"将来有人往 storedFields 里加一个 receipt"，
+  test('就算 receipt 就在契约的 storedFields 里，MACHINE_OWNED 仍是第二道闸', () => {
+    // 这条是被自己的反证逼出来的：把 'receipt' 从 MACHINE_OWNED 里删掉时**没有一条用例变红**
+    // —— 因为当时 `storedFields` 里没有 receipt，白名单先把它拦下了，于是那道闸不可观察。
+    // 不可观察不等于没用：它防的是"有人往 `storedFields` 里加一个 receipt"，
     // 那一次改动的后果是发送端可以自己宣布 delivered（正文随之被契约判成可释放）。
-    // 所以这里在 mutate 出来的契约副本上证明第二道闸真的独立生效。
+    // ⚠ R67（B44）之后前提反过来了：真契约本来就含这两键 ⇒ 第二道闸**每天都被这条覆盖**，
+    //   不再需要 mutate 副本；原先的 `push` 现在还会造出**重复键**的名单（Dart 侧对
+    //   `storedFields` 的要求是「非空不重复」），所以改成直接用真契约并先钉住这个前提。
     const loose = JSON.parse(JSON.stringify(contract));
-    loose.retention.storedFields.push('receipt', 'receiptSentAt');
+    expect(loose.retention.storedFields).toEqual(
+      expect.arrayContaining(['receipt', 'receiptSentAt']),
+    );
+    expect(new Set(loose.retention.storedFields).size).toBe(loose.retention.storedFields.length);
     const messages = {};
     const r = store.enqueue(
       loose,
