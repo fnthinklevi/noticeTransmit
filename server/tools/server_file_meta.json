@@ -200,12 +200,12 @@
     "date": "2026-12-13"
   },
   "lib/fnthink/events.js": {
-    "fileVersion": 1,
-    "hash": "094c94a4442933731b01db69da41a7f4585827d7cc0a9f1a954648f296ae0c42",
+    "fileVersion": 2,
+    "hash": "4c26523ddb11eb2b90f2ae864b440771a6210125bc3471cd3166fb8b1696e7cd",
     "version": "v1.6.10",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-10-31"
+    "date": "2026-12-13"
   },
   "lib/fnthink/l2actions.js": {
     "fileVersion": 1,

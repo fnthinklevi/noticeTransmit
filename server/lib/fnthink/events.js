@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/events.js
- * @fileVersion 1
+ * @fileVersion 2
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-10-31
+ * @date        2026-12-13
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -27,7 +27,7 @@
 
 'use strict';
 
-const { statusCode, isReceipt, resolvePath, selfOnlyRules } = require('./contract');
+const { statusCode, isReceipt, resolvePath, selfOnlyRules, shapeError } = require('./contract');
 const {
   rememberReject,
   rejectKeyFor,
@@ -43,7 +43,7 @@ const {
   checkFresh,
   intakeGrantFor,
 } = require('./verify');
-const { levelRank, normalizeConfirmItems } = require('./capabilities');
+const { levelRank, normalizeConfirmItems, isContractReason } = require('./capabilities');
 const {
   alphabetFromContract,
   credentialDigest,
@@ -497,6 +497,13 @@ function authorizePairConfirm(contract, state, input) {
   //    而那是一条能自己修的错误（清单是它自己拼的）。
   const picked = normalizeConfirmItems(contract, read.payload.items);
   if (picked.reason) {
+    // ⚠ `contract-shape:` 前缀 = **契约自己坏了**（上下界不是整数 / 没声明），不是用户勾错：
+    //   客户端发不出「不是整数的上下界」。抛标签错 ⇒ 503 `fnthink_protocol_unavailable`（R77 通道），
+    //   而不是 400 —— 400 会让设备端当成"清单拼错了"，用户重试到天亮。
+    //   为什么必须写在这一层：三条写入路径交下去的清单都**已经过完这道闸**（routes 的
+    //   `auth.items`、pairstore 的 `input.items`，两处都写明"不重判"），所以
+    //   `devicestore.assertItemNames` 那道 503 在生产上等不到 —— 真正会答出去的是这里。
+    if (isContractReason(picked.reason)) throw shapeError(picked.reason);
     return deniedWith(
       contract,
       state,
@@ -646,6 +653,9 @@ function authorizePairGrantUpdate(contract, state, input) {
 
   const picked = normalizeConfirmItems(contract, read.payload.items);
   if (picked.reason) {
+    // 与 pairConfirm 同一口径：`contract-shape:` ⇒ 契约坏 ⇒ 抛标签错走 503，
+    // 不是 400（客户端发不出「不是整数的上下界」）。
+    if (isContractReason(picked.reason)) throw shapeError(picked.reason);
     return deniedWith(
       contract,
       state,

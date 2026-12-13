@@ -173,6 +173,22 @@ class _FnthinkShortcutsPageState extends State<FnthinkShortcutsPage> {
     await _persist(rows);
   }
 
+  /// 坏行点进去才说为什么（B24①）。
+  ///
+  /// 这类行是 R26 之前存进去的存量 —— 读表时标出了原因码，页面上只标红 +「打不开」，
+  /// 整句解释留在这里：摊在每一行上就是小字论文，而它只需要在用户点它时说一次。
+  Future<void> _explainBroken(FnthinkShortcut row) async {
+    final l10n = AppLocalizations.of(context);
+    final rule = row.nameProblem != null
+        ? l10n.fnthinkShortcutsNameInvalid
+        : l10n.fnthinkShortcutsTargetInvalid;
+    await IosDialogActions.showInfo(
+      context,
+      title: l10n.fnthinkShortcutsBrokenTag,
+      message: '${l10n.fnthinkShortcutsBrokenExplain(row.name)}\n$rule',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -221,19 +237,47 @@ class _FnthinkShortcutsPageState extends State<FnthinkShortcutsPage> {
                   ListTile(
                     key: ValueKey('fnthink-shortcut-${row.name}'),
                     contentPadding: EdgeInsets.zero,
-                    title: Text(row.name),
+                    // 坏行标红（B24①）。只靠颜色在深色模式/色觉差异下等于没标，
+                    // 所以 trailing 还挂一枚「打不开」—— 它同时是「为什么」的入口。
+                    title: Text(
+                      row.name,
+                      style: row.isBroken
+                          ? TextStyle(color: AppColors.systemRed(context))
+                          : null,
+                    ),
                     subtitle: Text(
                       row.target,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
+                      style: row.isBroken
+                          ? TextStyle(color: AppColors.systemRed(context))
+                          : null,
                     ),
+                    // ⚠ 坏行**不用 `onTap`**：`FnthinkCard` 用带背景色的 `DecoratedBox` 包着，
+                    // 可点 ListTile 的水波纹会画在更外层的 Material 上、被它盖住（点了没反馈，
+                    // 且 Flutter 会直接断言）。所以「为什么」走 trailing 这一枚。
+                    //
                     // 「行内次要动作」走公共件（T90/T108 的形状规矩）：删一条会让对面
                     // 从此打不开它 ⇒ tone 是 destructive（颜色由 colorOf 那一处定）。
-                    trailing: FnthinkInlineAction(
-                      key: ValueKey('fnthink-shortcut-delete-${row.name}'),
-                      label: l10n.delete,
-                      tone: FnthinkActionTone.destructive,
-                      onPressed: () => _delete(row),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (row.isBroken)
+                          FnthinkInlineAction(
+                            key: ValueKey(
+                              'fnthink-shortcut-broken-${row.name}',
+                            ),
+                            label: l10n.fnthinkShortcutsBrokenTag,
+                            tone: FnthinkActionTone.neutral,
+                            onPressed: () => _explainBroken(row),
+                          ),
+                        FnthinkInlineAction(
+                          key: ValueKey('fnthink-shortcut-delete-${row.name}'),
+                          label: l10n.delete,
+                          tone: FnthinkActionTone.destructive,
+                          onPressed: () => _delete(row),
+                        ),
+                      ],
                     ),
                   ),
               const SizedBox(height: 4),

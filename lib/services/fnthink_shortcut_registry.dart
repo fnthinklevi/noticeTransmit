@@ -9,20 +9,44 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// 出门的只有"请你打开 <这个名字>"。
 @immutable
 class FnthinkShortcut {
-  const FnthinkShortcut({required this.name, required this.target});
+  const FnthinkShortcut({
+    required this.name,
+    required this.target,
+    this.nameProblem,
+    this.targetProblem,
+  });
 
   final String name;
   final String target;
 
+  /// 名称不合规的原因码（[validateFnthinkShortcutName] 的返回值）；null = 合规。
+  final String? nameProblem;
+
+  /// 目标不合规的原因码（[validateFnthinkShortcutTarget] 的返回值）；null = 合规。
+  final String? targetProblem;
+
+  /// 这一行读得出来但**系统打不开**（B24①）。
+  ///
+  /// 坏行是 R26 之前存进去的存量 —— 那时这一层的判据比原生 `AppLaunch.parseTarget` 宽，
+  /// 于是「内部空格 / 全角空格 / C1 控制字符 / 超长」都存得下，而原生一律拒。
+  /// 它们被静默跳过时，用户看见的只是「少了一条」，而他登记过的东西凭空消失了。
+  bool get isBroken => nameProblem != null || targetProblem != null;
+
   @override
   bool operator ==(Object other) =>
-      other is FnthinkShortcut && other.name == name && other.target == target;
+      other is FnthinkShortcut &&
+      other.name == name &&
+      other.target == target &&
+      other.nameProblem == nameProblem &&
+      other.targetProblem == targetProblem;
 
   @override
-  int get hashCode => Object.hash(name, target);
+  int get hashCode => Object.hash(name, target, nameProblem, targetProblem);
 
   @override
-  String toString() => 'FnthinkShortcut($name ⇒ $target)';
+  String toString() => isBroken
+      ? 'FnthinkShortcut($name ⇒ $target, 坏行: ${nameProblem ?? targetProblem})'
+      : 'FnthinkShortcut($name ⇒ $target)';
 }
 
 /// 存哪儿：prefs 里一段 JSON（与 `loadWebhookUrls` 同一个做法）。
@@ -111,8 +135,10 @@ String? validateFnthinkShortcutName(String name) {
 
 /// 读那一张表。**读不出来回空表**（不是抛）：这张表坏了不该让页面或执行链崩。
 ///
-/// ⚠ 坏行**跳过但留下痕迹**（debugPrint）：静默吞掉一行 = 用户登记过的东西凭空消失，
-/// 而他能看见的只是"少了一条"。
+/// ⚠ **结构坏**（不是对象 / 缺 `name` 或 `target`）只能跳过并留下痕迹（debugPrint）——
+/// 连这两个字段都拿不到，造不出这一行。
+/// ⚠ **内容坏**（两个字段都在、只是不合规）**保留并标出原因**（B24①）：它们是 R26 之前
+/// 的存量，静默跳过等于用户登记过的东西凭空消失，而他看见的只是「少了一条」。
 Future<List<FnthinkShortcut>> loadFnthinkShortcuts() async {
   try {
     final prefs = await SharedPreferences.getInstance();
@@ -121,25 +147,30 @@ Future<List<FnthinkShortcut>> loadFnthinkShortcuts() async {
     final decoded = jsonDecode(raw);
     if (decoded is! List) return const [];
     final out = <FnthinkShortcut>[];
-    var skipped = 0;
+    var dropped = 0;
     for (final row in decoded) {
       if (row is! Map) {
-        skipped++;
+        dropped++;
         continue;
       }
       final name = row['name'];
       final target = row['target'];
-      if (name is! String ||
-          target is! String ||
-          validateFnthinkShortcutName(name) != null ||
-          validateFnthinkShortcutTarget(target) != null) {
-        skipped++;
+      if (name is! String || target is! String) {
+        dropped++;
         continue;
       }
-      out.add(FnthinkShortcut(name: name.trim(), target: target.trim()));
+      // 两个校验函数内部都先 trim，与这里存进去的 trim 后值同一口径。
+      out.add(
+        FnthinkShortcut(
+          name: name.trim(),
+          target: target.trim(),
+          nameProblem: validateFnthinkShortcutName(name),
+          targetProblem: validateFnthinkShortcutTarget(target),
+        ),
+      );
     }
-    if (skipped > 0) {
-      debugPrint('[fnthink] 快捷入口表里有 $skipped 行读不出来（已跳过，未静默删）');
+    if (dropped > 0) {
+      debugPrint('[fnthink] 快捷入口表里有 $dropped 行结构损坏（已跳过，未静默删）');
     }
     return out;
   } catch (e) {
@@ -149,7 +180,23 @@ Future<List<FnthinkShortcut>> loadFnthinkShortcuts() async {
 }
 
 /// 写回。**写前逐行校验**：不合法的行在这里就拒（调用方拿 String 说得出是哪一处不对）。
+///
+/// ⚠ 带 [FnthinkShortcut.nameProblem] / [FnthinkShortcut.targetProblem] 的行**放行** ——
+/// 那是读表时就已经标出来的**存量坏行**，原样写回是「保留」，不是引入新的坏行。
+/// 若连它们一起拒，用户删一条合法行时会把没动过的坏行一起弄丢（B24① 与 B24② 的交叉点）。
 Future<void> saveFnthinkShortcuts(List<FnthinkShortcut> rows) async {
+  for (var i = 0; i < rows.length; i++) {
+    final row = rows[i];
+    if (row.isBroken) continue;
+    final nameProblem = validateFnthinkShortcutName(row.name);
+    if (nameProblem != null) {
+      throw ArgumentError('第 ${i + 1} 行的名称不合规（$nameProblem）：${row.name}');
+    }
+    final targetProblem = validateFnthinkShortcutTarget(row.target);
+    if (targetProblem != null) {
+      throw ArgumentError('第 ${i + 1} 行的目标不合规（$targetProblem）：${row.target}');
+    }
+  }
   final prefs = await SharedPreferences.getInstance();
   final encoded = jsonEncode([
     for (final row in rows) {'name': row.name, 'target': row.target},
@@ -158,6 +205,10 @@ Future<void> saveFnthinkShortcuts(List<FnthinkShortcut> rows) async {
 }
 
 /// 一条登记要找的名称在不在表里（执行器那一格用的读口；**精确匹配，不猜**）。
+///
+/// ⚠ 坏行（[FnthinkShortcut.isBroken]）**也会命中**：远程点名它时，本机把 `target` 交给
+/// 原生 `AppLaunch.launch` ⇒ `parseTarget` 拒 ⇒ 回 `app-launch-refused`。这比「名字找不到」
+/// 更接近真相 —— 用户登记过它，只是打不开（B24①）。
 FnthinkShortcut? findFnthinkShortcut(List<FnthinkShortcut> rows, String name) {
   final wanted = name.trim();
   for (final row in rows) {

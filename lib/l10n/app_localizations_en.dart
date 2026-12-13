@@ -5801,6 +5801,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get fnthinkShortcutsBrokenTag => 'Won\'t open';
+
+  @override
+  String fnthinkShortcutsBrokenExplain(String name) {
+    return '\"$name\" was registered by an older version and the system cannot open it; the other side calling it by that name gets \"refused\". Delete it and register it again.';
+  }
+
+  @override
   String get remoteSettingNotification =>
       'Ask the other device to open its notification-listener page';
 

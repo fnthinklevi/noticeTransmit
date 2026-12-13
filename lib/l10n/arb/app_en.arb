@@ -3240,6 +3240,15 @@
       }
     }
   },
+  "fnthinkShortcutsBrokenTag": "Won't open",
+  "fnthinkShortcutsBrokenExplain": "\"{name}\" was registered by an older version and the system cannot open it; the other side calling it by that name gets \"refused\". Delete it and register it again.",
+  "@fnthinkShortcutsBrokenExplain": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "remoteSettingNotification": "Ask the other device to open its notification-listener page",
   "remoteSettingExactAlarm": "Ask the other device to open its exact-alarm page",
   "remoteSettingBatteryOptimization": "Ask the other device to turn off battery optimization",

@@ -9827,6 +9827,18 @@ abstract class AppLocalizations {
   /// **'删除「{name}」后，对端再次按此名称调用将无法打开。是否继续？'**
   String fnthinkShortcutsDeleteAsk(String name);
 
+  /// No description provided for @fnthinkShortcutsBrokenTag.
+  ///
+  /// In zh, this message translates to:
+  /// **'打不开'**
+  String get fnthinkShortcutsBrokenTag;
+
+  /// No description provided for @fnthinkShortcutsBrokenExplain.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{name}」是旧版本登记的入口，系统打不开它；对端按此名称调用会收到「已拒绝」。请删除后重新登记。'**
+  String fnthinkShortcutsBrokenExplain(String name);
+
   /// No description provided for @remoteSettingNotification.
   ///
   /// In zh, this message translates to:

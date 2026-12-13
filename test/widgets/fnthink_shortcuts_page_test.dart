@@ -137,6 +137,79 @@ void main() {
     expect(find.text('home://gate/open'), findsOneWidget);
   });
 
+  testWidgets('坏行标红 +「打不开」标签，点进去才说为什么（B24①）', (tester) async {
+    await pump(
+      tester,
+      rows: const [
+        FnthinkShortcut(name: '开门', target: 'home://gate/open'),
+        FnthinkShortcut(
+          name: '怪目标',
+          target: '不是目标',
+          targetProblem: 'not-a-target',
+        ),
+      ],
+    );
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(FnthinkShortcutsPage)),
+    );
+
+    // 坏行必须**留在列表里** —— 跳过它等于用户登记过的东西凭空消失。
+    expect(find.byKey(const ValueKey('fnthink-shortcut-怪目标')), findsOneWidget);
+    // 整句解释不摊在页面上，只在点「打不开」时出现。
+    expect(
+      find.textContaining(l10n.fnthinkShortcutsBrokenExplain('怪目标')),
+      findsNothing,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('fnthink-shortcut-broken-怪目标')));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining(l10n.fnthinkShortcutsBrokenExplain('怪目标')),
+      findsOneWidget,
+      reason: '「点进去才说为什么」是这一条的全部意义 —— 少了它标红只是个颜色',
+    );
+    expect(
+      find.textContaining(l10n.fnthinkShortcutsTargetInvalid),
+      findsOneWidget,
+      reason: '原因码要落成用户看得懂的那句规则，否则他不知道该改成什么',
+    );
+  });
+
+  testWidgets('好行没有「打不开」入口，坏行才有；名称坏给名称那条规则', (tester) async {
+    await pump(
+      tester,
+      rows: const [
+        FnthinkShortcut(name: '开门', target: 'home://gate/open'),
+        FnthinkShortcut(name: '坏名', target: 'a://b', nameProblem: 'too-long'),
+      ],
+    );
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(FnthinkShortcutsPage)),
+    );
+    expect(
+      find.byKey(const ValueKey('fnthink-shortcut-broken-开门')),
+      findsNothing,
+      reason: '好行不该挂这一枚 —— 挂了就等于每条都要用户点一下确认它没问题',
+    );
+    expect(
+      find.byKey(const ValueKey('fnthink-shortcut-broken-坏名')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('fnthink-shortcut-broken-坏名')));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining(l10n.fnthinkShortcutsNameInvalid),
+      findsOneWidget,
+      reason: '名称坏的那条要给名称那条规则，不能拿目标那条顶',
+    );
+    expect(
+      find.textContaining(l10n.fnthinkShortcutsTargetInvalid),
+      findsNothing,
+      reason: '名称坏时不该同时出现目标那条规则',
+    );
+  });
+
   testWidgets('加一条：名字/目标不成形 ⇒ 提交那颗是灰的；填全了才亮', (tester) async {
     final saved = <FnthinkShortcut>[];
     await pump(tester, rows: const [], saved: saved);

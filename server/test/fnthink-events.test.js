@@ -22,6 +22,7 @@ const {
   assertSupported,
   canonicalOrder,
   statusCode,
+  isContractAvailabilityError,
 } = require('../lib/fnthink/contract');
 const verify = require('../lib/fnthink/verify');
 const events = require('../lib/fnthink/events');
@@ -954,6 +955,61 @@ describe('clientEvents（poll / ack）裁决', () => {
       expect(unknown.status).not.toBe(statusCode(contract, 'forbidden'));
     });
 
+    // B38 补充：上下界来自契约，客户端发不出「不是整数的上下界」—— 这一格只可能是契约坏。
+    // ⚠ 事件层是**真正会答出去的那一道**：三条写入路径交下去的清单都已经过完这道闸
+    //   （routes 的 `auth.items`、pairstore 的 `input.items`），所以写表闸
+    //   `devicestore.assertItemNames` 那道 503 在生产上等不到 —— 只改它等于没改。
+    test('契约上下界坏 ⇒ 抛可降级的标签错（走 503）；用户填错仍是 400', () => {
+      const confirm = contract.clientEvents.pairConfirm;
+      const broken = JSON.parse(JSON.stringify(contract));
+      broken.capabilities.l2.reports['notifications:report'].minItems = 2.5;
+
+      let contractErr;
+      try {
+        events.authorizePairConfirm(
+          broken,
+          stateFor(kpA),
+          signable(
+            kpA,
+            confirmFields({
+              body: JSON.stringify({
+                requestId: 'pr_0a1b',
+                decision: confirm.approveDecision,
+                level: 'L2',
+                items: ['notifications:report/3'],
+              }),
+            }),
+          ),
+        );
+      } catch (e) {
+        contractErr = e;
+      }
+      expect(contractErr).toBeTruthy();
+      expect(isContractAvailabilityError(contractErr)).toBe(true);
+      expect(contractErr.code).toBe('FNTHINK_CONTRACT_SHAPE');
+      expect(String(contractErr.message)).toMatch(/^contract-shape:notifications:report\./);
+
+      // 用户填错（参数不是数字）照旧 400、理由串逐字不变 —— 那一格客户端自己能修。
+      const userErr = events.authorizePairConfirm(
+        contract,
+        stateFor(kpA),
+        signable(
+          kpA,
+          confirmFields({
+            body: JSON.stringify({
+              requestId: 'pr_0a1b',
+              decision: confirm.approveDecision,
+              level: 'L2',
+              items: ['notifications:report/abc'],
+            }),
+          }),
+        ),
+      );
+      expect(userErr.ok).toBe(false);
+      expect(userErr.status).toBe(statusCode(contract, confirm.unknownItemStatus));
+      expect(userErr.reason).toBe('bad-report-count:abc');
+    });
+
     test('拒绝时带清单 ⇒ 整发拒（设备侧签出去之前也抛一次，两端同判）', () => {
       const confirm = contract.clientEvents.pairConfirm;
       const deniedWord = confirm.decisions.find((d) => d !== confirm.approveDecision);
@@ -1079,5 +1135,48 @@ describe('clientEvents（poll / ack）裁决', () => {
       expect(out.status).toBe(statusCode(contract, 'forbidden'));
       expect(out.receipt).toBe('rejected_unsigned');
     });
+  });
+});
+
+// ⚠ 这一条与 pairConfirm 那条是**两处独立的判据**（events.js 里各写了一遍），所以各钉一次：
+//   只改 pairConfirm 那一处的话，pairGrantUpdate 仍会把坏契约答成 400。
+describe('authorizePairGrantUpdate：契约上下界坏与「用户填错」分开', () => {
+  const kpA = keypair();
+  const update = contract.clientEvents.pairGrantUpdate;
+  const updateFields = (items) =>
+    fields({
+      type: update.messageType,
+      target: OTHER,
+      body: JSON.stringify({ peerAddress: OTHER, level: 'L2', items }),
+      nonce: 'gu-1',
+    });
+
+  test('契约上下界坏 ⇒ 抛可降级的标签错（走 503）；用户填错仍是 400', () => {
+    const broken = JSON.parse(JSON.stringify(contract));
+    broken.capabilities.l2.reports['notifications:report'].minItems = 2.5;
+
+    let contractErr;
+    try {
+      events.authorizePairGrantUpdate(
+        broken,
+        stateFor(kpA),
+        signable(kpA, updateFields(['notifications:report/3'])),
+      );
+    } catch (e) {
+      contractErr = e;
+    }
+    expect(contractErr).toBeTruthy();
+    expect(isContractAvailabilityError(contractErr)).toBe(true);
+    expect(contractErr.code).toBe('FNTHINK_CONTRACT_SHAPE');
+    expect(String(contractErr.message)).toMatch(/^contract-shape:notifications:report\./);
+
+    const userErr = events.authorizePairGrantUpdate(
+      contract,
+      stateFor(kpA),
+      signable(kpA, updateFields(['notifications:report/abc'])),
+    );
+    expect(userErr.ok).toBe(false);
+    expect(userErr.status).toBe(statusCode(contract, update.unknownItemStatus));
+    expect(userErr.reason).toBe('bad-report-count:abc');
   });
 });

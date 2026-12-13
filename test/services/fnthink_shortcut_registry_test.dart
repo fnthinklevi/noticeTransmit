@@ -96,14 +96,69 @@ void main() {
       expect(rows.first.target, 'home://gate/open');
     });
 
-    test('坏行**跳过但表还在**（不是整表读不出来）', () async {
+    test('坏行**保留并标出原因**（B24①：不该凭空消失）', () async {
       SharedPreferences.setMockInitialValues(<String, Object>{
         kFnthinkShortcutsKey:
             '[{"name":"好的","target":"a://b"},{"name":"","target":"a://b"},'
             '{"name":"缺目标"},{"name":"怪目标","target":"不是目标"}, 42]',
       });
       final rows = await loadFnthinkShortcuts();
+      // 两个字段都在的**内容坏行**必须留着（空名那条、怪目标那条）；
+      // 缺字段的（`{"name":"缺目标"}`）与不是对象的（`42`）造不出这一行，只能丢。
+      expect(rows.map((r) => r.name), ['好的', '', '怪目标']);
+      expect(rows[0].isBroken, isFalse);
+      expect(rows[0].nameProblem, isNull);
+      expect(rows[0].targetProblem, isNull);
+      expect(rows[1].isBroken, isTrue);
+      expect(rows[1].nameProblem, 'empty');
+      expect(rows[1].targetProblem, isNull);
+      expect(rows[2].isBroken, isTrue);
+      expect(rows[2].targetProblem, 'not-a-target');
+      expect(rows[2].nameProblem, isNull);
+    });
+
+    test('结构坏（不是对象 / 缺字段）才跳过，且不是整表读不出来', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        kFnthinkShortcutsKey:
+            '[{"name":"好的","target":"a://b"},{"name":"缺目标"},'
+            '{"target":"缺名称"},42,"字符串"]',
+      });
+      final rows = await loadFnthinkShortcuts();
       expect(rows.map((r) => r.name), ['好的']);
+    });
+
+    test('写前逐行校验：新增的坏行在这里就拒（B24②）', () async {
+      await expectLater(
+        saveFnthinkShortcuts([
+          const FnthinkShortcut(name: '开门', target: 'home://gate/open'),
+          // 超长名称：'x' * 33 不是常量表达式，这一行不能进 const 列表。
+          FnthinkShortcut(name: 'x' * 33, target: 'a://b'),
+        ]),
+        throwsA(isA<ArgumentError>()),
+      );
+      await expectLater(
+        saveFnthinkShortcuts(const [
+          FnthinkShortcut(name: '开门', target: '不是目标'),
+        ]),
+        throwsA(isA<ArgumentError>()),
+      );
+      // 两条都拒 ⇒ 表里什么都没写进去（拒绝发生在写盘之前）。
+      expect(await loadFnthinkShortcuts(), isEmpty);
+    });
+
+    test('存量坏行原样写回不拒（否则删一条合法行会连带弄丢坏行）', () async {
+      await saveFnthinkShortcuts(const [
+        FnthinkShortcut(name: '开门', target: 'home://gate/open'),
+        FnthinkShortcut(
+          name: '怪目标',
+          target: '不是目标',
+          targetProblem: 'not-a-target',
+        ),
+      ]);
+      final rows = await loadFnthinkShortcuts();
+      expect(rows.map((r) => r.name), ['开门', '怪目标']);
+      expect(rows.last.isBroken, isTrue);
+      expect(rows.last.targetProblem, 'not-a-target');
     });
 
     test('根本不是 JSON ⇒ 回空表（不抛）', () async {
@@ -123,5 +178,21 @@ void main() {
     expect(findFnthinkShortcut(rows, ' 开门 ')?.target, 'home://gate');
     expect(findFnthinkShortcut(rows, '开'), isNull);
     expect(findFnthinkShortcut(rows, '大门'), isNull);
+  });
+
+  test('坏行**也会命中**（远程点名它 ⇒ 原生拒 ⇒ app-launch-refused）', () {
+    // B24①：跳过坏行时远程点名它得到「没这个登记」；保留后得到「已拒绝」——
+    // 后者更接近真相：用户登记过它，只是打不开。
+    const rows = [
+      FnthinkShortcut(
+        name: '怪目标',
+        target: '不是目标',
+        targetProblem: 'not-a-target',
+      ),
+    ];
+    final hit = findFnthinkShortcut(rows, '怪目标');
+    expect(hit, isNotNull);
+    expect(hit!.isBroken, isTrue);
+    expect(hit.target, '不是目标');
   });
 }

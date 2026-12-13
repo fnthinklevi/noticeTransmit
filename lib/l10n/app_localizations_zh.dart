@@ -5478,6 +5478,14 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get fnthinkShortcutsBrokenTag => '打不开';
+
+  @override
+  String fnthinkShortcutsBrokenExplain(String name) {
+    return '「$name」是旧版本登记的入口，系统打不开它；对端按此名称调用会收到「已拒绝」。请删除后重新登记。';
+  }
+
+  @override
   String get remoteSettingNotification => '请对面打开「通知监听」权限页';
 
   @override

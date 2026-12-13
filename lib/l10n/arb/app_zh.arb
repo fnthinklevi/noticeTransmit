@@ -3246,6 +3246,15 @@
       }
     }
   },
+  "fnthinkShortcutsBrokenTag": "打不开",
+  "fnthinkShortcutsBrokenExplain": "「{name}」是旧版本登记的入口，系统打不开它；对端按此名称调用会收到「已拒绝」。请删除后重新登记。",
+  "@fnthinkShortcutsBrokenExplain": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "remoteSettingNotification": "请对面打开「通知监听」权限页",
   "remoteSettingExactAlarm": "请对面打开「精确闹钟」权限页",
   "remoteSettingBatteryOptimization": "请对面去关掉「电池优化」",
