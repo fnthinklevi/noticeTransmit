@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/ratelimit.js
- * @fileVersion 9
+ * @fileVersion 8
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi

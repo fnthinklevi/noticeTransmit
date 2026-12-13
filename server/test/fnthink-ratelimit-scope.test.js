@@ -411,4 +411,34 @@ describe('fnthink 限流的适用范围（#130-A1）', () => {
       warnSpy.mockRestore();
     }
   });
+
+  test('B50 回执：controlByIp 也进重叠检查 —— stream 再写进别的名单就启动即抛', () => {
+    // 缺这条时的形状：`stream` 同时出现在 `perEndpoint` 与 `controlByIp`，实现照样抛，
+    // 但没有任何用例钉它 ⇒ 哪天有人"顺手"把 stream 归进 perEndpoint，只会在部署机上
+    // 启动失败，本地全绿。
+    const clone = () => JSON.parse(JSON.stringify(contract));
+    const codeOf = (fn) => {
+      try {
+        fn();
+        return null;
+      } catch (e) {
+        return e.code;
+      }
+    };
+
+    for (const other of ['perEndpoint', 'cadenceGoverned', 'perSenderOnly']) {
+      const c = clone();
+      if (!c.limits[other].includes('stream')) c.limits[other] = [...c.limits[other], 'stream'];
+      // 必须是 shape 错（契约层可识别的坏），不是运行期意外。
+      expect(codeOf(() => windowsFor(c))).toBe('FNTHINK_CONTRACT_SHAPE');
+      expect(() => windowsFor(c)).toThrow(/stream（.*与 controlByIp）/);
+    }
+
+    // 反向：把 stream 从 controlByIp **挪**到 perEndpoint（不再重复）⇒ 不抛。
+    // 否则上面那三条可能只是"凡带 stream 就抛"，钉不住"重叠"这件事本身。
+    const moved = clone();
+    moved.limits.controlByIp = moved.limits.controlByIp.filter((k) => k !== 'stream');
+    moved.limits.perEndpoint = [...moved.limits.perEndpoint, 'stream'];
+    expect(codeOf(() => windowsFor(moved))).toBeNull();
+  });
 });
