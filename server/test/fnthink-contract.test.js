@@ -93,6 +93,138 @@ describe('fnthink 协议契约（服务端侧）', () => {
     expect(c.signature.trustLocalClock).toBe(false);
   });
 
+  // B38：这些格子坏掉时，运行期的表现是 403 `rejected_unsigned` —— 与「你的钥匙不对」同形，
+  // 现场只会去查设备证书。启动闸必须在契约这一层就说清楚是哪一格坏了。
+  test('签名段坏掉时启动就降级，而不是让运行时伪装成「钥匙不对」（B38）', () => {
+    const mutate = (fn) => {
+      const bad = JSON.parse(JSON.stringify(c));
+      fn(bad.signature);
+      return bad;
+    };
+
+    // ① 规范化顺序：空 / 重复 / 缺必备字段
+    expect(() =>
+      assertSupported(
+        mutate((s) => {
+          s.canonicalOrder = [];
+        }),
+      ),
+    ).toThrow(/canonicalOrder/);
+    expect(() =>
+      assertSupported(
+        mutate((s) => {
+          s.canonicalOrder = [...s.canonicalOrder, 'body'];
+        }),
+      ),
+    ).toThrow(/重复/);
+    expect(() =>
+      assertSupported(
+        mutate((s) => {
+          s.canonicalOrder = s.canonicalOrder.filter((f) => f !== 'nonce');
+        }),
+      ),
+    ).toThrow(/nonce/);
+
+    // ② 分隔符：缺省 / 空串（`canonicalBytes` 见到它就抛，抛在运行期等于这一路发不出去）
+    expect(() =>
+      assertSupported(
+        mutate((s) => {
+          delete s.separator;
+        }),
+      ),
+    ).toThrow(/separator/);
+    expect(() =>
+      assertSupported(
+        mutate((s) => {
+          s.separator = '';
+        }),
+      ),
+    ).toThrow(/separator/);
+
+    // ③ 四枚布尔口径
+    expect(() =>
+      assertSupported(
+        mutate((s) => {
+          s.trustLocalClock = true;
+        }),
+      ),
+    ).toThrow(/trustLocalClock/);
+    expect(() =>
+      assertSupported(
+        mutate((s) => {
+          s.timestampSource = 'deviceTime';
+        }),
+      ),
+    ).toThrow(/timestampSource/);
+    expect(() =>
+      assertSupported(
+        mutate((s) => {
+          s.nonceDedupe = false;
+        }),
+      ),
+    ).toThrow(/nonceDedupe/);
+    expect(() =>
+      assertSupported(
+        mutate((s) => {
+          s.verifyOnlyForWhitelistedKeys = false;
+        }),
+      ),
+    ).toThrow(/verifyOnlyForWhitelistedKeys/);
+
+    // ④ 时间窗两枚 + 它们的关系（去重窗必须 ≥ 2× 容差窗）
+    expect(() =>
+      assertSupported(
+        mutate((s) => {
+          s.maxSkewSeconds = 0;
+        }),
+      ),
+    ).toThrow(/maxSkewSeconds/);
+    expect(() =>
+      assertSupported(
+        mutate((s) => {
+          s.nonceDedupeSeconds = s.maxSkewSeconds;
+        }),
+      ),
+    ).toThrow(/nonceDedupeSeconds/);
+
+    // ⑤ 一根轴只许一个旋钮：再塞一个 skew 类数值键就红
+    expect(() =>
+      assertSupported(
+        mutate((s) => {
+          s.clockSkewSeconds = 120;
+        }),
+      ),
+    ).toThrow(/skew 类/);
+
+    // ⑥ 公钥编码：头必须 12 字节且以 302a 开头、裸长必须 32
+    expect(() =>
+      assertSupported(
+        mutate((s) => {
+          s.publicKeyEncoding.spkiPrefixHex = '302a';
+        }),
+      ),
+    ).toThrow(/spkiPrefixHex/);
+    expect(() =>
+      assertSupported(
+        mutate((s) => {
+          s.publicKeyEncoding.rawLength = 31;
+        }),
+      ),
+    ).toThrow(/rawLength/);
+
+    // ⑦ 拒收计数（契约 `signature.onFailure.count` 的「拒了要留数」）
+    expect(() =>
+      assertSupported(
+        mutate((s) => {
+          s.onFailure.count = false;
+        }),
+      ),
+    ).toThrow(/onFailure/);
+
+    // 正向：真契约深拷贝后照原样通过（守卫不能把正常契约也拦掉）
+    expect(() => assertSupported(JSON.parse(JSON.stringify(c)))).not.toThrow();
+  });
+
   test('同步状态码表；未知名字要抛而不是回 500', () => {
     expect(statusCodes(c)).toEqual({
       queued: 202,

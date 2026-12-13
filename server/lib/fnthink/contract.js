@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/contract.js
- * @fileVersion 3
+ * @fileVersion 4
  * @version     v1.6.10
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-12-12
+ * @date        2026-12-13
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -203,6 +203,110 @@ function assertSupported(contract) {
         `delivery.firstDeliveryAckDeadlineSeconds（${firstDeadline}）必须至少是 ` +
           `2× longPoll.waitSeconds（${longPoll.waitSeconds}）：短窗至少覆盖两个常态 hold`,
       ),
+    );
+  }
+
+  // ── 签名段（B38）──
+  // 这一段此前**只有 Dart 侧 `validate()` 校验**，服务端 `assertSupported` 完全不看；契约签名段
+  // 坏掉时服务端照常启动，表现是全量 403 `rejected_unsigned`（`canonicalBytes` 抛被
+  // `verifyIdentity` 吞成 forbidden('fields')、`publicKeyFromRaw` 抛被 `verifySignature`
+  // 吞成 false）—— 与「你的钥匙不对」**同形**，排查时看不出是契约坏了。
+  // 以下逐条对齐 `packages/fnthink_push/lib/src/contract.dart` 的「── 签名 ──」一节：
+  // 两端对同一份契约「能不能用」必须同一套口径，否则又回到「各补一个默认值就是第二份实现」。
+  const signature = contract.signature || {};
+  const order = signature.canonicalOrder;
+  if (!Array.isArray(order) || order.length === 0) {
+    throw tagged(CONTRACT_SHAPE, new Error('signature.canonicalOrder 为空'));
+  }
+  if (new Set(order).size !== order.length) {
+    throw tagged(
+      CONTRACT_SHAPE,
+      new Error(`signature.canonicalOrder 有重复字段：${order.join(',')}`),
+    );
+  }
+  for (const required of ['version', 'type', 'target', 'ts', 'nonce', 'body']) {
+    if (!order.includes(required)) {
+      throw tagged(CONTRACT_SHAPE, new Error(`签名规范化顺序缺了 ${required}：${order.join(',')}`));
+    }
+  }
+  if (!(typeof signature.separator === 'string' && signature.separator.length > 0)) {
+    throw tagged(
+      CONTRACT_SHAPE,
+      new Error('signature.separator 不能缺省或空串：两端各补一个默认值就是第二份实现'),
+    );
+  }
+  if (signature.trustLocalClock !== false) {
+    throw tagged(
+      CONTRACT_SHAPE,
+      new Error('signature.trustLocalClock 必须是 false：设备自算偏移，不信本机时钟'),
+    );
+  }
+  if (signature.timestampSource !== 'serverTime') {
+    throw tagged(
+      CONTRACT_SHAPE,
+      new Error(`signature.timestampSource 必须是 serverTime：${signature.timestampSource}`),
+    );
+  }
+  if (signature.nonceDedupe !== true) {
+    throw tagged(
+      CONTRACT_SHAPE,
+      new Error('signature.nonceDedupe 必须为 true（双端去重是防重放的一半）'),
+    );
+  }
+  if (signature.verifyOnlyForWhitelistedKeys !== true) {
+    throw tagged(
+      CONTRACT_SHAPE,
+      new Error('signature.verifyOnlyForWhitelistedKeys 必须为 true：只对白名单内公钥验签'),
+    );
+  }
+  const skew = signature.maxSkewSeconds;
+  const dedupe = signature.nonceDedupeSeconds;
+  if (!(Number.isInteger(skew) && skew > 0)) {
+    throw tagged(CONTRACT_SHAPE, new Error(`signature.maxSkewSeconds 必须是正数：${skew}`));
+  }
+  if (!(Number.isInteger(dedupe) && dedupe >= skew * 2)) {
+    throw tagged(
+      CONTRACT_SHAPE,
+      new Error(
+        `signature.nonceDedupeSeconds（${dedupe}）必须不小于 2 × maxSkewSeconds（${skew}）：` +
+          '否则一条"迟到在容差外、但仍在去重窗口内"的重放会两边都不管',
+      ),
+    );
+  }
+  // 一根轴只许有一个旋钮（同 Dart 侧）：skew 类的**数值**键只许 maxSkewSeconds 一个。
+  // `maxSkewWhy` 那种解释性字符串不算第二个旋钮。
+  const skewKeys = Object.keys(signature)
+    .filter((key) => key.toLowerCase().includes('skew') && typeof signature[key] === 'number')
+    .sort();
+  if (skewKeys.length !== 1 || skewKeys[0] !== 'maxSkewSeconds') {
+    throw tagged(
+      CONTRACT_SHAPE,
+      new Error(
+        `signature 段里 skew 类的数值键必须只有 maxSkewSeconds 一个，实为 ${skewKeys.join(',')}`,
+      ),
+    );
+  }
+  const encoding = signature.publicKeyEncoding || {};
+  const spkiPrefix = encoding.spkiPrefixHex;
+  if (!(typeof spkiPrefix === 'string' && spkiPrefix.length === 24 && /^302a/.test(spkiPrefix))) {
+    throw tagged(
+      CONTRACT_SHAPE,
+      new Error(
+        'signature.publicKeyEncoding.spkiPrefixHex 必须是 12 字节的 Ed25519 SPKI 头（以 302a 开头）',
+      ),
+    );
+  }
+  if (encoding.rawLength !== 32) {
+    throw tagged(
+      CONTRACT_SHAPE,
+      new Error(`signature.publicKeyEncoding.rawLength 必须是 32：${encoding.rawLength}`),
+    );
+  }
+  const onFailure = signature.onFailure || {};
+  if (onFailure.count !== true) {
+    throw tagged(
+      CONTRACT_SHAPE,
+      new Error('signature.onFailure.count 必须是 true：拒了不留数就是静默丢弃'),
     );
   }
   return contract;
