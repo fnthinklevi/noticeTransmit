@@ -32,6 +32,8 @@ class FnthinkInboxMessage {
     this.direction = kFnthinkDirectionIn,
     this.viaBackup = false,
     this.sbnKey = '',
+    // B70：这一条已经向用户呈现过的时刻（毫秒）。0＝没呈现过。
+    this.displayedAt = 0,
   });
 
   /// 服务端给的消息主键（`m_` 前缀那串）。它同时是表主键：投递是 at-least-once
@@ -108,6 +110,19 @@ class FnthinkInboxMessage {
   /// 源通知在本机，与对端无关。
   final String sbnKey;
 
+  /// 这一条**已经向用户呈现过**的时刻（毫秒），0 = 从没呈现过。
+  ///
+  /// 为什么要单独一列：B55 把「服务端重发的那条」改成只再 ack、不再弹 —— 可
+  /// `insert` 回 false 只说明**表里有**，不说明**弹过**。两条路都会留下"表里有、从没弹过"：
+  ///  ① P1-1 落库重试队列补成功的那条（`drain()` 只写表、不显示）；
+  ///  ② 进程在 `persist` 与 `display` 之间被杀。
+  /// 没有这一列，上面两种消息会被当成"早就弹过"，只 ack 成 `delivered`，
+  /// 用户从此只在收件列表里看到一条未读、通知栏一次都没响过。
+  ///
+  /// 「呈现」含两种消费：通知栏弹出成功、或作为远程指令被处理（指令本来就不该弹）。
+  /// 只对 in 方向有意义；out 方向的行不写这一列。
+  final int displayedAt;
+
   /// 表名（SQL 与测试共用这一处字面量）。
   static const table = 'fnthink_messages';
 
@@ -127,6 +142,7 @@ class FnthinkInboxMessage {
     'direction',
     'via_backup',
     'sbn_key',
+    'displayed_at',
   ];
 
   Map<String, Object?> toDbRow() => {
@@ -147,6 +163,7 @@ class FnthinkInboxMessage {
     'direction': direction,
     'via_backup': viaBackup ? 1 : 0,
     'sbn_key': sbnKey,
+    'displayed_at': displayedAt,
   };
 
   /// 读一行。**不做兜底猜测**：`read` 只认 0/1 两个整数（其它形状说明库里存的不是本表
@@ -192,6 +209,9 @@ class FnthinkInboxMessage {
       viaBackup: _viaBackupOf(row['via_backup']),
       // 缺列（v30 之前的旧行）当空串：那是"这一条没有源通知"，不是"键读坏了"。
       sbnKey: '${row['sbn_key'] ?? ''}',
+      // 缺列（v31 之前的旧行）当 0：那批行没有「呈现过」的证据。0 只会让服务端
+      // 重发时多弹一次，不会让一条从没弹过的消息永远不弹 —— 宁可重复一次也不静默丢。
+      displayedAt: (row['displayed_at'] as num?)?.toInt() ?? 0,
     );
   }
 

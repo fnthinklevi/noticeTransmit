@@ -106,6 +106,25 @@ void main() {
       );
     });
 
+    test('B70：呈现记账的读与写都在（漏接 ⇒ 重试队列补回的条永远不弹或重复弹）', () {
+      setupLocator();
+      final c = getIt<FnthinkReceiveCoordinator>();
+      expect(
+        c.displayedAtOf,
+        isNotNull,
+        reason:
+            '服务端重发（insert 回 false）时要问「这一条弹过没有」。漏接时循环按'
+            '「已呈现」处理 —— 不重复响，但 P1-1 重试队列补库的那条会永远只在收件列表里',
+      );
+      expect(
+        c.markDisplayed,
+        isNotNull,
+        reason:
+            '弹过一次之后必须落账。漏接时每次服务端重发都会被当成「没弹过」而再弹一遍 '
+            '—— B55 治好的「同一条通知响两遍」会从这一格漏回来',
+      );
+    });
+
     test('收货循环的启动点不许只有页面（T33 第一片）', () {
       // 这一条存在的理由是一段已经上线的行为：`startIfEnabled()` 全仓只有 `fnthink_settings_page`
       // 那两处调用 —— 于是"总开关开着"只在用户**停留在那一页时**成立，退回首页、切 tab、

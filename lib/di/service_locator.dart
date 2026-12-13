@@ -333,6 +333,12 @@ void setupLocator() {
       beforeRound: () async {
         await getIt<FnthinkPersistRetryQueue>().drain();
       },
+      // B70：「这一条弹过没有」的读写咽喉。只在服务端重发（insert 回 false）时读；
+      // 显示成功 / 作为指令处理后写。漏接时循环按「已呈现」处理 —— 不重复响，但
+      // P1-1 队列补回来的那条不会再补弹。守卫在 fnthink_receive_wiring_test。
+      displayedAtOf: DatabaseHelper().fnthinkInboxDisplayedAt,
+      markDisplayed: ({required messageId, required at}) => DatabaseHelper()
+          .markFnthinkInboxDisplayed(messageId: messageId, at: at),
     ),
   );
   // 收件（别人推给本机的消息）的读写咽喉：历史页的收件档、下一片的首页未读卡都从这里取同一个数。

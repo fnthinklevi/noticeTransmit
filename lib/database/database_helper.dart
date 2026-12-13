@@ -111,7 +111,7 @@ class DatabaseHelper
   /// 否则库会被贴上旧版本号（历史缺陷：迁移期用 version:3 建库，而 _onCreate 已是全量
   /// schema）→ 下次启动触发 onUpgrade(3→N)，对已存在的列重复 ALTER 抛 duplicate column，
   /// 打开失败即备份重建空库，用户历史与库内通道配置全丢。
-  static const int dbVersion = 30;
+  static const int dbVersion = 31;
 
   /// 开库后给每条连接的锁等待上界（毫秒）。机制说明见 [_tuneOpen]。
   ///
@@ -1009,7 +1009,12 @@ class DatabaseHelper
         app_name TEXT NOT NULL DEFAULT '',
         -- T189：转发通知背后那条系统通知的 sbnKey（回复源通知时对端拿它定位）。
         -- 旧行/手动发送/端点来源一律空串 —— 空串＝这一条没有可回复的源通知。
-        sbn_key TEXT NOT NULL DEFAULT ''
+        sbn_key TEXT NOT NULL DEFAULT '',
+        -- B70：这一条向用户呈现过的时刻（毫秒），0 = 从没呈现过。
+        -- B55 之后「服务端重发的那条只再 ack、不再弹」，而"表里有"不等于"弹过" ——
+        -- P1-1 重试队列补库的、进程在落库与显示之间被杀的，都靠这一列才不会被当成
+        -- "早就弹过"而永远不弹。见 `FnthinkInboxMessage.displayedAt`。
+        displayed_at INTEGER NOT NULL DEFAULT 0
       )
     ''');
     // 收件列表按时间倒序翻页；未读数是首页那张入口卡每次都要算的。
@@ -1369,6 +1374,18 @@ class DatabaseHelper
         FnthinkInboxMessage.table,
         'sbn_key',
         "TEXT NOT NULL DEFAULT ''",
+      );
+    }
+
+    if (oldVersion < 31) {
+      // v31 / B70：这一条向用户呈现过的时刻（毫秒）。只加列、DEFAULT 0 ——
+      // 存量行没有「弹过」的证据：写 0 只会在服务端仍重发时多弹一次；
+      // 猜一个时刻则可能让从没弹过的消息永远不弹（B55 那条 known 分支的判据就是它）。
+      await _addColumnIfMissing(
+        db,
+        FnthinkInboxMessage.table,
+        'displayed_at',
+        'INTEGER NOT NULL DEFAULT 0',
       );
     }
 
@@ -2145,6 +2162,43 @@ class DatabaseHelper
       whereArgs: [messageId],
     );
     return affected > 0;
+  }
+
+  /// 记下「这一条已经向用户呈现过」（B70）。
+  ///
+  /// 写的是**呈现**，不是 ack：通知栏弹出成功、或作为远程指令被处理，都在这里落一笔。
+  /// B55 之后服务端重发的那条只再 ack、不再弹，而「表里有」并不等于「弹过」——
+  /// 没有这一笔，P1-1 重试队列补库的那条与「落库后、显示前被杀」的那条会被当成
+  /// 早就弹过，只 ack 成 `delivered`，用户一辈子收不到那条通知。
+  ///
+  /// 返回"有没有命中这一行"：行已被保留策略裁掉时是 false（调用方只记日志）。
+  Future<bool> markFnthinkInboxDisplayed({
+    required String messageId,
+    required int at,
+  }) async {
+    final db = await database;
+    final affected = await db.update(
+      FnthinkInboxMessage.table,
+      {'displayed_at': at},
+      where: 'message_id = ?',
+      whereArgs: [messageId],
+    );
+    return affected > 0;
+  }
+
+  /// 读「这一条呈现过没有」：返回毫秒时刻，0 = 没呈现过，行不存在也回 0（调用方
+  /// 只有在 `insert` 回 false 之后才会问它，行不存在说明那条路本身没成立）。
+  Future<int> fnthinkInboxDisplayedAt(String messageId) async {
+    final db = await database;
+    final rows = await db.query(
+      FnthinkInboxMessage.table,
+      columns: const ['displayed_at'],
+      where: 'message_id = ?',
+      whereArgs: [messageId],
+      limit: 1,
+    );
+    if (rows.isEmpty) return 0;
+    return (rows.first['displayed_at'] as num?)?.toInt() ?? 0;
   }
 
   /// 发出档里还有没有「交出去了、但对面还没回执」的行（P2-7）。

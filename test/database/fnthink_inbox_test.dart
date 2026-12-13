@@ -843,6 +843,177 @@ void main() {
     });
   });
 
+  group('v31 升级路径（B70：老库补 displayed_at 列）', () {
+    test('v30 的老库升上来：列补上、既有行 0、之后记一次呈现账', () async {
+      SharedPreferences.setMockInitialValues({});
+      if (await databaseFactory.databaseExists(dbPath)) {
+        await databaseFactory.deleteDatabase(dbPath);
+      }
+      final old = await databaseFactory.openDatabase(
+        dbPath,
+        options: OpenDatabaseOptions(
+          version: 30,
+          onCreate: (db, version) async {
+            await db.execute('''
+              CREATE TABLE ${FnthinkInboxMessage.table} (
+                message_id TEXT PRIMARY KEY,
+                sender TEXT NOT NULL DEFAULT '',
+                type TEXT NOT NULL DEFAULT '',
+                item TEXT NOT NULL DEFAULT '',
+                title TEXT NOT NULL DEFAULT '',
+                body TEXT NOT NULL DEFAULT '',
+                received_at INTEGER NOT NULL,
+                read INTEGER NOT NULL DEFAULT 0,
+                ack_result TEXT NOT NULL DEFAULT '',
+                acked_at INTEGER NOT NULL DEFAULT 0,
+                direction TEXT NOT NULL DEFAULT 'in',
+                via_backup INTEGER NOT NULL DEFAULT 0,
+                sent_at INTEGER NOT NULL DEFAULT 0,
+                app_name TEXT NOT NULL DEFAULT '',
+                sbn_key TEXT NOT NULL DEFAULT ''
+              )
+            ''');
+          },
+        ),
+      );
+      await old.insert(FnthinkInboxMessage.table, {
+        'message_id': 'm_pre31',
+        'sender': 'endpoint:ep_9',
+        'type': 'notice',
+        'item': '',
+        'title': '升级前那条',
+        'body': '正文',
+        'received_at': 1780000000000,
+        'read': 0,
+        'ack_result': '',
+        'acked_at': 0,
+        'direction': 'in',
+        'via_backup': 0,
+        'sent_at': 0,
+        'app_name': '微信',
+        'sbn_key': '',
+      });
+      await old.close();
+
+      final upgraded = await databaseFactory.openDatabase(
+        dbPath,
+        options: OpenDatabaseOptions(
+          version: DatabaseHelper.dbVersion,
+          onUpgrade: (db, oldV, newV) =>
+              helper.upgradeSchemaForTest(db, oldV, newV),
+        ),
+      );
+      helper.debugDatabase = upgraded;
+      addTearDown(() async {
+        helper.debugDatabase = null;
+        await upgraded.close();
+      });
+
+      expect(
+        await columnsOf(upgraded),
+        contains('displayed_at'),
+        reason:
+            '升级之后这一列不在：写一条"弹过了"会以 no such column 炸；'
+            '而读取口把缺列当 0 ⇒ 症状是"弹过的那条每次服务端重发都再响一遍"',
+      );
+      expect(
+        (await allRows(upgraded)).single['displayed_at'],
+        0,
+        reason:
+            '既有行一律 0（= 没弹过）：升级前没有任何证据说弹过，宁可多弹一次，'
+            '不可把"表里有"当成"用户看过了"而永远不弹',
+      );
+
+      // 升级之后要能量到一份真实的呈现账（"列真的在、读写都对"的证据）
+      await helper.insertFnthinkInbox(_inboxAt('m_post31', 1780000000001));
+      expect(
+        await helper.markFnthinkInboxDisplayed(
+          messageId: 'm_post31',
+          at: 1780000000002,
+        ),
+        isTrue,
+      );
+      expect(await helper.fnthinkInboxDisplayedAt('m_post31'), 1780000000002);
+    });
+
+    test('建表那条 DDL 与升级那条 ALTER 对 displayed_at 口径一致', () {
+      final src = stripComments(
+        File('${projectRoot()}/lib/database/database_helper.dart')
+            .readAsStringSync(),
+      );
+      expect(
+        src.contains('displayed_at INTEGER NOT NULL DEFAULT 0'),
+        isTrue,
+        reason: '建表那条 DDL 里那一列的写法变了（新库与老库会对不上）',
+      );
+      expect(
+        src.contains("'displayed_at',"),
+        isTrue,
+        reason: '升级那条 ALTER 少了列名',
+      );
+      // 与 B70 的判据必须同一处默认：0 = 没弹过。若默认写成"当前时刻"，
+      // 老库升级后所有行都会被当成"弹过"，正好把这次修复的意义抹掉。
+      expect(
+        src.contains("'INTEGER NOT NULL DEFAULT 0'"),
+        isTrue,
+        reason: '升级用的是"DEFAULT 0"那一份定义，不是别的默认值',
+      );
+    });
+  });
+
+  group('displayed_at（B70：这一条到底弹过没有）', () {
+    test('没行时回 0；记过回原值；同一条再记一次只覆盖、不新增行', () async {
+      await freshDb();
+      expect(
+        await helper.fnthinkInboxDisplayedAt('m_absent'),
+        0,
+        reason: '问不到行要回 0（= 没弹过）：只有这样重投时才会补弹，不会永远静默',
+      );
+      await helper.insertFnthinkInbox(_inboxAt('m_d1', 1780000000100));
+      expect(await helper.fnthinkInboxDisplayedAt('m_d1'), 0);
+
+      expect(
+        await helper.markFnthinkInboxDisplayed(
+          messageId: 'm_d1',
+          at: 1780000000200,
+        ),
+        isTrue,
+      );
+      expect(await helper.fnthinkInboxDisplayedAt('m_d1'), 1780000000200);
+      expect(
+        (await allRows(helper.debugDatabase!)).length,
+        1,
+        reason: '记呈现账只改既有行，不许为一条 id 新建一行',
+      );
+
+      expect(
+        await helper.markFnthinkInboxDisplayed(
+          messageId: 'm_d1',
+          at: 1780000000300,
+        ),
+        isTrue,
+      );
+      expect(
+        await helper.fnthinkInboxDisplayedAt('m_d1'),
+        1780000000300,
+        reason: '再呈现一次就记最近那一次（"弹过"这个事实不因时间而失效）',
+      );
+    });
+
+    test('mark 一个不存在的 id 回 false，且一行都不新建', () async {
+      await freshDb();
+      expect(
+        await helper.markFnthinkInboxDisplayed(
+          messageId: 'm_ghost',
+          at: 1780000000400,
+        ),
+        isFalse,
+        reason: '没有这一行就是没改到：回 true 会让调用侧以为记上了',
+      );
+      expect((await allRows(helper.debugDatabase!)).length, 0);
+    });
+  });
+
   group('sbn_key（T189：这一条能不能回它的源通知）', () {
     FnthinkInboxMessage msg({String sbnKey = '', String id = 'm_k1'}) =>
         FnthinkInboxMessage(
@@ -881,3 +1052,14 @@ void main() {
     });
   });
 }
+
+/// B70：一条形状正常的收件行（只关心 id 与时间，内容无关）。
+FnthinkInboxMessage _inboxAt(String id, int receivedAt) => FnthinkInboxMessage(
+  messageId: id,
+  sender: 'AAAABBBBCCCCDDDD',
+  type: 'notice',
+  item: '',
+  title: '到货提醒',
+  body: '得物商品已到货',
+  receivedAt: receivedAt,
+);

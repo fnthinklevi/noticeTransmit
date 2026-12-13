@@ -198,6 +198,8 @@ class FnthinkLoopSpec {
     this.onCommand,
     this.onPersistFailed,
     this.beforeRound,
+    this.displayedAtOf,
+    this.markDisplayed,
     this.onRound,
     this.client,
   });
@@ -236,6 +238,13 @@ class FnthinkLoopSpec {
 
   /// P1-1：每轮开跑之前把队列里的几条再试一遍。null = 这台没接队列。
   final Future<void> Function()? beforeRound;
+
+  /// 这一条**呈现过没有**（B70）：见 [FnthinkReceiveLoop.displayedAtOf]。
+  final Future<int> Function(String messageId)? displayedAtOf;
+
+  /// 记下「已经向用户呈现过」（B70）：见 [FnthinkReceiveLoop.markDisplayed]。
+  final Future<bool> Function({required String messageId, required int at})?
+  markDisplayed;
 
   /// 每轮结束后的账（**只**用来把这一轮 poll 到的配对请求交给协调者，见 [FnthinkReceiveLoop.onRound]）。
   /// 由协调者在 `_resolveSpec` 里填 `_noteRound`，所以这里带着它出去、`buildFnthinkReceiveLoop` 再把它接上。
@@ -375,6 +384,9 @@ FnthinkReceiveLoop buildFnthinkReceiveLoop(FnthinkLoopSpec spec) {
     // （这台没接队列），此时行为与过去完全一致：只剩服务端重投那一条路。
     onPersistFailed: spec.onPersistFailed,
     beforeRound: spec.beforeRound,
+    // B70：「弹过没有」的读与写，与持久化同源（都在 `fnthink_messages.displayed_at`）。
+    displayedAtOf: spec.displayedAtOf,
+    markDisplayed: spec.markDisplayed,
     onRound: spec.onRound,
     // 2026-12-11：某一轮在 poll / 落库 / ack 上永久挂住之后，`_inRound` 让每一拍都跳过，
     // 而定时器只在**一轮跑完之后**才排下一颗 —— 循环自己永远醒不过来。看门狗在途盯着
@@ -441,6 +453,8 @@ class FnthinkReceiveCoordinator {
     this.onCommand,
     this.onPersistFailed,
     this.beforeRound,
+    this.displayedAtOf,
+    this.markDisplayed,
     this.recordPeer,
     this.updateGrant,
     this.removePeer,
@@ -500,6 +514,15 @@ class FnthinkReceiveCoordinator {
   /// P1-1：每轮开跑之前把队列里的几条再试一遍（`FnthinkPersistRetryQueue.drain`）。
   /// null = 这台没接队列。抛异常会被循环吞掉，绝不许挡住取货。
   final Future<void> Function()? beforeRound;
+
+  /// 这一条**呈现过没有**（B70）：只在服务端重发（`insert` 回 false）时问。
+  /// null = 这台不记账 ⇒ 循环按「已呈现」处理（宁可少弹一次，也不重复响）。
+  final Future<int> Function(String messageId)? displayedAtOf;
+
+  /// 记下「已经向用户呈现过」（B70）：通知栏弹出成功、或作为远程指令被处理。
+  /// null = 这台不记账 ⇒ 重发时会被当成没呈现过而再弹一次（只影响去重，不丢消息）。
+  final Future<bool> Function({required String messageId, required int at})?
+  markDisplayed;
 
   /// 服务端**认了**一条授权之后，把这一条写进本机配对名单（`fnthink_peers`）。
   /// null = 这台设备没装配落库链路 ⇒ 名单不写，而结论里会带着 [FnthinkPeerSkip.storeUnavailable]
@@ -1089,6 +1112,10 @@ class FnthinkReceiveCoordinator {
       // P1-1：落库失败扣队列 / 开跑前重试队列（两格同源，都来自 DI 里那个队列实例）。
       onPersistFailed: onPersistFailed,
       beforeRound: beforeRound,
+      // B70：「弹过没有」的读与写。漏接时循环按「已呈现」处理 —— 不重复响，但
+      // 重试队列补回来的那条也不会补弹（装配守卫钉这两格）。
+      displayedAtOf: displayedAtOf,
+      markDisplayed: markDisplayed,
       // 后台那几轮也要有人记账：只有页面"立即收取"那一条接了 `_noteRound`，
       // 待确认列表就会变成"点了按钮才有人来"，而开关开着时它本来就是自动在收的。
       onRound: _noteRound,

@@ -43,6 +43,8 @@ class FnthinkReceiveLoop {
     this.onCommand,
     this.onPersistFailed,
     this.beforeRound,
+    this.displayedAtOf,
+    this.markDisplayed,
     int Function()? nowMs,
     Timer Function(Duration delay, void Function() callback)? schedule,
     this.clampDelay,
@@ -139,6 +141,19 @@ class FnthinkReceiveLoop {
   /// 反过来的话这一轮取回来的新消息会与队列里的旧消息抢同一份"本轮结果"。
   /// 它抛异常也只是被吞掉（下一轮再来），绝不允许挡住取货。
   final Future<void> Function()? beforeRound;
+
+  /// 这一条**呈现过没有**（B70）：返回毫秒时刻，0 = 从没呈现过。null = 这台设备不记这件事。
+  ///
+  /// 只在 `persist` 回 false（表里已有）时才问它 —— "表里有"不等于"弹过"：
+  /// P1-1 重试队列补库的那条、以及落库之后、显示之前被杀的进程，都会留下
+  /// "表里有、从没弹过"的行。问不到（hook 为 null 或读失败）按**已呈现**处理：
+  /// 宁可少弹一次，也不能把一条真弹过的再响一遍（那正是 B55 要治的形状）。
+  final Future<int> Function(String messageId)? displayedAtOf;
+
+  /// 记下「已经向用户呈现过」（B70）：通知栏弹出成功、或作为远程指令被处理。
+  /// null = 这台设备不记账 ⇒ 重发时会被当成没呈现过而再弹一次（只影响去重，不丢消息）。
+  final Future<bool> Function({required String messageId, required int at})?
+  markDisplayed;
 
   final int Function() nowMs;
   final Timer Function(Duration delay, void Function() callback) schedule;
@@ -588,22 +603,31 @@ class FnthinkReceiveLoop {
       } else if (fresh == _Persisted.known) {
         // 已经在表里 = 服务端还在重发 = 我上一次 ack 没送到。必须再报一次。
         duplicate++;
-        // B55：**只再 ack，不再走显示那一段**。
+        // B55 / B70：**先问一句"弹过没有"，再决定要不要再弹**。
         //
-        // 这段注释原先只论证了「必须再 ack 一次」，没论证「必须再显示一次」—— 而实现照走了
-        // `_isRemoteCommand` 与 `_displayRow`。后果是同一条通知被提醒第二次：记录层是幂等的
-        // （收件表 `message_id` 主键 + 原生 `tag = messageId` 替换不叠加），但渠道是
-        // `IMPORTANCE_HIGH` + 显式声音 / 震动，且原生**没有** `setOnlyAlertOnce`（全仓零出现）
-        // ⇒ 服务端每重投一次，用户就被响一次。
+        // B55 原本是一律不再弹 —— 理由是「同一条通知会被响第二遍」（渠道是
+        // `IMPORTANCE_HIGH` + 显式声音 / 震动，且原生没有 `setOnlyAlertOnce`，全仓零出现）。
+        // 但 `insert` 回 false 只说明**表里有**，不说明**弹过**。两条路会留下
+        // "表里有、从没弹过"：① P1-1 重试队列 `drain()` 只写表、不显示；
+        // ② 进程在落库与显示之间被杀。一律不再弹会把这两种消息永远压进收件列表，
+        // 通知栏一次都不响。
         //
-        // 报 `delivered` 而不是 `displayed`：这一轮**没有**把新东西放到用户眼前，不能替服务端
-        // 宣布「用户刚看过了」。契约 `retention.deleteBodyOn` 含 `delivered`，正文照常释放。
+        // 所以判据改成 `displayedAt`：> 0（呈现过，含"作为远程指令被处理"）⇒ 只再 ack；
+        // == 0（没呈现过）⇒ 落到下面补一次呈现（远程指令仍先判，不会当通知弹）。
+        // 问不到（hook 为 null / 读失败）按已呈现处理：宁可少弹一次，也不能重复响。
         //
-        // 代价（已知且接受）：显示曾失败过一次的那条（比如当时通知权限被关）不会再重试弹窗 ——
+        // 报 `delivered` 而不是 `displayed`（已呈现的那条）：这一轮没有把新东西放到
+        // 用户眼前，不能替服务端宣布「用户刚看过了」。契约 `retention.deleteBodyOn`
+        // 含 `delivered`，正文照常释放。
+        //
+        // 代价（已知且接受）：显示曾失败过一次、且 ack 成功的那条不会再重试弹窗 ——
         // 它仍在收件表里（正文落的是本地库），用户进 App 看得见；而权限没恢复时重试也是白试。
-        toAck[row.messageId] = 'delivered';
-        _noteProgress(seq);
-        continue;
+        final presentedAt = await _displayedAt(row.messageId);
+        if (presentedAt != 0) {
+          toAck[row.messageId] = 'delivered';
+          _noteProgress(seq);
+          continue;
+        }
       } else {
         persistedFailed++;
         // P1-1：先把这一条扣进本地重试队列，再走 ① 那条"不显示也不 ack"。
@@ -625,6 +649,9 @@ class FnthinkReceiveLoop {
       //    没命中 / 这一格没接 ⇒ 照常当一条通知（**不静默丢弃**）。
       if (await _isRemoteCommand(row)) {
         _noteProgress(seq);
+        // B70：指令不弹通知，但它**已经被处理** —— 同样算"呈现过"，
+        // 否则服务端重投时会被当成"没弹过"而落到下面，把一条指令当通知弹出来。
+        await _markDisplayed(row.messageId);
         toAck[row.messageId] = 'delivered';
         continue;
       }
@@ -632,7 +659,12 @@ class FnthinkReceiveLoop {
       //    而它下一秒就会把正文删掉 —— 用户两头都没见到。
       final displayed = await _displayRow(row);
       _noteProgress(seq);
-      if (displayed) shown++;
+      if (displayed) {
+        shown++;
+        // B70：先落"呈现过"这一笔，再攒 ack。ack 丢了（服务端重投）时，
+        // 下一次 known 分支靠它认出"这条真弹过"，不会再响第二遍。
+        await _markDisplayed(row.messageId);
+      }
       toAck[row.messageId] = displayed ? 'displayed' : 'delivered';
     }
 
@@ -739,6 +771,33 @@ class FnthinkReceiveLoop {
       }
     } catch (e) {
       debugPrint('[fnthink] ack 记账失败（不影响本轮）: $messageId $e');
+    }
+  }
+
+  /// 这一条呈现过没有（B70）：null = 问不到（没接 hook / 读失败）。
+  /// 调用方把 null 当"已呈现"处理 —— 宁可少弹一次，也不能把真弹过的再响一遍。
+  Future<int?> _displayedAt(String messageId) async {
+    final read = displayedAtOf;
+    if (read == null) return null;
+    try {
+      return await read(messageId);
+    } catch (e) {
+      debugPrint('[fnthink] 读「呈现过没有」失败（按已呈现处理）: $messageId $e');
+      return null;
+    }
+  }
+
+  /// 落"已呈现"这一笔。没接链路 / 抛异常只记日志：它只影响去重，不许挡住 ack。
+  Future<void> _markDisplayed(String messageId) async {
+    final mark = markDisplayed;
+    if (mark == null) return;
+    try {
+      final hit = await mark(messageId: messageId, at: nowMs());
+      if (!hit) {
+        debugPrint('[fnthink] 呈现记账没命中那一行（可能已被保留策略裁掉）: $messageId');
+      }
+    } catch (e) {
+      debugPrint('[fnthink] 呈现记账失败（不影响本轮）: $messageId $e');
     }
   }
 

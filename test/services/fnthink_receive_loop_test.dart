@@ -200,6 +200,92 @@ void main() {
       );
       expect(report.acked, 1);
     });
+
+    test('B70：表里有但从没弹过（P1-1 补库那条）⇒ 补弹一次并报 displayed', () async {
+      final h = _Harness();
+      // 先让表里有一行：等价于 `FnthinkPersistRetryQueue.drain()` 补库成功
+      // —— 它只写表、不显示，于是留下"表里有、从没弹过"。
+      await h.persist(_inbox('m_1'));
+      final shown = <String>[];
+      final report = await h
+          .loop(
+            pollScript: [
+              _ok([_msg('m_1')]),
+            ],
+            display: (message) async {
+              shown.add(message.messageId);
+              return true;
+            },
+            displayedAtOf: h.displayedAt,
+            markDisplayed: h.markDisplayed,
+          )
+          .runOnce();
+      expect(report.duplicate, 1);
+      expect(report.displayed, 1, reason: '从没弹过的那条必须补弹一次；只 ack 会让它永远只在收件列表里');
+      expect(shown, ['m_1']);
+      expect(h.ackResults, ['displayed']);
+      expect(
+        h.displayedMarkers['m_1'],
+        isNotNull,
+        reason: '弹过之后要落账，下一次服务端重投才不会再弹一遍',
+      );
+    });
+
+    test('B70：表里已有且弹过的 ⇒ 仍然只再 ack，不再弹（B55 的判据不变）', () async {
+      final h = _Harness();
+      await h.persist(_inbox('m_1'));
+      h.displayedMarkers['m_1'] = 1700000000000;
+      final shown = <String>[];
+      final report = await h
+          .loop(
+            pollScript: [
+              _ok([_msg('m_1')]),
+            ],
+            display: (message) async {
+              shown.add(message.messageId);
+              return true;
+            },
+            displayedAtOf: h.displayedAt,
+            markDisplayed: h.markDisplayed,
+          )
+          .runOnce();
+      expect(report.duplicate, 1);
+      expect(report.displayed, 0);
+      expect(shown, isEmpty);
+      expect(h.ackResults, ['delivered']);
+    });
+
+    test('B70：从没呈现过的 known 行是远程指令 ⇒ 不弹、按指令处理并落呈现账', () async {
+      final h = _Harness();
+      await h.persist(_inbox('m_1'));
+      var commanded = 0;
+      final shown = <String>[];
+      await h
+          .loop(
+            pollScript: [
+              _ok([_msg('m_1')]),
+            ],
+            display: (message) async {
+              shown.add(message.messageId);
+              return true;
+            },
+            displayedAtOf: h.displayedAt,
+            markDisplayed: h.markDisplayed,
+            onCommand: (message) async {
+              commanded++;
+              return true;
+            },
+          )
+          .runOnce();
+      expect(commanded, 1);
+      expect(shown, isEmpty, reason: '指令不许以通知的形状弹出来');
+      expect(h.ackResults, ['delivered']);
+      expect(
+        h.displayedMarkers['m_1'],
+        isNotNull,
+        reason: '指令也消费了这一条 —— 重投时不能再当通知弹',
+      );
+    });
   });
 
   /// P1-1：落库失败扣队列 + 开跑前重试队列。
@@ -1183,6 +1269,19 @@ FnthinkDelivered _msg(String id, {String sender = '8K3FJ6QPTM9WZ4VHNS'}) =>
       sender: sender,
     );
 
+/// B70：直接往假表里放一行（模拟"表里有、但这一轮没走过显示"）。
+/// `_msg` 是内核形状（取货回来的），落库那一层是 [FnthinkInboxMessage]。
+FnthinkInboxMessage _inbox(String id, {String sender = '8K3FJ6QPTM9WZ4VHNS'}) =>
+    FnthinkInboxMessage(
+      messageId: id,
+      sender: sender,
+      type: 'notice',
+      item: '',
+      title: '机箱温度',
+      body: '温度 63 度（$id）',
+      receivedAt: 1700000000000,
+    );
+
 FnthinkReceiveOutcome _ok(
   List<FnthinkDelivered> messages, {
   int pending = 0,
@@ -1345,6 +1444,20 @@ class _Harness {
 
   int pollNowCalls = 0;
 
+  /// B70：呈现过没有的假账（messageId → 时刻；缺键 = 0 = 没呈现过）。
+  final Map<String, int> displayedMarkers = {};
+
+  Future<int> displayedAt(String messageId) async =>
+      displayedMarkers[messageId] ?? 0;
+
+  Future<bool> markDisplayed({
+    required String messageId,
+    required int at,
+  }) async {
+    displayedMarkers[messageId] = at;
+    return true;
+  }
+
   Future<FnthinkReceiveOutcome> poll() async {
     final i = pollCalls;
     pollCalls++;
@@ -1394,6 +1507,10 @@ class _Harness {
     Future<void> Function(FnthinkInboxMessage message)? onPersistFailed,
     Future<void> Function()? beforeRound,
     Future<bool> Function(FnthinkInboxMessage message)? display,
+    Future<int> Function(String messageId)? displayedAtOf,
+    Future<bool> Function({required String messageId, required int at})?
+    markDisplayed,
+    Future<bool> Function(FnthinkInboxMessage message)? onCommand,
   }) {
     if (pollScript != null) {
       _pollScript
@@ -1409,6 +1526,9 @@ class _Harness {
       onPersistFailed: onPersistFailed,
       beforeRound: beforeRound,
       display: display,
+      displayedAtOf: displayedAtOf,
+      markDisplayed: markDisplayed,
+      onCommand: onCommand,
       nowMs: nowMs ?? () => 1700000000000,
       schedule: schedule,
     );
