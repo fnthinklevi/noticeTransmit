@@ -306,23 +306,32 @@ internal class PermissionOps(private val activity: Activity) {
 
     fun requestMeizuBackground() {
         try {
-            val intent = Intent("com.meizu.safe.security.SHOW_APPSEC")
+            // Flyme「自启动管理」页（手机管家）。这一发的公开 action 解析到
+            // `com.meizu.safe/.permission.AutoStartActivity`。
+            //
+            // ⚠ 这里原本跳的是 `com.meizu.safe.security.SHOW_APPSEC`（Flyme「权限管理」页）。
+            //   2026-12-13 真机核过（MEIZU 21 / Flyme 12.7.0.0A / Android 16）：那一页连同它的
+            //   「应用所有权限」子页**整页滚到底都没有「允许自启动」这一格**，而应用内那句引导
+            //   写的是「请将本应用设为「允许自启动」」⇒ 用户被送进一个没有那个开关的页面，
+            //   只会以为自己已经设过了（7.6 的 C 档缺口）。
+            //
+            // 换到这一页之后，同一台机器上的读数：
+            //   ① 页面标题「自启动管理」，右上角菜单是「全部智能启动 / 全部允许自启动 /
+            //      全部禁止自启动」；每个应用一档，选项就是「智能启动 / 允许自启动 / 禁止自启动」；
+            //   ② 本应用（通知推送助手）**在列表里**，当时档位是「智能启动（推荐）」；
+            //   ③ 传 `packageName` extra 不会落到本应用那一格（仍从列表顶部起），所以不传。
+            val intent = Intent("com.meizu.safe.security.autostart_manager_settings")
             intent.addCategory(Intent.CATEGORY_DEFAULT)
-            intent.putExtra("packageName", activity.packageName)
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             activity.startActivity(intent)
         } catch (e: Exception) {
-            try {
-                val intent = Intent()
-                intent.component = ComponentName(
-                    "com.meizu.safe",
-                    "com.meizu.safe.permission.SmartBGControlActivity",
-                )
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                activity.startActivity(intent)
-            } catch (e2: Exception) {
-                openAppDetailsSettings()
-            }
+            // 跳不到就退到应用详情页。
+            // ⚠ 不再退到 `SHOW_APPSEC`（那一页没有「允许自启动」，正是上面说的那个缺口），
+            //   也不再退到 `com.meizu.safe.permission.SmartBGControlActivity` —— 真机核过，
+            //   这一版 ROM 上**根本没有那个 Activity**，那条兜底从来没生效过。
+            //   把用户送进一个不含「允许自启动」的页面，比送进应用详情页更糟：
+            //   他会以为自己已经设过了（`vendor_family.dart` 里那句同口径的说明）。
+            openAppDetailsSettings()
         }
     }
 
