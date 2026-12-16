@@ -1,28 +1,28 @@
 {
-  "latestVersion": "1.6.11",
-  "latestBuild": 197,
+  "latestVersion": "1.6.12",
+  "latestBuild": 198,
   "forceUpdate": true,
   "forceUpdateVersion": "1.6.10",
   "forceUpdateBuild": 188,
-  "changelog": "液态玻璃视觉、投递可靠性修正与「更新内容」弹窗（1.6.11 build 197）\n\n🧊 液态玻璃与底栏\n- 底部 tab 栏改为液态玻璃胶囊，背景层与表单、输入、进度、选择、动作条等弹层同步玻璃化\n- 修复进入电量、温度、设备状态等子页时，上一页透过新页面产生的画面重叠\n- 底栏改为浮层，去掉椭圆外的大底面遮罩；只有胶囊本身覆盖内容，周围不再压一层暗带\n- 三个主 tab 底部留出滚动余量，滚到最后一行时不再被胶囊永久挡住\n\n🆕 更新内容弹窗\n- 每次升级后的第一次打开会弹出「这次更新带来了什么」；「更多 → 更新内容」是常驻入口，随时可以回看\n- 1.6.11 起升级后第一次打开一定弹出，不再受上次已读记录影响\n\n⏱️ 延迟与聚合\n- 仍在延迟队列里排队的通知，不再被超时清扫记成「推送失败」\n- 聚合窗口到点前先把成员写进历史；离线交接的转发历史不再丢\n\n📮 幻念推送与 Webhook\n- 修复在途轮长时间没有进展导致偶发收不到通知（补看门狗并重建原生侧）\n- Webhook 3xx 不再判成已送达；响应体超过 1 MiB 被截断的 2xx 不再算成功；保存页对明文 http 地址明确提示\n\n🔍 探测与其他\n- 通道探测失败的原因直接说人话（中英），不再只显示「探测失败」\n- 历史并页按 id 去重；详情「送达记录」行的状态词与点色收归一处\n- 来电在电话链拿不到号码时不再被丢掉；邮件读不到授权码时拒发\n\n现在非常欢迎各位来参与项目给我支持和改进建议！",
-  "changelogEn": "Liquid glass visuals, delivery reliability fixes and a what's-new popup (1.6.11 build 197)\n\n🧊 Liquid glass and the bottom bar\n- The bottom tab bar now uses a liquid-glass capsule; the background layer and form, input, progress, picker and action-sheet overlays are glass-styled to match\n- Fixed the overlap where the previous page showed through when opening Battery, Temperature or Device Status subpages\n- The bottom bar now floats above content: the large backing plate outside the capsule is gone, so only the capsule covers content and no dark band remains around it\n- The three main tabs reserve bottom scroll inset, so the last row is no longer trapped under the capsule\n\n🆕 What's new popup\n- The first launch after every upgrade shows what changed; More → What's new is a permanent entry you can reopen anytime\n- From 1.6.11, the popup always opens on the first launch after an upgrade, even if the previous release's notes were already read\n\n⏱️ Delayed and merged pushes\n- Notices still queued for delayed delivery are no longer swept as \"failed\" while they wait\n- Members are written to history before a merge window flushes; forwarded history from offline handoff is no longer lost\n\n📮 Fnthink push and webhooks\n- Fixed occasional missed notifications when an in-flight round stalls (watchdog plus a native rebuild)\n- Webhook 3xx responses are no longer treated as delivered; a truncated 2xx body over 1 MiB no longer counts as success; the editor now warns about plain http URLs\n\n🔍 Probing and other fixes\n- Probe failures now say why in plain words (Chinese and English)\n- History paging deduplicates by id; the delivery-log row's status word and colour come from one source\n- Calls are no longer dropped when the phone chain has no number; email refuses to send without an auth code\n\nEveryone is very welcome to join the project and share support and improvement suggestions!",
+  "changelog": "幻念 Webhook 自动恢复与全链路自检覆盖全部通道（1.6.12 build 198）\n\n📮 幻念 webhook 自动恢复\n- 修复连续失败 3 次后幻念 webhook 被永久跳过、只推企业微信的问题：冷却 15 分钟后自动放行一次重试，成功即恢复推送\n- 重试队列补发成功后会清掉累计失败状态，主备路由自动把这条通道重新纳入推送\n- 幻念端点健康探测改为非侵入探针，能正确识别端点是否可用，不再出现「状态正常但实际拒收」的误显示\n\n🔍 全链路自检\n- 自检改为覆盖每条已启用通道：同一分组里配了多条（例如同时有企业微信和幻念）时每条都会实测，各占一行结论\n- 没有任何已启用通道的通道族仍保留一行说明，不再被误读成漏测\n\n现在非常欢迎各位来参与项目给我支持和改进建议！",
+  "changelogEn": "Fnthink webhook auto-recovery and all-channel chain self-check (1.6.12 build 198)\n\n📮 Fnthink webhook auto-recovery\n- Fixed the issue where the Fnthink webhook was skipped forever after three consecutive failures and only WeCom kept receiving pushes: after a 15-minute cooldown it automatically tries once again and resumes delivery on success\n- A successful retry-queue resend now clears the accumulated failure state, so primary/backup routing brings the channel back into delivery\n- Fnthink endpoint health probes now use a non-invasive probe that accurately reports endpoint availability, so a rejecting endpoint no longer shows as healthy\n\n🔍 Chain self-check\n- The self-check now covers every enabled channel: when a group has several channels (for example WeCom and Fnthink), each one is tested and gets its own result row\n- Channel groups with no enabled channels still keep an explanatory row instead of looking like skipped tests\n\nEveryone is very welcome to join the project and share support and improvement suggestions!",
   "downloads": {
-    "all": "https://cdn2.fnthink.top/app/notice/update/1.6.11/notice_all_1.6.11.apk",
-    "arm32": "https://cdn2.fnthink.top/app/notice/update/1.6.11/notice_arm32_1.6.11.apk",
-    "arm64": "https://cdn2.fnthink.top/app/notice/update/1.6.11/notice_arm64_1.6.11.apk",
-    "x86_64": "https://cdn2.fnthink.top/app/notice/update/1.6.11/notice_x86_1.6.11.apk"
+    "all": "https://cdn2.fnthink.top/app/notice/update/1.6.12/notice_all_1.6.12.apk",
+    "arm32": "https://cdn2.fnthink.top/app/notice/update/1.6.12/notice_arm32_1.6.12.apk",
+    "arm64": "https://cdn2.fnthink.top/app/notice/update/1.6.12/notice_arm64_1.6.12.apk",
+    "x86_64": "https://cdn2.fnthink.top/app/notice/update/1.6.12/notice_x86_1.6.12.apk"
   },
   "fileSizes": {
-    "all": 86931335,
-    "arm32": 27921134,
-    "arm64": 31599230,
-    "x86_64": 33779709
+    "all": 86931325,
+    "arm32": 27921121,
+    "arm64": 31599225,
+    "x86_64": 33779708
   },
   "sha256": {
-    "all": "0c65b66e8f32d9397415885c521fcef78bf11ab7b7d3ecc5837f649feb3b34fb",
-    "arm32": "997ff3a64fb98074dd637916db7ebe99c2e274aa6e41f5bb68317960b148931f",
-    "arm64": "b46e2ed034a10fd327c6d8d1c175c00474365b78066ca3aca9445bd44639f44b",
-    "x86_64": "433edd8047451bb7d82a0bfe0bd91fe9e85cc4b83dc5adf664ea94b8d9acbfd8"
+    "all": "006a2947ee50a94b744b3510dea8e5ccc5c5b5735e06d506c4d48644b9d7038c",
+    "arm32": "add5d8320f719d2c520ea73e8e85f1dbf1e048f2c78bf1bfc7cb905875d1daf4",
+    "arm64": "ce53ce5eafe1e297a494b508d3c9ba2ea63e11b6472dd9e8aa78575e22b11338",
+    "x86_64": "1d77bc3c77d640b300276526f316a4d132f2050388e5df0e7ff8863555c8b736"
   },
   "minSupportedVersion": "1.0.0"
 }
