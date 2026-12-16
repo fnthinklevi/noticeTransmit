@@ -239,20 +239,20 @@ Do not copy numbers by hand, and do not keep a second readings list anywhere els
 <!-- readings:v1 (generated & checked by tools/gen_readings.py; CI --check blocks manual edits)
 | Reading | Value |
 |---|---|
-| Dart unit tests (flutter test) | 3901 <!--k:dart_tests--> |
-| Dart test files (test/) | 350 <!--k:dart_test_files--> |
-| fnthink_push package tests | 606 <!--k:push_tests--> |
-| Kotlin JVM unit tests | 844 <!--k:kotlin_tests--> |
-| Kotlin test classes | 115 <!--k:kotlin_classes--> |
-| Server contract tests (jest) | 902 <!--k:jest_tests--> |
-| Server test suites | 49 <!--k:jest_suites--> |
-| l10n keys (zh; en locked to same count) | 1797 <!--k:l10n_keys--> |
-| Dart lines (lib/) | 97531 <!--k:dart_loc_lib--> |
-| Dart test lines (test/) | 97738 <!--k:dart_loc_test--> |
-| Kotlin lines (android main) | 26864 <!--k:kotlin_loc_main--> |
-| Kotlin test lines (android test) | 16975 <!--k:kotlin_loc_test--> |
-| App version (pubspec) | 1.6.9+171 <!--k:app_version--> |
-| Database schema version | 30 <!--k:db_version--> |
+| Dart unit tests (flutter test) | 4089 <!--k:dart_tests--> |
+| Dart test files (test/) | 360 <!--k:dart_test_files--> |
+| fnthink_push package tests | 610 <!--k:push_tests--> |
+| Kotlin JVM unit tests | 1085 <!--k:kotlin_tests--> |
+| Kotlin test classes | 142 <!--k:kotlin_classes--> |
+| Server contract tests (jest) | 1059 <!--k:jest_tests--> |
+| Server test suites | 54 <!--k:jest_suites--> |
+| l10n keys (zh; en locked to same count) | 1812 <!--k:l10n_keys--> |
+| Dart lines (lib/) | 99709 <!--k:dart_loc_lib--> |
+| Dart test lines (test/) | 102449 <!--k:dart_loc_test--> |
+| Kotlin lines (android main) | 28728 <!--k:kotlin_loc_main--> |
+| Kotlin test lines (android test) | 22698 <!--k:kotlin_loc_test--> |
+| App version (pubspec) | 1.6.12+198 <!--k:app_version--> |
+| Database schema version | 31 <!--k:db_version--> |
 | Flutter (CI pin) | 3.47.7 <!--k:flutter_version--> |
 | Dart SDK floor (pubspec) | 3.13.0 <!--k:dart_sdk--> |
 | Android Gradle Plugin | 9.4.1 <!--k:agp--> |
