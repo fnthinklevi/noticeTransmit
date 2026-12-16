@@ -263,11 +263,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get channelSelfCheckConfirmTitle =>
-      'Send one test message to each of the four channel families?';
+      'Send a test message to every enabled channel?';
 
   @override
   String get channelSelfCheckConfirmBody =>
-      'One channel from each family will actually send a minimal test message. The fnthink family only runs a non-invasive probe: nothing is delivered and no quota is used. The check writes no push history and does not change primary/backup state.';
+      'Each enabled channel will actually send a minimal test message. Fnthink device and endpoint channels only run a non-invasive probe: nothing is delivered and no quota is used. The check writes no push history and does not change primary/backup state.';
 
   @override
   String get channelSelfCheckRunning => 'Checking…';

@@ -7,8 +7,9 @@
 ///  ① **只打最小载荷**：webhook / 自建应用 / 邮件走各自的既有测试原语（一条测试消息），
 ///     幻念走非侵入探针（`/probe`，一条都不投）—— 不占幻念额度；
 ///  ② **不写历史、不动主备锁存**：这几个原语本来就不经投递链，这里只做编排，不新增写口；
-///  ③ **每族只挑一条**：优先主通道，其次该族第一条。四处并发打会让「结论一致」这条
-///     验收失真（用户连点两次时，第二次的结果取决于第一次的发完没发完）。
+///  ③ **逐条串行、所有已启用通道都测**：同一族配了多条（例如 Webhook 族里同时有企微与
+///     幻念）时每条各测一次，不再每族只挑一条；串行发起，避免并发让「结论一致」的验收
+///     取决于谁先回来（用户连点两次时，第二次的结果取决于第一次的发完没发完）。
 library;
 
 import 'dart:async';
@@ -64,76 +65,74 @@ typedef ChainCheckSend = Future<({bool ok, String message})> Function(
 /// 但用户是在等"四族一起"的结论，多给几秒好过把一条其实还在发的通道判成失败。
 const Duration kChainCheckBudget = Duration(seconds: 95);
 
-/// 挑出每族要测的那一条：优先主通道，其次该族第一条。
+/// 挑出这一轮要测的全部已启用通道：**同族多条也全测**（不再每族只挑一条 ——
+/// 那条规则会让 Webhook 族里第二条幻念通道永远进不了自检）。
 ///
-/// 顺序跟着 [channelFamilies] 走（与状态页分组、主备弹层同一份清单）。
+/// 顺序跟着 [channelFamilies] 走（与状态页分组、主备弹层同一份清单），族内保持传入顺序。
 List<ActiveChannel> chainCheckTargets(List<ActiveChannel> channels) {
   final out = <ActiveChannel>[];
   for (final family in channelFamilies) {
-    final inFamily = channels.where((c) => c.family == family).toList();
-    if (inFamily.isEmpty) continue;
-    final primary = inFamily.where(
-      (c) => c.role == ChannelConfigCodec.rolePrimary,
-    );
-    out.add(primary.isNotEmpty ? primary.first : inFamily.first);
+    out.addAll(channels.where((c) => c.family == family));
   }
   return out;
 }
 
-/// 跑一轮自检：四族各一条结论（没配置的族也给一行 [ChainCheckState.noChannel]，
-/// 让"四族"这件事在结果里始终是四行，而不是少几行让人以为漏测）。
+/// 跑一轮自检：每个已启用通道各产出一条结论；**完全没配置的族**仍给一行
+/// [ChainCheckState.noChannel]，让"四族"这件事在结果里始终有交代，而不是少几行让人以为漏测。
 ///
-/// 串行而不是并发：见文件头第 ③ 条。单族失败不拦后面的族 —— 一次自检的价值就在"四份结论"。
+/// 串行而不是并发：见文件头第 ③ 条。单条失败不拦后面的通道/族 —— 一次自检的价值就在
+/// 「每条通道各有一份结论」。
 Future<List<ChainCheckEntry>> runChainSelfCheck({
   required List<ActiveChannel> channels,
   required ChainCheckSend send,
 }) async {
-  final targets = chainCheckTargets(channels);
-  final byFamily = {for (final c in targets) c.family: c};
+  final byFamily = <String, List<ActiveChannel>>{};
+  for (final c in chainCheckTargets(channels)) {
+    byFamily.putIfAbsent(c.family, () => []).add(c);
+  }
   final out = <ChainCheckEntry>[];
   for (final family in channelFamilies) {
-    final target = byFamily[family];
-    if (target == null) {
+    final targets = byFamily[family] ?? const <ActiveChannel>[];
+    if (targets.isEmpty) {
       out.add(
         ChainCheckEntry(family: family, state: ChainCheckState.noChannel),
       );
       continue;
     }
-    try {
-      final result = await send(target).timeout(kChainCheckBudget);
-      out.add(
-        ChainCheckEntry(
-          family: family,
-          state: result.ok ? ChainCheckState.ok : ChainCheckState.failed,
-          channelName: target.configName.isNotEmpty
-              ? target.configName
-              : target.displayName,
-          message: result.message,
-        ),
-      );
-    } on TimeoutException {
-      out.add(
-        ChainCheckEntry(
-          family: family,
-          state: ChainCheckState.failed,
-          channelName: target.configName.isNotEmpty
-              ? target.configName
-              : target.displayName,
-          // 与「测试这条通道」同一句话：超时不等于"对面说不行"，但这一格必须给出结论。
-          message: 'timeout',
-        ),
-      );
-    } catch (e) {
-      out.add(
-        ChainCheckEntry(
-          family: family,
-          state: ChainCheckState.failed,
-          channelName: target.configName.isNotEmpty
-              ? target.configName
-              : target.displayName,
-          message: e.toString(),
-        ),
-      );
+    for (final target in targets) {
+      final channelName = target.configName.isNotEmpty
+          ? target.configName
+          : target.displayName;
+      try {
+        final result = await send(target).timeout(kChainCheckBudget);
+        out.add(
+          ChainCheckEntry(
+            family: family,
+            state: result.ok ? ChainCheckState.ok : ChainCheckState.failed,
+            channelName: channelName,
+            message: result.message,
+          ),
+        );
+      } on TimeoutException {
+        out.add(
+          ChainCheckEntry(
+            family: family,
+            state: ChainCheckState.failed,
+            channelName: channelName,
+            // 与「测试这条通道」同一句话：超时不等于"对面说不行"，但这一格必须给出结论。
+            message: 'timeout',
+          ),
+        );
+      } catch (e) {
+        out.add(
+          ChainCheckEntry(
+            family: family,
+            state: ChainCheckState.failed,
+            channelName: channelName,
+            message: e.toString(),
+          ),
+        );
+      }
     }
   }
   return out;

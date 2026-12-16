@@ -47,6 +47,43 @@ class ChannelRoutingDecisionTest {
         assertEquals(Reason.CONSECUTIVE_FAILURES, ChannelAvailability.reasonOf(t + 5, null, now))
     }
 
+    @Test
+    fun `连续失败冷却到期后放行一次半开试探`() {
+        val t = ChannelAvailability.FAILURE_THRESHOLD
+        val cooldown = ChannelAvailability.COOLDOWN_MS
+        val justBefore = now - cooldown + 1
+        assertEquals(
+            Reason.CONSECUTIVE_FAILURES,
+            ChannelAvailability.reasonOf(t, fresh, now, lastFailAtMs = justBefore),
+        )
+        assertEquals(
+            Reason.HALF_OPEN,
+            ChannelAvailability.reasonOf(t, fresh, now, lastFailAtMs = now - cooldown),
+        )
+        assertTrue("半开是可用的一档，否则冷却到期也永远轮不到它", Reason.HALF_OPEN.isAvailable)
+        // 升级前攒满三次失败的旧数据没有时间戳（0）⇒ 按早已冷却处理，放行一次
+        assertEquals(
+            Reason.HALF_OPEN,
+            ChannelAvailability.reasonOf(t + 5, null, now, lastFailAtMs = 0L),
+        )
+    }
+
+    @Test
+    fun `半开只松 available，不污染 recovery 的探测判据`() {
+        val t = ChannelAvailability.FAILURE_THRESHOLD
+        val record = HealthRecord(reachable = true, probedAt = now - 60_000L, okSuccesses = 3)
+        val r = ChannelAvailability.readOf(
+            fails = t,
+            record = record,
+            nowMs = now,
+            lastFailAtMs = now - ChannelAvailability.COOLDOWN_MS,
+        )
+        assertTrue(r.available)
+        val recovery = r.recovery
+        assertTrue(recovery != null && recovery.fresh)
+        assertEquals(3, recovery?.okSuccesses)
+    }
+
     // ── 路由 ─────────────────────────────────────────────────────────
 
     @Test

@@ -252,11 +252,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get channelSelfCheck => '全链路自检';
 
   @override
-  String get channelSelfCheckConfirmTitle => '四个通道族各发送一条测试消息？';
+  String get channelSelfCheckConfirmTitle => '向所有已启用通道发送测试消息？';
 
   @override
   String get channelSelfCheckConfirmBody =>
-      '将从每个通道族中选取一条通道，实际发送一条最小测试消息；幻念仅执行探针，不投递，不占用额度。自检不写入推送历史，也不改变主备状态。';
+      '将对每条已启用通道实际发送一条最小测试消息；幻念设备/端点通道仅执行非侵入探针，不投递、不占用额度。自检不写入推送历史，也不改变主备状态。';
 
   @override
   String get channelSelfCheckRunning => '自检中…';

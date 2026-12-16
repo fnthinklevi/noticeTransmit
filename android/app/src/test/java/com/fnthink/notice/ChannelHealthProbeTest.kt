@@ -145,6 +145,80 @@ class ChannelHealthProbeTest {
         assertEquals(ChannelHealthProbe.FailureKind.INVALID_URL, result.failureKind)
     }
 
+    // ===== 幻念端点：HEAD 永远不够，改打非侵入 /probe =====
+
+    @Test
+    fun fnthinkEndpointProbeTarget_rewritesEndpointUrlToProbe() {
+        val target = ChannelHealthProbe.fnthinkEndpointProbeTarget(
+            "https://push.fnthink.com/api/fnthink/p/ep_abc123/s3cr3t-token?x=1",
+        )
+        assertTrue("幻念端点 URL 必须识别成探针目标", target != null)
+        assertEquals(
+            "https://push.fnthink.com/api/fnthink/p/ep_abc123/probe",
+            target!!.probeUrl,
+        )
+        assertEquals("s3cr3t-token", target.secret)
+        // 自部署服务器走反代前缀也认（路径形状识别，不依赖 host 名单）
+        val prefixed = ChannelHealthProbe.fnthinkEndpointProbeTarget(
+            "https://example.com/notice/api/fnthink/p/ep_x/tok",
+        )
+        assertTrue(prefixed != null)
+        assertEquals(
+            "https://example.com/notice/api/fnthink/p/ep_x/probe",
+            prefixed!!.probeUrl,
+        )
+        // 末尾带斜杠也认（用户复制粘贴常见形状）
+        val trailing = ChannelHealthProbe.fnthinkEndpointProbeTarget(
+            "https://push.fnthink.com/api/fnthink/p/ep_y/tok_y/",
+        )
+        assertTrue(trailing != null)
+        assertEquals(
+            "https://push.fnthink.com/api/fnthink/p/ep_y/probe",
+            trailing!!.probeUrl,
+        )
+        // 普通 webhook 不被误识别
+        assertTrue(
+            ChannelHealthProbe.fnthinkEndpointProbeTarget(
+                "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=abc",
+            ) == null,
+        )
+    }
+
+    @Test
+    fun parseEndpointReady_onlyBooleanReadyIsAVerdict() {
+        assertEquals(true, ChannelHealthProbe.parseEndpointReady("""{"ready":true,"serverTime":1}"""))
+        assertEquals(false, ChannelHealthProbe.parseEndpointReady("""{"ready":false,"serverTime":1}"""))
+        assertEquals(null, ChannelHealthProbe.parseEndpointReady("""{"serverTime":1}"""))
+        assertEquals(null, ChannelHealthProbe.parseEndpointReady("not json"))
+    }
+
+    @Test
+    fun endpointProbeWithoutReadyVerdictIsNotSendEvidence() {
+        // 200 但读不出 ready（反代错误页 / 旧服务端）与非 200：可达 ≠ 这一发过得了
+        val noVerdict = ChannelHealthProbe.ProbeResult(
+            reachable = true,
+            latencyMs = 5,
+            httpCode = 200,
+            endpointReady = false,
+        )
+        assertFalse(noVerdict.countsAsSendEvidence())
+        val rejected = ChannelHealthProbe.ProbeResult(
+            reachable = false,
+            latencyMs = 5,
+            httpCode = 200,
+            failureKind = ChannelHealthProbe.FailureKind.OTHER,
+            endpointReady = false,
+        )
+        assertFalse(rejected.countsAsSendEvidence())
+        val ready = ChannelHealthProbe.ProbeResult(
+            reachable = true,
+            latencyMs = 5,
+            httpCode = 200,
+            endpointReady = true,
+        )
+        assertTrue(ready.countsAsSendEvidence())
+    }
+
     /**
      * B15：探测能不能当**发送侧**的救免证据 —— 只有 2xx/3xx 算。
      *

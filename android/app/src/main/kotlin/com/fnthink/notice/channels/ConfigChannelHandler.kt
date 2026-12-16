@@ -103,7 +103,7 @@ internal class ConfigChannelHandler(activity: MainActivity) : ChannelHandler(act
                 result.success(channelDescriptorsPayload())
             }
             "probeChannelHealth" -> {
-                // 通道健康探测（P2）：轻量 HEAD，任何 HTTP 响应 = 连通；
+                // 通道健康探测（P2）：普通 webhook 轻量 HEAD，幻念端点走非侵入 /probe；
                 // 由 Dart 触发并持久化结果（每次进入 Webhook 设置页时刷新）
                 val url = call.argument<String>("url") ?: ""
                 activity.probeChannelHealth(url, result)

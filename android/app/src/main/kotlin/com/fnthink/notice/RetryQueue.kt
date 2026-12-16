@@ -541,6 +541,9 @@ object RetryQueue {
             recordId = item.recordId,
             onResult = { result ->
                 if (result.status == WebhookResponseParser.DeliveryStatus.SUCCESS) {
+                    // 重放成功也是"这条通道现在确实通"的发送侧证据：清掉连续失败计数，
+                    // 否则计数还停在 ≥3，下一轮主备路由继续把它跳过（重放白做）。
+                    ChannelAvailability.resetWebhookFailuresForUrl(context, item.url)
                     synchronized(lock) {
                         // B19：加密存储不可用 ⇒ 不写盘（写下去就是明文）。
                         val prefs = securePrefsOrNull(context) ?: return@synchronized

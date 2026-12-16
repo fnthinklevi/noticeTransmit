@@ -521,13 +521,13 @@ abstract class AppLocalizations {
   /// No description provided for @channelSelfCheckConfirmTitle.
   ///
   /// In zh, this message translates to:
-  /// **'四个通道族各发送一条测试消息？'**
+  /// **'向所有已启用通道发送测试消息？'**
   String get channelSelfCheckConfirmTitle;
 
   /// No description provided for @channelSelfCheckConfirmBody.
   ///
   /// In zh, this message translates to:
-  /// **'将从每个通道族中选取一条通道，实际发送一条最小测试消息；幻念仅执行探针，不投递，不占用额度。自检不写入推送历史，也不改变主备状态。'**
+  /// **'将对每条已启用通道实际发送一条最小测试消息；幻念设备/端点通道仅执行非侵入探针，不投递、不占用额度。自检不写入推送历史，也不改变主备状态。'**
   String get channelSelfCheckConfirmBody;
 
   /// No description provided for @channelSelfCheckRunning.

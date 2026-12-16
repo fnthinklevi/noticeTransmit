@@ -1061,12 +1061,12 @@
   },
   "lib/pages/channel_status_page.dart": {
     "channelSelfCheckConfirmTitle": {
-      "zh": "四个通道族各发送一条测试消息？",
-      "en": "Send one test message to each of the four channel families?"
+      "zh": "向所有已启用通道发送测试消息？",
+      "en": "Send a test message to every enabled channel?"
     },
     "channelSelfCheckConfirmBody": {
-      "zh": "将从每个通道族中选取一条通道，实际发送一条最小测试消息；幻念仅执行探针，不投递，不占用额度。自检不写入推送历史，也不改变主备状态。",
-      "en": "One channel from each family will actually send a minimal test message. The fnthink family only runs a non-invasive probe: nothing is delivered and no quota is used. The check writes no push history and does not change primary/backup state."
+      "zh": "将对每条已启用通道实际发送一条最小测试消息；幻念设备/端点通道仅执行非侵入探针，不投递、不占用额度。自检不写入推送历史，也不改变主备状态。",
+      "en": "Each enabled channel will actually send a minimal test message. Fnthink device and endpoint channels only run a non-invasive probe: nothing is delivered and no quota is used. The check writes no push history and does not change primary/backup state."
     },
     "channelSelfCheckNoChannelLine": {
       "zh": "{family} — 此通道族无已启用通道",

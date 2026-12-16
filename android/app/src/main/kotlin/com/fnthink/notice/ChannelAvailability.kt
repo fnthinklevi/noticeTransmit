@@ -54,20 +54,36 @@ object ChannelAvailability {
     /** 连续失败到这个数就判不可用（roadmap T12 定的阈值） */
     const val FAILURE_THRESHOLD = 3
 
+    /**
+     * 连续失败判死后的**半开冷却**：过了这么久放行一条再试。
+     *
+     * 为什么必须有：命中 [FAILURE_THRESHOLD] 之后这条通道被主备路由永久跳过 ⇒ 再也
+     * 没有任何真实发送结果来刷新计数 ⇒ 哪怕对面已经修好，它也只能靠用户手动测试/探测
+     * 救回。探测又对某些端点（幻念的 POST-only 端点走 HEAD 得 405）永远造不出
+     * 「发送侧证据」，于是「连续 3 次失败」变成了终身停机。半开让它在冷却后重新参与
+     * 一次路由：失败就刷新时间戳继续冷却，成功则 [noteResult] 当场清零。
+     */
+    const val COOLDOWN_MS = 15L * 60L * 1000L
+
     private const val FAILS_PREFS = "channel_send_fails"
     private const val FAILS_KEY_PREFIX = "fails_"
+    private const val FAIL_AT_KEY_PREFIX = "fail_at_"
 
-    /** 判定原因。`isAvailable` 只认 [FRESH_SUCCESS]，其余都算"不可用"。 */
+    /**
+     * 判定原因。可用 = [FRESH_SUCCESS]（探测新鲜成功）或 [HALF_OPEN]（连续失败冷却
+     * 到期，放行一次试探）；其余都算"不可用"。
+     */
     enum class Reason {
         FRESH_SUCCESS,
         FRESH_FAILURE,
         STALE_SUCCESS,
         NEVER_PROBED,
         CONSECUTIVE_FAILURES,
+        HALF_OPEN,
         ;
 
-        /** 只有"最近成功且没过时效"才认为可用 */
-        val isAvailable: Boolean get() = this == FRESH_SUCCESS
+        val isAvailable: Boolean
+            get() = this == FRESH_SUCCESS || this == HALF_OPEN
     }
 
     /**
@@ -89,9 +105,21 @@ object ChannelAvailability {
      * 纯判定（JVM 直测，不碰 Android API）：
      * 连续失败**优先于**任何成功记录 —— 用户能立刻看到的症状是"最近一直在失败"，
      * 这时即便缓存里还挂着一条早前的成功，也不该继续占用主通道。
+     *
+     * [lastFailAtMs] 是最近一次失败的时刻（缺省 = 现在）。值来自 prefs 时缺键按 0 处理：
+     * 升级前就攒满三次失败的旧数据因此视为"早已冷却"，放行一次试探，而不是把它们
+     * 永远钉死在不可用上。
      */
-    fun reasonOf(fails: Int, record: HealthRecord?, nowMs: Long): Reason {
-        if (fails >= FAILURE_THRESHOLD) return Reason.CONSECUTIVE_FAILURES
+    fun reasonOf(
+        fails: Int,
+        record: HealthRecord?,
+        nowMs: Long,
+        lastFailAtMs: Long = nowMs,
+    ): Reason {
+        if (fails >= FAILURE_THRESHOLD) {
+            return if (nowMs - lastFailAtMs >= COOLDOWN_MS) Reason.HALF_OPEN
+            else Reason.CONSECUTIVE_FAILURES
+        }
         if (record == null) return Reason.NEVER_PROBED
         if (!record.reachable) return Reason.FRESH_FAILURE
         if (nowMs - record.probedAt > STALENESS_MS) return Reason.STALE_SUCCESS
@@ -150,6 +178,7 @@ object ChannelAvailability {
         fails = failsOf(context, family, id),
         record = readHealth(context, family, id),
         nowMs = nowMs,
+        lastFailAtMs = lastFailAtOf(context, family, id),
     )
 
     /**
@@ -159,8 +188,18 @@ object ChannelAvailability {
      * 若它跟着被压掉，锁存期那份探测证据永远说不出"可用"，自动切回就成了死锁
      * （条件永远不成立，而屏幕上没有任何异常）。那种形状在真机上看起来完全正常。
      */
-    fun readOf(fails: Int, record: HealthRecord?, nowMs: Long): Read = Read(
-        available = reasonOf(fails = fails, record = record, nowMs = nowMs).isAvailable,
+    fun readOf(
+        fails: Int,
+        record: HealthRecord?,
+        nowMs: Long,
+        lastFailAtMs: Long = nowMs,
+    ): Read = Read(
+        available = reasonOf(
+            fails = fails,
+            record = record,
+            nowMs = nowMs,
+            lastFailAtMs = lastFailAtMs,
+        ).isAvailable,
         // fails 传 0 = "只看这份探测记录说不说得通"，发送侧那把悲观计数不参与（见 Read 的注释）
         recovery = record?.let {
             ChannelRouting.Recovery(
@@ -173,6 +212,10 @@ object ChannelAvailability {
 
     fun failsOf(context: Context, family: String, id: String): Int =
         failsPrefs(context).getInt(FAILS_KEY_PREFIX + keyOf(family, id), 0)
+
+    /** 最近一次失败的时刻；缺键（旧数据 / 从未失败）= 0，按"早已冷却"处理。 */
+    fun lastFailAtOf(context: Context, family: String, id: String): Long =
+        failsPrefs(context).getLong(FAIL_AT_KEY_PREFIX + keyOf(family, id), 0L)
 
     /**
      * 每个通道的发送结果都过这里一次：成功清零、失败累加。
@@ -199,10 +242,18 @@ object ChannelAvailability {
         }
         val success = status == WebhookResponseParser.DeliveryStatus.SUCCESS
         val key = FAILS_KEY_PREFIX + keyOf(family, id)
+        val failAtKey = FAIL_AT_KEY_PREFIX + keyOf(family, id)
         val prefs = failsPrefs(context)
         val next = if (success) 0 else prefs.getInt(key, 0) + 1
-        if (next == 0) prefs.edit().remove(key).apply()
-        else prefs.edit().putInt(key, next).apply()
+        if (next == 0) {
+            prefs.edit().remove(key).remove(failAtKey).apply()
+        } else {
+            // 失败时刷新时间戳：半开窗口从最近一次失败重新计时（冷却到期才放行一次）
+            prefs.edit()
+                .putInt(key, next)
+                .putLong(failAtKey, System.currentTimeMillis())
+                .apply()
+        }
     }
 
     /** 切回主通道（自动或手动）时清掉失败计数，否则一放开就又被判"不可用" */
@@ -220,16 +271,30 @@ object ChannelAvailability {
      */
     fun clearFailures(context: Context, family: String, id: String) {
         if (id.isEmpty()) return
-        failsPrefs(context).edit().remove(FAILS_KEY_PREFIX + keyOf(family, id)).apply()
+        val key = keyOf(family, id)
+        failsPrefs(context).edit()
+            .remove(FAILS_KEY_PREFIX + key)
+            .remove(FAIL_AT_KEY_PREFIX + key)
+            .apply()
     }
 
-    /** 按 URL 找到对应的 webhook 通道并清失败计数（测试/探测只拿得到 URL）。 */
+    /**
+     * 按 URL 找到对应的 webhook / 幻念 webhook 通道并清失败计数（测试/探测/重放成功
+     * 只拿得到 URL）。
+     *
+     * 两族都扫：幻念的 webhook 目标既可能是 webhook 族里的一条 FNTHINK 通道，也可能
+     * 是幻念族里 target 为 https 地址的一条 —— 只清前者会留下第二条终身停机的路。
+     */
     fun resetWebhookFailuresForUrl(context: Context, url: String) {
         if (url.isEmpty()) return
         try {
-            ConfigManager(context).getWebhookChannelConfigs()
+            val cm = ConfigManager(context)
+            cm.getWebhookChannelConfigs()
                 .filter { it.url == url }
                 .forEach { clearFailures(context, "webhook", it.id) }
+            cm.getFnthinkChannelConfigs()
+                .filter { it.target == url }
+                .forEach { clearFailures(context, "fnthink", it.id) }
         } catch (e: Exception) {
             android.util.Log.w("ChannelAvailability", "failed to clear failure count by URL", e)
         }

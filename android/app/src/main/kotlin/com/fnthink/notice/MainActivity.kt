@@ -2031,7 +2031,11 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    /** 通道健康探测（P2）：轻量 HEAD，任何 HTTP 响应 = 连通；网络失败 = 不可达 */
+    /**
+     * 通道健康探测（P2）：普通 webhook 走轻量 HEAD（任何 HTTP 响应 = 连通；网络失败 =
+     * 不可达）；幻念端点 URL 由 [ChannelHealthProbe] 改打非侵入 `/probe`（POST + Bearer），
+     * 避免 POST-only 端点上 HEAD 永远 405、清不掉发送侧失败计数。
+     */
     internal fun probeChannelHealth(url: String, result: MethodChannel.Result) {
         requestScope.launch(Dispatchers.IO) {
             val probe = ChannelHealthProbe.probe(url)

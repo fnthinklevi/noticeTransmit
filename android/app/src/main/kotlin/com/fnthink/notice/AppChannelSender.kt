@@ -296,6 +296,9 @@ class AppChannelSender(private val context: Context) {
             extraHeaders = headers,
             onResult = { result ->
                 if (result.status == WebhookResponseParser.DeliveryStatus.SUCCESS) {
+                    // 重放成功清掉发送侧连续失败计数（同 webhook 重放）：
+                    // 否则计数停在阈值以上，下一轮路由仍跳过这条通道。
+                    ChannelAvailability.clearFailures(context, "app", cfg.id)
                     RetryQueue.removeSuccess(context, item.id)
                     DeliveryNotifier.notify(
                         context, item.recordId, item.appType,

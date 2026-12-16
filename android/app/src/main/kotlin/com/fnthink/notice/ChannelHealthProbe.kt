@@ -1,7 +1,11 @@
 package com.fnthink.notice
 
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 /**
@@ -59,6 +63,12 @@ object ChannelHealthProbe {
         val httpCode: Int,
         /** 失败原因分类；可达时为 null */
         val failureKind: FailureKind? = null,
+        /**
+         * 幻念端点探针的权威结论（`/probe` 响应里的 `ready`）：
+         * true = 这条入口现在收得进；false = 问到了但结论是"不收"（或拿不到结论）；
+         * null = 不适用（普通 webhook 的 HEAD 探测）。
+         */
+        val endpointReady: Boolean? = null,
     ) {
         /**
          * 「这一发探测能不能当**发送侧**的救免证据」（B15）。
@@ -72,7 +82,8 @@ object ChannelHealthProbe {
          * 都算连通，各平台 webhook 对 HEAD 的合法响应本就五花八门），前者回答
          * 「**这一发过不过得了**」。两个问题混成一句判据，就是 B15。
          */
-        fun countsAsSendEvidence(): Boolean = reachable && httpCode in 200..399
+        fun countsAsSendEvidence(): Boolean =
+            reachable && httpCode in 200..399 && endpointReady != false
     }
 
     private val client: OkHttpClient by lazy {
@@ -122,13 +133,20 @@ object ChannelHealthProbe {
 
     /** 同步探测（调用方自行放 IO 线程）；[url] 不合法或网络失败 → reachable=false */
     fun probe(url: String): ProbeResult {
-        if (!isProbeableUrl(url)) {
+        val trimmed = url.trim()
+        if (!isProbeableUrl(trimmed)) {
             return ProbeResult(false, 0, 0, FailureKind.INVALID_URL)
         }
+        // 幻念的 webhook 端点是 POST-only（`postOnly` 默认开）：HEAD 会吃 405，就算
+        // 端点允许 GET 也只会在空载荷上吃 400 ⇒ 永远造不出「发送侧证据」，连续失败
+        // 计数清不掉。识别出端点 URL 时改打非侵入探针 `POST /api/fnthink/p/<id>/probe`
+        // （Bearer 口令，结论在响应正文 ready，一条都不投）。
+        val endpoint = fnthinkEndpointProbeTarget(trimmed)
+        if (endpoint != null) return probeFnthinkEndpoint(endpoint)
         val start = System.currentTimeMillis()
         return try {
             val request = Request.Builder()
-                .url(url.trim())
+                .url(trimmed)
                 .head()
                 .addHeader("User-Agent", "NotificationMonitor/1.0")
                 .build()
@@ -138,6 +156,100 @@ object ChannelHealthProbe {
                     latencyMs = (System.currentTimeMillis() - start).toInt(),
                     httpCode = response.code,
                 )
+            }
+        } catch (e: Exception) {
+            ProbeResult(
+                reachable = false,
+                latencyMs = (System.currentTimeMillis() - start).toInt(),
+                httpCode = 0,
+                failureKind = classify(e),
+            )
+        }
+    }
+
+    internal data class EndpointProbeTarget(val probeUrl: String, val secret: String)
+
+    /**
+     * 从幻念端点 URL 里削出非侵入探针目标；不是这个形状 → null。
+     *
+     * 认的是路径段 `api/fnthink/p/<endpointId>/<secret>`（允许反代前缀，尾段必须正好是
+     * 口令）：口令从路径搬进 `Authorization: Bearer`，端点 id 保留，尾段换成字面量
+     * `probe` —— 与契约 `endpoint.probe.bearerPath` 同形。用路径而非 host 识别，自部署
+     * 服务器不需要额外维护 host 名单。
+     */
+    internal fun fnthinkEndpointProbeTarget(url: String): EndpointProbeTarget? {
+        val parsed = url.trim().toHttpUrlOrNull() ?: return null
+        val segs = parsed.pathSegments.toMutableList()
+        if (segs.isNotEmpty() && segs.last().isEmpty()) segs.removeAt(segs.size - 1)
+        if (segs.size < 5) return null
+        val marker = (0..segs.size - 5).firstOrNull { i ->
+            segs[i] == "api" && segs[i + 1] == "fnthink" && segs[i + 2] == "p"
+        } ?: return null
+        if (marker + 5 != segs.size) return null
+        val endpointId = segs[marker + 3]
+        val secret = segs[marker + 4]
+        if (endpointId.isEmpty() || secret.isEmpty()) return null
+        val builder = parsed.newBuilder()
+        builder.encodedPath("/")
+        for (i in 0..marker + 3) builder.addPathSegment(segs[i])
+        builder.addPathSegment("probe")
+        builder.query(null).fragment(null)
+        return EndpointProbeTarget(builder.build().toString(), secret)
+    }
+
+    /** 解析端点探针响应正文里的 `ready`；正文不是 JSON / 读不出布尔 → null（没问到）。 */
+    internal fun parseEndpointReady(body: String): Boolean? = try {
+        JSONObject(body).opt("ready") as? Boolean
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun probeFnthinkEndpoint(target: EndpointProbeTarget): ProbeResult {
+        val start = System.currentTimeMillis()
+        return try {
+            val request = Request.Builder()
+                .url(target.probeUrl)
+                .post("{}".toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .header("Authorization", "Bearer ${target.secret}")
+                .addHeader("User-Agent", "NotificationMonitor/1.0")
+                .build()
+            client.newCall(request).execute().use { response ->
+                val latency = (System.currentTimeMillis() - start).toInt()
+                if (response.code == 200) {
+                    val ready = parseEndpointReady(ResponseBodyReader.readCapped(response.body).first)
+                    when (ready) {
+                        true -> ProbeResult(
+                            reachable = true,
+                            latencyMs = latency,
+                            httpCode = 200,
+                            endpointReady = true,
+                        )
+                        // 服务端明确说"这条入口现在收不进"：徽标要红，不能显示正常
+                        false -> ProbeResult(
+                            reachable = false,
+                            latencyMs = latency,
+                            httpCode = 200,
+                            failureKind = FailureKind.OTHER,
+                            endpointReady = false,
+                        )
+                        // 200 但读不出结论（反代错误页 / 旧版本没这枚键）：算可达，但不算发送证据
+                        null -> ProbeResult(
+                            reachable = true,
+                            latencyMs = latency,
+                            httpCode = 200,
+                            endpointReady = false,
+                        )
+                    }
+                } else {
+                    // 非 200（429 洪水闸 / 404 探针未挂 / 反代拦截）：连得上但没问到结论；
+                    // 按 B15 同一口径：可达 ≠ 这一发过得了，不给发送证据。
+                    ProbeResult(
+                        reachable = true,
+                        latencyMs = latency,
+                        httpCode = response.code,
+                        endpointReady = false,
+                    )
+                }
             }
         } catch (e: Exception) {
             ProbeResult(

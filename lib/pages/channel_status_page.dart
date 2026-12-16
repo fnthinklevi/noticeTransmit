@@ -189,9 +189,10 @@ class _ChannelStatusPageState extends State<ChannelStatusPage> {
     await _refreshLockscreenDiagnostics();
   }
 
-  /// 一键全链路自检（T220 片2c）：先确认（要真发测试消息），再串行跑四族，最后一张结果框。
+  /// 一键全链路自检（T220 片2c）：先确认（要真发测试消息），再串行跑每个已启用通道，
+  /// 最后一张结果框。
   ///
-  /// 判据与边界都在 [runChainSelfCheck] 里（每族一条、串行、不写历史、不动主备锁存）；
+  /// 判据与边界都在 [runChainSelfCheck] 里（同族多条全测、串行、不写历史、不动主备锁存）；
   /// 这一层只负责确认与把结论画出来 —— 页面不重算"通没通"。
   Future<void> _runSelfCheck() async {
     final l10n = AppLocalizations.of(context);
@@ -233,7 +234,7 @@ class _ChannelStatusPageState extends State<ChannelStatusPage> {
     );
   }
 
-  /// 结果框正文：四行固定（没有配置的族也占一行，免得"少一行"被读成漏测）。
+  /// 结果框正文：每个被测通道一行；完全没配置的族也占一行（免得"少一行"被读成漏测）。
   String _selfCheckReport(
     AppLocalizations l10n,
     List<ChainCheckEntry> entries,
