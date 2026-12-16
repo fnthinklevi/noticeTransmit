@@ -58,8 +58,8 @@ class AppUpdateManager {
 
   /// 回退版本号：仅当 native getAppVersion 调用失败时使用。
   /// 发版时同步更新为当前版本号。
-  static const String _fallbackVersion = '1.6.11';
-  static const int _fallbackBuild = 197;
+  static const String _fallbackVersion = '1.6.12';
+  static const int _fallbackBuild = 198;
 
   static const String _defaultDownloadDir =
       '/storage/emulated/0/Download/FnthinkNotice';
@@ -1152,7 +1152,7 @@ class AppUpdateManager {
       return null;
     }
     final prefs = await SharedPreferences.getInstance();
-    return pickWhatsNewChangelog(
+    final detailed = pickWhatsNewChangelog(
       pendingVersion: prefs.getString(kWhatsNewVersionKey),
       changelogZh: prefs.getString(kWhatsNewZhKey),
       changelogEn: prefs.getString(kWhatsNewEnKey),
@@ -1163,6 +1163,8 @@ class AppUpdateManager {
       currentVersionName: _currentVersion,
       locale: locale,
     );
+    if (detailed == null) return null;
+    return pickWhatsNewPopupText(detailed, locale: locale);
   }
 
   /// 「更多 → 更新内容」那一行的正文（null = 本机没有这一版可看的更新内容）。
@@ -1308,6 +1310,13 @@ String whatsNewIdentity(String version, int build) {
   return build > 0 ? '$v+$build' : v;
 }
 
+/// 本版升级后首启「更新内容」弹窗的一句话文案（发版前拍板，见 base.md §10.2 步骤 8.1）。
+///
+/// 只影响首启弹窗这一处；「更多 → 更新内容」仍读完整的 `update.md` 条目。
+/// 两项都留空 = 弹窗直接展示完整日志的默认摘要（与旧版一致）。
+const String kWhatsNewBriefZh = '修复了一些影响稳定性的bug。';
+const String kWhatsNewBriefEn = 'Fixed some bugs affecting stability.';
+
 /// 本版是否在升级后首启**主动**弹「这次更新带来了什么」。
 ///
 /// **拍板口径与流程见 base.md §10.2 步骤 8.1**：发版前由助手给这一版更新内容做一份更简洁的
@@ -1370,6 +1379,21 @@ Future<bool> stageWhatsNewChangelog({
   await prefs.setString(kWhatsNewZhKey, update.changelog);
   await prefs.setString(kWhatsNewEnKey, update.changelogEn);
   return true;
+}
+
+/// 首启弹窗展示的正文：有本版一句话文案（[kWhatsNewBriefZh]/[kWhatsNewBriefEn]）
+/// 就只给这一句；否则回落到完整日志的默认摘要。语言裁决仍复用
+/// [pickUpdateChangelog]（英文缺省回落中文），不在界面重写第二份。
+String pickWhatsNewPopupText(
+  String detailed, {
+  required Locale locale,
+  String briefZh = kWhatsNewBriefZh,
+  String briefEn = kWhatsNewBriefEn,
+}) {
+  final brief = normalizeUpdateChangelog(
+    pickUpdateChangelog(zh: briefZh, en: briefEn, locale: locale),
+  ).trim();
+  return brief.isEmpty ? detailed : brief;
 }
 
 /// 首启该不该弹、弹什么（返回 null = **什么都不弹**，不许弹空壳）。

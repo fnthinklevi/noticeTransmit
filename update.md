@@ -2,6 +2,38 @@
 
 > 每个版本条目均为中英双版：先完整中文版，分隔线后为逐条对应的英文翻译。
 
+### v1.6.12+198 - 2026-12-16
+
+**幻念 Webhook 自动恢复与全链路自检覆盖全部通道（1.6.12 build 198）**
+
+📮 幻念 webhook 自动恢复
+- 修复连续失败 3 次后幻念 webhook 被永久跳过、只推企业微信的问题：冷却 15 分钟后自动放行一次重试，成功即恢复推送
+- 重试队列补发成功后会清掉累计失败状态，主备路由自动把这条通道重新纳入推送
+- 幻念端点健康探测改为非侵入探针，能正确识别端点是否可用，不再出现「状态正常但实际拒收」的误显示
+
+🔍 全链路自检
+- 自检改为覆盖每条已启用通道：同一分组里配了多条（例如同时有企业微信和幻念）时每条都会实测，各占一行结论
+- 没有任何已启用通道的通道族仍保留一行说明，不再被误读成漏测
+
+现在非常欢迎各位来参与项目给我支持和改进建议！
+
+---
+
+**Fnthink webhook auto-recovery and all-channel chain self-check (1.6.12 build 198)**
+
+📮 Fnthink webhook auto-recovery
+- Fixed the issue where the Fnthink webhook was skipped forever after three consecutive failures and only WeCom kept receiving pushes: after a 15-minute cooldown it automatically tries once again and resumes delivery on success
+- A successful retry-queue resend now clears the accumulated failure state, so primary/backup routing brings the channel back into delivery
+- Fnthink endpoint health probes now use a non-invasive probe that accurately reports endpoint availability, so a rejecting endpoint no longer shows as healthy
+
+🔍 Chain self-check
+- The self-check now covers every enabled channel: when a group has several channels (for example WeCom and Fnthink), each one is tested and gets its own result row
+- Channel groups with no enabled channels still keep an explanatory row instead of looking like skipped tests
+
+Everyone is very welcome to join the project and share support and improvement suggestions!
+
+---
+
 ### v1.6.11+197 - 2026-12-14
 
 **液态玻璃视觉、投递可靠性修正与「更新内容」弹窗（1.6.11 build 197）**

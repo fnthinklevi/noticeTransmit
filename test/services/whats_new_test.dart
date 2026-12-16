@@ -252,8 +252,8 @@ void main() {
 
       expect(
         await manager.readWhatsNewChangelog(locale: zh),
-        '这一版的说明',
-        reason: '首启必须读到这一句，否则"落盘"那一半就白做了',
+        pickWhatsNewPopupText('这一版的说明', locale: zh),
+        reason: '首启必须读到弹窗文案，否则"落盘"那一半就白做了',
       );
 
       await manager.markWhatsNewShown(manager.currentIdentity);
@@ -408,6 +408,49 @@ void main() {
         update: checkResult(version: '9.9.9', build: 999, notes: '别的版本的内容'),
       );
       expect(await manager.readWhatsNewEntry(locale: zh), isNull);
+    });
+  });
+
+  group('本版首启弹窗：一句话文案 vs 完整更新内容', () {
+    test('弹窗只展示认可的一句话，中英各自成句；「更新内容」仍是完整条目', () async {
+      final manager = AppUpdateManager.instance;
+      final prefs = await SharedPreferences.getInstance();
+      await stageWhatsNewChangelog(
+        prefs: prefs,
+        fromVersion: '0.1.0',
+        fromBuild: 0,
+        update: checkResult(
+          version: manager.currentVersion,
+          build: manager.currentBuild,
+          notes: '完整中文更新内容',
+          notesEn: 'Full English changelog',
+        ),
+      );
+
+      expect(
+        await manager.readWhatsNewChangelog(locale: zh),
+        '修复了一些影响稳定性的bug。',
+      );
+      expect(
+        await manager.readWhatsNewChangelog(locale: en),
+        'Fixed some bugs affecting stability.',
+      );
+      expect(await manager.readWhatsNewEntry(locale: zh), '完整中文更新内容');
+      expect(
+        await manager.readWhatsNewEntry(locale: en),
+        'Full English changelog',
+      );
+    });
+
+    test('一句话文案留空时回落完整日志（保持旧版默认行为）', () {
+      expect(
+        pickWhatsNewPopupText('完整内容', locale: zh, briefZh: '', briefEn: ''),
+        '完整内容',
+      );
+      expect(
+        pickWhatsNewPopupText('完整内容', locale: en, briefZh: '', briefEn: ''),
+        '完整内容',
+      );
     });
   });
 }
