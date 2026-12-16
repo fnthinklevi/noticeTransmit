@@ -356,7 +356,7 @@ if [ $? -eq 0 ]; then
     ok "server:verify（头块与清单同版本、清单哈希与文件一致）"
 else
     warn "$SV"
-    fail "server:verify —— 改了 server/ 需先 `cd server && npm run server:stamp && npm run server:manifest` 并与代码同批提交（base.md §10.2 步骤 1.1）"
+    fail 'server:verify —— 改了 server/ 需先 `cd server && npm run server:stamp && npm run server:manifest` 并与代码同批提交（base.md §10.2 步骤 1.1）'
 fi
 
 # ── 阶段 6：模拟器全功能点击 + 导入导出往返（步骤 6.7，硬闸门）────────────
