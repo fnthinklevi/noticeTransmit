@@ -10,6 +10,7 @@ import '../services/fnthink_endpoint_guide.dart';
 import '../services/fnthink_receive_coordinator.dart';
 import '../services/fnthink_settings.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/channel_health_badge.dart';
 import '../widgets/fnthink_card.dart';
 import '../widgets/help_note_button.dart';
@@ -301,9 +302,11 @@ class _FnthinkEndpointPageState extends State<FnthinkEndpointPage> {
     // 契约 + "手上那一把"一起算出 guide，在这里算一次、往下传：右上那枚问号与教程块
     // 用的是**同一份**（路径与字段别名的唯一作者仍是契约，见 `FnthinkEndpointGuide`）。
     final guide = _currentGuide();
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       backgroundColor: Colors.transparent,
-      appBar: AppBar(
+      appBar: GlassAppBar(
         title: Text(l10n.fnthinkEndpointTitle),
         // §1（2026-10-07 拍）：那几条教程说明收进右上问号弹窗 —— 页面里不许成段堆小字。
         // ⚠ 长文**一字未删**：五段原样进弹窗正文（`_tutorialBody`），词条一个没动。
@@ -323,7 +326,7 @@ class _FnthinkEndpointPageState extends State<FnthinkEndpointPage> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 12 + topInset, 16, 24),
         children: [
           // 拿不到契约就只说这一条：上限那个数与教程那条路径都只有一份作者（契约）。
           // keyName 与接收页那一格同名同形：同一件"整页只剩一句错误"的事不该有两套键。

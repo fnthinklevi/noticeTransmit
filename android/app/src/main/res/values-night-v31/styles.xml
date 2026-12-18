@@ -2,12 +2,15 @@
 <resources>
     <!-- 深色那一套的 Android 12+ 启动屏。与 values-v31/styles.xml 结构一致，
          只把状态栏图标翻成浅色 —— 覆盖是整条 style，所以这边也得把四个 item 写全，
-         漏一个就会掉回父主题默认值（浅色主题的默认状态栏色在深色背景上会糊成一条灰带）。 -->
+         漏一个就会掉回父主题默认值（浅色主题的默认状态栏色在深色背景上会糊成一条灰带）。
+         最后两项（navigationBarColor / windowLightNavigationBar）与 values-night-v27 同口径。 -->
     <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
         <item name="android:windowBackground">@drawable/launch_background</item>
         <item name="android:windowSplashScreenBackground">@color/launch_bg_top</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="android:navigationBarColor">@color/launch_bg_bottom</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 </resources>

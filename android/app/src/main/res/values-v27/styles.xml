@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- API 27（Android 8.1）起才有 `android:windowLightNavigationBar`，所以导航栏着色
+         从这一档开始给（API 24–26 维持 values/styles.xml 的系统默认黑条）。
+         `navigationBarColor=@color/launch_bg_bottom`（= AppGlassTokens.pageBottom，屏幕
+         最底那一色）：浅色主题的页面底部是 #DDE4F2，不染就是一条纯黑带，和上面的浅蓝
+         渐变之间一道硬边（用户要的是「从标题到底部一个底色」）。用不透明色而不是透明：
+         API 29+ 对透明导航栏默认会叠一层对比度黑纱（enforceNavigationBarContrast），
+         反而又出一截灰。
+         `windowLightNavigationBar=true`：浅色底上画深色的三键 / 手势条。
+
+         ⚠ 覆盖是整条 style：LaunchTheme 与 NormalTheme 都要把五个 item 写全（NormalTheme
+         是进程存活期间的窗口主题，漏了它运行期就会回落到 values/ 那份 ⇒ 又变黑条）。
+         v31 档位（values-v31 / values-night-v31）匹配优先级更高，它们各自也写了同样两项。 -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">@color/launch_bg_bottom</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+    <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">@color/launch_bg_bottom</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

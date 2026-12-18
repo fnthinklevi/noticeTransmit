@@ -13,6 +13,7 @@ import '../services/channel_probe_service.dart';
 import '../services/email_service.dart';
 import '../services/template_variables.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/app_input_style.dart';
 import '../widgets/fnthink_card.dart';
 import '../widgets/card_action_sheet.dart';
@@ -171,9 +172,12 @@ class _EmailSettingsPageState extends State<EmailSettingsPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.emailSettingsTitle)),
+      extendBodyBehindAppBar: true,
+      appBar: GlassAppBar(title: Text(l10n.emailSettingsTitle)),
       body: PullToRefreshList(
+        topInset: topInset,
         onRefresh: _pullToRefresh,
         padding: const EdgeInsets.only(bottom: 88),
         emptyChild: _channels.isEmpty ? _emptyView(l10n) : null,
@@ -757,8 +761,10 @@ class _EmailEditorPageState extends State<_EmailEditorPage> {
         )
         .key;
 
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
-      appBar: AppBar(
+      extendBodyBehindAppBar: true,
+      appBar: GlassAppBar(
         title: Text(
           widget.existing != null
               ? l10n.editEmailChannel
@@ -809,7 +815,7 @@ class _EmailEditorPageState extends State<_EmailEditorPage> {
         ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(16, 16 + topInset, 16, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

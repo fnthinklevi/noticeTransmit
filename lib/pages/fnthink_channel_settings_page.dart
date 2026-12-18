@@ -11,6 +11,7 @@ import '../services/channel_display.dart';
 import '../services/channel_health_store.dart';
 import '../services/fnthink_channel_service.dart';
 import '../services/fnthink_receive_coordinator.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/app_card_style.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_text_selection_menu.dart';
@@ -543,11 +544,13 @@ class _FnthinkChannelSettingsPageState
     final targets = _targets;
     final visual = channelVisual(kFnthinkChannelSlug);
     final noTargets = targets == null || targets.isEmpty;
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
-      appBar: AppBar(title: Text(_title(l10n))),
+      extendBodyBehindAppBar: true,
+      appBar: GlassAppBar(title: Text(_title(l10n))),
       backgroundColor: Colors.transparent,
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 12 + topInset, 16, 24),
         children: [
           Container(
             padding: const EdgeInsets.all(16),

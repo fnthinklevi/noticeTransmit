@@ -14,6 +14,7 @@ import '../services/channel_failure_summary.dart';
 import '../services/channel_health_store.dart';
 import '../services/chain_self_check.dart';
 import '../services/permission_service.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/app_info_note_box.dart';
 import '../widgets/channel_health_badge.dart';
 import '../widgets/lockscreen_diagnostic_card.dart';
@@ -394,8 +395,10 @@ class _ChannelStatusPageState extends State<ChannelStatusPage> {
     final l10n = AppLocalizations.of(context);
     final channels = collectActiveChannels();
 
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
-      appBar: AppBar(
+      extendBodyBehindAppBar: true,
+      appBar: GlassAppBar(
         title: Text(l10n.channelStatusTitle),
         actions: [
           // T220 片2b：六档分类的读法收进问号（页面里不许成段堆小字）。
@@ -416,6 +419,7 @@ class _ChannelStatusPageState extends State<ChannelStatusPage> {
         ],
       ),
       body: PullToRefreshList(
+        topInset: topInset,
         onRefresh: _pullToRefresh,
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         emptyChild: channels.isEmpty

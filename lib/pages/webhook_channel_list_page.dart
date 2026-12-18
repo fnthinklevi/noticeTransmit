@@ -9,6 +9,7 @@ import '../services/channel_display.dart';
 import '../services/channel_health_store.dart';
 import '../services/channel_probe_service.dart';
 import '../services/webhook_service.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/app_card_style.dart';
 import '../theme/app_colors.dart';
 import '../widgets/card_action_sheet.dart';
@@ -144,10 +145,13 @@ class _WebhookChannelListPageState extends State<WebhookChannelListPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       backgroundColor: Colors.transparent,
-      appBar: AppBar(title: Text(l10n.webhookSettingsTitle)),
+      appBar: GlassAppBar(title: Text(l10n.webhookSettingsTitle)),
       body: PullToRefreshList(
+        topInset: topInset,
         onRefresh: _pullToRefresh,
         padding: const EdgeInsets.only(bottom: 88),
         emptyChild: _channels.isEmpty ? _emptyView(l10n) : null,

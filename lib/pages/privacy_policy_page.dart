@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/app_info_note_box.dart';
 
 class PrivacyPolicyPage extends StatelessWidget {
@@ -10,11 +11,13 @@ class PrivacyPolicyPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       backgroundColor: Colors.transparent,
-      appBar: AppBar(title: Text(l10n.privacyPolicyTitle)),
+      appBar: GlassAppBar(title: Text(l10n.privacyPolicyTitle)),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(16, 16 + topInset, 16, 16),
         children: [
           _buildSection(
             title: l10n.privacyOverviewTitle,

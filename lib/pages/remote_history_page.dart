@@ -14,6 +14,7 @@ import '../services/fnthink_remote_execution.dart';
 import '../services/fnthink_remote_execution_state_words.dart';
 import '../services/fnthink_remote_outcome_words.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/fnthink_card.dart';
 import '../widgets/help_note_button.dart';
 import '../widgets/history_row_tile.dart';
@@ -246,9 +247,11 @@ class _RemoteHistoryPageState extends State<RemoteHistoryPage>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       backgroundColor: Colors.transparent,
-      appBar: AppBar(
+      appBar: GlassAppBar(
         title: Text(
           l10n.remoteExecHistory,
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
@@ -256,6 +259,7 @@ class _RemoteHistoryPageState extends State<RemoteHistoryPage>
       ),
       body: Column(
         children: [
+          SizedBox(height: topInset),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Row(

@@ -8,6 +8,7 @@ import '../services/battery_service.dart';
 import '../services/platform_channel.dart';
 import '../services/temperature_service.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/card_action_sheet.dart';
 import '../widgets/engine_page_sections.dart';
 import '../widgets/ios_dialog_actions.dart';
@@ -71,8 +72,10 @@ class _BatteryPageState extends State<BatteryPage> {
       BatteryTone.critical => AppColors.red,
     };
 
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
-      appBar: AppBar(
+      extendBodyBehindAppBar: true,
+      appBar: GlassAppBar(
         title: Text(l10n.batteryTitle),
         actions: [
           IconButton(
@@ -83,6 +86,7 @@ class _BatteryPageState extends State<BatteryPage> {
         ],
       ),
       body: PullToRefreshList(
+        topInset: topInset,
         onRefresh: _service.refreshStatus,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [

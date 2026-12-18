@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/channel_display.dart';
 import '../services/notification_service.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/app_card_style.dart';
 import '../theme/app_colors.dart';
 
@@ -70,9 +71,11 @@ class _StatsPageState extends State<StatsPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       backgroundColor: Colors.transparent,
-      appBar: AppBar(
+      appBar: GlassAppBar(
         title: Text(l10n.pushStats),
         actions: [
           IconButton(icon: const Icon(Icons.refresh), onPressed: _loadStats),
@@ -81,7 +84,7 @@ class _StatsPageState extends State<StatsPage> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
+              padding: EdgeInsets.fromLTRB(16, 16 + topInset, 16, 16),
               child: Column(
                 children: [
                   _buildSummaryCards(context),

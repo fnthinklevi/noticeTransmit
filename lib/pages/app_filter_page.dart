@@ -7,6 +7,7 @@ import 'package:get_it/get_it.dart';
 import '../l10n/app_localizations.dart';
 import '../services/app_quick_select.dart';
 import '../services/installed_apps_service.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/app_card_style.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_permission_prompt.dart';
@@ -270,8 +271,9 @@ class _AppFilterPageState extends State<AppFilterPage>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
+      extendBodyBehindAppBar: true,
       backgroundColor: Colors.transparent,
-      appBar: AppBar(
+      appBar: GlassAppBar(
         title: Text(
           l10n.appFilter,
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
@@ -422,9 +424,11 @@ class _AppFilterPageState extends State<AppFilterPage>
   }
 
   Widget _buildAppListView(AppLocalizations l10n) {
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     final quickGroups = _quickGroups();
     return Column(
       children: [
+        SizedBox(height: topInset),
         const SizedBox(height: 8),
         _buildModeToggle(l10n),
         const SizedBox(height: 12),

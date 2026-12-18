@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/fnthink_card.dart';
 import '../widgets/ios_dialog_actions.dart';
 import '../widgets/app_text_selection_menu.dart';
@@ -93,9 +94,12 @@ class _KeywordsPageState extends State<KeywordsPage>
     final currentList = _tabController.index == 0 ? _whitelist : _blacklist;
     final isWhitelist = _tabController.index == 0;
 
+    final topInset =
+        kToolbarHeight + kTextTabBarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       backgroundColor: Colors.transparent,
-      appBar: AppBar(
+      appBar: GlassAppBar(
         title: Text(
           l10n.keywordTitle,
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
@@ -121,6 +125,7 @@ class _KeywordsPageState extends State<KeywordsPage>
       ),
       body: Column(
         children: [
+          SizedBox(height: topInset),
           const SizedBox(height: 12),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),

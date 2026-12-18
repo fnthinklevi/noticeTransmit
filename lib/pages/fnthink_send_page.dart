@@ -15,6 +15,7 @@ import '../services/fnthink_remote_action_categories.dart';
 import '../services/fnthink_remote_action_labels.dart';
 import '../services/fnthink_remote_out_record.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/app_input_style.dart';
 import '../widgets/fnthink_card.dart';
 import '../widgets/fnthink_outcome.dart';
@@ -567,11 +568,13 @@ class _FnthinkSendPageState extends State<FnthinkSendPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       backgroundColor: Colors.transparent,
-      appBar: AppBar(title: Text(l10n.fnthinkPeerSend)),
+      appBar: GlassAppBar(title: Text(l10n.fnthinkPeerSend)),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 12 + topInset, 16, 24),
         children: [
           _tierCard(l10n),
           const SizedBox(height: 12),

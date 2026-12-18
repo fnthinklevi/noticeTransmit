@@ -30,6 +30,7 @@ import '../models/fnthink_remote_execution_record.dart';
 import '../services/fnthink_remote_action_labels.dart';
 import '../services/fnthink_remote_execution_state_words.dart';
 import '../services/fnthink_remote_reason_words.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/app_input_style.dart';
 import '../widgets/app_page_route.dart';
 import '../widgets/channel_visuals.dart';
@@ -456,9 +457,11 @@ class _HistoryPageState extends State<HistoryPage>
     final records = _displayedRecords;
     // 批量模式下转发行只显示记录（不混排组行）
     final rows = _selectMode && !_isFnthinkTab ? records : _forwardedRows;
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       backgroundColor: Colors.transparent,
-      appBar: AppBar(
+      appBar: GlassAppBar(
         // 统一选择模式顶栏
         leading: _selectMode
             ? IconButton(
@@ -512,6 +515,7 @@ class _HistoryPageState extends State<HistoryPage>
       ),
       body: Column(
         children: [
+          SizedBox(height: topInset),
           // #94-A：原生离线缓存满过就必须在历史里看得见一次（不静默丢失这条不变量的落点）
           if (_offlineDrops > 0) _buildOfflineDropNotice(context, l10n),
           Padding(

@@ -7,8 +7,12 @@
          - `windowLightStatusBar=true`：浅色渐变上画深色时钟与电池。
            运行时 Flutter 侧由 `appBarTheme.systemOverlayStyle` 接管（见 lib/theme/app_theme.dart），
            这里只管「Flutter 首帧之前」那段窗口，两者必须同向，不然启动会闪一次图标反色。
-         ⚠ 导航栏字段没动：`systemNavigationBarColor` 留给系统默认 —— 强行透明并在 API 24/25
-           上会得到「白底白按钮」，无 light navigation bar 可救（那是 API 26 才有的）。 -->
+         ⚠ 导航栏字段本档没动：API 24–26 没有 `windowLightNavigationBar`（API 27 才有），
+           给浅色底配系统默认的浅色按钮 =「白底白按钮」，所以这一档留系统默认（黑条）。
+           API 27+ 的档位（values-v27 / values-v31 两套深浅共四份）统一给
+           `android:navigationBarColor=@color/launch_bg_bottom`（= pageBottom，屏幕最底
+           那一色）并用 `windowLightNavigationBar` 切图标亮度 —— 否则浅色主题下屏幕
+           底部会留一条纯黑带，和上面的浅蓝渐变形成一道硬边。 -->
 
     <!-- Theme applied to the Android Window while the process is starting when the OS's Dark Mode setting is off -->
     <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">

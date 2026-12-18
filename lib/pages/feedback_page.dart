@@ -3,6 +3,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../l10n/app_localizations.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_glass.dart';
 
 /// 在线反馈页：把飞书表单放在应用内打开。
 ///
@@ -126,6 +127,7 @@ class _FeedbackPageState extends State<FeedbackPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return PopScope(
       // 有网页历史时先退网页；没有历史才退页面。
       canPop: false,
@@ -139,8 +141,9 @@ class _FeedbackPageState extends State<FeedbackPage> {
         if (mounted) Navigator.of(this.context).pop();
       },
       child: Scaffold(
+        extendBodyBehindAppBar: true,
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
+        appBar: GlassAppBar(
           title: Text(l10n.onlineFeedback),
           actions: [
             IconButton(
@@ -152,6 +155,7 @@ class _FeedbackPageState extends State<FeedbackPage> {
         ),
         body: Column(
           children: [
+            SizedBox(height: topInset),
             if (_loading && _error == null)
               LinearProgressIndicator(
                 value: _progress > 0 && _progress < 100

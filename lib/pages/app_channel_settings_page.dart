@@ -11,6 +11,7 @@ import '../services/channel_descriptor_service.dart';
 import '../services/channel_health_store.dart';
 import '../services/channel_test_budget.dart';
 import '../services/platform_channel.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/app_card_style.dart';
 import '../theme/app_colors.dart';
 import '../widgets/fnthink_card.dart';
@@ -181,9 +182,11 @@ class _AppChannelSettingsPageState extends State<AppChannelSettingsPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       backgroundColor: Colors.transparent,
-      appBar: AppBar(
+      appBar: GlassAppBar(
         title: Text(l10n.appChannelTitle),
         actions: [
           // T04 的形状落在这一页：右上角「测试并保存」、其左「仅测试」。
@@ -204,7 +207,7 @@ class _AppChannelSettingsPageState extends State<AppChannelSettingsPage> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 12 + topInset, 16, 24),
         children: [
           HelpNoteRow(
             noteKey: 'app-channel-page-desc',

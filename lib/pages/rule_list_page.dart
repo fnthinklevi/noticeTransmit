@@ -7,6 +7,7 @@ import '../l10n/app_localizations_enum_helpers.dart';
 import '../models/notification_rule.dart';
 import '../services/rule_template_service.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/app_card_style.dart';
 import '../widgets/fnthink_card.dart';
 import '../widgets/primary_action_button.dart';
@@ -151,6 +152,7 @@ class _RuleListPageState extends State<RuleListPage> {
 
   Widget _buildRuleList() {
     final l10n = AppLocalizations.of(context);
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return _rules.isEmpty
         ? Center(
             child: Column(
@@ -190,7 +192,7 @@ class _RuleListPageState extends State<RuleListPage> {
             ),
           )
         : ListView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            padding: EdgeInsets.fromLTRB(16, 16 + topInset, 16, 24),
             itemCount: _rules.length,
             itemBuilder: (context, index) {
               final rule = _rules[index];
@@ -524,7 +526,8 @@ class _RuleListPageState extends State<RuleListPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(
+      extendBodyBehindAppBar: true,
+      appBar: GlassAppBar(
         title: Text(l10n.ruleListTitle),
         actions: [
           IconButton(

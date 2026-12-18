@@ -7,6 +7,7 @@ import 'package:cryptography/cryptography.dart';
 import '../l10n/app_localizations.dart';
 import '../services/backup_service.dart';
 import '../services/platform_channel.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/app_card_style.dart';
 import '../theme/app_colors.dart';
 import '../widgets/help_note_button.dart';
@@ -33,10 +34,12 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.backupRestoreTitle)),
+      extendBodyBehindAppBar: true,
+      appBar: GlassAppBar(title: Text(l10n.backupRestoreTitle)),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 12 + topInset, 16, 24),
         children: [
           _buildSectionCard(
             context,

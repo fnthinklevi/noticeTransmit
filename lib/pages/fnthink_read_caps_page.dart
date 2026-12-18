@@ -8,6 +8,7 @@ import '../l10n/app_localizations.dart';
 import '../services/fnthink_read_settings.dart';
 import '../services/permission_service.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/fnthink_card.dart';
 import '../widgets/help_note_button.dart';
 
@@ -358,16 +359,18 @@ class _FnthinkReadCapsPageState extends State<FnthinkReadCapsPage>
         unawaited(_reload(spec));
       }
     }
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       backgroundColor: Colors.transparent,
-      appBar: AppBar(
+      appBar: GlassAppBar(
         title: Text(
           l10n.fnthinkReadPageTitle,
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 12 + topInset, 16, 24),
         children: [
           FnthinkCard(
             title: l10n.fnthinkReadPageTitle,

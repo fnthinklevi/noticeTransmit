@@ -20,6 +20,7 @@ import '../services/fnthink_receive_coordinator.dart';
 import '../services/fnthink_remote_out_record.dart';
 import '../services/fnthink_sender_display.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/card_action_sheet.dart';
 import '../widgets/channel_health_badge.dart';
 import '../widgets/fnthink_card.dart';
@@ -389,11 +390,13 @@ class _FnthinkPeersPageState extends State<FnthinkPeersPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final error = _contractError;
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.fnthinkPeersTitle)),
+      extendBodyBehindAppBar: true,
+      appBar: GlassAppBar(title: Text(l10n.fnthinkPeersTitle)),
       backgroundColor: Colors.transparent,
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 12 + topInset, 16, 24),
         children: [
           if (error != null)
             FnthinkNote(keyName: 'fnthink-peers-contract-error', text: error)

@@ -7,6 +7,7 @@ import '../models/fnthink_channel.dart';
 import '../services/channel_display.dart';
 import '../services/channel_health_store.dart';
 import '../services/fnthink_channel_service.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/app_card_style.dart';
 import '../theme/app_colors.dart';
 import '../widgets/card_action_sheet.dart';
@@ -200,15 +201,18 @@ class _FnthinkChannelListPageState extends State<FnthinkChannelListPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final rows = _rows;
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       backgroundColor: Colors.transparent,
-      appBar: AppBar(
+      appBar: GlassAppBar(
         title: Text(l10n.fnthinkPushChannel),
         // T107：右上角那枚「设置」齿轮**删掉了** —— 设置页与端点页的入口都在
         // 「通知引擎 → 幻念推送」那一块里（`engine-fnthink-settings` / `-endpoint`）。
         // 这一页从此只管通道本身：进来看到的是列表，不欠任何一条通往别处的路。
       ),
       body: PullToRefreshList(
+        topInset: topInset,
         onRefresh: _reload,
         padding: const EdgeInsets.only(bottom: 88),
         emptyChild: rows != null && rows.isEmpty && _error == null

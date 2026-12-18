@@ -8,6 +8,7 @@ import '../l10n/app_localizations_enum_helpers.dart';
 import '../models/notification_rule.dart';
 import '../services/app_quick_select.dart';
 import '../services/installed_apps_service.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/app_card_style.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_input_style.dart';
@@ -145,14 +146,16 @@ class _RuleEditPageState extends State<RuleEditPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       backgroundColor: Colors.transparent,
-      appBar: AppBar(
+      appBar: GlassAppBar(
         title: Text(l10n.ruleEditTitle),
         actions: [FnthinkInlineAction(label: l10n.save, onPressed: _save)],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(16, 16 + topInset, 16, 16),
         child: Column(
           children: [
             _buildSectionCard(context, l10n.ruleBasicInfo, [
@@ -908,8 +911,9 @@ class _AppScopePickerPageState extends State<_AppScopePickerPage>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
+      extendBodyBehindAppBar: true,
       backgroundColor: Colors.transparent,
-      appBar: AppBar(
+      appBar: GlassAppBar(
         title: Text(l10n.ruleAppPickTitle),
         actions: [
           IconButton(
@@ -1205,6 +1209,7 @@ class _AppScopePickerPageState extends State<_AppScopePickerPage>
     List<Map<String, dynamic>> appliedApps,
     List<Map<String, dynamic>> excludedApps,
   ) {
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     final hasQuick =
         quickSms.isNotEmpty ||
         quickPhone.isNotEmpty ||
@@ -1275,7 +1280,7 @@ class _AppScopePickerPageState extends State<_AppScopePickerPage>
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.fromLTRB(16, topInset, 16, 0),
       itemCount: items.length,
       itemBuilder: (context, index) {
         final item = items[index];

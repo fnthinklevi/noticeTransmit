@@ -22,6 +22,7 @@ import '../services/fnthink_start_failure_display.dart';
 import '../services/fnthink_network_status.dart';
 import '../services/permission_service.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/app_info_note_box.dart';
 import '../widgets/fnthink_card.dart';
 import '../widgets/help_note_button.dart';
@@ -799,11 +800,13 @@ class _FnthinkReceivePageState extends State<FnthinkReceivePage>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final error = _contractError;
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.fnthinkReceive)),
+      extendBodyBehindAppBar: true,
+      appBar: GlassAppBar(title: Text(l10n.fnthinkReceive)),
       backgroundColor: Colors.transparent,
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 12 + topInset, 16, 24),
         children: [
           if (error != null)
             FnthinkNote(keyName: 'fnthink-contract-error', text: error)

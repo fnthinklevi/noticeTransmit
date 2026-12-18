@@ -13,6 +13,8 @@ import 'package:notice_transmit/widgets/app_root.dart';
 import 'package:notice_transmit/widgets/fnthink_card.dart';
 import 'package:notice_transmit/widgets/primary_action_button.dart';
 
+import '../support/scroll_into_view.dart';
+
 /// 那张共用发送页（T98 片④）。
 ///
 /// 这一族原来有两副形状：名单行与收件详情走一枚只有标题＋正文的弹层，远程执行那一格走
@@ -133,7 +135,7 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
     } else {
-      await tester.ensureVisible(target);
+      await centerInView(tester, target);
     }
     // ⚠ 这一泵不能省：`ensureVisible` 只是**排了一次滚动**，不 pump 就仍然打在视口外
     //   （表现是一句 hitTest 警告 + "弹层没起来"，看着像 helpKey 漂了）。

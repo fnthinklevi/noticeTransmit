@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../l10n/app_localizations.dart';
 import '../services/platform_channel.dart';
 import '../services/vendor_family.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/app_card_style.dart';
 import '../theme/app_colors.dart';
 import '../widgets/ios_dialog_actions.dart';
@@ -137,11 +138,13 @@ class WidgetGuidePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       backgroundColor: Colors.transparent,
-      appBar: AppBar(title: Text(l10n.widgetGuide)),
+      appBar: GlassAppBar(title: Text(l10n.widgetGuide)),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(16, 16 + topInset, 16, 16),
         children: [
           // 一键添加（推荐）：Android 8.0+ 系统弹窗确认
           _buildSection(

@@ -42,6 +42,7 @@ import 'package:notice_transmit/services/channel_health_store.dart';
 import 'package:notice_transmit/widgets/app_root.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/scroll_into_view.dart';
 import '../test_setup.dart';
 
 /// 幻念推送页（T44 的②③ + T42 的入口那半）—— 整条收货链路唯一的用户入口。
@@ -2083,7 +2084,7 @@ void main() {
       stubChannels();
       final ctx = await openWith(tester, requests: [request('L3')]);
       final approve = find.byKey(const ValueKey('fnthink-pair-approve-pr_9'));
-      await tester.ensureVisible(approve);
+      await centerInView(tester, approve);
       await tester.pumpAndSettle();
       await tester.tap(approve);
       await tester.pumpAndSettle();
@@ -2175,7 +2176,7 @@ void main() {
     Future<void> tickOutbound(WidgetTester tester) async {
       final sw = find.byKey(const ValueKey('fnthink-pair-approve-outbound'));
       await revealTo(tester, sw);
-      await tester.ensureVisible(sw);
+      await centerInView(tester, sw);
       await tester.pumpAndSettle();
       await tester.tap(sw);
       await tester.pumpAndSettle();
@@ -2391,7 +2392,7 @@ void main() {
       );
       final approve = find.byKey(const ValueKey('fnthink-pair-approve-pr_8'));
       await revealTo(tester, approve);
-      await tester.ensureVisible(approve);
+      await centerInView(tester, approve);
       await tester.tap(approve);
       await tester.pumpAndSettle();
       await tester.tap(find.text(ctx.l10n.confirm));
@@ -2691,7 +2692,7 @@ void main() {
         tester,
         find.byKey(const ValueKey('fnthink-peer-$address')),
       );
-      await tester.ensureVisible(row);
+      await centerInView(tester, row);
       await tester.tap(row);
       await tester.pumpAndSettle();
       expect(find.text(l10n.fnthinkPeerDetailTitle), findsOneWidget);
@@ -2736,7 +2737,7 @@ void main() {
     ) async {
       final more = find.byKey(ValueKey('fnthink-peer-more-$address'));
       await revealTo(tester, more);
-      await tester.ensureVisible(more);
+      await centerInView(tester, more);
       await tester.pumpAndSettle();
       await tester.tap(more);
       await tester.pumpAndSettle();
@@ -2915,7 +2916,7 @@ void main() {
       final l10n = await pumpEndpoint(tester, h);
       final button = find.byKey(const ValueKey('fnthink-endpoint-create'));
       await revealTo(tester, button);
-      await tester.ensureVisible(button);
+      await centerInView(tester, button);
       await tester.pumpAndSettle();
       await tester.tap(button);
       await tester.pumpAndSettle();
@@ -2946,7 +2947,7 @@ void main() {
       await pumpEndpoint(tester, h);
       final button = find.byKey(const ValueKey('fnthink-endpoint-create'));
       await revealTo(tester, button);
-      await tester.ensureVisible(button);
+      await centerInView(tester, button);
       await tester.pumpAndSettle();
       await tester.tap(button);
       await tester.pumpAndSettle();
@@ -3001,7 +3002,7 @@ void main() {
       await pumpEndpoint(tester, h);
       final button = find.byKey(const ValueKey('fnthink-endpoint-create'));
       await revealTo(tester, button);
-      await tester.ensureVisible(button);
+      await centerInView(tester, button);
       await tester.pumpAndSettle();
       await tester.tap(button);
       await tester.pumpAndSettle();
@@ -3023,7 +3024,7 @@ void main() {
       await pumpEndpoint(tester, h);
       final button = find.byKey(const ValueKey('fnthink-endpoint-create'));
       await revealTo(tester, button);
-      await tester.ensureVisible(button);
+      await centerInView(tester, button);
       await tester.pumpAndSettle();
       await tester.tap(button);
       await tester.pumpAndSettle();
@@ -3042,7 +3043,7 @@ void main() {
     Future<void> tapRead(WidgetTester tester) async {
       final button = find.byKey(const ValueKey('fnthink-endpoint-read'));
       await revealTo(tester, button);
-      await tester.ensureVisible(button);
+      await centerInView(tester, button);
       await tester.pumpAndSettle();
       await tester.tap(button);
       await tester.pumpAndSettle();
@@ -3377,7 +3378,7 @@ void main() {
       expect(h.endpointListAsked(), hasLength(1));
       final button = find.byKey(const ValueKey('fnthink-endpoint-create'));
       await revealTo(tester, button);
-      await tester.ensureVisible(button);
+      await centerInView(tester, button);
       await tester.pumpAndSettle();
       await tester.tap(button);
       await tester.pumpAndSettle();
@@ -3397,7 +3398,7 @@ void main() {
       await pumpEndpoint(tester, h);
       final button = find.byKey(const ValueKey('fnthink-endpoint-create'));
       await revealTo(tester, button);
-      await tester.ensureVisible(button);
+      await centerInView(tester, button);
       await tester.pumpAndSettle();
       await tester.tap(button);
       await tester.pumpAndSettle();
@@ -3448,7 +3449,7 @@ void main() {
     Future<void> readList(WidgetTester tester) async {
       final button = find.byKey(const ValueKey('fnthink-endpoint-read'));
       await revealTo(tester, button);
-      await tester.ensureVisible(button);
+      await centerInView(tester, button);
       await tester.pumpAndSettle();
       await tester.tap(button);
       await tester.pumpAndSettle();
@@ -3457,7 +3458,7 @@ void main() {
     Future<void> tapClose(WidgetTester tester, String id) async {
       final button = find.byKey(ValueKey('fnthink-endpoint-revoke-$id'));
       await revealTo(tester, button);
-      await tester.ensureVisible(button);
+      await centerInView(tester, button);
       await tester.pumpAndSettle();
       await tester.tap(button);
       await tester.pumpAndSettle();
@@ -3653,7 +3654,7 @@ void main() {
     Future<void> readList(WidgetTester tester) async {
       final button = find.byKey(const ValueKey('fnthink-endpoint-read'));
       await revealTo(tester, button);
-      await tester.ensureVisible(button);
+      await centerInView(tester, button);
       await tester.pumpAndSettle();
       await tester.tap(button);
       await tester.pumpAndSettle();
@@ -3662,7 +3663,7 @@ void main() {
     Future<void> tapRotate(WidgetTester tester, String id) async {
       final button = find.byKey(ValueKey('fnthink-endpoint-rotate-$id'));
       await revealTo(tester, button);
-      await tester.ensureVisible(button);
+      await centerInView(tester, button);
       await tester.pumpAndSettle();
       await tester.tap(button);
       await tester.pumpAndSettle();
@@ -3852,7 +3853,7 @@ void main() {
         const ValueKey('fnthink-peer-send-$peerAddress'),
       );
       await revealTo(tester, button);
-      await tester.ensureVisible(button);
+      await centerInView(tester, button);
       await tester.pumpAndSettle();
       await tester.tap(button);
       await tester.pumpAndSettle();
@@ -3902,7 +3903,8 @@ void main() {
       final l10n = await pumpPeers(tester, h);
       await tapSend(tester);
       await fill(tester, title: '到家了', body: '门已开');
-      await tester.ensureVisible(
+      await centerInView(
+        tester,
         find.byKey(const ValueKey('fnthink-send-submit')),
       );
       await tester.pumpAndSettle();
@@ -4007,7 +4009,8 @@ void main() {
       final l10n = await pumpPeers(tester, h);
       await tapSend(tester);
       await fill(tester, body: '发一条试试');
-      await tester.ensureVisible(
+      await centerInView(
+        tester,
         find.byKey(const ValueKey('fnthink-send-submit')),
       );
       await tester.pumpAndSettle();
@@ -4038,7 +4041,8 @@ void main() {
       final l10n = await pumpPeers(tester, h);
       await tapSend(tester);
       await fill(tester, body: '排队里挤掉了两条');
-      await tester.ensureVisible(
+      await centerInView(
+        tester,
         find.byKey(const ValueKey('fnthink-send-submit')),
       );
       await tester.pumpAndSettle();
@@ -4070,7 +4074,8 @@ void main() {
       final l10n = await pumpPeers(tester, h);
       await tapSend(tester);
       await fill(tester, body: '签不出来也要试');
-      await tester.ensureVisible(
+      await centerInView(
+        tester,
         find.byKey(const ValueKey('fnthink-send-submit')),
       );
       await tester.pumpAndSettle();
@@ -4103,7 +4108,7 @@ void main() {
         const ValueKey('fnthink-peer-forward-$peerAddress'),
       );
       await revealTo(tester, sw);
-      await tester.ensureVisible(sw);
+      await centerInView(tester, sw);
       await tester.pumpAndSettle();
       await tester.tap(sw);
       await tester.pumpAndSettle();
@@ -4230,7 +4235,7 @@ void main() {
     Future<void> openSheet(WidgetTester tester) async {
       final button = find.byKey(const ValueKey('fnthink-pair-peer'));
       await revealTo(tester, button);
-      await tester.ensureVisible(button);
+      await centerInView(tester, button);
       await tester.pumpAndSettle();
       await tester.tap(button);
       await tester.pumpAndSettle();
@@ -4254,7 +4259,7 @@ void main() {
 
     Future<void> submitPair(WidgetTester tester) async {
       final submit = find.byKey(const ValueKey('fnthink-pair-peer-submit'));
-      await tester.ensureVisible(submit);
+      await centerInView(tester, submit);
       await tester.pumpAndSettle();
       await tester.tap(submit);
       await tester.pumpAndSettle();
@@ -5220,7 +5225,7 @@ Future<void> revealTo(WidgetTester tester, Finder target) async {
       scrollable: find.byType(Scrollable).first,
     );
   } else {
-    await tester.ensureVisible(target);
+    await centerInView(tester, target);
   }
   await tester.pumpAndSettle();
 }
@@ -5239,7 +5244,7 @@ Future<void> _tapPair(
   // 同意门那一格（T56）加进来之后这一行离首屏更远，`ensureVisible` 对还没 build 的
   // finder 拿到的是空的（文件里 1140 那条注释记的就是这件事）。
   await revealTo(tester, button);
-  await tester.ensureVisible(button);
+  await centerInView(tester, button);
   await tester.pumpAndSettle();
   await tester.tap(button);
   await tester.pumpAndSettle();

@@ -7,6 +7,7 @@ import '../models/device_snapshot.dart';
 import '../services/device_info_service.dart';
 import '../services/device_state_service.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/app_input_style.dart';
 import '../widgets/card_action_sheet.dart';
 import '../widgets/engine_page_sections.dart';
@@ -68,8 +69,10 @@ class _DeviceStatePageState extends State<DeviceStatePage> {
     final rules = _service.rules;
     final bright = _snap?.brightnessPercent;
     final network = engineNetworkLabel(_snap?.network, l10n);
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
-      appBar: AppBar(
+      extendBodyBehindAppBar: true,
+      appBar: GlassAppBar(
         title: Text(l10n.deviceStateEntry),
         actions: [
           IconButton(
@@ -83,6 +86,7 @@ class _DeviceStatePageState extends State<DeviceStatePage> {
       ),
       // 版式与电量页同构（顶部读数 → 提醒设置 → 通知规则 → 说明）。
       body: PullToRefreshList(
+        topInset: topInset,
         onRefresh: _loadReading,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [

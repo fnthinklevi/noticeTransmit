@@ -15,6 +15,7 @@ import '../services/platform_channel.dart';
 import '../services/template_variables.dart';
 import '../services/webhook_service.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/app_card_style.dart';
 import '../widgets/fnthink_card.dart';
 import '../widgets/app_text_selection_menu.dart';
@@ -514,9 +515,11 @@ class _WebhookSettingsPageState extends State<WebhookSettingsPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       backgroundColor: Colors.transparent,
-      appBar: AppBar(
+      appBar: GlassAppBar(
         title: Text(_title(l10n)),
         actions: [
           // T04 的形状：「仅测试」在左、「测试并保存」在右，三族同一。
@@ -545,7 +548,7 @@ class _WebhookSettingsPageState extends State<WebhookSettingsPage> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 12 + topInset, 16, 24),
         children: [
           Text(
             l10n.webhookDesc1,

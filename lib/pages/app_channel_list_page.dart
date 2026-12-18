@@ -9,6 +9,7 @@ import '../services/channel_display.dart';
 import '../services/channel_health_store.dart';
 import '../services/channel_probe_service.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/card_action_sheet.dart';
 import '../widgets/channel_form_renderer.dart';
 import '../widgets/channel_health_badge.dart';
@@ -132,10 +133,13 @@ class _AppChannelListPageState extends State<AppChannelListPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       backgroundColor: Colors.transparent,
-      appBar: AppBar(title: Text(l10n.appChannelTitle)),
+      appBar: GlassAppBar(title: Text(l10n.appChannelTitle)),
       body: PullToRefreshList(
+        topInset: topInset,
         onRefresh: _pullToRefresh,
         padding: const EdgeInsets.only(bottom: 88),
         emptyChild: _channels.isEmpty ? _emptyView(l10n) : null,

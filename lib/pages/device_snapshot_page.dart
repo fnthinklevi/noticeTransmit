@@ -5,6 +5,7 @@ import '../l10n/app_localizations.dart';
 import '../models/device_snapshot.dart';
 import '../services/device_info_service.dart';
 import '../services/notification_service.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/engine_page_sections.dart';
 import '../widgets/help_note_button.dart';
 import '../widgets/app_card_style.dart';
@@ -170,8 +171,10 @@ class _DeviceSnapshotPageState extends State<DeviceSnapshotPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final snap = _snapshot;
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
-      appBar: AppBar(
+      extendBodyBehindAppBar: true,
+      appBar: GlassAppBar(
         title: Text(l10n.deviceStatusEntry),
         actions: [
           IconButton(
@@ -183,7 +186,7 @@ class _DeviceSnapshotPageState extends State<DeviceSnapshotPage> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 8 + topInset, 16, 24),
         children: [
           // 「读不到 ≠ 0」那半句收进问号（§1：页面里不许成段堆小字）：短说留下、
           // 长文原样进弹窗。这句话本身一字未改。

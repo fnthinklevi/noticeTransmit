@@ -6,6 +6,7 @@ import 'package:get_it/get_it.dart';
 import 'package:notice_transmit/l10n/app_localizations.dart';
 import 'package:notice_transmit/services/app_quick_select.dart';
 import 'package:notice_transmit/services/installed_apps_service.dart';
+import 'package:notice_transmit/widgets/app_glass.dart';
 import 'package:notice_transmit/widgets/app_card_style.dart';
 import 'package:notice_transmit/theme/app_colors.dart';
 import 'package:notice_transmit/widgets/app_permission_prompt.dart';
@@ -264,8 +265,9 @@ class _RemoteTriggerFilterPageState extends State<RemoteTriggerFilterPage>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
+      extendBodyBehindAppBar: true,
       backgroundColor: Colors.transparent,
-      appBar: AppBar(
+      appBar: GlassAppBar(
         // 标题换成触发语义（原页是 `l10n.appFilter`「应用筛选」）
         title: Text(
           l10n.remoteTriggerFilterTitle,
@@ -423,9 +425,11 @@ class _RemoteTriggerFilterPageState extends State<RemoteTriggerFilterPage>
   }
 
   Widget _buildAppListView(AppLocalizations l10n) {
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     final quickGroups = _quickGroups();
     return Column(
       children: [
+        SizedBox(height: topInset),
         const SizedBox(height: 8),
         _buildModeToggle(l10n),
         const SizedBox(height: 12),

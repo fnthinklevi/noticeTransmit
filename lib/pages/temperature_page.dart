@@ -9,6 +9,7 @@ import '../models/device_snapshot.dart';
 import '../services/device_info_service.dart';
 import '../services/temperature_service.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/ios_dialog_actions.dart';
 import '../widgets/ios_form_dialog.dart';
 import '../widgets/app_text_selection_menu.dart';
@@ -71,8 +72,10 @@ class _TemperaturePageState extends State<TemperaturePage> {
     final rules = _service.rules;
     final temp = _snap?.batteryTemperatureC;
 
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
-      appBar: AppBar(
+      extendBodyBehindAppBar: true,
+      appBar: GlassAppBar(
         title: Text(l10n.temperatureTitle),
         actions: [
           IconButton(
@@ -91,6 +94,7 @@ class _TemperaturePageState extends State<TemperaturePage> {
       // 版式与电量页同构（顶部大读数 → 提醒设置 → 通知规则 → 说明）：
       // 三页本来各长各的，看着像三个产品。共用组件见 `widgets/engine_page_sections.dart`。
       body: PullToRefreshList(
+        topInset: topInset,
         onRefresh: _loadReading,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [

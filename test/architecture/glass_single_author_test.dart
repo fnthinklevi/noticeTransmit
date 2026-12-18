@@ -95,6 +95,46 @@ void main() {
     }
   });
 
+  test('全 lib 只有 app_glass.dart 能直接写 AppBar(（页面一律 GlassAppBar）', () {
+    final hits = <String>[
+      for (final entry in byPath.entries)
+        if (RegExp(r'(?<!Glass)AppBar\(').hasMatch(entry.value)) entry.key,
+    ];
+    expect(hits, <String>[
+      'widgets/app_glass.dart',
+    ], reason: '第二处裸 AppBar( 就是第二条顶栏口径（不透明 / 不统一）；子页收口后不许再长出来');
+  });
+
+  test('41 个顶栏页三件套齐全：GlassAppBar + extendBodyBehindAppBar + 顶部 inset', () {
+    final pages = byPath.entries
+        .where(
+          (e) => e.key.startsWith('pages/') && e.value.contains('GlassAppBar('),
+        )
+        .toList();
+    expect(
+      pages.length,
+      41,
+      reason: '顶栏页数变了（现为 3 主 tab + 38 子页）：新页面接 GlassAppBar 后同步改这条读数',
+    );
+    for (final e in pages) {
+      expect(
+        e.value,
+        contains('extendBodyBehindAppBar: true'),
+        reason: '${e.key} 没开 extendBodyBehindAppBar ⇒ 玻璃后面只有页面底色',
+      );
+      expect(
+        e.value,
+        contains('kToolbarHeight'),
+        reason: '${e.key} 没补顶部 inset（kToolbarHeight…）⇒ 首行被顶栏盖住',
+      );
+      expect(
+        e.value,
+        contains('MediaQuery.paddingOf(context).top'),
+        reason: '${e.key} 没补顶部 inset（状态栏高度）⇒ 首行被状态栏盖住',
+      );
+    }
+  });
+
   test('PullToRefreshList 的 topInset 必须垫在刷新控件之上', () {
     final src = byPath['widgets/pull_to_refresh_list.dart']!;
     final spacer = src.indexOf('if (topInset > 0)');
@@ -208,6 +248,50 @@ void main() {
       expect(body, contains('android:windowSplashScreenBackground'));
       expect(body, contains('@color/launch_bg_top'));
       expect(body, contains('name="LaunchTheme"'));
+    });
+
+    test('API 27+ 档位：导航栏底色 = launch_bg_bottom（= pageBottom），图标亮度跟主题同向', () {
+      // 浅色/深色 × v27/v31 四份：都必须是整条 style 覆盖，缺哪份哪档就掉回黑条。
+      const wantLight = <String, String>{
+        'values-v27': 'true',
+        'values-v31': 'true',
+        'values-night-v27': 'false',
+        'values-night-v31': 'false',
+      };
+      for (final e in wantLight.entries) {
+        final body = xml('android/app/src/main/res/${e.key}/styles.xml');
+        final launch = RegExp(
+          r'<style name="LaunchTheme"[^>]*>([\s\S]*?)</style>',
+        ).firstMatch(body);
+        expect(launch, isNotNull, reason: '${e.key} 缺 LaunchTheme');
+        final items = launch!.group(1)!;
+        expect(
+          items,
+          contains(
+            '<item name="android:navigationBarColor">'
+            '@color/launch_bg_bottom</item>',
+          ),
+          reason: '${e.key} 没给导航栏染色 ⇒ 浅色主题屏幕底部留一条纯黑带',
+        );
+        expect(
+          items,
+          contains(
+            '<item name="android:windowLightNavigationBar">'
+            '${e.value}</item>',
+          ),
+          reason: '${e.key} 的导航栏图标亮度与主题不同向（白底白按钮 / 黑底黑按钮）',
+        );
+      }
+      // v27 两份是 API 27–30 的运行期主题来源，NormalTheme 必须一起重定义 ——
+      // 少了它运行期回落到 values/（没带 windowLightNavigationBar）⇒ 又变回黑条。
+      for (final dir in const <String>['values-v27', 'values-night-v27']) {
+        final body = xml('android/app/src/main/res/$dir/styles.xml');
+        expect(
+          body,
+          contains('<style name="NormalTheme"'),
+          reason: '$dir 没重定义 NormalTheme（整条覆盖，不继承 values/）',
+        );
+      }
     });
 
     test('每个 values* 档位的 LaunchTheme / NormalTheme 都写全了系统栏四件', () {

@@ -5,6 +5,7 @@ import '../l10n/app_localizations.dart';
 import '../services/fnthink_l3_grants.dart';
 import '../services/permission_service.dart';
 import '../services/vendor_family.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/app_card_style.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_info_note_box.dart';
@@ -203,9 +204,12 @@ class _PermissionSettingsPageState extends State<PermissionSettingsPage>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.permSettingsTitle)),
+      extendBodyBehindAppBar: true,
+      appBar: GlassAppBar(title: Text(l10n.permSettingsTitle)),
       body: PullToRefreshList(
+        topInset: topInset,
         onRefresh: _refreshBoth,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
