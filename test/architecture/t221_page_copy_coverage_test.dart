@@ -156,9 +156,11 @@ void main() {
     //   真实选中数」时出现）⇒ 1812。
     // 2026-12-18 扫码配对（R343）：+7（扫码填入 / 扫出来的提示 / 扫码页标题 / 对准提示 /
     //   判不过 / 相机打不开 / 本机码提示）⇒ 1819。
+    // 2026-12-18 配对弹层二选一（R344）：+2（fnthinkPairModeManual「手动输入」/
+    //   fnthinkPairModeScan「扫码配对」；原 fnthinkPairPeerScan 只改值不改 key）⇒ 1821。
     // 这条守的仍是「T221 自己只改值、不偷偷加 key」：跨任务加词条时在这里同步基线。
-    expect(keys(zh).length, 1819, reason: '本任务只改值，不新增/删除词条');
-    expect(keys(en).length, 1819);
+    expect(keys(zh).length, 1821, reason: '本任务只改值，不新增/删除词条');
+    expect(keys(en).length, 1821);
     expect(keys(zh).difference(keys(en)), isEmpty);
     expect(keys(en).difference(keys(zh)), isEmpty);
   });

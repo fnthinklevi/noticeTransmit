@@ -1,8 +1,9 @@
 /// 扫码配对（`docs/todo.md` §2）那一族的 widget 用例。
 ///
 /// 钉四件事：
-///  ① 配对弹层里的「扫码填入」把扫回来的那份请求灌进两格 + 档位，**不自动提交**；
-///     扫码页返回 null（用户退回来）时一个字都不动；
+///  ① 配对弹层的「手动输入 / 扫码配对」是二选一的两枚按钮：切到扫码那格显示扫码按钮、
+///     收起步输入框；扫回来的那份请求灌进两格 + 档位，**不自动提交**，并切回手动那格；
+///     扫码页返回 null（用户退回来）时一个字都不动、仍留在扫码那格；
 ///  ② 扫码页判不过 ⇒ 留在页上只说同一句、继续扫；判过 ⇒ 原样 `pop` 回那份请求；
 ///     扫到的原文不落任何日志（静态守卫那条）；
 ///  ③ 相机打不开 ⇒ 降级说明在场、不崩；
@@ -46,8 +47,10 @@ AppLocalizations l10nAt(WidgetTester tester, Finder finder) =>
     AppLocalizations.of(tester.element(finder.first));
 
 void main() {
-  group('配对弹层的「扫码填入」', () {
-    testWidgets('扫到一份请求 ⇒ 两格与档位都填上、说清来路，但不自动提交', (tester) async {
+  group('配对弹层的「手动输入 / 扫码配对」二选一', () {
+    testWidgets('切到扫码 → 打开相机扫码 → 扫到一份请求 ⇒ 回到手动格、两格与档位都填上、说清来路，但不自动提交', (
+      tester,
+    ) async {
       final results = <FnthinkPairInput?>[];
       await tester.pumpWidget(
         AppRoot(
@@ -79,10 +82,21 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('open')));
       await tester.pumpAndSettle();
       final l10n = l10nAt(tester, find.byKey(const ValueKey('open')));
-      // 没扫之前：两格是空的、提交是灰的、扫码入口在。
+      // 没扫之前：两枚模式按钮都在、默认停在「手动输入」那格；两格是空的、提交是灰的；
+      // 「打开相机扫码」那枚要切到扫码格才出现。
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-peer-mode-manual')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-peer-mode-scan')),
+        findsOneWidget,
+      );
+      expect(find.text(l10n.fnthinkPairModeManual), findsOneWidget);
+      expect(find.text(l10n.fnthinkPairModeScan), findsOneWidget);
       expect(
         find.byKey(const ValueKey('fnthink-pair-peer-scan')),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
         find.byKey(const ValueKey('fnthink-pair-peer-scanned')),
@@ -97,8 +111,48 @@ void main() {
             .text,
         isEmpty,
       );
+      expect(
+        tester
+            .widget<GestureDetector>(
+              find.byKey(const ValueKey('fnthink-pair-peer-submit')),
+            )
+            .onTap,
+        isNull,
+      );
+      // 切到「扫码配对」：两格收起来，只留扫码说明 + 那颗实心按钮；提交仍不可用。
+      await tester.tap(
+        find.byKey(const ValueKey('fnthink-pair-peer-mode-scan')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-peer-target')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-peer-code')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-peer-scan-hint')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-peer-scan')),
+        findsOneWidget,
+      );
+      expect(find.text(l10n.fnthinkPairPeerScan), findsOneWidget);
+      expect(
+        tester
+            .widget<GestureDetector>(
+              find.byKey(const ValueKey('fnthink-pair-peer-submit')),
+            )
+            .onTap,
+        isNull,
+        reason: '扫码那格两格是空的：这一发不许发出去',
+      );
       await tester.tap(find.byKey(const ValueKey('fnthink-pair-peer-scan')));
       await tester.pumpAndSettle();
+      // 扫到了：自动切回「手动输入」那格给人核对；两格填上、来路提示在、档位选的是扫到的那档。
       expect(
         tester
             .widget<TextField>(
@@ -149,7 +203,7 @@ void main() {
       expect(results.single!.level, highestLevel);
     });
 
-    testWidgets('从扫码页退回来（null）⇒ 两格原样空着、提交仍不会发出去', (tester) async {
+    testWidgets('从扫码页退回来（null）⇒ 仍留在扫码那格、两格原样空着、提交仍不会发出去', (tester) async {
       final results = <FnthinkPairInput?>[];
       await tester.pumpWidget(
         AppRoot(
@@ -175,12 +229,39 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('open')));
       await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('fnthink-pair-peer-mode-scan')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('fnthink-pair-peer-scan')));
       await tester.pumpAndSettle();
+      // 退回来仍停在扫码格：扫码按钮和说明还在，两格没有露出来。
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-peer-scan')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-peer-scan-hint')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-peer-target')),
+        findsNothing,
+      );
       expect(
         find.byKey(const ValueKey('fnthink-pair-peer-scanned')),
         findsNothing,
       );
+      // 提交键此时是灰的：点了也发不出去（液态玻璃后动作由 `GlassDialogAction` 画成
+      // `GestureDetector`，禁用即 `onTap == null`）。
+      final submit = find.byKey(const ValueKey('fnthink-pair-peer-submit'));
+      expect(tester.widget<GestureDetector>(submit).onTap, isNull);
+      expect(results, isEmpty);
+      // 切回手动那格：两格原样空着。
+      await tester.tap(
+        find.byKey(const ValueKey('fnthink-pair-peer-mode-manual')),
+      );
+      await tester.pumpAndSettle();
       expect(
         tester
             .widget<TextField>(
@@ -199,14 +280,76 @@ void main() {
             .text,
         isEmpty,
       );
-      // 提交键此时是灰的：点了也发不出去（液态玻璃后动作由 `GlassDialogAction` 画成
-      // `GestureDetector`，禁用即 `onTap == null`）。
-      final submit = find.byKey(const ValueKey('fnthink-pair-peer-submit'));
-      expect(tester.widget<GestureDetector>(submit).onTap, isNull);
-      expect(results, isEmpty);
     });
 
-    testWidgets('没有给 onScan 就不画那一枚（没有出口的按钮是假话）', (tester) async {
+    testWidgets('手动输入地址码 + 口令能直接提交；切去扫码再切回来手打的内容不丢', (tester) async {
+      final results = <FnthinkPairInput?>[];
+      await tester.pumpWidget(
+        AppRoot(
+          locale: const Locale('zh'),
+          dark: false,
+          home: Builder(
+            builder: (context) => Center(
+              child: CupertinoButton(
+                key: const ValueKey('open'),
+                onPressed: () async {
+                  final input = await showFnthinkPairDialog(
+                    context: context,
+                    contract: contract,
+                    onScan: (_, _) async => null,
+                  );
+                  results.add(input);
+                },
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('open')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('fnthink-pair-peer-target')),
+        peerAddress,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('fnthink-pair-peer-code')),
+        peerCode,
+      );
+      await tester.pump();
+      final submit = find.byKey(const ValueKey('fnthink-pair-peer-submit'));
+      expect(tester.widget<GestureDetector>(submit).onTap, isNotNull);
+      // 切去扫码格：提交变灰；再切回手动格：手打的两格原样还在、提交又可点。
+      await tester.tap(
+        find.byKey(const ValueKey('fnthink-pair-peer-mode-scan')),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<GestureDetector>(submit).onTap, isNull);
+      await tester.tap(
+        find.byKey(const ValueKey('fnthink-pair-peer-mode-manual')),
+      );
+      await tester.pumpAndSettle();
+      await centerInView(tester, submit);
+      await tester.pumpAndSettle();
+      expect(tester.widget<GestureDetector>(submit).onTap, isNotNull);
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const ValueKey('fnthink-pair-peer-target')),
+            )
+            .controller!
+            .text,
+        peerAddress,
+      );
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(results, hasLength(1));
+      expect(results.single!.target, peerAddress);
+      expect(results.single!.code, peerCode);
+      expect(results.single!.level, lowestLevel);
+    });
+
+    testWidgets('没有给 onScan 就不画那排模式按钮与扫码按钮（没有出口的按钮是假话）', (tester) async {
       await tester.pumpWidget(
         AppRoot(
           locale: const Locale('zh'),
@@ -226,8 +369,21 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('open')));
       await tester.pumpAndSettle();
       expect(
+        find.byKey(const ValueKey('fnthink-pair-peer-mode-manual')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-peer-mode-scan')),
+        findsNothing,
+      );
+      expect(
         find.byKey(const ValueKey('fnthink-pair-peer-scan')),
         findsNothing,
+      );
+      // 手输那格照常在场。
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-peer-target')),
+        findsOneWidget,
       );
     });
   });

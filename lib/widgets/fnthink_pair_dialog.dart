@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:fnthink_push/fnthink_push.dart';
 
@@ -25,12 +26,16 @@ import 'ios_form_dialog.dart';
 ///  ③ **这一发不许留下口令的副本**：不落 prefs、不进表、不进日志，也不拼进任何异常文本。
 typedef FnthinkPairInput = ({String target, String code, String level});
 
-/// 「扫码填入」那一枚要打开的扫码页由宿主（配对页）交进来：弹层自己不认识扫码页
+/// 「扫码配对」那一枚要打开的扫码页由宿主（配对页）交进来：弹层自己不认识扫码页
 /// （widgets 层不反向依赖 pages 层）。返回 `null` = 用户从扫码页退回来了，两格一个字都不动。
 typedef FnthinkPairScanOpener = Future<FnthinkPairingRequest?> Function(
   BuildContext context,
   FnthinkContract contract,
 );
+
+/// 配对方式二选一：手动输入（地址码 + 一次性口令）／扫码配对。
+/// 顶部的两枚按钮切换；扫到之后自动回到「手动输入」那格给人核对再点「发过去」。
+enum _PairMode { manual, scan }
 
 /// 打开输入弹层。返回 null = 用户取消 ⇒ 调用方一个字节都不该发出去。
 ///
@@ -38,9 +43,10 @@ typedef FnthinkPairScanOpener = Future<FnthinkPairingRequest?> Function(
 /// 地址码是公开标识，口令是 singleUse 的秘密 —— 预填它的唯一理由是"用户不必手抄 20 位"，
 /// 而不是"让它留在界面上等人回来找"。传了 prefill 也不自动发：那一发仍要人点一次。
 ///
-/// [onScan] 是「扫码填入」的出口（`docs/todo.md` §2 扫码配对）：扫到的那份请求走的也是
+/// [onScan] 是「扫码配对」那一路的出口（`docs/todo.md` §2 扫码配对）：扫到的那份请求走的也是
 /// 同一条路 —— 只填两格 + 档位，不自动提交（提交仍是用户点「发过去」那一下，且服务端
-/// `autoApprove=false`，提交 ≠ 配对成功）。不传就**不画**那一枚（没有出口的按钮是假话）。
+/// `autoApprove=false`，提交 ≠ 配对成功）。不传就**不画**那排「手动输入 / 扫码配对」按钮
+/// （没有出口的按钮是假话）。
 Future<FnthinkPairInput?> showFnthinkPairDialog({
   required BuildContext context,
   required FnthinkContract contract,
@@ -84,6 +90,9 @@ class _FnthinkPairDialogState extends State<_FnthinkPairDialog> {
   /// 两格是刚扫码填上的（不是打的、也不是链接带来的）：要说清来路，免得用户以为是自己填的。
   bool _scanned = false;
 
+  /// 当前停在「手动输入」还是「扫码配对」（只有宿主给了 [onScan] 才画那排切换按钮）。
+  _PairMode _mode = _PairMode.manual;
+
   /// 链接里 / 二维码里带来的那一档 → 本机够得着的一档。
   String _resolveLevel(String? wanted) {
     final levels = widget.contract.pairRequestableLevels;
@@ -106,6 +115,8 @@ class _FnthinkPairDialogState extends State<_FnthinkPairDialog> {
     setState(() {
       _level = _resolveLevel(scanned.level);
       _scanned = true;
+      // 扫到了就回到「手动输入」那一格：两格已填满 + 来路提示 + 档位，接着点「发过去」。
+      _mode = _PairMode.manual;
     });
   }
 
@@ -116,8 +127,40 @@ class _FnthinkPairDialogState extends State<_FnthinkPairDialog> {
     super.dispose();
   }
 
+  /// 扫码那一格在显示时，两格输入框是收起来的（二选一）；提交也只在「手动输入」那格可用。
+  bool get _showScanPane => widget.onScan != null && _mode == _PairMode.scan;
+
   bool get _ready =>
-      _target.text.trim().isNotEmpty && _code.text.trim().isNotEmpty;
+      _mode == _PairMode.manual &&
+      _target.text.trim().isNotEmpty &&
+      _code.text.trim().isNotEmpty;
+
+  /// 顶部「手动输入 / 扫码配对」两枚等宽按钮。
+  Widget _modeSwitchRow(AppLocalizations l10n) {
+    return Row(
+      children: [
+        Expanded(
+          child: _PairModeButton(
+            keyName: 'fnthink-pair-peer-mode-manual',
+            icon: Icons.keyboard,
+            label: l10n.fnthinkPairModeManual,
+            selected: _mode == _PairMode.manual,
+            onTap: () => setState(() => _mode = _PairMode.manual),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _PairModeButton(
+            keyName: 'fnthink-pair-peer-mode-scan',
+            icon: Icons.qr_code_scanner,
+            label: l10n.fnthinkPairModeScan,
+            selected: _mode == _PairMode.scan,
+            onTap: () => setState(() => _mode = _PairMode.scan),
+          ),
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -140,91 +183,170 @@ class _FnthinkPairDialogState extends State<_FnthinkPairDialog> {
       )),
       fields: [
         if (widget.onScan != null) ...[
-          Align(
-            alignment: Alignment.centerLeft,
-            child: FnthinkInlineAction(
+          _modeSwitchRow(l10n),
+          const SizedBox(height: 12),
+        ],
+        if (_showScanPane) ...[
+          Text(
+            l10n.fnthinkScanHint,
+            key: const ValueKey('fnthink-pair-peer-scan-hint'),
+            style: TextStyle(
+              fontSize: 13,
+              color: AppColors.secondaryLabel(context),
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FnthinkFilledAction(
               key: const ValueKey('fnthink-pair-peer-scan'),
+              icon: Icons.camera_alt_outlined,
               label: l10n.fnthinkPairPeerScan,
               onPressed: _scan,
             ),
           ),
-          const SizedBox(height: 8),
-        ],
-        TextField(
-          key: const ValueKey('fnthink-pair-peer-target'),
-          controller: _target,
-          autocorrect: false,
-          decoration: InputDecoration(hintText: l10n.fnthinkPairPeerTargetHint),
-          onChanged: (_) => setState(() {}),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          key: const ValueKey('fnthink-pair-peer-code'),
-          controller: _code,
-          autocorrect: false,
-          decoration: InputDecoration(hintText: l10n.fnthinkPairPeerCodeHint),
-          onChanged: (_) => setState(() {}),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          l10n.fnthinkPairPeerCodeNote,
-          style: TextStyle(
-            fontSize: 12,
-            color: AppColors.secondaryLabel(context),
+        ] else ...[
+          TextField(
+            key: const ValueKey('fnthink-pair-peer-target'),
+            controller: _target,
+            autocorrect: false,
+            decoration: InputDecoration(
+              hintText: l10n.fnthinkPairPeerTargetHint,
+            ),
+            onChanged: (_) => setState(() {}),
           ),
-        ),
-        // 预填不是自动填：用户得知道这两格为什么已经满了，否则他会以为"这台自己填的"，
-        // 而下一跳其实是"我刚点开的链接里带来的那台"。少这句，点「发过去」的人不知道发给谁。
-        if (widget.prefill != null) ...[
+          const SizedBox(height: 12),
+          TextField(
+            key: const ValueKey('fnthink-pair-peer-code'),
+            controller: _code,
+            autocorrect: false,
+            decoration: InputDecoration(hintText: l10n.fnthinkPairPeerCodeHint),
+            onChanged: (_) => setState(() {}),
+          ),
           const SizedBox(height: 6),
           Text(
-            l10n.fnthinkPairPeerPrefilled,
+            l10n.fnthinkPairPeerCodeNote,
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColors.secondaryLabel(context),
+            ),
+          ),
+          // 预填不是自动填：用户得知道这两格为什么已经满了，否则他会以为"这台自己填的"，
+          // 而下一跳其实是"我刚点开的链接里带来的那台"。少这句，点「发过去」的人不知道发给谁。
+          if (widget.prefill != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              l10n.fnthinkPairPeerPrefilled,
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.secondaryLabel(context),
+              ),
+            ),
+          ],
+          // 扫出来的那一对同样不是用户自己打的：不说这一句，他会以为这两格本来就空着、是自己
+          // 手滑粘进去的，而下一跳其实是"我刚扫的那台"。
+          if (_scanned) ...[
+            const SizedBox(height: 6),
+            Text(
+              l10n.fnthinkPairPeerScanned,
+              key: const ValueKey('fnthink-pair-peer-scanned'),
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.secondaryLabel(context),
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Wrap(
+              spacing: 8,
+              children: [
+                for (final level in levels)
+                  ChoiceChip(
+                    key: ValueKey('fnthink-pair-peer-level-$level'),
+                    label: Text(level),
+                    selected: _level == level,
+                    onSelected: (_) => setState(() => _level = level),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          // 为什么这里没有更高的那一档：它不是"还没加载出来"，也不是"本机坏了"。
+          // 少这句时用户的下一步动作是翻设置或重挂口令，而真答案是"那台设备要本地确认"。
+          Text(
+            l10n.fnthinkPairPeerLevelNote(levels.last),
             style: TextStyle(
               fontSize: 12,
               color: AppColors.secondaryLabel(context),
             ),
           ),
         ],
-        // 扫出来的那一对同样不是用户自己打的：不说这一句，他会以为这两格本来就空着、是自己
-        // 手滑粘进去的，而下一跳其实是"我刚扫的那台"。
-        if (_scanned) ...[
-          const SizedBox(height: 6),
-          Text(
-            l10n.fnthinkPairPeerScanned,
-            key: const ValueKey('fnthink-pair-peer-scanned'),
-            style: TextStyle(
-              fontSize: 12,
-              color: AppColors.secondaryLabel(context),
-            ),
-          ),
-        ],
-        const SizedBox(height: 10),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Wrap(
-            spacing: 8,
-            children: [
-              for (final level in levels)
-                ChoiceChip(
-                  key: ValueKey('fnthink-pair-peer-level-$level'),
-                  label: Text(level),
-                  selected: _level == level,
-                  onSelected: (_) => setState(() => _level = level),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 6),
-        // 为什么这里没有更高的那一档：它不是"还没加载出来"，也不是"本机坏了"。
-        // 少这句时用户的下一步动作是翻设置或重挂口令，而真答案是"那台设备要本地确认"。
-        Text(
-          l10n.fnthinkPairPeerLevelNote(levels.last),
-          style: TextStyle(
-            fontSize: 12,
-            color: AppColors.secondaryLabel(context),
-          ),
-        ),
       ],
+    );
+  }
+}
+
+/// 弹层顶部「手动输入 / 扫码配对」二选一里的那一枚按钮。
+///
+/// 形状沿用 [FnthinkChoiceChip] 的选中态（蓝底 + 蓝边 + 加粗），但放大到 44dp 高、15px 字 ——
+/// 原来那枚行内蓝字「扫码填入」太小，维护者要求做成一眼看得见的按钮，并且与手输二选一。
+class _PairModeButton extends StatelessWidget {
+  const _PairModeButton({
+    required this.keyName,
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String keyName;
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final blue = AppColors.systemBlue(context);
+    final foreground = selected ? blue : AppColors.primaryLabel(context);
+    return CupertinoButton(
+      key: ValueKey(keyName),
+      padding: EdgeInsets.zero,
+      minimumSize: Size.zero,
+      onPressed: onTap,
+      child: Container(
+        height: 44,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? blue.withValues(alpha: 0.12) : null,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected ? blue : AppColors.separator(context),
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 18, color: foreground),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  color: foreground,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

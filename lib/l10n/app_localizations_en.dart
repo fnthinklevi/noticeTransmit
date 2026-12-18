@@ -4649,7 +4649,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'These two fields came from the link you just opened, not from your typing — check that is the device you mean to pair with';
 
   @override
-  String get fnthinkPairPeerScan => 'Scan to fill';
+  String get fnthinkPairPeerScan => 'Open camera to scan';
+
+  @override
+  String get fnthinkPairModeManual => 'Enter manually';
+
+  @override
+  String get fnthinkPairModeScan => 'Scan to pair';
 
   @override
   String get fnthinkPairPeerScanned =>

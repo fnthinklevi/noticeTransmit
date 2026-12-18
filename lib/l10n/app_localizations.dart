@@ -8037,8 +8037,20 @@ abstract class AppLocalizations {
   /// No description provided for @fnthinkPairPeerScan.
   ///
   /// In zh, this message translates to:
-  /// **'扫码填入'**
+  /// **'打开相机扫码'**
   String get fnthinkPairPeerScan;
+
+  /// No description provided for @fnthinkPairModeManual.
+  ///
+  /// In zh, this message translates to:
+  /// **'手动输入'**
+  String get fnthinkPairModeManual;
+
+  /// No description provided for @fnthinkPairModeScan.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫码配对'**
+  String get fnthinkPairModeScan;
 
   /// No description provided for @fnthinkPairPeerScanned.
   ///

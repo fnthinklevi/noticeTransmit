@@ -4414,7 +4414,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fnthinkPairPeerPrefilled => '这两格是刚才那条链接里读出来的，不是你打的 —— 先确认那是你要配的那台';
 
   @override
-  String get fnthinkPairPeerScan => '扫码填入';
+  String get fnthinkPairPeerScan => '打开相机扫码';
+
+  @override
+  String get fnthinkPairModeManual => '手动输入';
+
+  @override
+  String get fnthinkPairModeScan => '扫码配对';
 
   @override
   String get fnthinkPairPeerScanned => '这两格是刚从对端二维码里读出来的，不是你打的 —— 先确认那是你要配的那台';
