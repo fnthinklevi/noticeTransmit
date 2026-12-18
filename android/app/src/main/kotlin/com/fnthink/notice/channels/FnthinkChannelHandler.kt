@@ -81,6 +81,20 @@ internal class FnthinkChannelHandler(context: Context) : ChannelScope(context) {
                     }
                 }
             }
+            // 重置身份：删本机身份密钥（原生 + 包裹两套 alias 与落盘文件）。
+            // 回 true/false = 是否真的删掉了至少一件（幂等）；失败回 error，Dart 侧不继续换地址码。
+            "resetFnthinkIdentity" -> {
+                ioScope.launch {
+                    try {
+                        postSuccess(result, FnthinkIdentityStore.deleteIdentity(context))
+                    } catch (e: Exception) {
+                        postError(
+                            result, "identity_reset_failed",
+                            e.message ?: I18n.msg("fn.err.identityResetFailed"),
+                        )
+                    }
+                }
+            }
             "showFnthinkInbox" -> {
                 val messageId = call.argument<String>("messageId").orEmpty()
                 if (messageId.isBlank()) {

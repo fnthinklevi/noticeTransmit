@@ -683,6 +683,7 @@ object I18n {
         "download.notFound" to "文件不存在（服务器 404）",
         // 幻念/文件通道的错误原因
         "fn.err.identityUnavailable" to "身份密钥不可用",
+        "fn.err.identityResetFailed" to "身份密钥重置失败",
         "fn.err.canonicalEmpty" to "canonicalBase64 不能为空",
         "fn.err.signFailed" to "签名失败",
         "fn.err.secondsPositive" to "seconds 必须为正整数",
@@ -819,6 +820,7 @@ object I18n {
         "download.cannotOverwrite" to "Cannot overwrite file",
         "download.notFound" to "File not found (server 404)",
         "fn.err.identityUnavailable" to "Identity key unavailable",
+        "fn.err.identityResetFailed" to "Failed to reset identity key",
         "fn.err.canonicalEmpty" to "canonicalBase64 must not be empty",
         "fn.err.signFailed" to "Signing failed",
         "fn.err.secondsPositive" to "seconds must be a positive integer",

@@ -25,6 +25,7 @@ import '../widgets/app_info_note_box.dart';
 import '../widgets/channel_health_badge.dart';
 import '../widgets/fnthink_card.dart';
 import '../widgets/fnthink_identity_card.dart';
+import '../widgets/fnthink_outcome.dart';
 import '../widgets/ios_dialog_actions.dart';
 import '../widgets/ios_input_dialog.dart';
 import '../widgets/ios_option_picker.dart';
@@ -305,6 +306,41 @@ class _FnthinkSettingsPageState extends State<FnthinkSettingsPage> {
     await credentials.resetAddressCode();
     // ⚠ 循环带着的是**启动那一刻**定型的地址码：换了码还让它继续跑，签出去的 target
     // 与本轮要 ack 的那条就不是同一台设备。所以重启，而不是"下次自然生效"。
+    if (_coordinator.isRunning) {
+      _coordinator.stop();
+      await _coordinator.startIfEnabled();
+    }
+  }
+
+  /// 重置本机身份（凭据三件套一起换）。顺序是刻意的：
+  /// ① 先让原生删 KeyStore 里的身份密钥（原生 + 包裹两套 alias 与落盘文件）；
+  /// ② 删除失败 ⇒ 停在原地并如实报错，**绝不先换地址码** —— 旧钥还有、新码已换会同时
+  ///    弄丢旧身份与旧地址码；
+  /// ③ 删除成功才换地址码、撤配对口令并重启循环（旧地址码 + 旧公钥都作废，对端须重配）。
+  Future<void> _resetIdentityForCard() async {
+    final credentials = _credentials;
+    if (credentials == null) return;
+    final l10n = AppLocalizations.of(context);
+    final ok = await IosDialogActions.askConfirm(
+      context,
+      title: l10n.fnthinkResetIdentityTitle,
+      message: l10n.fnthinkResetIdentityMsg,
+      confirmText: l10n.confirm,
+    );
+    if (!ok || !mounted) return;
+    final resetOk = await _deps.identity.resetIdentity();
+    if (!resetOk) {
+      if (!mounted) return;
+      await showFnthinkOutcome(
+        context,
+        ok: false,
+        detail: l10n.fnthinkResetIdentityFailed,
+      );
+      return;
+    }
+    await credentials.clearPairingCode();
+    await credentials.resetAddressCode();
+    await FnthinkPairingLifecycleStore.clear();
     if (_coordinator.isRunning) {
       _coordinator.stop();
       await _coordinator.startIfEnabled();
@@ -673,6 +709,7 @@ class _FnthinkSettingsPageState extends State<FnthinkSettingsPage> {
                 onPublish: _publishPairingForCard,
                 onRevoke: _clearPairingForCard,
                 onResetAddress: _resetAddressForCard,
+                onResetIdentity: _resetIdentityForCard,
                 contract: _settings?.contract,
               )
             else

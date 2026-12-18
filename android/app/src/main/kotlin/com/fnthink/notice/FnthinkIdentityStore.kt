@@ -110,6 +110,33 @@ object FnthinkIdentityStore {
     fun peekPublicKeyBase64(context: Context): String? =
         existingPlan(context)?.let { plan -> pubFile(context, plan).takeIf { it.exists() }?.readText()?.trim() }
 
+    /**
+     * 删除本机身份（原生 + 包裹两套 KeyStore 条目与落盘文件），供「重置身份」使用。
+     *
+     * 顺序：**先删 KeyStore 条目再删文件** —— 反过来若删文件成功而 KeyStore 失败，
+     * 下一次 [identity] 会复用旧 KeyStore 钥并重建公钥文件，用户以为重置了其实还是老身份。
+     * 返回是否真的删掉了至少一件（幂等）；删除失败直接抛，由调用方如实报错、不继续换地址码。
+     */
+    @Synchronized
+    fun deleteIdentity(context: Context): Boolean {
+        var removed = false
+        val ks = keyStore()
+        for (alias in listOf(NATIVE_ALIAS, WRAP_ALIAS)) {
+            if (ks.containsAlias(alias)) {
+                ks.deleteEntry(alias)
+                removed = true
+            }
+        }
+        for (f in listOf(
+            pubFile(context, IdentityKeyPlan.NATIVE),
+            pubFile(context, IdentityKeyPlan.KEYSTORE_WRAPPED),
+            file(context, KEY_FILE),
+        )) {
+            if (f.exists() && f.delete()) removed = true
+        }
+        return removed
+    }
+
     @Synchronized
     fun sign(context: Context, message: ByteArray): ByteArray =
         signWith(context, identity(context), message)

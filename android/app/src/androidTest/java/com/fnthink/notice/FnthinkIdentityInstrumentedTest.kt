@@ -5,6 +5,7 @@ import android.os.Build
 import android.util.Base64
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -38,15 +39,25 @@ class FnthinkIdentityInstrumentedTest {
 
     private val keyFile get() = File(context.noBackupFilesDir, "fnthink_identity.wrapped.key")
 
-    @Before
-    fun wipe() {
-        context = InstrumentationRegistry.getInstrumentation().targetContext
+    /** 每个用例前后都扫干净：只在 @Before 清会把这轮最后生成的密钥留在测试设备上。 */
+    private fun wipeState() {
         listOf(pubFile(IdentityKeyPlan.NATIVE), pubFile(IdentityKeyPlan.KEYSTORE_WRAPPED), keyFile).forEach {
             it.delete()
         }
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         ks.deleteEntry("fnthink-identity-ed25519")
         ks.deleteEntry("fnthink-identity-wrap-aes256")
+    }
+
+    @Before
+    fun wipe() {
+        context = InstrumentationRegistry.getInstrumentation().targetContext
+        wipeState()
+    }
+
+    @After
+    fun wipeAfter() {
+        if (::context.isInitialized) wipeState()
     }
 
     // ── 包裹路径（API 24–32 的主路，也是 33+ 上原生不可用时的退路） ──
@@ -155,5 +166,24 @@ class FnthinkIdentityInstrumentedTest {
         assertEquals(null, FnthinkIdentityStore.peekPublicKeyBase64(context))
         FnthinkIdentityStore.identityOn(context, IdentityKeyPlan.NATIVE)
         assertNotEquals(null, FnthinkIdentityStore.peekPublicKeyBase64(context))
+    }
+
+    @Test
+    fun deleteIdentity_removesBothKeyStoreEntriesAndFiles_andIsIdempotent() {
+        val oldWrapped = FnthinkIdentityStore.identityOn(context, IdentityKeyPlan.KEYSTORE_WRAPPED)
+        if (Build.VERSION.SDK_INT >= 33) FnthinkIdentityStore.identityOn(context, IdentityKeyPlan.NATIVE)
+
+        assertTrue("deleteIdentity 必须报告确实删掉了东西", FnthinkIdentityStore.deleteIdentity(context))
+        assertEquals("两条路都不该再有身份", null, FnthinkIdentityStore.existingPlan(context))
+        assertFalse(pubFile(IdentityKeyPlan.NATIVE).exists())
+        assertFalse(pubFile(IdentityKeyPlan.KEYSTORE_WRAPPED).exists())
+        assertFalse(keyFile.exists())
+        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        assertFalse(ks.containsAlias("fnthink-identity-ed25519"))
+        assertFalse(ks.containsAlias("fnthink-identity-wrap-aes256"))
+        assertFalse("第二次删除是幂等的 false", FnthinkIdentityStore.deleteIdentity(context))
+
+        val fresh = FnthinkIdentityStore.identityOn(context, IdentityKeyPlan.KEYSTORE_WRAPPED)
+        assertNotEquals("重置后必须是全新一把，不许复用旧钥", oldWrapped.publicKeyBase64, fresh.publicKeyBase64)
     }
 }

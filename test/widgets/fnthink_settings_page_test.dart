@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notice_transmit/pages/fnthink_consent_gate.dart';
 import 'package:fnthink_push/fnthink_push.dart';
@@ -86,10 +87,21 @@ void main() {
   void stubChannels({
     bool identityOk = true,
     Map<dynamic, dynamic>? Function()? presenceStatus,
+    List<String>? calls,
+    bool resetOk = true,
   }) {
     stubNativeChannels(
       onCall: (call) async {
         switch (call.method) {
+          case 'resetFnthinkIdentity':
+            calls?.add(call.method);
+            if (!resetOk) {
+              throw PlatformException(
+                code: 'identity_reset_failed',
+                message: 'KeyStore 删除失败',
+              );
+            }
+            return true;
           case 'read':
             return disk[call.arguments['key'] as String];
           case 'write':
@@ -1092,6 +1104,83 @@ void main() {
       expect(fresh, isNot(validAddress));
       expect(find.text(fresh!), findsOneWidget);
       expect(h.builds(), 2, reason: '循环手里握的是启动那一刻定型的地址码，不重启就是拿旧码签新的请求');
+    });
+
+    testWidgets('重置身份：取消 ⇒ 密钥、地址码、口令一个字都不动', (tester) async {
+      final calls = <String>[];
+      stubChannels(calls: calls);
+      disk[FnthinkCredentialStore.addressCodeKey] = validAddress;
+      disk[FnthinkCredentialStore.pairingCodeKey] = validPairing;
+      final h = harness();
+      final l10n = await pump(tester, h.page);
+      await revealTo(
+        tester,
+        find.byKey(const ValueKey('fnthink-reset-identity')),
+      );
+      await tester.tap(find.byKey(const ValueKey('fnthink-reset-identity')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.cancel));
+      await tester.pumpAndSettle();
+      expect(calls, isEmpty);
+      expect(disk[FnthinkCredentialStore.addressCodeKey], validAddress);
+      expect(disk[FnthinkCredentialStore.pairingCodeKey], validPairing);
+    });
+
+    testWidgets('重置身份：确认 ⇒ 原生删钥后换新码、撤口令并重启循环', (tester) async {
+      final calls = <String>[];
+      stubChannels(calls: calls);
+      disk[FnthinkCredentialStore.addressCodeKey] = validAddress;
+      disk[FnthinkCredentialStore.pairingCodeKey] = validPairing;
+      final h = harness();
+      final l10n = await pump(tester, h.page);
+      await FnthinkSettings(contract: contract).setReceiveEnabled(true);
+      await h.coordinator.startIfEnabled();
+      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(h.builds(), 1);
+      await revealTo(
+        tester,
+        find.byKey(const ValueKey('fnthink-reset-identity')),
+      );
+      await tester.tap(find.byKey(const ValueKey('fnthink-reset-identity')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.confirm));
+      await tester.pumpAndSettle();
+      expect(calls, ['resetFnthinkIdentity']);
+      expect(
+        disk[FnthinkCredentialStore.addressCodeKey],
+        isNot(validAddress),
+        reason: '身份换了地址码必须跟着换，否则新公钥会被服务端按旧码拒掉',
+      );
+      expect(disk[FnthinkCredentialStore.pairingCodeKey], isNull);
+      expect(h.builds(), 2, reason: '循环手里握着旧地址码与旧身份，必须重启');
+    });
+
+    testWidgets('重置身份：原生删钥失败 ⇒ 不换地址码、不撤口令、不重启，并如实报错', (tester) async {
+      final calls = <String>[];
+      stubChannels(calls: calls, resetOk: false);
+      disk[FnthinkCredentialStore.addressCodeKey] = validAddress;
+      disk[FnthinkCredentialStore.pairingCodeKey] = validPairing;
+      final h = harness();
+      final l10n = await pump(tester, h.page);
+      await FnthinkSettings(contract: contract).setReceiveEnabled(true);
+      await h.coordinator.startIfEnabled();
+      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(h.builds(), 1);
+      await revealTo(
+        tester,
+        find.byKey(const ValueKey('fnthink-reset-identity')),
+      );
+      await tester.tap(find.byKey(const ValueKey('fnthink-reset-identity')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.confirm));
+      await tester.pumpAndSettle();
+      expect(calls, ['resetFnthinkIdentity']);
+      expect(disk[FnthinkCredentialStore.addressCodeKey], validAddress);
+      expect(disk[FnthinkCredentialStore.pairingCodeKey], validPairing);
+      expect(h.builds(), 1);
+      expect(find.text(l10n.fnthinkResetIdentityFailed), findsOneWidget);
     });
 
     testWidgets('挂出后配对页读到同一枚（两页各自现读，不缓存）', (tester) async {

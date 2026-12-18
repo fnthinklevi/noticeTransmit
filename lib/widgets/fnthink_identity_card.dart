@@ -43,6 +43,7 @@ class FnthinkIdentityCard extends StatefulWidget {
     required this.onPublish,
     this.onRevoke,
     this.onResetAddress,
+    this.onResetIdentity,
     this.note,
     this.contract,
   });
@@ -61,6 +62,9 @@ class FnthinkIdentityCard extends StatefulWidget {
 
   /// 重置地址码（只在设置页提供；确认框由宿主那一侧负责）。
   final Future<void> Function()? onResetAddress;
+
+  /// 重置本机身份（删身份密钥 + 换地址码 + 撤口令；只在设置页提供，确认框由宿主负责）。
+  final Future<void> Function()? onResetIdentity;
 
   /// 卡片末尾追加的一句（配对页「对面要的就是这两样」）。null = 不加。
   final String? note;
@@ -184,6 +188,21 @@ class _FnthinkIdentityCardState extends State<FnthinkIdentityCard> {
     await reset();
     if (!mounted) return;
     setState(() => _busy = false);
+    await _reload();
+  }
+
+  Future<void> _resetIdentity() async {
+    final reset = widget.onResetIdentity;
+    if (reset == null || _busy || !mounted) return;
+    setState(() => _busy = true);
+    await reset();
+    if (!mounted) return;
+    setState(() {
+      _ackedCode = null;
+      _acked = null;
+      _publishNote = null;
+      _busy = false;
+    });
     await _reload();
   }
 
@@ -410,6 +429,16 @@ class _FnthinkIdentityCardState extends State<FnthinkIdentityCard> {
                 : AppColors.primaryLabel(context),
           ),
         ),
+        if (widget.onResetIdentity != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FnthinkInlineAction(
+              key: const ValueKey('fnthink-reset-identity'),
+              label: l10n.fnthinkResetIdentity,
+              tone: FnthinkActionTone.destructive,
+              onPressed: _busy ? null : _resetIdentity,
+            ),
+          ),
       ],
     );
   }

@@ -3936,6 +3936,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'This device\'s address code will stop working in every peer\'s allowlist immediately. All existing pairings become invalid and must be redone.';
 
   @override
+  String get fnthinkResetIdentity => 'Reset identity';
+
+  @override
+  String get fnthinkResetIdentityTitle => 'Reset this device\'s identity?';
+
+  @override
+  String get fnthinkResetIdentityMsg =>
+      'The identity key will be deleted from the system keystore and recreated. The address code and pairing code are invalidated too; every paired peer must pair again.';
+
+  @override
+  String get fnthinkResetIdentityFailed =>
+      'The identity key could not be fully deleted, so the address code was left unchanged. Try again.';
+
+  @override
   String get fnthinkPairingCode => 'Pairing code';
 
   @override

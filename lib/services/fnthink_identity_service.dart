@@ -100,4 +100,22 @@ class FnthinkIdentityService {
     // "公钥为空算失败"的分支被绕过来发一个空签名的包。
     return id != null && id.publicKey.isNotEmpty;
   }
+
+  /// 删除本机身份密钥（原生 Ed25519 + 包裹 AES 两套 alias 与落盘文件）。
+  ///
+  /// 返回 true = 原生确认删除完成（本来就没有也是 true；原生返回 false 只表示"没删到东西"，
+  /// 调用方该判的是**这次调用有没有报错**）。平台报错返回 false，调用方**不许**接着换地址码：
+  /// 密钥没删干净就换码，旧钥还在、新码已经发出去，会让对端拿着旧公钥配不上新身份。
+  Future<bool> resetIdentity() async {
+    try {
+      final removed = await _channel.invokeMethod<bool>('resetFnthinkIdentity');
+      // invokeMethod 成功但没回布尔 = 原生分支/通道桩没按契约回值，按失败处理。
+      return removed != null;
+    } on PlatformException catch (e) {
+      debugPrint(
+        'FnthinkIdentityService.resetIdentity 失败：${e.code} ${e.message}',
+      );
+      return false;
+    }
+  }
 }

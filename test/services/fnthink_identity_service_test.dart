@@ -185,4 +185,32 @@ void main() {
       }
     });
   });
+
+  group('重置身份', () {
+    test('原生回 true / false 都算删完了（false 只表示本来就没东西可删）', () async {
+      for (final removed in <Object?>[true, false]) {
+        calls.clear();
+        mock((_) => removed);
+        expect(await FnthinkIdentityService().resetIdentity(), isTrue);
+        expect(calls.single.method, 'resetFnthinkIdentity');
+      }
+    });
+
+    test('原生报错或没回值 ⇒ false，调用方不许继续换地址码', () async {
+      mock(
+        (_) => throw PlatformException(
+          code: 'identity_reset_failed',
+          message: 'KeyStore 删除失败',
+        ),
+      );
+      expect(await FnthinkIdentityService().resetIdentity(), isFalse);
+
+      mock((_) => null);
+      expect(
+        await FnthinkIdentityService().resetIdentity(),
+        isFalse,
+        reason: '通道没按契约回布尔，不能当成功',
+      );
+    });
+  });
 }

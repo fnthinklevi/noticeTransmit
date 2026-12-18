@@ -3758,6 +3758,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fnthinkResetCodeMsg => '本机地址码将在所有对端白名单中立即失效，原有配对关系全部失效，需重新配对。';
 
   @override
+  String get fnthinkResetIdentity => '重置身份';
+
+  @override
+  String get fnthinkResetIdentityTitle => '重置本机身份？';
+
+  @override
+  String get fnthinkResetIdentityMsg =>
+      '本机身份密钥会从系统密钥库删除并重新生成，地址码与配对口令同时作废；所有已配对的对端都需要重新配对。';
+
+  @override
+  String get fnthinkResetIdentityFailed => '身份密钥没能删除干净，本次未更换地址码。请重试。';
+
+  @override
   String get fnthinkPairingCode => '配对口令';
 
   @override
