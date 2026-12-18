@@ -77,6 +77,9 @@ void main() {
       // T214：身份那一格搬进共享卡，但"重置地址码"那一枚 destructive 留在设置页
       // ⇒ 确认咽喉也跟着留在这一个方法的执行处。
       'Future<void> _resetAddressForCard(',
+      // R346：重置本机身份（删 KeyStore 两套 alias 并清盘后换址码/撤口令/重启循环）
+      // 同样是不可逆的凭据三件套一起换 ⇒ 必须先过同一道确认咽喉。
+      'Future<void> _resetIdentityForCard(',
     ],
     // ⚠ T97 片B：那两下随「接入端点」独立成页走，名单跟着主语迁。
     //   留在旧文件名下就成了"那里还有一道确认闸"的假账 —— 那两个方法在新页里，
@@ -171,42 +174,53 @@ void main() {
 
     test('真正改掉数据的那一句只出现在咽喉里', () {
       const mutators = {
-        'lib/pages/webhook_channel_list_page.dart': ['_service.deleteChannel('],
-        'lib/pages/app_channel_list_page.dart': ['_service.deleteChannel('],
+        'lib/pages/webhook_channel_list_page.dart': {
+          '_service.deleteChannel(': 1,
+        },
+        'lib/pages/app_channel_list_page.dart': {'_service.deleteChannel(': 1},
         // T08-C2：邮件页不再改本地列表，删除走服务层单条咽喉
-        'lib/pages/email_settings_page.dart': ['_emailService.deleteChannel('],
-        'lib/pages/battery_page.dart': [
-          '_service.deleteRule(',
+        'lib/pages/email_settings_page.dart': {
+          '_emailService.deleteChannel(': 1,
+        },
+        'lib/pages/battery_page.dart': {
+          '_service.deleteRule(': 1,
           // 片13：这一发改的是**系统里那项省电豁免**，同样只许从确认框那一条路出去
-          "invokeMethod('requestBatteryOptimization')",
-        ],
-        'lib/pages/temperature_page.dart': ['_service.deleteRule('],
-        'lib/pages/rule_list_page.dart': ['_rules.removeWhere('],
-        'lib/pages/keywords_page.dart': ['_blacklist.remove('],
+          "invokeMethod('requestBatteryOptimization')": 1,
+        },
+        'lib/pages/temperature_page.dart': {'_service.deleteRule(': 1},
+        'lib/pages/rule_list_page.dart': {'_rules.removeWhere(': 1},
+        'lib/pages/keywords_page.dart': {'_blacklist.remove(': 1},
         // #203：只登记「无差别清空」那一句。批量重推走的是 `widget.onPushNow!(record)`，
         // 而这个方法还有一条**单条重推**的入口（历史行上那一下）—— 单条是用户指着一条按的，
         // 不该被二次确认按住，所以它不能登记成「只出现一次」的 mutator，否则那条正常入口当场红。
-        'lib/pages/history_page.dart': ['widget.onClear('],
-        'lib/pages/fnthink_peers_page.dart': [
-          '_coordinator.confirmPairing(',
-          '_coordinator.revokePeer(',
-        ],
-        'lib/pages/fnthink_settings_page.dart': [
-          'credentials.resetAddressCode(',
-        ],
+        'lib/pages/history_page.dart': {'widget.onClear(': 1},
+        'lib/pages/fnthink_peers_page.dart': {
+          '_coordinator.confirmPairing(': 1,
+          '_coordinator.revokePeer(': 1,
+        },
+        // R346：设置页有两条各自过 askConfirm 的改址咽喉 —— T214 的「重置地址码」
+        // 与 R346 的「重置身份」（删钥成功后换址码）；各一处 ⇒ 合计 2 次且都在咽喉里。
+        'lib/pages/fnthink_settings_page.dart': {
+          'credentials.resetAddressCode(': 2,
+        },
         // T97 片B：那两句随端点那一页走（名单跟着主语迁，旧文件名下留一条就是假账）。
-        'lib/pages/fnthink_endpoint_page.dart': [
-          '_coordinator.revokeEndpoint(',
-          '_coordinator.rotateEndpoint(',
-        ],
-        'lib/pages/fnthink_receive_page.dart': ['settings.ensureFirstRunHost('],
+        'lib/pages/fnthink_endpoint_page.dart': {
+          '_coordinator.revokeEndpoint(': 1,
+          '_coordinator.rotateEndpoint(': 1,
+        },
+        'lib/pages/fnthink_receive_page.dart': {
+          'settings.ensureFirstRunHost(': 1,
+        },
       };
       for (final entry in mutators.entries) {
-        for (final mutator in entry.value) {
+        for (final rec in entry.value.entries) {
+          final actual = rec.key.allMatches(read(entry.key)).length;
           expect(
-            mutator.allMatches(read(entry.key)).length,
-            1,
-            reason: '${entry.key} 里 `$mutator` 出现多次 ⇒ 有第二条绕过确认的改动路径',
+            actual,
+            rec.value,
+            reason:
+                '${entry.key} 里 `${rec.key}` 出现 $actual 次（台账 ${rec.value} 次）'
+                ' ⇒ 有第二条绕过确认的改动路径',
           );
         }
       }
