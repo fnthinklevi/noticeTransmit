@@ -1197,14 +1197,15 @@ class FnthinkStatusMark extends StatelessWidget {
       // T177 加了第 12 枚：**自检**（只读：拉 peer-presence 与 /health 契约版本）。
       // T214：地址码/口令/身份密钥那一格搬进共享卡 ⇒ 5 枚随卡走（复制×2、重置、
       // 重新生成、撤销）。本页剩 7 枚，搬走的那 5 枚记在共享卡那一条上。
+      // R346：共享卡新增第 6 枚「重置身份」（破坏性档，见下一条台账）⇒ 5 → 6。
       expect(
         n('lib/pages/fnthink_settings_page.dart', 'FnthinkInlineAction('),
         7,
       );
       expect(
         n('lib/widgets/fnthink_identity_card.dart', 'FnthinkInlineAction('),
-        5,
-        reason: '身份卡的 5 枚行内动作少了 ⇒ 有人把复制的字号/颜色改回页面自己挑',
+        6,
+        reason: '身份卡的 6 枚行内动作少了 ⇒ 有人把复制的字号/颜色改回页面自己挑',
       );
       expect(
         n('lib/pages/fnthink_endpoint_page.dart', 'FnthinkInlineAction('),
@@ -1236,8 +1237,9 @@ class FnthinkStatusMark extends StatelessWidget {
         'lib/pages/fnthink_peers_page.dart': 1,
         // T119 起设置页有 3 枚：重置地址码、撤销配对口令、**撤销中转同意**。
         // T214：前两枚随身份卡搬走 ⇒ 本页只剩「撤销中转同意」1 枚，另外 2 枚记在共享卡。
+        // R346：共享卡新增「重置身份」（删 KeyStore 并换码/撤口令）⇒ 2 → 3。
         'lib/pages/fnthink_settings_page.dart': 1,
-        'lib/widgets/fnthink_identity_card.dart': 2,
+        'lib/widgets/fnthink_identity_card.dart': 3,
       };
       const neutral = <String, int>{
         // T153 片3：2 → **1**。「读一次」那枚从中性行内动作换成了 `FnthinkEntryRow`
