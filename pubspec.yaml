@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and build-number is used as the build suffix.
-version: 1.6.12+209
+version: 1.6.12+210
 license: apache-2.0
 
 environment:
@@ -108,6 +108,10 @@ dev_dependencies:
 # vendored 补丁只改两处 cast，详见 third_party/sqflite_common/PATCHES.md。
 # 上游修复后删除本 override 与 third_party 目录。
 #
+# mobile_scanner 7.5.1 的 consumer proguard 把整套 ML Kit（bundled/unbundled 两套实现）
+# 全部 -keep，release 包多留 600+ 个用不上的类。vendored 补丁把规则收窄到反射/JNI
+# 真正需要的入口，详见 third_party/mobile_scanner/PATCHES.md。上游修复后删 override。
+#
 # shared_preferences_android 2.5.x 把读路换成 JNI，其类型转换表只认
 # Long/Double/String/Boolean/数组/List/Map，不认 Integer/Float；而原生往
 # FlutterSharedPreferences 写过 putInt（FnthinkLiveMode / ChannelAvailability），
@@ -120,6 +124,8 @@ dev_dependencies:
 dependency_overrides:
   sqflite_common:
     path: third_party/sqflite_common
+  mobile_scanner:
+    path: third_party/mobile_scanner
   shared_preferences_android: 2.4.28
 
 # sqlite3（dev 依赖，经 sqflite_common_ffi 供宿主侧 Dart 测试）的 build hook 默认

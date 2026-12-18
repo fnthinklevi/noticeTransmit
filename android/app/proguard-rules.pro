@@ -16,8 +16,9 @@
 -dontwarn okio.**
 -keep class okio.** { *; }
 
+# Flutter embedding 里 PlayStoreDeferredComponentManager 引用了 com.google.android.play.core.*，
+# 我们不用 deferred components、APK 里本来也没有这些类：只需放行 R8 的缺类告警，不需要 -keep。
 -dontwarn com.google.android.play.core.**
--keep class com.google.android.play.core.** { *; }
 
 # Bugly 崩溃统计
 -dontwarn com.tencent.bugly.**
