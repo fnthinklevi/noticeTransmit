@@ -1,4 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- ⚠ 这一份是**真正生效**的启动图（minSdk 24 会优先命中 -v21 限定符目录），
+     内容必须和 `drawable/launch_background.xml`、`drawable-night/launch_background.xml` 保持一致。
+     历史上这里是 `?android:colorBackground`（浅色=白、深色=黑），冷启动会先闪一帧纯色；
+     现在换成与 AppBackground 同值的竖向渐变，首帧接上时看不出接缝。 -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="?android:colorBackground" />
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:endColor="@color/launch_bg_bottom"
+                android:startColor="@color/launch_bg_top"
+                android:type="linear" />
+        </shape>
+    </item>
 </layer-list>

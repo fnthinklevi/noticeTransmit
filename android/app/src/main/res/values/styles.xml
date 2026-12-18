@@ -1,10 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- 状态栏 / 导航栏统一口径（深浅两套只差图标亮度）：
+         - `windowDrawsSystemBarBackgrounds` + 透明 statusBarColor：让状态栏直接透出
+           窗口那张渐变，而不是在顶上压一条不透明的白/黑色带（顶栏做成玻璃后，
+           那条色带会像「戴了个白帽子」，非常显眼）；
+         - `windowLightStatusBar=true`：浅色渐变上画深色时钟与电池。
+           运行时 Flutter 侧由 `appBarTheme.systemOverlayStyle` 接管（见 lib/theme/app_theme.dart），
+           这里只管「Flutter 首帧之前」那段窗口，两者必须同向，不然启动会闪一次图标反色。
+         ⚠ 导航栏字段没动：`systemNavigationBarColor` 留给系统默认 —— 强行透明并在 API 24/25
+           上会得到「白底白按钮」，无 light navigation bar 可救（那是 API 26 才有的）。 -->
+
     <!-- Theme applied to the Android Window while the process is starting when the OS's Dark Mode setting is off -->
     <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <!-- Show a splash screen on the activity. Automatically removed when
              the Flutter engine draws its first frame -->
         <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
     <!-- Theme applied to the Android Window as soon as the process has started.
          This theme determines the color of the Android Window while your
@@ -13,6 +26,12 @@
 
          This Theme is only used starting with V2 of Flutter's Android embedding. -->
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
-        <item name="android:windowBackground">?android:colorBackground</item>
+        <!-- 用启动图同一张渐变而不是 ?android:colorBackground：
+             Flutter 侧 scaffold / appBar 底色都是 transparent，首帧之前与首帧之后
+             底下的「那层底色」必须是同一张，否则冷启动会白闪一下。 -->
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

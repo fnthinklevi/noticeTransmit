@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- 启动图 / 窗口底色：与 Dart 侧 AppGlassTokens.pageTop / pageBottom 同值
+         （light: 0xFFF4F7FD / 0xFFDDE4F2）。为什么要跟：`scaffoldBackgroundColor` 与
+         `appBarTheme.backgroundColor` 都是 transparent，能看到的第一帧底下就是这层窗口底色；
+         若窗口还是纯白、Flutter 首帧是浅蓝渐变，冷启动会闪一下白。改这里必须同步改
+         `lib/theme/app_colors.dart` 的两个字段。 -->
+    <color name="launch_bg_top">#F4F7FD</color>
+    <color name="launch_bg_bottom">#DDE4F2</color>
     <color name="ic_launcher_background">#ffffff</color>
     <color name="ic_launcher_background_dark">#1c1c1e</color>
     <color name="ic_launcher_blue_bg">#007AFF</color>

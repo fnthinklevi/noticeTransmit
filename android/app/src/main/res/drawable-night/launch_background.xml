@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 深色启动图。颜色本身由 values-night/colors.xml 的 launch_bg_* 提供，
+     所以这里和浅色那份结构完全一样 —— 差别只在配色，不在结构。 -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@android:color/black" />
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:endColor="@color/launch_bg_bottom"
+                android:startColor="@color/launch_bg_top"
+                android:type="linear" />
+        </shape>
+    </item>
 </layer-list>

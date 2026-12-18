@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- 启动图 / 窗口底色（深色）：与 AppGlassTokens dark 的 pageTop 0xFF050506 /
+         pageBottom 0xFF0C0D11 同值，理由见 values/colors.xml 注释。 -->
+    <color name="launch_bg_top">#050506</color>
+    <color name="launch_bg_bottom">#0C0D11</color>
     <color name="ic_launcher_background">#1c1c1e</color>
     <color name="ic_launcher_blue_bg">#0a4d99</color>
     <color name="ic_launcher_cyan_bg">#1e6f9b</color>

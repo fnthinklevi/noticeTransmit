@@ -5,6 +5,7 @@ import '../l10n/app_localizations.dart';
 import '../services/home_service_status.dart';
 import '../widgets/app_card_style.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/channel_health_badge.dart';
 import '../widgets/pull_to_refresh_list.dart';
 
@@ -132,13 +133,19 @@ class NotificationPage extends StatelessWidget {
       // 未授予就弹引导框 —— 用户点这一格拿到的正是"去设置"那个出口。
       HomeServiceTone.listenerRevoked => onStartService,
     };
+    // 顶栏是玻璃：body 从 y=0 起铺到顶栏后面，内容滚上去才会被磨砂糊住。
+    // inset 必须显式补（kToolbarHeight + 状态栏），否则首屏第一张卡被顶栏盖住。
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
       // 顶栏只留标题。曾经有过三格（T43 `fd4fce7`：设置／推送历史／添加设备），
       // 2026-10-06 维护者判为多此一举并删掉 —— 三格的目标都另有路：设置＝底部「更多」，
       // 历史＝本页那张卡，配对名单＝幻念推送页与通知引擎页各有一处。
-      appBar: AppBar(title: Text(l10n.appName)),
+      extendBodyBehindAppBar: true,
+      appBar: GlassAppBar(title: Text(l10n.appName)),
       body: PullToRefreshList(
         onRefresh: onRefresh,
+        // 转圈垫在顶栏下面（见 PullToRefreshList.topInset）。
+        topInset: topInset,
         // 末尾 126 = 原 24 + 浮底栏 102：底栏叠在 body 上（extendBody），
         // 不留这段 inset 的话最后一张卡会被胶囊压住、再也滚不出来。
         padding: const EdgeInsets.fromLTRB(16, 24, 16, 126),

@@ -1,4 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 启动窗口底色：与 AppBackground 的 pageTop→pageBottom 同向同色渐变
+     （angle=270 即「从上往下」，与 `LinearGradient(begin: topCenter, end: bottomCenter)` 同向）。
+     颜色取 @color/launch_bg_*，深浅色分别由 values / values-night 提供。
+     ⚠ minSdk 24 ⇒ 真正生效的是 `drawable-v21/launch_background.xml`，那份必须与本文件一致；
+     本文件留给不命中最具体限定符的情况，删不得。 -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@android:color/white" />
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:endColor="@color/launch_bg_bottom"
+                android:startColor="@color/launch_bg_top"
+                android:type="linear" />
+        </shape>
+    </item>
 </layer-list>

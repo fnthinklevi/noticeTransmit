@@ -12,6 +12,7 @@ import '../services/fnthink_remote_out_record.dart';
 import '../services/temperature_service.dart';
 import '../widgets/app_card_style.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/fnthink_card.dart';
 import '../widgets/help_note_button.dart';
 import 'battery_page.dart';
@@ -173,11 +174,14 @@ class _NotificationEnginePageState extends State<NotificationEnginePage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    // 玻璃顶栏：body 铺到顶栏后面，首行补 inset 免得被盖住。
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.notificationEngineTitle)),
+      extendBodyBehindAppBar: true,
+      appBar: GlassAppBar(title: Text(l10n.notificationEngineTitle)),
       body: ListView(
         // 末尾 126 = 原 24 + 浮底栏 102；底栏是 overlay，不留 inset 最后一行会压在胶囊下。
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 126),
+        padding: EdgeInsets.fromLTRB(16, 8 + topInset, 16, 126),
         children: [
           HelpNoteRow(
             noteKey: 'engine-page-desc',

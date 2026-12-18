@@ -15,6 +15,7 @@ class PullToRefreshList extends StatelessWidget {
     required this.children,
     this.emptyChild,
     this.padding = EdgeInsets.zero,
+    this.topInset = 0,
   });
 
   /// 拉下来那一发。返回的 Future 结束之前转圈不退 ⇒ 这一发要把"重探"真的做完，
@@ -30,11 +31,22 @@ class PullToRefreshList extends StatelessWidget {
 
   final EdgeInsets padding;
 
+  /// 顶栏后方要空出的高度（`kToolbarHeight + 状态栏`），**放在刷新控件之上**。
+  ///
+  /// 干什么用：页面开 `extendBodyBehindAppBar: true` 让内容从玻璃顶栏下面经过后，
+  /// 滚动视口从 y=0 起，`CupertinoSliverRefreshControl` 的转圈会正好生在顶栏里 ——
+  /// 玻璃 chrome 那一档 tint 不透明到 85%，用户拉起下拉却看不到圈，以为没反应。
+  /// 先把这段高度垫在刷新控件前面，转圈就落在顶栏下沿。
+  ///
+  /// 为什么不并进 [padding]：padding 在刷新控件**之后**，那样圈仍在顶栏里。
+  final double topInset;
+
   @override
   Widget build(BuildContext context) {
     final empty = emptyChild;
     return CustomScrollView(
       slivers: [
+        if (topInset > 0) SliverToBoxAdapter(child: SizedBox(height: topInset)),
         CupertinoSliverRefreshControl(onRefresh: onRefresh),
         if (empty != null)
           SliverFillRemaining(hasScrollBody: false, child: empty)

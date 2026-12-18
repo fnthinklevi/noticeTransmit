@@ -15,6 +15,7 @@ import '../models/email_channel.dart';
 import '../models/fnthink_channel.dart';
 import '../widgets/app_card_style.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/channel_visuals.dart';
 import '../widgets/fnthink_card.dart';
 import '../widgets/ios_option_picker.dart';
@@ -137,11 +138,15 @@ class MorePage extends StatelessWidget {
       total: fnthinkChannels.length,
       enabled: fnthinkChannels.where((c) => c.enabled).length,
     );
+    // 玻璃顶栏：body 从 y=0 起，首行要自己让出顶栏高度（含状态栏）。
+    final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.tabMore)),
+      extendBodyBehindAppBar: true,
+      appBar: GlassAppBar(title: Text(l10n.tabMore)),
       body: ListView(
         // 末尾 126 = 原 24 + 浮底栏 102；底栏是 overlay，不留 inset 最后一行会压在胶囊下。
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 126),
+        // 顶部再加 topInset（玻璃顶栏高度 + 状态栏），否则第一张组标题被顶栏盖住。
+        padding: EdgeInsets.fromLTRB(16, 8 + topInset, 16, 126),
         children: [
           _buildSectionHeader(
             l10n.appearance,

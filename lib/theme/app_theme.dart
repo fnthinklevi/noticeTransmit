@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
 import 'app_colors.dart';
 
@@ -39,6 +40,24 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
+        // 状态栏图标必须按主题亮暗显式指定，不能让它自己推：
+        // `AppBar` 的兜底是 `ThemeData.estimateBrightnessForColor(effectiveBackgroundColor)`，
+        // 而顶栏底色是 `Colors.transparent`（通道 0,0,0）⇒ `computeLuminance()` ≈ 0
+        // ⇒ 判成深色 ⇒ 在浅色玻璃（tint 白 85%）上画**白色**时钟与信号格，肉眼几乎看不见。
+        // 这里只给状态栏亮度 + 透明底色，导航栏字段留 null（= 不改动），
+        // 免得把底栏刷成一块黑条。
+        // 为什么要显式写 `statusBarColor: transparent`：窗口级的状态栏色来自 Android
+        // 主题（`android:statusBarColor`），而 `Theme.*.NoTitleBar` 跨 API 档位继承到的
+        // 默认色并不都是透明 —— 一旦那个值不是透明，系统会在状态栏那一格铺一层半透明纱
+        // （≈30% 黑），表现就是「状态栏比玻璃顶栏暗一截、中间一道硬边」。Flutter 这边
+        // 每帧重新声明一次，就不再依赖主题解析结果。
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: brightness == Brightness.dark
+              ? Brightness.light
+              : Brightness.dark,
+          statusBarBrightness: brightness, // iOS 侧：亮色主题写 light
+        ),
         titleTextStyle: TextStyle(
           color: colors.primaryLabel,
           fontSize: 17,
