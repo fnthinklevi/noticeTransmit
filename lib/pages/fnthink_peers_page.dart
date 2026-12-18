@@ -13,7 +13,10 @@ import '../services/fnthink_contract_loader.dart';
 import '../services/fnthink_credential_store.dart';
 import '../services/fnthink_identity_service.dart';
 import '../services/fnthink_pair_link.dart';
+import '../services/fnthink_pairing_ack.dart';
+import '../services/fnthink_pairing_issue.dart';
 import '../services/fnthink_pairing_lifecycle.dart';
+import '../services/fnthink_pairing_qr.dart';
 import '../services/fnthink_peer_presence_display.dart';
 import '../services/fnthink_peer_service.dart';
 import '../services/fnthink_receive_coordinator.dart';
@@ -127,6 +130,10 @@ class _FnthinkPeersPageState extends State<FnthinkPeersPage> {
 
   /// 身份卡要用的凭证存储（T214：卡自己现读，这一页只装配）。
   FnthinkCredentialStore? _credentials;
+
+  /// 配对弹层里「新建口令」成功后递增：换掉身份卡的 key 让它重新现读，避免弹层后面
+  /// 那张卡还停在旧口令/旧二维码上（新口令已经挂出，卡不刷新就是在说假话）。
+  int _identityRevision = 0;
 
   List<FnthinkPeer>? _peers;
 
@@ -248,6 +255,66 @@ class _FnthinkPeersPageState extends State<FnthinkPeersPage> {
       ok: result.ok,
       reason: result.ok ? null : (result.reason ?? 'no-answer'),
     );
+  }
+
+  /// 配对弹层扫码格里「展示自己二维码 / 新建口令」那一枚的读口：
+  /// 现读本机身份 + 口令账 → 只有还可用（active / unknown）才给封套后的码；否则 null。
+  /// 码的拼装走 `fnthinkPairingQrText` 唯一作者（身份卡同一份）。
+  Future<String?> _loadSelfPairingQrForDialog() async {
+    final contract = _contract;
+    if (contract == null || _credentials == null) return null;
+    final snapshot = await _loadIdentity();
+    final pairing = snapshot.pairing;
+    final lifecycle = pairing == null
+        ? null
+        : fnthinkPairingLifecycleOf(
+            consumed: snapshot.pairingConsumed,
+            looksExpired: pairing.looksExpired(
+              DateTime.now().toUtc().millisecondsSinceEpoch,
+            ),
+            acked: null,
+          );
+    return fnthinkPairingQrText(
+      contract: contract,
+      addressCode: snapshot.addressCode,
+      pairing: pairing,
+      lifecycle: lifecycle,
+    );
+  }
+
+  /// 配对弹层里的「新建口令」：与身份卡那枚同一个流程/同一句结论（`fnthinkIssuePairingCode`
+  /// + `fnthinkPairingAckText`），不是第二个实现。返回 true = 已挂出并发布成功，
+  /// 弹层会把按钮换成「展示自己二维码」。
+  Future<bool> _issuePairingForDialog(BuildContext dialogContext) async {
+    final outcome = await fnthinkIssuePairingCode(
+      onArm: _armPairingForCard,
+      onPublish: _publishPairingForCard,
+    );
+    if (outcome.armed != null && mounted) {
+      setState(() => _identityRevision++);
+    }
+    if (!dialogContext.mounted) return false;
+    if (outcome.credentialError != null) {
+      await showFnthinkOutcome(
+        dialogContext,
+        ok: false,
+        detail: outcome.credentialError!,
+      );
+      return false;
+    }
+    final armed = outcome.armed;
+    if (armed == null) return false;
+    final acked = outcome.acked ?? false;
+    await showFnthinkOutcome(
+      dialogContext,
+      ok: acked,
+      detail: fnthinkPairingAckText(
+        AppLocalizations.of(dialogContext),
+        acked: acked,
+        note: outcome.note,
+      ),
+    );
+    return acked;
   }
 
   Future<void> _setSenderMode(FnthinkSenderDisplayMode mode) async {
@@ -411,6 +478,7 @@ class _FnthinkPeersPageState extends State<FnthinkPeersPage> {
             if (_credentials != null) ...[
               const SizedBox(height: 12),
               FnthinkIdentityCard(
+                key: ValueKey('fnthink-identity-card-$_identityRevision'),
                 load: _loadIdentity,
                 onArm: _armPairingForCard,
                 onPublish: _publishPairingForCard,
@@ -1258,6 +1326,8 @@ class _FnthinkPeersPageState extends State<FnthinkPeersPage> {
       contract: contract,
       prefill: prefill,
       onScan: _openPairScan,
+      onLoadSelfQr: _loadSelfPairingQrForDialog,
+      onIssueNewCode: _issuePairingForDialog,
     );
     if (input == null || !mounted) return;
     setState(() => _busy = true);

@@ -4436,6 +4436,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fnthinkPairModeScan => '扫码配对';
 
   @override
+  String get fnthinkPairShowOwnQr => '展示自己二维码';
+
+  @override
+  String get fnthinkPairOwnQrTitle => '本机配对二维码';
+
+  @override
   String get fnthinkPairPeerScanned => '这两格是刚从对端二维码里读出来的，不是你打的 —— 先确认那是你要配的那台';
 
   @override

@@ -180,6 +180,7 @@ void main() {
   // ── 扫码配对（`docs/todo.md` §2）──────────────────────────────────────────
   const scanPage = 'lib/pages/fnthink_qr_scan_page.dart';
   const cardRel = 'widgets/fnthink_identity_card.dart';
+  const qrRel = 'services/fnthink_pairing_qr.dart';
 
   test('扫码页只做「把原文交给包层那一个判据」：不自己拆 query、不打印、不抄前缀', () {
     final src = stripComments(read(scanPage));
@@ -270,34 +271,100 @@ void main() {
         .toList();
     expect(
       callers,
-      [cardRel],
+      [qrRel],
       reason:
           '载荷只许从 FnthinkPairingRequest.qrText 出来：另拼一遍 ⇒ 某天改载荷拼法时'
           '这一处还印着旧写法、界面却看不出任何异常',
     );
-    final src = all[cardRel]!;
+    // 身份卡与配对弹层的「展示自己二维码」共用这唯一作者；两边各自不碰明文拼装/封套。
+    final service = stripComments(all[qrRel]!);
     expect(
-      RegExp(r'qrText\(').allMatches(src).length,
+      RegExp(r'qrText\(').allMatches(service).length,
       1,
-      reason: '身份卡里画码的载荷也只许拼一次',
+      reason: '封套里的明文载荷也只许拼一次',
     );
-    expect(src, isNot(contains('fnthink-push')), reason: '前缀来自契约，不抄字面量');
-    // 二维码不许直接印明文载荷：身份卡里必须过封套再交给二维码渲染，且封套前缀
+    expect(service, isNot(contains('fnthink-push')), reason: '前缀来自契约，不抄字面量');
+    // 二维码不许直接印明文载荷：必须过封套再交给二维码渲染，且封套前缀
     // 只许住在包层那一个文件里（界面里抄字面量 = 改封套版本/算法时漏改一处就印废码）。
     expect(
-      RegExp(r'FnthinkPairingQrEnvelope\.seal\(').allMatches(src).length,
+      RegExp(r'FnthinkPairingQrEnvelope\.seal\(').allMatches(service).length,
       1,
-      reason: '身份卡把 qrText 明文直接印进二维码 = 普通扫码器一眼读出协议与口令',
+      reason: '把 qrText 明文直接印进二维码 = 普通扫码器一眼读出协议与口令',
+    );
+    expect(
+      service,
+      isNot(contains('fnp1:')),
+      reason: '封套前缀只在 FnthinkPairingQrEnvelope 里（包层单一作者），界面不抄',
+    );
+    final src = stripComments(all[cardRel]!);
+    expect(
+      RegExp(r'fnthinkPairingQrText\(').allMatches(src).length,
+      1,
+      reason: '身份卡画码的载荷只许从唯一作者取一次',
     );
     expect(
       src,
-      isNot(contains('fnp1:')),
-      reason: '封套前缀只在 FnthinkPairingQrEnvelope 里（包层单一作者），界面不抄',
+      isNot(anyOf([contains('FnthinkPairingQrEnvelope'), contains('fnp1:')])),
+      reason: '身份卡自己碰封套 = 绕开唯一作者，另一处展示码的入口迟早印出另一套',
     );
     expect(
       RegExp(r'final FnthinkContract\? contract;').allMatches(src).length,
       1,
       reason: '契约由宿主交进来（可空）：没有契约就不画码，卡不自己编一份载荷',
+    );
+  });
+
+  test('弹层里的「展示自己二维码／新建口令」也由宿主递回调：不传就不画，不在 widgets 里拼码', () {
+    final src = stripComments(read(dialog));
+    // 两个回调缺一不画：只给读不给建（或反过来）会画出一枚按下去走不通的死按钮。
+    expect(
+      src,
+      contains('if (widget.onLoadSelfQr != null &&'),
+      reason: '两个出口缺一不画，与 onScan 同一条规矩（读口）',
+    );
+    expect(
+      src,
+      contains('widget.onIssueNewCode != null'),
+      reason: '两个出口缺一不画，与 onScan 同一条规矩（写口）',
+    );
+    expect(
+      RegExp(r"fnthink-pair-peer-own-qr").allMatches(src).length,
+      2,
+      reason: '有码（展示二维码）/ 无码（挂新口令）两态共用同一个 key，切换只换动作与文案',
+    );
+    expect(
+      src,
+      contains('showFnthinkOwnQrDialog('),
+      reason: '展示二维码走共用弹层（白底板由 FnthinkPairingQrPlate 单独作者）',
+    );
+    expect(
+      src,
+      isNot(
+        anyOf([
+          contains('qrText('),
+          contains('FnthinkPairingQrEnvelope'),
+          contains('PrettyQrView'),
+        ]),
+      ),
+      reason: '弹层自己拼码/画码 = 第二个作者；码只从宿主注入的 loader 拿来',
+    );
+    final pageSrc = stripComments(read(page));
+    expect(
+      RegExp(r'onLoadSelfQr: _loadSelfPairingQrForDialog,')
+          .allMatches(pageSrc)
+          .length,
+      1,
+    );
+    expect(
+      RegExp(r'onIssueNewCode: _issuePairingForDialog,')
+          .allMatches(pageSrc)
+          .length,
+      1,
+    );
+    expect(
+      RegExp(r'fnthinkIssuePairingCode\(').allMatches(pageSrc).length,
+      1,
+      reason: '「新建」与身份卡共用 fnthinkIssuePairingCode 唯一流程，不在页面另写一遍',
     );
   });
 

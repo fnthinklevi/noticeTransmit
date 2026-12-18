@@ -2,16 +2,18 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:fnthink_push/fnthink_push.dart';
-import 'package:pretty_qr_code/pretty_qr_code.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/fnthink_credential_store.dart';
 import '../services/fnthink_identity_service.dart';
 import '../services/fnthink_pairing_ack.dart';
+import '../services/fnthink_pairing_issue.dart';
 import '../services/fnthink_pairing_lifecycle.dart';
+import '../services/fnthink_pairing_qr.dart';
 import '../theme/app_colors.dart';
 import 'fnthink_card.dart';
 import 'fnthink_outcome.dart';
+import 'fnthink_pairing_qr_plate.dart';
 import 'primary_action_button.dart';
 
 /// 身份卡的一次**现读**结果（T214）。
@@ -116,54 +118,56 @@ class _FnthinkIdentityCardState extends State<FnthinkIdentityCard> {
   Future<void> _arm() async {
     if (_busy || !mounted) return;
     setState(() => _busy = true);
-    FnthinkArmedPairingCode? armed;
-    try {
-      armed = await widget.onArm();
-    } on FnthinkCredentialCorrupted catch (e) {
-      if (!mounted) return;
+    // 与配对弹层里的「新建」同一份流程（唯一作者 fnthinkIssuePairingCode）：
+    // 挂码 → 交服务器 → 结论；这里再负责本卡的 ack 读数与弹层那句原话。
+    final outcome = await fnthinkIssuePairingCode(
+      onArm: widget.onArm,
+      onPublish: widget.onPublish,
+    );
+    if (!mounted) return;
+    if (outcome.credentialError != null) {
       setState(() {
         _snapshot = (
           addressCode: _snapshot?.addressCode,
           pairing: _snapshot?.pairing,
           pairingConsumed: _snapshot?.pairingConsumed ?? false,
           identity: _snapshot?.identity,
-          credentialError: e.reason,
+          credentialError: outcome.credentialError,
         );
         _busy = false;
       });
       return;
     }
-    if (!mounted) return;
+    final armed = outcome.armed;
     if (armed == null) {
       setState(() => _busy = false);
       await _reload();
-      return;
+      if (!mounted) return;
+    } else {
+      final acked = outcome.acked ?? false;
+      final note = outcome.note;
+      setState(() {
+        _ackedCode = armed.code.value;
+        _acked = acked;
+        _publishNote = note;
+        _busy = false;
+      });
+      // 本机那一份也要重取：地址码可能刚被补齐，倒计时的起点也换了。
+      await _reload();
+      if (!mounted) return;
+      // T126 片2：这一发是"当场要看得见"最典型的一处 —— 口令没上到服务器时，对端扫码只会
+      // 拿到"口令不存在"，而屏幕上写着"已挂出 5 分钟"。格子那三态留着，这里补一次弹层，
+      // 句子与格子**同一个作者**（`fnthinkPairingAckText`）。
+      await showFnthinkOutcome(
+        context,
+        ok: acked,
+        detail: fnthinkPairingAckText(
+          AppLocalizations.of(context),
+          acked: acked,
+          note: note,
+        ),
+      );
     }
-    final result = await widget.onPublish(armed.code.value);
-    if (!mounted) return;
-    final acked = result.ok;
-    final note = result.ok ? null : (result.reason ?? 'no-answer');
-    setState(() {
-      _ackedCode = armed!.code.value;
-      _acked = acked;
-      _publishNote = note;
-      _busy = false;
-    });
-    // 本机那一份也要重取：地址码可能刚被补齐，倒计时的起点也换了。
-    await _reload();
-    if (!mounted) return;
-    // T126 片2：这一发是"当场要看得见"最典型的一处 —— 口令没上到服务器时，对端扫码只会
-    // 拿到"口令不存在"，而屏幕上写着"已挂出 5 分钟"。格子那三态留着，这里补一次弹层，
-    // 句子与格子**同一个作者**（`fnthinkPairingAckText`）。
-    await showFnthinkOutcome(
-      context,
-      ok: acked,
-      detail: fnthinkPairingAckText(
-        AppLocalizations.of(context),
-        acked: acked,
-        note: note,
-      ),
-    );
   }
 
   Future<void> _revoke() async {
@@ -216,26 +220,16 @@ class _FnthinkIdentityCardState extends State<FnthinkIdentityCard> {
     final pairing = snapshot.pairing;
     final lifecycle = pairing == null ? null : _lifecycle(pairing, snapshot);
     final contract = widget.contract;
-    // 要印进二维码的那串文本。内层载荷**仍是** `FnthinkPairingRequest.qrText`（与配对链接
-    // 同一条，不另拼一遍）；外面套一层 [FnthinkPairingQrEnvelope] 再印 —— 二维码会被普通
-    // 扫码器/相册直接读出来，不能把协议名前缀、地址码与一次性口令的明文摊在码里。
-    // 档位取契约名单里的第一档（最低那档）：扫完弹层里那排 chip 仍可改，由用户自己往上点。
-    String? qrCodeText;
-    if (contract != null &&
-        code != null &&
-        pairing != null &&
-        lifecycle != null &&
-        (lifecycle == FnthinkPairingLifecycle.active ||
-            lifecycle == FnthinkPairingLifecycle.unknown)) {
-      qrCodeText = FnthinkPairingQrEnvelope.seal(
-        FnthinkPairingRequest(
-          addressCode: code,
-          pairingCode: pairing.code.value,
-          level: contract.pairRequestableLevels.first,
-          contractVersion: contract.contractVersion,
-        ).qrText(contract),
-      );
-    }
+    // 让对端扫的那张码：只在口令还没「死」的时候画（有效 / 读数不完整但没看见坏消息）。
+    // 用过 / 看起来过期 / 没上到服务器时画出来，对端扫了只会换回一句与"口令错"同形的拒
+    // —— 那等于让这台替一枚死码作担保。载荷拼装/封套走 `fnthinkPairingQrText` 唯一作者
+    // （配对弹层里的「展示自己二维码」也用同一份）。
+    final qrCodeText = fnthinkPairingQrText(
+      contract: contract,
+      addressCode: code,
+      pairing: pairing,
+      lifecycle: lifecycle,
+    );
     return FnthinkCard(
       title: l10n.fnthinkIdentitySection,
       children: [
@@ -325,24 +319,9 @@ class _FnthinkIdentityCardState extends State<FnthinkIdentityCard> {
         // 外面再套封套，不另造一套字段。
         if (qrCodeText != null) ...[
           const SizedBox(height: 10),
-          Center(
-            child: Container(
-              key: const ValueKey('fnthink-pairing-qr'),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: AppColors.qrPlate,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: SizedBox(
-                width: 180,
-                height: 180,
-                child: PrettyQrView.data(
-                  data: qrCodeText,
-                  // 纠错等级取 M（与端点页那张码同一档）：屏幕显示比打印更吃反光。
-                  errorCorrectLevel: QrErrorCorrectLevel.M,
-                ),
-              ),
-            ),
+          FnthinkPairingQrPlate(
+            key: const ValueKey('fnthink-pairing-qr'),
+            data: qrCodeText,
           ),
           const SizedBox(height: 6),
           Text(

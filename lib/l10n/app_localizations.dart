@@ -8076,6 +8076,18 @@ abstract class AppLocalizations {
   /// **'扫码配对'**
   String get fnthinkPairModeScan;
 
+  /// No description provided for @fnthinkPairShowOwnQr.
+  ///
+  /// In zh, this message translates to:
+  /// **'展示自己二维码'**
+  String get fnthinkPairShowOwnQr;
+
+  /// No description provided for @fnthinkPairOwnQrTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机配对二维码'**
+  String get fnthinkPairOwnQrTitle;
+
   /// No description provided for @fnthinkPairPeerScanned.
   ///
   /// In zh, this message translates to:

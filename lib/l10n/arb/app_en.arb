@@ -2467,6 +2467,8 @@
   "fnthinkPairPeerScan": "Open camera to scan",
     "fnthinkPairModeManual": "Enter manually",
     "fnthinkPairModeScan": "Scan to pair",
+    "fnthinkPairShowOwnQr": "Show my QR code",
+  "fnthinkPairOwnQrTitle": "This device's pairing QR",
   "fnthinkPairPeerScanned": "These two fields were read from the peer's QR code just now, not typed by you — check that it is the device you mean to pair with",
   "fnthinkScanTitle": "Scan the peer's pairing QR",
   "fnthinkScanHint": "Point the camera at the pairing QR shown on the other device",

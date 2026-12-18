@@ -50,12 +50,11 @@ String sealedPayload({String? to, String? code, String? level, int? version}) {
   );
 }
 
-/// 取出身份卡里画二维码的那个 widget 手上拿的数据串（PrettyQrDataView 是
-/// pretty_qr_code 的库内 widget，不导出；这里按运行时类型找它，只读 `data`）。
-String qrDataOf(WidgetTester tester) {
+/// 取出某个二维码白底板（key）里 PrettyQrDataView 手上的数据串。
+String qrDataUnder(WidgetTester tester, String key) {
   final view = tester.widget(
     find.descendant(
-      of: find.byKey(const ValueKey('fnthink-pairing-qr')),
+      of: find.byKey(ValueKey(key)),
       matching: find.byWidgetPredicate(
         (w) => w.runtimeType.toString() == 'PrettyQrDataView',
       ),
@@ -64,6 +63,11 @@ String qrDataOf(WidgetTester tester) {
   // ignore: avoid_dynamic_calls
   return (view as dynamic).data as String;
 }
+
+/// 取出身份卡里画二维码的那个 widget 手上拿的数据串（PrettyQrDataView 是
+/// pretty_qr_code 的库内 widget，不导出；这里按运行时类型找它，只读 `data`）。
+String qrDataOf(WidgetTester tester) =>
+    qrDataUnder(tester, 'fnthink-pairing-qr');
 
 AppLocalizations l10nAt(WidgetTester tester, Finder finder) =>
     AppLocalizations.of(tester.element(finder.first));
@@ -406,6 +410,166 @@ void main() {
       expect(
         find.byKey(const ValueKey('fnthink-pair-peer-target')),
         findsOneWidget,
+      );
+    });
+  });
+
+  group('配对弹层扫码格里的「展示自己二维码 / 挂出一枚新口令」', () {
+    /// 打开配对弹层（带扫码入口与新按钮的两个回调），记下读口/写口被调了几次。
+    Future<({List<int> loads, List<int> issues})> pumpPairDialog(
+      WidgetTester tester, {
+      Future<String?> Function()? onLoadSelfQr,
+      Future<bool> Function()? onIssueNewCode,
+    }) async {
+      final loads = <int>[];
+      final issues = <int>[];
+      await tester.pumpWidget(
+        AppRoot(
+          locale: const Locale('zh'),
+          dark: false,
+          home: Builder(
+            builder: (context) => Center(
+              child: CupertinoButton(
+                key: const ValueKey('open'),
+                onPressed: () => showFnthinkPairDialog(
+                  context: context,
+                  contract: contract,
+                  onScan: (_, _) async => null,
+                  onLoadSelfQr: onLoadSelfQr == null
+                      ? null
+                      : () {
+                          loads.add(1);
+                          return onLoadSelfQr();
+                        },
+                  onIssueNewCode: onIssueNewCode == null
+                      ? null
+                      : (_) {
+                          issues.add(1);
+                          return onIssueNewCode();
+                        },
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('open')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('fnthink-pair-peer-mode-scan')),
+      );
+      await tester.pumpAndSettle();
+      return (loads: loads, issues: issues);
+    }
+
+    testWidgets('有可用二维码 ⇒ 显示「展示自己二维码」，点开看到同一串封套码，关闭回到弹层且不新建', (tester) async {
+      final sealed = sealedPayload();
+      final h = await pumpPairDialog(
+        tester,
+        onLoadSelfQr: () async => sealed,
+        onIssueNewCode: () async => true,
+      );
+      final btn = find.byKey(const ValueKey('fnthink-pair-peer-own-qr'));
+      expect(btn, findsOneWidget);
+      final l10n = l10nAt(tester, btn);
+      expect(
+        find.descendant(
+          of: btn,
+          matching: find.text(l10n.fnthinkPairShowOwnQr),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(l10n.fnthinkArmPairing),
+        findsNothing,
+        reason: '已经有可用码时不该再诱导挂新口令（那会把手里还能用的口令换掉）',
+      );
+      // 进弹层读一次 + 切到扫码格重读一次。
+      expect(h.loads, hasLength(2));
+      await tester.tap(btn);
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.fnthinkPairOwnQrTitle), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('fnthink-own-qr-plate')),
+        findsOneWidget,
+      );
+      expect(qrDataUnder(tester, 'fnthink-own-qr-plate'), sealed);
+      expect(find.text(l10n.fnthinkPairingQrHint), findsOneWidget);
+      expect(h.issues, isEmpty, reason: '只是展示已有码，不许顺手挂一枚新的');
+      await tester.tap(find.byKey(const ValueKey('fnthink-own-qr-close')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('fnthink-own-qr-plate')), findsNothing);
+      expect(btn, findsOneWidget, reason: '关掉展示层仍在扫码格，按钮原样还在');
+    });
+
+    testWidgets('没有可用二维码 ⇒ 按钮变成「挂出一枚新口令」，挂成后重读并变成「展示自己二维码」', (tester) async {
+      String? current;
+      final h = await pumpPairDialog(
+        tester,
+        onLoadSelfQr: () async => current,
+        onIssueNewCode: () async {
+          current = sealedPayload();
+          return true;
+        },
+      );
+      final btn = find.byKey(const ValueKey('fnthink-pair-peer-own-qr'));
+      final l10n = l10nAt(tester, btn);
+      expect(
+        find.descendant(of: btn, matching: find.text(l10n.fnthinkArmPairing)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: btn,
+          matching: find.text(l10n.fnthinkPairShowOwnQr),
+        ),
+        findsNothing,
+      );
+      await tester.tap(btn);
+      await tester.pumpAndSettle();
+      expect(h.issues, hasLength(1));
+      expect(h.loads, hasLength(3), reason: '首次 + 切扫码格 + 新建成功后重读各一次');
+      expect(
+        find.descendant(
+          of: btn,
+          matching: find.text(l10n.fnthinkPairShowOwnQr),
+        ),
+        findsOneWidget,
+      );
+      expect(current, isNotNull);
+      await tester.tap(btn);
+      await tester.pumpAndSettle();
+      expect(qrDataUnder(tester, 'fnthink-own-qr-plate'), current);
+    });
+
+    testWidgets('新建没上到服务器（false）⇒ 按钮留在「挂出一枚新口令」，不假装已经有码', (tester) async {
+      final h = await pumpPairDialog(
+        tester,
+        onLoadSelfQr: () async => null,
+        onIssueNewCode: () async => false,
+      );
+      final btn = find.byKey(const ValueKey('fnthink-pair-peer-own-qr'));
+      final l10n = l10nAt(tester, btn);
+      await tester.tap(btn);
+      await tester.pumpAndSettle();
+      expect(h.issues, hasLength(1));
+      expect(
+        find.descendant(of: btn, matching: find.text(l10n.fnthinkArmPairing)),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('fnthink-own-qr-plate')), findsNothing);
+    });
+
+    testWidgets('没有给新按钮的回调 ⇒ 扫码格里不画它（没有出口的按钮是假话）', (tester) async {
+      await pumpPairDialog(tester);
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-peer-scan')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-peer-own-qr')),
+        findsNothing,
       );
     });
   });

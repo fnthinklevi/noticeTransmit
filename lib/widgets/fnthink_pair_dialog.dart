@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:fnthink_push/fnthink_push.dart';
@@ -5,6 +7,7 @@ import 'package:fnthink_push/fnthink_push.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_colors.dart';
 import 'fnthink_card.dart';
+import 'fnthink_own_qr_dialog.dart';
 import 'ios_form_dialog.dart';
 
 /// 「配对另一台设备」那一格的输入弹层与提交结论（#176 片3，T28-B 的 B 侧）。
@@ -33,6 +36,15 @@ typedef FnthinkPairScanOpener = Future<FnthinkPairingRequest?> Function(
   FnthinkContract contract,
 );
 
+/// 读一次「本机现在能不能亮出配对二维码」：可用时返回封套后的二维码文本，不可用返回 null。
+/// 由宿主（配对页）注入：弹层自己不认识凭证库/坐标器（widgets 不反向依赖 services 的装配）。
+typedef FnthinkPairSelfQrLoader = Future<String?> Function();
+
+/// 扫码格里「没有可用二维码 ⇒ 新建」那一枚的出口：动作必须与设备配对页身份卡上的
+/// 「挂出一枚新口令」完全一致（宿主那边走同一个 `fnthinkIssuePairingCode`）。
+/// 返回 true = 已经挂出并发布成功，弹层随后重读 [FnthinkPairSelfQrLoader] 换成「展示自己二维码」。
+typedef FnthinkPairNewCodeIssuer = Future<bool> Function(BuildContext context);
+
 /// 配对方式二选一：手动输入（地址码 + 一次性口令）／扫码配对。
 /// 顶部的两枚按钮切换；扫到之后自动回到「手动输入」那格给人核对再点「发过去」。
 enum _PairMode { manual, scan }
@@ -52,6 +64,8 @@ Future<FnthinkPairInput?> showFnthinkPairDialog({
   required FnthinkContract contract,
   FnthinkPairingRequest? prefill,
   FnthinkPairScanOpener? onScan,
+  FnthinkPairSelfQrLoader? onLoadSelfQr,
+  FnthinkPairNewCodeIssuer? onIssueNewCode,
 }) {
   return showDialog<FnthinkPairInput>(
     context: context,
@@ -59,16 +73,29 @@ Future<FnthinkPairInput?> showFnthinkPairDialog({
       contract: contract,
       prefill: prefill,
       onScan: onScan,
+      onLoadSelfQr: onLoadSelfQr,
+      onIssueNewCode: onIssueNewCode,
     ),
   );
 }
 
 class _FnthinkPairDialog extends StatefulWidget {
-  const _FnthinkPairDialog({required this.contract, this.prefill, this.onScan});
+  const _FnthinkPairDialog({
+    required this.contract,
+    this.prefill,
+    this.onScan,
+    this.onLoadSelfQr,
+    this.onIssueNewCode,
+  });
 
   final FnthinkContract contract;
   final FnthinkPairingRequest? prefill;
   final FnthinkPairScanOpener? onScan;
+
+  /// 见 [FnthinkPairSelfQrLoader]。两个回调都给了才画扫码格里那枚「展示自己二维码 /
+  /// 新建口令」按钮（没有出口的按钮是假话，与 `onScan` 同一条规矩）。
+  final FnthinkPairSelfQrLoader? onLoadSelfQr;
+  final FnthinkPairNewCodeIssuer? onIssueNewCode;
 
   @override
   State<_FnthinkPairDialog> createState() => _FnthinkPairDialogState();
@@ -92,6 +119,73 @@ class _FnthinkPairDialogState extends State<_FnthinkPairDialog> {
 
   /// 当前停在「手动输入」还是「扫码配对」（只有宿主给了 [onScan] 才画那排切换按钮）。
   _PairMode _mode = _PairMode.manual;
+
+  /// 自己那张码：`null` = 现在没有可用二维码（按钮改画「新建」）；非 null = 封套后的码。
+  String? _selfQr;
+
+  /// 首次读 / 切到扫码格时正在重读本机二维码状态：读完前先不画那枚按钮，免得把
+  /// 「还不知道」画成「没有可用码」诱导用户误点新建（把手里还能用的口令换掉）。
+  bool _selfQrLoading = false;
+
+  /// 「新建」正在执行（挂码 + 发布 + 结论弹层）期间的防重入。
+  bool _selfQrBusy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.onLoadSelfQr != null && widget.onIssueNewCode != null) {
+      _selfQrLoading = true;
+      unawaited(_reloadSelfQr());
+    }
+  }
+
+  /// 重读本机有没有可用二维码。读失败按「没有」处理（宁可让人点新建，也不亮一枚假码）。
+  Future<void> _reloadSelfQr() async {
+    final load = widget.onLoadSelfQr;
+    if (load == null) return;
+    String? text;
+    try {
+      text = await load();
+    } catch (_) {
+      text = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      _selfQr = text;
+      _selfQrLoading = false;
+    });
+  }
+
+  /// 扫码格里的「新建口令」：与身份卡「挂出一枚新口令」走宿主同一个流程；
+  /// 成功后重读本机码，按钮随之变成「展示自己二维码」。
+  Future<void> _issueNewCode() async {
+    final issue = widget.onIssueNewCode;
+    if (issue == null || _selfQrBusy) return;
+    setState(() => _selfQrBusy = true);
+    bool ok = false;
+    try {
+      ok = await issue(context);
+    } catch (_) {
+      ok = false;
+    }
+    if (!mounted) return;
+    if (!ok) {
+      setState(() => _selfQrBusy = false);
+      return;
+    }
+    String? text;
+    try {
+      text = await widget.onLoadSelfQr?.call();
+    } catch (_) {
+      text = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      _selfQr = text;
+      _selfQrLoading = false;
+      _selfQrBusy = false;
+    });
+  }
 
   /// 链接里 / 二维码里带来的那一档 → 本机够得着的一档。
   String _resolveLevel(String? wanted) {
@@ -155,7 +249,15 @@ class _FnthinkPairDialogState extends State<_FnthinkPairDialog> {
             icon: Icons.qr_code_scanner,
             label: l10n.fnthinkPairModeScan,
             selected: _mode == _PairMode.scan,
-            onTap: () => setState(() => _mode = _PairMode.scan),
+            onTap: () {
+              setState(() => _mode = _PairMode.scan);
+              // 切进扫码格时重读一次：口令可能在这之前刚好过期/被用掉，
+              // 按钮得从「展示自己二维码」改成「新建口令」。
+              if (widget.onLoadSelfQr != null &&
+                  widget.onIssueNewCode != null) {
+                unawaited(_reloadSelfQr());
+              }
+            },
           ),
         ),
       ],
@@ -205,6 +307,34 @@ class _FnthinkPairDialogState extends State<_FnthinkPairDialog> {
               onPressed: _scan,
             ),
           ),
+          // 二选一之外的另一个方向：让对面扫本机。有可用码就展示码；没有就变成
+          // 「挂出一枚新口令」（与身份卡那枚同一条流程），挂成后这枚跟着改成展示码。
+          if (widget.onLoadSelfQr != null &&
+              widget.onIssueNewCode != null &&
+              !_selfQrLoading) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: _selfQr == null
+                  ? _PairOutlineButton(
+                      keyName: 'fnthink-pair-peer-own-qr',
+                      icon: Icons.add_circle_outline,
+                      label: l10n.fnthinkArmPairing,
+                      onPressed: _selfQrBusy ? null : _issueNewCode,
+                    )
+                  : _PairOutlineButton(
+                      keyName: 'fnthink-pair-peer-own-qr',
+                      icon: Icons.qr_code_2,
+                      label: l10n.fnthinkPairShowOwnQr,
+                      onPressed: _selfQrBusy
+                          ? null
+                          : () => showFnthinkOwnQrDialog(
+                              context,
+                              qrText: _selfQr!,
+                            ),
+                    ),
+            ),
+          ],
         ] else ...[
           TextField(
             key: const ValueKey('fnthink-pair-peer-target'),
@@ -340,6 +470,67 @@ class _PairModeButton extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  color: foreground,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 弹层里第二枚全宽按钮（「展示自己二维码 / 挂出一枚新口令」）：与上面的蓝实心
+/// [FnthinkFilledAction] 区分主次（描边蓝字），但字号、图标、高度同档 —— 不做行内小字。
+class _PairOutlineButton extends StatelessWidget {
+  const _PairOutlineButton({
+    required this.keyName,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final String keyName;
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    final blue = AppColors.systemBlue(context);
+    final foreground = enabled ? blue : AppColors.tertiaryLabel(context);
+    return CupertinoButton(
+      key: ValueKey(keyName),
+      padding: EdgeInsets.zero,
+      minimumSize: Size.zero,
+      onPressed: onPressed,
+      child: Container(
+        height: 44,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: enabled
+                ? blue.withValues(alpha: 0.55)
+                : AppColors.separator(context),
+            width: 1,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 18, color: foreground),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
                   color: foreground,
                 ),
               ),

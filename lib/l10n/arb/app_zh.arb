@@ -2488,6 +2488,8 @@
   "fnthinkPairPeerScan": "打开相机扫码",
     "fnthinkPairModeManual": "手动输入",
     "fnthinkPairModeScan": "扫码配对",
+    "fnthinkPairShowOwnQr": "展示自己二维码",
+  "fnthinkPairOwnQrTitle": "本机配对二维码",
   "fnthinkPairPeerScanned": "这两格是刚从对端二维码里读出来的，不是你打的 —— 先确认那是你要配的那台",
   "fnthinkScanTitle": "扫对端的配对二维码",
   "fnthinkScanHint": "把镜头对准另一台设备上显示的配对二维码",

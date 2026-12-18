@@ -4672,6 +4672,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fnthinkPairModeScan => 'Scan to pair';
 
   @override
+  String get fnthinkPairShowOwnQr => 'Show my QR code';
+
+  @override
+  String get fnthinkPairOwnQrTitle => 'This device\'s pairing QR';
+
+  @override
   String get fnthinkPairPeerScanned =>
       'These two fields were read from the peer\'s QR code just now, not typed by you — check that it is the device you mean to pair with';
 
