@@ -33,7 +33,7 @@ final String peerCode = FnthinkPairingCode.generate(contract).value;
 final String lowestLevel = contract.pairRequestableLevels.first;
 final String highestLevel = contract.pairRequestableLevels.last;
 
-/// 对端那台「本机身份」卡上会画出来的那串载荷（与身份卡同一份拼装作者）。
+/// 对端那台「本机身份」卡上会拼出来的明文载荷（与身份卡同一份拼装作者）。
 String payload({String? to, String? code, String? level, int? version}) {
   return FnthinkPairingRequest(
     addressCode: to ?? peerAddress,
@@ -41,6 +41,28 @@ String payload({String? to, String? code, String? level, int? version}) {
     level: level ?? lowestLevel,
     contractVersion: version ?? contract.contractVersion,
   ).qrText(contract);
+}
+
+/// 身份卡真正印进二维码的那串：明文载荷套上封套（与身份卡同一个作者）。
+String sealedPayload({String? to, String? code, String? level, int? version}) {
+  return FnthinkPairingQrEnvelope.seal(
+    payload(to: to, code: code, level: level, version: version),
+  );
+}
+
+/// 取出身份卡里画二维码的那个 widget 手上拿的数据串（PrettyQrDataView 是
+/// pretty_qr_code 的库内 widget，不导出；这里按运行时类型找它，只读 `data`）。
+String qrDataOf(WidgetTester tester) {
+  final view = tester.widget(
+    find.descendant(
+      of: find.byKey(const ValueKey('fnthink-pairing-qr')),
+      matching: find.byWidgetPredicate(
+        (w) => w.runtimeType.toString() == 'PrettyQrDataView',
+      ),
+    ),
+  );
+  // ignore: avoid_dynamic_calls
+  return (view as dynamic).data as String;
 }
 
 AppLocalizations l10nAt(WidgetTester tester, Finder finder) =>
@@ -430,11 +452,11 @@ void main() {
       return (feed: feed, popped: popped);
     }
 
-    testWidgets('判过 ⇒ 原样 pop 回那份请求（两项 + 档位）', (tester) async {
+    testWidgets('判过 ⇒ 原样 pop 回那份请求（两项 + 档位）；扫的是加密封套后的码', (tester) async {
       final h = await openScanner(tester);
       expect(find.byType(FnthinkQrScanPage), findsOneWidget);
       expect(find.byKey(const ValueKey('fnthink-scan-hint')), findsOneWidget);
-      h.feed(payload(level: highestLevel));
+      h.feed(sealedPayload(level: highestLevel));
       await tester.pumpAndSettle();
       expect(find.byType(FnthinkQrScanPage), findsNothing);
       expect(h.popped, hasLength(1));
@@ -443,6 +465,16 @@ void main() {
       expect(request.pairingCode, peerCode);
       expect(request.level, highestLevel);
       expect(request.contractVersion, contract.contractVersion);
+    });
+
+    testWidgets('旧版明文码（升级前印的）仍能扫过（两台设备版本不一致也不卡死）', (tester) async {
+      final h = await openScanner(tester);
+      h.feed(payload(level: highestLevel));
+      await tester.pumpAndSettle();
+      expect(find.byType(FnthinkQrScanPage), findsNothing);
+      expect(h.popped, hasLength(1));
+      expect(h.popped.single!.addressCode, peerAddress);
+      expect(h.popped.single!.pairingCode, peerCode);
     });
 
     testWidgets('判不过 ⇒ 留在这一页只说通用那句，换一张对的再扫就过', (tester) async {
@@ -459,10 +491,18 @@ void main() {
       expect(find.text(l10n.fnthinkScanRejected), findsOneWidget);
       expect(find.byKey(const ValueKey('fnthink-scan-hint')), findsNothing);
       // 版本对不上、多带未知字段、口令形状不对 都塌成同一句（原因不进界面）。
+      final sealed = sealedPayload();
+      final mid = sealed.length ~/ 2;
+      final tampered =
+          '${sealed.substring(0, mid)}${sealed[mid] == 'A' ? 'B' : 'A'}'
+          '${sealed.substring(mid + 1)}';
       for (final bad in [
         payload(version: contract.contractVersion + 1),
+        sealedPayload(version: contract.contractVersion + 1),
         '${payload()}&extra=1',
         payload(code: 'not-a-code'),
+        tampered,
+        'fnp1:not-a-real-envelope',
       ]) {
         h.feed(bad);
         await tester.pump();
@@ -470,7 +510,7 @@ void main() {
         expect(h.popped, isEmpty);
       }
       // 下一张对的照样能过（判不过不把页面卡死）。
-      h.feed(payload());
+      h.feed(sealedPayload());
       await tester.pumpAndSettle();
       expect(h.popped, hasLength(1));
       expect(h.popped.single!.addressCode, peerAddress);
@@ -558,6 +598,18 @@ void main() {
       );
       // 刚进页面：没问过服务器 ⇒ 读数不完整（unknown），也画码（码可能还有效）。
       expect(find.byKey(const ValueKey('fnthink-pairing-qr')), findsOneWidget);
+      // 画进码里的是加密封套：普通扫码器看不到协议名 / 地址码 / 一次性口令明文；
+      // 本 App 解出来仍是同一条明文载荷（契约字段序、版本、最低档）。
+      final sealed = qrDataOf(tester);
+      expect(sealed, startsWith(FnthinkPairingQrEnvelope.prefix));
+      for (final leak in ['fnthink-push', peerAddress, peerCode]) {
+        expect(
+          sealed,
+          isNot(contains(leak)),
+          reason: '二维码明文里出现 `$leak` = 封套没盖住',
+        );
+      }
+      expect(FnthinkPairingQrEnvelope.open(sealed), payload());
       // 点一次「挂出」：服务器确认 ⇒ active，码仍在、提示语跟着。
       await tester.ensureVisible(
         find.byKey(const ValueKey('fnthink-arm-pairing')),

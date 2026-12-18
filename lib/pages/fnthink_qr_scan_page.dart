@@ -82,9 +82,16 @@ class _FnthinkQrScanPageState extends State<FnthinkQrScanPage> {
   }
 
   /// 一段扫到的原文 → 能填表的那份请求（或一句「这张不行」）。
+  ///
+  /// 现行二维码印的是封套（[FnthinkPairingQrEnvelope.open] 解出来才是明文载荷）；
+  /// 不是封套的文本（旧版明文二维码、粘贴来的配对链接）原样交给同一个
+  /// [FnthinkPairingRequest.parse] 判据 —— 判据仍只有包层那一份，这里只多一层拆信封。
   void _handleRaw(String raw) {
     if (_handled || !mounted) return;
-    final parsed = FnthinkPairingRequest.parse(widget.contract, raw);
+    final parsed = FnthinkPairingRequest.parse(
+      widget.contract,
+      FnthinkPairingQrEnvelope.open(raw) ?? raw,
+    );
     final request = parsed.request;
     if (!parsed.ok || request == null) {
       if (!_rejected) setState(() => _rejected = true);

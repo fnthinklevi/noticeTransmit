@@ -282,10 +282,36 @@ void main() {
       reason: '身份卡里画码的载荷也只许拼一次',
     );
     expect(src, isNot(contains('fnthink-push')), reason: '前缀来自契约，不抄字面量');
+    // 二维码不许直接印明文载荷：身份卡里必须过封套再交给二维码渲染，且封套前缀
+    // 只许住在包层那一个文件里（界面里抄字面量 = 改封套版本/算法时漏改一处就印废码）。
+    expect(
+      RegExp(r'FnthinkPairingQrEnvelope\.seal\(').allMatches(src).length,
+      1,
+      reason: '身份卡把 qrText 明文直接印进二维码 = 普通扫码器一眼读出协议与口令',
+    );
+    expect(
+      src,
+      isNot(contains('fnp1:')),
+      reason: '封套前缀只在 FnthinkPairingQrEnvelope 里（包层单一作者），界面不抄',
+    );
     expect(
       RegExp(r'final FnthinkContract\? contract;').allMatches(src).length,
       1,
       reason: '契约由宿主交进来（可空）：没有契约就不画码，卡不自己编一份载荷',
+    );
+  });
+
+  test('扫码页拆封套只走包层那一个作者：不自己 base64 解码、不抄封套前缀', () {
+    final src = stripComments(read(scanPage));
+    expect(
+      RegExp(r'FnthinkPairingQrEnvelope\.open\(').allMatches(src).length,
+      1,
+      reason: '拆信封也只有包层那一个作者：页面自己解 base64 = 第二个解码器',
+    );
+    expect(
+      src,
+      isNot(anyOf([contains('base64'), contains('fnp1:')])),
+      reason: '封套前缀/编码细节只许住在包层（改版本时页面不用跟着改）',
     );
   });
 }

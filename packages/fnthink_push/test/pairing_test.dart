@@ -326,4 +326,81 @@ void main() {
       );
     });
   });
+
+  group('配对二维码封套（FnthinkPairingQrEnvelope）', () {
+    final plain = FnthinkPairingRequest(
+      addressCode: '8K3FJ6QPTM9WZ4VHNS',
+      pairingCode: '7YD4RKQPBM8XZ3VHNT6J',
+      level: 'L1',
+      contractVersion: contract.contractVersion,
+    ).qrText(contract);
+
+    test('二维码里不再是明文：协议名/字段名/地址码/口令都不出现，解回来还是原载荷', () {
+      final sealed = FnthinkPairingQrEnvelope.seal(plain);
+      expect(sealed, startsWith(FnthinkPairingQrEnvelope.prefix));
+      for (final leak in [
+        'fnthink-push',
+        'pair?',
+        'to=',
+        'code=',
+        '8K3FJ6QPTM9WZ4VHNS',
+        '7YD4RKQPBM8XZ3VHNT6J',
+      ]) {
+        expect(
+          sealed,
+          isNot(contains(leak)),
+          reason: '二维码明文里出现 `$leak` = 封套没盖住（普通扫码器一眼读光）',
+        );
+      }
+      final opened = FnthinkPairingQrEnvelope.open(sealed);
+      expect(opened, plain);
+      expect(FnthinkPairingRequest.parse(contract, opened!).ok, isTrue);
+    });
+
+    test('每次封套换新 nonce：同一载荷印两次是两串不同密文，但都解回同一条', () {
+      final a = FnthinkPairingQrEnvelope.seal(plain);
+      final b = FnthinkPairingQrEnvelope.seal(plain);
+      expect(a, isNot(b), reason: '固定 nonce 会让同一口令的两张码长得一样（重放/比对口子）');
+      expect(FnthinkPairingQrEnvelope.open(a), plain);
+      expect(FnthinkPairingQrEnvelope.open(b), plain);
+    });
+
+    test('封套被改过/截断/乱填 ⇒ open 回 null（交给 parse 以 prefix 拒，不抛异常）', () {
+      final sealed = FnthinkPairingQrEnvelope.seal(plain);
+      final body = sealed.substring(FnthinkPairingQrEnvelope.prefix.length);
+      // 换掉中间一个字符（避开前面 nonce 与尾部标签两端，确保真的动了密文/标签）。
+      final at = body.length ~/ 2;
+      final replacement = body[at] == 'A' ? 'B' : 'A';
+      final tampered =
+          '${FnthinkPairingQrEnvelope.prefix}'
+          '${body.substring(0, at)}$replacement${body.substring(at + 1)}';
+      expect(FnthinkPairingQrEnvelope.open(tampered), isNull);
+      expect(
+        FnthinkPairingQrEnvelope.open(sealed.substring(0, sealed.length - 4)),
+        isNull,
+      );
+      for (final junk in [
+        'fnp1:',
+        'fnp1:AAAA',
+        'fnp1:not base64 !!',
+        'fnp2:whatever',
+        '',
+      ]) {
+        expect(
+          () => FnthinkPairingQrEnvelope.open(junk),
+          returnsNormally,
+          reason: '扫到垃圾串只能得到 null，不许抛',
+        );
+        expect(FnthinkPairingQrEnvelope.open(junk), isNull);
+      }
+    });
+
+    test('不是封套的文本（旧明文载荷 / 配对链接 / 任意网址）open 回 null', () {
+      expect(FnthinkPairingQrEnvelope.open(plain), isNull);
+      expect(FnthinkPairingQrEnvelope.open('https://example.com/x'), isNull);
+      expect(FnthinkPairingQrEnvelope.open(''), isNull);
+      // 回落路径仍然成立：旧明文码照扫不误（升级过渡期两台设备版本不一致也能配对）。
+      expect(FnthinkPairingRequest.parse(contract, plain).ok, isTrue);
+    });
+  });
 }

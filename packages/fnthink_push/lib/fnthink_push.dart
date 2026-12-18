@@ -15,6 +15,7 @@ export 'src/credentials.dart';
 export 'src/delivery.dart';
 export 'src/endpoint_ingress.dart';
 export 'src/pairing.dart';
+export 'src/pairing_qr_envelope.dart';
 export 'src/receive_kernel.dart';
 export 'src/remote_command.dart';
 export 'src/report_payload.dart';

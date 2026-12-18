@@ -197,22 +197,25 @@ class _FnthinkIdentityCardState extends State<FnthinkIdentityCard> {
     final pairing = snapshot.pairing;
     final lifecycle = pairing == null ? null : _lifecycle(pairing, snapshot);
     final contract = widget.contract;
-    // 要印进二维码的那串文本。**同一份载荷**（`FnthinkPairingRequest.qrText`）—— 不另拼一遍，
-    // 否则某天改了载荷拼法而忘了这一处，对端扫到的就是一份旧写法的码而界面看上去完全正常。
+    // 要印进二维码的那串文本。内层载荷**仍是** `FnthinkPairingRequest.qrText`（与配对链接
+    // 同一条，不另拼一遍）；外面套一层 [FnthinkPairingQrEnvelope] 再印 —— 二维码会被普通
+    // 扫码器/相册直接读出来，不能把协议名前缀、地址码与一次性口令的明文摊在码里。
     // 档位取契约名单里的第一档（最低那档）：扫完弹层里那排 chip 仍可改，由用户自己往上点。
-    String? qrText;
+    String? qrCodeText;
     if (contract != null &&
         code != null &&
         pairing != null &&
         lifecycle != null &&
         (lifecycle == FnthinkPairingLifecycle.active ||
             lifecycle == FnthinkPairingLifecycle.unknown)) {
-      qrText = FnthinkPairingRequest(
-        addressCode: code,
-        pairingCode: pairing.code.value,
-        level: contract.pairRequestableLevels.first,
-        contractVersion: contract.contractVersion,
-      ).qrText(contract);
+      qrCodeText = FnthinkPairingQrEnvelope.seal(
+        FnthinkPairingRequest(
+          addressCode: code,
+          pairingCode: pairing.code.value,
+          level: contract.pairRequestableLevels.first,
+          contractVersion: contract.contractVersion,
+        ).qrText(contract),
+      );
     }
     return FnthinkCard(
       title: l10n.fnthinkIdentitySection,
@@ -299,8 +302,9 @@ class _FnthinkIdentityCardState extends State<FnthinkIdentityCard> {
         ],
         // 让对端扫的那张码：只在口令还没「死」的时候画（有效 / 读数不完整但没看见坏消息）。
         // 用过 / 看起来过期 / 没上到服务器时画出来，对端扫了只会换回一句与"口令错"同形的拒
-        // —— 那等于让这台替一枚死码作担保。载荷就是 `qrText`（与配对链接同一条），不另造一套。
-        if (qrText != null) ...[
+        // —— 那等于让这台替一枚死码作担保。内层载荷就是 `qrText`（与配对链接同一条），
+        // 外面再套封套，不另造一套字段。
+        if (qrCodeText != null) ...[
           const SizedBox(height: 10),
           Center(
             child: Container(
@@ -314,7 +318,7 @@ class _FnthinkIdentityCardState extends State<FnthinkIdentityCard> {
                 width: 180,
                 height: 180,
                 child: PrettyQrView.data(
-                  data: qrText,
+                  data: qrCodeText,
                   // 纠错等级取 M（与端点页那张码同一档）：屏幕显示比打印更吃反光。
                   errorCorrectLevel: QrErrorCorrectLevel.M,
                 ),

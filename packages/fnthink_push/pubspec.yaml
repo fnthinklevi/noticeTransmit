@@ -10,6 +10,9 @@ environment:
 dependencies:
   # 只用来算凭证摘要（sha256）。主 App 已依赖同一个包，这里不引入新的解析压力。
   crypto: ^3.0.3
+  # 配对二维码封套（pairing_qr_envelope.dart）：AES-256-GCM 用纯 Dart 同步实现；
+  # 主 App 的备份/模板加密已依赖同一版本，不新增依赖树。
+  cryptography: ^2.7.0
 
 dev_dependencies:
   test: ^1.25.0
