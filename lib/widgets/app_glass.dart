@@ -33,16 +33,20 @@ class GlassSurface extends StatelessWidget {
   final double? blurSigma;
   final bool showShadow;
 
-  /// 这块玻璃是不是「贴着屏幕最顶边的一整条 chrome」（玻璃顶栏）。
+  /// 这块玻璃是不是「贴着屏幕最顶边的一整条」（玻璃顶栏）。
   ///
-  /// 开 true 会连带三件事，都是「贴到物理屏幕边缘」的直接后果：
-  /// 1. **不画顶边**的 1px 高光与顶部 rim —— 高光本来是给悬空的玻璃边受光用的，
-  ///    贴到屏幕边缘就变成一道 1px 白缝（2026-12-18 模拟器截图里肉眼可见，维护者当场点出）；
-  /// 2. **只留底边一条 rim** 当分隔线，左右两边贴在屏幕侧边、画了也看不见；
-  /// 3. **底色取单一 tint、不铺渐变、不叠斜向高光** —— 顶栏横跨整个屏宽、又紧贴屏幕顶边，
-  ///    渐变在这么长一条上会被读成「状态栏那一格和下面不是一个色」（维护者原话：
-  ///    「这一块的色差明显不协调……底色一致不是更美观吗」）；单色之后整条一个底色，
-  ///    材质靠模糊与底边 rim 表达，不靠明暗过渡。
+  /// 开 true 之后它**不染色、不画边框、不叠高光、不加阴影，只保留背景模糊** ——
+  /// 整条与页面背景同色，看不出「顶栏」和「页面」的分界（2026-12-18 维护者第二次点出：
+  /// 「我要的是从通知推送助手标题到底部都是一个底色」）。
+  ///
+  /// 保留下来的只有模糊，因为滚动内容会从顶栏下面经过，糊掉才不跟标题打架；静止时
+  /// 背景是一条平滑渐变，模糊它得到的还是同一个颜色，所以静止态看不出这一条。
+  ///
+  /// 历史口径（已废弃，别改回去）：先是「斜向 tint 渐变 + 1px 顶高光 + 四边 rim」，
+  /// 贴边后顶高光变成屏幕顶端一道白线、渐变在整屏宽上左右不匀；改成「单色 tint +
+  /// 底边 0.5px rim」之后仍有色差 —— dark 下单色 chrome tint 叠在 pageTop 上把
+  /// 顶栏提亮到 #16171A（页面是 #050506），底边 rim 又是一条看得见的线，于是
+  /// 「状态栏那格和下面不是一个色」照旧成立。只要还在染色，就不可能是「一个底色」。
   ///
   /// 只给贴边整条用，因此调用方必须传 `BorderRadius.zero`（圆角 + 非均匀边会自相矛盾）。
   final bool flushWithTop;
@@ -53,21 +57,19 @@ class GlassSurface extends StatelessWidget {
     final solid = MediaQuery.of(context).highContrast;
 
     if (solid) {
+      // 贴边整条在增强对比度下同样不染色：它的颜色必须与页面完全一致，
+      // 加任何底色（连 `cardBg` 都算）都会重新出现「顶栏一条、页面一条」的色差。
+      // 代价是滚动内容不再被糊住 —— 可访问性优先，且此时本来也没有模糊可用。
+      if (flushWithTop) {
+        return Container(margin: margin, padding: padding, child: child);
+      }
       return Container(
         margin: margin,
         padding: padding,
         decoration: BoxDecoration(
           color: AppColors.cardBg(context),
           borderRadius: borderRadius,
-          border: flushWithTop
-              // 贴边条只留底边：顶边画了就是屏幕顶端的一道白缝。
-              ? Border(
-                  bottom: BorderSide(
-                    color: AppColors.separator(context),
-                    width: 0.5,
-                  ),
-                )
-              : Border.all(color: AppColors.separator(context), width: 0.5),
+          border: Border.all(color: AppColors.separator(context), width: 0.5),
         ),
         child: child,
       );
@@ -115,8 +117,9 @@ class GlassSurface extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: borderRadius,
-              // 贴边条只要一个底色（见 flushWithTop 第 3 条）；其余玻璃走斜向渐变。
-              color: flushWithTop ? tintTop : null,
+              // 贴边条**不染色**（见 flushWithTop）：颜色完全由页面背景决定，
+              // 其余玻璃走斜向渐变。
+              color: flushWithTop ? Colors.transparent : null,
               gradient: flushWithTop
                   ? null
                   : LinearGradient(
@@ -124,10 +127,10 @@ class GlassSurface extends StatelessWidget {
                       end: Alignment.bottomRight,
                       colors: <Color>[tintTop, tintBottom],
                     ),
+              // 贴边条不画任何边框：底边那条 0.5px rim 就是「顶栏下面一道线」的来源，
+              // 维护者要的是「一个底色」，不是「一条分隔线」。
               border: flushWithTop
-                  // 贴边条只留底边一条 rim：顶边那条会变成屏幕顶端的一道白缝
-                  // （实测顶行 #7A，第 3 行就回落到 #20，肉眼就是一根亮线）。
-                  ? Border(bottom: BorderSide(color: tokens.rim, width: 0.5))
+                  ? null
                   : Border.all(color: tokens.rim, width: 0.5),
             ),
             child: Stack(
@@ -175,7 +178,8 @@ class GlassSurface extends StatelessWidget {
   }
 }
 
-/// 玻璃顶栏（三个主 tab 用）。贴边、无外阴影，只留底部一条 rim 当分隔线。
+/// 玻璃顶栏（三个主 tab 用）。与页面背景**同色**：不染色、无边框、无阴影，
+/// 只留一层背景模糊，滚动内容经过时被糊住。
 ///
 /// ⚠ 调用页必须同时开 `Scaffold(extendBodyBehindAppBar: true)` 并给 body 补
 /// `kToolbarHeight + MediaQuery.paddingOf(context).top` 的顶部 inset：
@@ -218,9 +222,9 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
       leading: leading,
       actions: actions,
       bottom: bottom,
-      // 顶栏是「固定 chrome」：用 chrome 那一档更实的 tint，滚动内容经过时
-      // 图标与标题仍然可读；弹层那一档留给 dialog。
-      // flushWithTop：贴着屏幕顶边，所以不画顶边高光/rim，tint 走竖向渐变。
+      // 顶栏这一条不染色（见 flushWithTop）：它的颜色必须完全等于页面背景，
+      // 维护者要的是「从标题到底部一个底色」。这里仍走 chrome 档是为了拿它的
+      // 模糊强度（σ 20），色调不参与渲染。
       flexibleSpace: const GlassSurface(
         variant: GlassSurfaceVariant.chrome,
         borderRadius: BorderRadius.zero,

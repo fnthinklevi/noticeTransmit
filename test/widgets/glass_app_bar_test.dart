@@ -59,7 +59,7 @@ void main() {
     expect(withBottom.preferredSize.height, kToolbarHeight + 44);
   });
 
-  testWidgets('渲染的是真 AppBar：透明底 + flexibleSpace 里一片 chrome 玻璃', (tester) async {
+  testWidgets('渲染的是真 AppBar：透明底 + flexibleSpace 里一片贴边玻璃', (tester) async {
     await tester.pumpWidget(_host(_page));
     await tester.pumpAndSettle();
 
@@ -75,9 +75,43 @@ void main() {
     expect(glass.variant, GlassSurfaceVariant.chrome);
     expect(glass.borderRadius, BorderRadius.zero);
     expect(glass.showShadow, isFalse);
+    expect(glass.flushWithTop, isTrue);
 
-    // 正常对比度下确实有一层模糊（否则这片玻璃只是个半透明色块）。
+    // 正常对比度下确实有一层模糊（否则滚动内容会直接压在标题上）。
     expect(find.byType(BackdropFilter), findsWidgets);
+  });
+
+  testWidgets('贴边顶栏不染色、不画边框：颜色完全交给页面背景（一个底色）', (tester) async {
+    // 这一条钉的是维护者第二次点出的要求：「从通知推送助手标题到底部都是一个底色」。
+    // 只要顶层还叠一层 tint、或底边还留一条 rim，顶栏就与页面是两种颜色/多一道线 ——
+    // 截图里表现为「状态栏那一格比下面亮」「顶栏下沿一条线」。
+    await tester.pumpWidget(_host(_page));
+    await tester.pumpAndSettle();
+
+    final decorations = tester
+        .widgetList<DecoratedBox>(
+          find.descendant(
+            of: find.byType(GlassSurface),
+            matching: find.byType(DecoratedBox),
+          ),
+        )
+        .map((d) => d.decoration)
+        .whereType<BoxDecoration>()
+        .toList();
+    expect(decorations, isNotEmpty, reason: '没找到玻璃自己的装饰层');
+    for (final decoration in decorations) {
+      expect(
+        decoration.color,
+        anyOf(isNull, Colors.transparent),
+        reason: '贴边顶栏不许染色：任何底色都会让它与页面分成两截',
+      );
+      expect(decoration.gradient, isNull, reason: '贴边顶栏不许铺渐变：整屏宽的渐变会被读成左右色差');
+      expect(
+        decoration.border,
+        isNull,
+        reason: '贴边顶栏不许画 rim：底边那条 0.5px 就是「为什么会有一条线」',
+      );
+    }
   });
 
   testWidgets('增强对比度 ⇒ 实心降级：玻璃里不再有 BackdropFilter，标题照样画得出', (tester) async {
