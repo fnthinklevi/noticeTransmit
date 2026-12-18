@@ -460,11 +460,11 @@ push 到仓库本体时漂移由 CI 自动校平并回写（`--fix`），PR / fo
 | 服务端契约测试（jest） | 1059 例 <!--k:jest_tests--> |
 | 服务端测试套件数 | 54 套件 <!--k:jest_suites--> |
 | l10n 词条（zh；en 同数锁定） | 1821 条 <!--k:l10n_keys--> |
-| Dart 源码行数（lib/） | 100618 行 <!--k:dart_loc_lib--> |
-| Dart 测试行数（test/） | 103734 行 <!--k:dart_loc_test--> |
+| Dart 源码行数（lib/） | 100629 行 <!--k:dart_loc_lib--> |
+| Dart 测试行数（test/） | 103812 行 <!--k:dart_loc_test--> |
 | Kotlin 源码行数（android main） | 28728 行 <!--k:kotlin_loc_main--> |
 | Kotlin 测试行数（android test） | 22698 行 <!--k:kotlin_loc_test--> |
-| 应用版本（pubspec） | 1.6.12+208 <!--k:app_version--> |
+| 应用版本（pubspec） | 1.6.12+209 <!--k:app_version--> |
 | 数据库 schema 版本 | 31 v <!--k:db_version--> |
 | Flutter（CI pin） | 3.47.7 <!--k:flutter_version--> |
 | Dart SDK 地板（pubspec） | 3.13.0 <!--k:dart_sdk--> |
