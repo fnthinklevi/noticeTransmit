@@ -33,6 +33,7 @@ import 'fnthink_consent_gate.dart';
 import '../widgets/ios_dialog_actions.dart';
 import '../widgets/ios_input_dialog.dart';
 import 'fnthink_peer_detail_page.dart';
+import 'fnthink_qr_scan_page.dart';
 import 'fnthink_send_page.dart';
 
 import 'package:notice_transmit/widgets/app_page_route.dart';
@@ -414,6 +415,7 @@ class _FnthinkPeersPageState extends State<FnthinkPeersPage> {
                 onArm: _armPairingForCard,
                 onPublish: _publishPairingForCard,
                 note: l10n.fnthinkPairingPeersHint,
+                contract: _contract,
               ),
             ],
           ],
@@ -1255,6 +1257,7 @@ class _FnthinkPeersPageState extends State<FnthinkPeersPage> {
       context: context,
       contract: contract,
       prefill: prefill,
+      onScan: _openPairScan,
     );
     if (input == null || !mounted) return;
     setState(() => _busy = true);
@@ -1301,5 +1304,20 @@ class _FnthinkPeersPageState extends State<FnthinkPeersPage> {
       return;
     }
     await _pairWithPeer(prefill: link.request);
+  }
+
+  /// 「扫码填入」那一枚的出口：推扫码页，带回来的那份请求原样交回弹层。
+  ///
+  /// 弹层不认识扫码页（widgets 层不反向依赖 pages 层）⇒ 入口由这一页从 `onScan` 递进去。
+  /// 扫码只负责「填」：提交仍走 [_pairWithPeer] 里同一发 `pairWithDevice`。
+  Future<FnthinkPairingRequest?> _openPairScan(
+    BuildContext context,
+    FnthinkContract contract,
+  ) {
+    return Navigator.of(context).push<FnthinkPairingRequest>(
+      AppPageRoute<FnthinkPairingRequest>(
+        builder: (_) => FnthinkQrScanPage(contract: contract),
+      ),
+    );
   }
 }

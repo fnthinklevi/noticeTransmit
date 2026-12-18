@@ -1,0 +1,482 @@
+/// 扫码配对（`docs/todo.md` §2）那一族的 widget 用例。
+///
+/// 钉四件事：
+///  ① 配对弹层里的「扫码填入」把扫回来的那份请求灌进两格 + 档位，**不自动提交**；
+///     扫码页返回 null（用户退回来）时一个字都不动；
+///  ② 扫码页判不过 ⇒ 留在页上只说同一句、继续扫；判过 ⇒ 原样 `pop` 回那份请求；
+///     扫到的原文不落任何日志（静态守卫那条）；
+///  ③ 相机打不开 ⇒ 降级说明在场、不崩；
+///  ④ 身份卡只在口令还没「死」的时候画二维码（active / unknown 画，expired / consumed /
+///     notPublished 不画）—— 画一枚死码等于让这台替它作担保；没有契约也不画。
+library;
+
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fnthink_push/fnthink_push.dart';
+import 'package:notice_transmit/l10n/app_localizations.dart';
+import 'package:notice_transmit/pages/fnthink_qr_scan_page.dart';
+import 'package:notice_transmit/services/fnthink_credential_store.dart';
+import 'package:notice_transmit/services/fnthink_identity_service.dart';
+import 'package:notice_transmit/widgets/app_page_route.dart';
+import 'package:notice_transmit/widgets/app_root.dart';
+import 'package:notice_transmit/widgets/fnthink_identity_card.dart';
+import 'package:notice_transmit/widgets/fnthink_pair_dialog.dart';
+
+import '../support/scroll_into_view.dart';
+
+/// 真契约（字段名 / 前缀 / 版本 / 档位表全从它读，测试不抄任何一份）。
+final FnthinkContract contract = FnthinkContract.readFile();
+final String peerAddress = FnthinkAddressCode.generate(contract).value;
+final String peerCode = FnthinkPairingCode.generate(contract).value;
+final String lowestLevel = contract.pairRequestableLevels.first;
+final String highestLevel = contract.pairRequestableLevels.last;
+
+/// 对端那台「本机身份」卡上会画出来的那串载荷（与身份卡同一份拼装作者）。
+String payload({String? to, String? code, String? level, int? version}) {
+  return FnthinkPairingRequest(
+    addressCode: to ?? peerAddress,
+    pairingCode: code ?? peerCode,
+    level: level ?? lowestLevel,
+    contractVersion: version ?? contract.contractVersion,
+  ).qrText(contract);
+}
+
+AppLocalizations l10nAt(WidgetTester tester, Finder finder) =>
+    AppLocalizations.of(tester.element(finder.first));
+
+void main() {
+  group('配对弹层的「扫码填入」', () {
+    testWidgets('扫到一份请求 ⇒ 两格与档位都填上、说清来路，但不自动提交', (tester) async {
+      final results = <FnthinkPairInput?>[];
+      await tester.pumpWidget(
+        AppRoot(
+          locale: const Locale('zh'),
+          dark: false,
+          home: Builder(
+            builder: (context) => Center(
+              child: CupertinoButton(
+                key: const ValueKey('open'),
+                onPressed: () async {
+                  final input = await showFnthinkPairDialog(
+                    context: context,
+                    contract: contract,
+                    onScan: (_, _) async => FnthinkPairingRequest(
+                      addressCode: peerAddress,
+                      pairingCode: peerCode,
+                      level: highestLevel,
+                      contractVersion: contract.contractVersion,
+                    ),
+                  );
+                  results.add(input);
+                },
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('open')));
+      await tester.pumpAndSettle();
+      final l10n = l10nAt(tester, find.byKey(const ValueKey('open')));
+      // 没扫之前：两格是空的、提交是灰的、扫码入口在。
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-peer-scan')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-peer-scanned')),
+        findsNothing,
+      );
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const ValueKey('fnthink-pair-peer-target')),
+            )
+            .controller!
+            .text,
+        isEmpty,
+      );
+      await tester.tap(find.byKey(const ValueKey('fnthink-pair-peer-scan')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const ValueKey('fnthink-pair-peer-target')),
+            )
+            .controller!
+            .text,
+        peerAddress,
+      );
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const ValueKey('fnthink-pair-peer-code')),
+            )
+            .controller!
+            .text,
+        peerCode,
+      );
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-peer-scanned')),
+        findsOneWidget,
+      );
+      expect(find.text(l10n.fnthinkPairPeerScanned), findsOneWidget);
+      expect(
+        tester
+            .widget<ChoiceChip>(
+              find.byKey(ValueKey('fnthink-pair-peer-level-$highestLevel')),
+            )
+            .selected,
+        isTrue,
+        reason: '扫到的档位在契约名单里 ⇒ 就选它，不许擅自压到最低',
+      );
+      expect(
+        results,
+        isEmpty,
+        reason: '扫码只负责「填」：扫完不自动提交（提交仍要点「发过去」，而且提交 ≠ 配对成功）',
+      );
+      // 填全了 ⇒ 提交键变成可点；点下去原样交回那一对 + 那一档。
+      final submit = find.byKey(const ValueKey('fnthink-pair-peer-submit'));
+      await centerInView(tester, submit);
+      await tester.pumpAndSettle();
+      expect(tester.widget<GestureDetector>(submit).onTap, isNotNull);
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(results, hasLength(1));
+      expect(results.single!.target, peerAddress);
+      expect(results.single!.code, peerCode);
+      expect(results.single!.level, highestLevel);
+    });
+
+    testWidgets('从扫码页退回来（null）⇒ 两格原样空着、提交仍不会发出去', (tester) async {
+      final results = <FnthinkPairInput?>[];
+      await tester.pumpWidget(
+        AppRoot(
+          locale: const Locale('zh'),
+          dark: false,
+          home: Builder(
+            builder: (context) => Center(
+              child: CupertinoButton(
+                key: const ValueKey('open'),
+                onPressed: () async {
+                  final input = await showFnthinkPairDialog(
+                    context: context,
+                    contract: contract,
+                    onScan: (_, _) async => null,
+                  );
+                  results.add(input);
+                },
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('open')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('fnthink-pair-peer-scan')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-peer-scanned')),
+        findsNothing,
+      );
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const ValueKey('fnthink-pair-peer-target')),
+            )
+            .controller!
+            .text,
+        isEmpty,
+      );
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const ValueKey('fnthink-pair-peer-code')),
+            )
+            .controller!
+            .text,
+        isEmpty,
+      );
+      // 提交键此时是灰的：点了也发不出去（液态玻璃后动作由 `GlassDialogAction` 画成
+      // `GestureDetector`，禁用即 `onTap == null`）。
+      final submit = find.byKey(const ValueKey('fnthink-pair-peer-submit'));
+      expect(tester.widget<GestureDetector>(submit).onTap, isNull);
+      expect(results, isEmpty);
+    });
+
+    testWidgets('没有给 onScan 就不画那一枚（没有出口的按钮是假话）', (tester) async {
+      await tester.pumpWidget(
+        AppRoot(
+          locale: const Locale('zh'),
+          dark: false,
+          home: Builder(
+            builder: (context) => Center(
+              child: CupertinoButton(
+                key: const ValueKey('open'),
+                onPressed: () =>
+                    showFnthinkPairDialog(context: context, contract: contract),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('open')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-peer-scan')),
+        findsNothing,
+      );
+    });
+  });
+
+  group('扫码页', () {
+    /// 把扫码页推起来，并留一个能把原文喂进去的回调 + 记录 pop 回来的那份请求。
+    Future<({ValueChanged<String> feed, List<FnthinkPairingRequest?> popped})>
+    openScanner(WidgetTester tester) async {
+      final popped = <FnthinkPairingRequest?>[];
+      late ValueChanged<String> feed;
+      await tester.pumpWidget(
+        AppRoot(
+          locale: const Locale('zh'),
+          dark: false,
+          home: Builder(
+            builder: (context) => Center(
+              child: CupertinoButton(
+                key: const ValueKey('open'),
+                onPressed: () async {
+                  final request = await Navigator.of(context)
+                      .push<FnthinkPairingRequest>(
+                        AppPageRoute<FnthinkPairingRequest>(
+                          builder: (_) => FnthinkQrScanPage(
+                            contract: contract,
+                            scannerBuilder: (context, onRaw) {
+                              feed = onRaw;
+                              return const SizedBox.expand(
+                                key: ValueKey('fake-viewfinder'),
+                              );
+                            },
+                          ),
+                        ),
+                      );
+                  popped.add(request);
+                },
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('open')));
+      await tester.pumpAndSettle();
+      return (feed: feed, popped: popped);
+    }
+
+    testWidgets('判过 ⇒ 原样 pop 回那份请求（两项 + 档位）', (tester) async {
+      final h = await openScanner(tester);
+      expect(find.byType(FnthinkQrScanPage), findsOneWidget);
+      expect(find.byKey(const ValueKey('fnthink-scan-hint')), findsOneWidget);
+      h.feed(payload(level: highestLevel));
+      await tester.pumpAndSettle();
+      expect(find.byType(FnthinkQrScanPage), findsNothing);
+      expect(h.popped, hasLength(1));
+      final request = h.popped.single!;
+      expect(request.addressCode, peerAddress);
+      expect(request.pairingCode, peerCode);
+      expect(request.level, highestLevel);
+      expect(request.contractVersion, contract.contractVersion);
+    });
+
+    testWidgets('判不过 ⇒ 留在这一页只说通用那句，换一张对的再扫就过', (tester) async {
+      final h = await openScanner(tester);
+      final l10n = l10nAt(tester, find.byType(FnthinkQrScanPage));
+      h.feed('https://example.com/not-a-pairing-code');
+      await tester.pump();
+      expect(find.byType(FnthinkQrScanPage), findsOneWidget);
+      expect(h.popped, isEmpty);
+      expect(
+        find.byKey(const ValueKey('fnthink-scan-rejected')),
+        findsOneWidget,
+      );
+      expect(find.text(l10n.fnthinkScanRejected), findsOneWidget);
+      expect(find.byKey(const ValueKey('fnthink-scan-hint')), findsNothing);
+      // 版本对不上、多带未知字段、口令形状不对 都塌成同一句（原因不进界面）。
+      for (final bad in [
+        payload(version: contract.contractVersion + 1),
+        '${payload()}&extra=1',
+        payload(code: 'not-a-code'),
+      ]) {
+        h.feed(bad);
+        await tester.pump();
+        expect(find.text(l10n.fnthinkScanRejected), findsOneWidget);
+        expect(h.popped, isEmpty);
+      }
+      // 下一张对的照样能过（判不过不把页面卡死）。
+      h.feed(payload());
+      await tester.pumpAndSettle();
+      expect(h.popped, hasLength(1));
+      expect(h.popped.single!.addressCode, peerAddress);
+    });
+
+    testWidgets('相机打不开（模拟器无摄像头 / 没授权）⇒ 降级那一句在场，不崩', (tester) async {
+      await tester.pumpWidget(
+        const AppRoot(
+          locale: Locale('zh'),
+          dark: false,
+          home: Scaffold(body: FnthinkQrScanUnavailable()),
+        ),
+      );
+      final l10n = l10nAt(tester, find.byType(FnthinkQrScanUnavailable));
+      expect(
+        find.byKey(const ValueKey('fnthink-scan-unavailable')),
+        findsOneWidget,
+      );
+      expect(find.text(l10n.fnthinkScanUnavailable), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('身份卡上的配对二维码', () {
+    late FnthinkArmedPairingCode armed;
+    setUp(() {
+      armed = FnthinkArmedPairingCode(
+        code: FnthinkPairingCode.parse(contract, peerCode)!,
+        armedAtMs: DateTime.now().toUtc().millisecondsSinceEpoch,
+        ttlSeconds: 300,
+      );
+    });
+
+    /// 把身份卡单独泵起来（放进可滚列：一张卡比 600 高的测试视口长）。
+    Future<void> pumpCard(
+      WidgetTester tester, {
+      required FnthinkIdentitySnapshot snapshot,
+      required Future<FnthinkArmedPairingCode?> Function() onArm,
+      required Future<({bool ok, String? reason})> Function(String code)
+      onPublish,
+      FnthinkContract? contractOverride,
+      bool withContract = true,
+    }) async {
+      await tester.pumpWidget(
+        AppRoot(
+          locale: const Locale('zh'),
+          dark: false,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: FnthinkIdentityCard(
+                load: () async => snapshot,
+                onArm: onArm,
+                onPublish: onPublish,
+                contract: withContract ? (contractOverride ?? contract) : null,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    FnthinkIdentitySnapshot snapshot({
+      FnthinkArmedPairingCode? pairing,
+      bool consumed = false,
+      bool withAddress = true,
+    }) => (
+      addressCode: withAddress ? peerAddress : null,
+      pairing: pairing,
+      pairingConsumed: consumed,
+      identity: const FnthinkDeviceIdentity(
+        publicKey: 'pk_test_0000',
+        plan: 'androidKeyStoreEd25519',
+        keystoreBacked: true,
+      ),
+      credentialError: null,
+    );
+
+    testWidgets('口令有效（已挂出、服务器收下）⇒ 画码 + 那句提示', (tester) async {
+      await pumpCard(
+        tester,
+        snapshot: snapshot(pairing: armed),
+        onArm: () async => armed,
+        onPublish: (_) async => (ok: true, reason: null),
+      );
+      // 刚进页面：没问过服务器 ⇒ 读数不完整（unknown），也画码（码可能还有效）。
+      expect(find.byKey(const ValueKey('fnthink-pairing-qr')), findsOneWidget);
+      // 点一次「挂出」：服务器确认 ⇒ active，码仍在、提示语跟着。
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('fnthink-arm-pairing')),
+      );
+      await tester.tap(find.byKey(const ValueKey('fnthink-arm-pairing')));
+      await tester.pumpAndSettle();
+      final l10n = l10nAt(tester, find.byType(FnthinkIdentityCard));
+      expect(
+        find.byKey(const ValueKey('fnthink-pairing-acked')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('fnthink-pairing-qr')), findsOneWidget);
+      expect(find.text(l10n.fnthinkPairingQrHint), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('看起来过期 ⇒ 不画码（不让对端去扫一枚死码），原有的过期那句仍在', (tester) async {
+      final stale = FnthinkArmedPairingCode(
+        code: armed.code,
+        armedAtMs: DateTime.now().toUtc().millisecondsSinceEpoch - 400 * 1000,
+        ttlSeconds: 300,
+      );
+      await pumpCard(
+        tester,
+        snapshot: snapshot(pairing: stale),
+        onArm: () async => stale,
+        onPublish: (_) async => (ok: true, reason: null),
+      );
+      final l10n = l10nAt(tester, find.byType(FnthinkIdentityCard));
+      expect(find.byKey(const ValueKey('fnthink-pairing-qr')), findsNothing);
+      expect(find.text(l10n.fnthinkPairingLifecycleExpired), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('fnthink-pairing-regenerate')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('没用过但服务器没收到（notPublished）⇒ 不画码', (tester) async {
+      await pumpCard(
+        tester,
+        snapshot: snapshot(pairing: armed),
+        onArm: () async => armed,
+        onPublish: (_) async => (ok: false, reason: 'pair-arm-http:500'),
+      );
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('fnthink-arm-pairing')),
+      );
+      await tester.tap(find.byKey(const ValueKey('fnthink-arm-pairing')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('fnthink-pairing-local-only')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('fnthink-pairing-qr')), findsNothing);
+    });
+
+    testWidgets('已经用过（consumed）⇒ 不画码', (tester) async {
+      await pumpCard(
+        tester,
+        snapshot: snapshot(pairing: armed, consumed: true),
+        onArm: () async => armed,
+        onPublish: (_) async => (ok: true, reason: null),
+      );
+      expect(find.byKey(const ValueKey('fnthink-pairing-qr')), findsNothing);
+    });
+
+    testWidgets('没有契约 ⇒ 不画码（载荷的字段名/前缀/版本只从契约读，不自己编一份）', (tester) async {
+      await pumpCard(
+        tester,
+        snapshot: snapshot(pairing: armed),
+        onArm: () async => armed,
+        onPublish: (_) async => (ok: true, reason: null),
+        withContract: false,
+      );
+      expect(find.byKey(const ValueKey('fnthink-pairing-qr')), findsNothing);
+    });
+  });
+}

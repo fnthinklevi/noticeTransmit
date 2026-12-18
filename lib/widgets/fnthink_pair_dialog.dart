@@ -3,6 +3,7 @@ import 'package:fnthink_push/fnthink_push.dart';
 
 import '../l10n/app_localizations.dart';
 import '../theme/app_colors.dart';
+import 'fnthink_card.dart';
 import 'ios_form_dialog.dart';
 
 /// 「配对另一台设备」那一格的输入弹层与提交结论（#176 片3，T28-B 的 B 侧）。
@@ -24,28 +25,44 @@ import 'ios_form_dialog.dart';
 ///  ③ **这一发不许留下口令的副本**：不落 prefs、不进表、不进日志，也不拼进任何异常文本。
 typedef FnthinkPairInput = ({String target, String code, String level});
 
+/// 「扫码填入」那一枚要打开的扫码页由宿主（配对页）交进来：弹层自己不认识扫码页
+/// （widgets 层不反向依赖 pages 层）。返回 `null` = 用户从扫码页退回来了，两格一个字都不动。
+typedef FnthinkPairScanOpener = Future<FnthinkPairingRequest?> Function(
+  BuildContext context,
+  FnthinkContract contract,
+);
+
 /// 打开输入弹层。返回 null = 用户取消 ⇒ 调用方一个字节都不该发出去。
 ///
 /// [prefill] 是刚被点开的那条配对链接里读出来的那份请求（#176 片4）。它**只进这一层的内存**：
 /// 地址码是公开标识，口令是 singleUse 的秘密 —— 预填它的唯一理由是"用户不必手抄 20 位"，
 /// 而不是"让它留在界面上等人回来找"。传了 prefill 也不自动发：那一发仍要人点一次。
+///
+/// [onScan] 是「扫码填入」的出口（`docs/todo.md` §2 扫码配对）：扫到的那份请求走的也是
+/// 同一条路 —— 只填两格 + 档位，不自动提交（提交仍是用户点「发过去」那一下，且服务端
+/// `autoApprove=false`，提交 ≠ 配对成功）。不传就**不画**那一枚（没有出口的按钮是假话）。
 Future<FnthinkPairInput?> showFnthinkPairDialog({
   required BuildContext context,
   required FnthinkContract contract,
   FnthinkPairingRequest? prefill,
+  FnthinkPairScanOpener? onScan,
 }) {
   return showDialog<FnthinkPairInput>(
     context: context,
-    builder: (context) =>
-        _FnthinkPairDialog(contract: contract, prefill: prefill),
+    builder: (context) => _FnthinkPairDialog(
+      contract: contract,
+      prefill: prefill,
+      onScan: onScan,
+    ),
   );
 }
 
 class _FnthinkPairDialog extends StatefulWidget {
-  const _FnthinkPairDialog({required this.contract, this.prefill});
+  const _FnthinkPairDialog({required this.contract, this.prefill, this.onScan});
 
   final FnthinkContract contract;
   final FnthinkPairingRequest? prefill;
+  final FnthinkPairScanOpener? onScan;
 
   @override
   State<_FnthinkPairDialog> createState() => _FnthinkPairDialogState();
@@ -59,20 +76,37 @@ class _FnthinkPairDialogState extends State<_FnthinkPairDialog> {
     text: widget.prefill?.pairingCode ?? '',
   );
 
-  /// 选中那一档。没带链接时取契约名单里的**最低**一档（`capabilities.levels` 按权限升序，
-  /// 第一项就是 `grantDefaults` 那一档）：要对方给更高的授权得由用户自己往上点，
-  /// 而不是界面替他挑一个"通常够用"的。
-  late String _level = _initialLevel;
+  /// 选中那一档。没带链接/没扫到码时取契约名单里的**最低**一档（`capabilities.levels`
+  /// 按权限升序，第一项就是 `grantDefaults` 那一档）：要对方给更高的授权得由用户自己
+  /// 往上点，而不是界面替他挑一个"通常够用"的。
+  late String _level = _resolveLevel(widget.prefill?.level);
 
-  String get _initialLevel {
+  /// 两格是刚扫码填上的（不是打的、也不是链接带来的）：要说清来路，免得用户以为是自己填的。
+  bool _scanned = false;
+
+  /// 链接里 / 二维码里带来的那一档 → 本机够得着的一档。
+  String _resolveLevel(String? wanted) {
     final levels = widget.contract.pairRequestableLevels;
-    final wanted = widget.prefill?.level;
     if (wanted == null) return levels.first;
     if (levels.contains(wanted)) return wanted;
-    // 链接里那一档本机够不着（今日只有 L3 这一种，而 parse 已确认它在词表里）：
+    // 带来的那一档本机够不着（今日只有 L3 这一种，而 parse 已确认它在词表里）：
     // 取够得着的**最高**那一档。压到最低会把"对方让你请求 L2"显示成"这台只肯收 L1"，
     // 那是两个不同的意图，而用户看得见的只有这一排 chip。
     return levels.last;
+  }
+
+  /// 打开扫码页；带回来一份请求就照「链接带来」那一路填：两格 + 档位，**不自动提交**。
+  Future<void> _scan() async {
+    final open = widget.onScan;
+    if (open == null) return;
+    final scanned = await open(context, widget.contract);
+    if (!mounted || scanned == null) return;
+    _target.text = scanned.addressCode;
+    _code.text = scanned.pairingCode;
+    setState(() {
+      _level = _resolveLevel(scanned.level);
+      _scanned = true;
+    });
   }
 
   @override
@@ -105,6 +139,17 @@ class _FnthinkPairDialogState extends State<_FnthinkPairDialog> {
         level: _level,
       )),
       fields: [
+        if (widget.onScan != null) ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FnthinkInlineAction(
+              key: const ValueKey('fnthink-pair-peer-scan'),
+              label: l10n.fnthinkPairPeerScan,
+              onPressed: _scan,
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
         TextField(
           key: const ValueKey('fnthink-pair-peer-target'),
           controller: _target,
@@ -134,6 +179,19 @@ class _FnthinkPairDialogState extends State<_FnthinkPairDialog> {
           const SizedBox(height: 6),
           Text(
             l10n.fnthinkPairPeerPrefilled,
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColors.secondaryLabel(context),
+            ),
+          ),
+        ],
+        // 扫出来的那一对同样不是用户自己打的：不说这一句，他会以为这两格本来就空着、是自己
+        // 手滑粘进去的，而下一跳其实是"我刚扫的那台"。
+        if (_scanned) ...[
+          const SizedBox(height: 6),
+          Text(
+            l10n.fnthinkPairPeerScanned,
+            key: const ValueKey('fnthink-pair-peer-scanned'),
             style: TextStyle(
               fontSize: 12,
               color: AppColors.secondaryLabel(context),

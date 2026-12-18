@@ -673,6 +673,7 @@ class _FnthinkSettingsPageState extends State<FnthinkSettingsPage> {
                 onPublish: _publishPairingForCard,
                 onRevoke: _clearPairingForCard,
                 onResetAddress: _resetAddressForCard,
+                contract: _settings?.contract,
               )
             else
               const SizedBox.shrink(),

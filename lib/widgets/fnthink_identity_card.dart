@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:fnthink_push/fnthink_push.dart';
+import 'package:pretty_qr_code/pretty_qr_code.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/fnthink_credential_store.dart';
@@ -42,6 +44,7 @@ class FnthinkIdentityCard extends StatefulWidget {
     this.onRevoke,
     this.onResetAddress,
     this.note,
+    this.contract,
   });
 
   /// 现读一次本机身份。调用方传"去取一次"这件事，不是取好的那一份。
@@ -61,6 +64,10 @@ class FnthinkIdentityCard extends StatefulWidget {
 
   /// 卡片末尾追加的一句（配对页「对面要的就是这两样」）。null = 不加。
   final String? note;
+
+  /// 当前契约（宿主那个已经握在手上的那一份）。给了才画「让对端扫」的配对二维码：
+  /// 码里的载荷字段名、前缀、版本都从它读，这一张卡不自己拼一份。null = 不画码。
+  final FnthinkContract? contract;
 
   @override
   State<FnthinkIdentityCard> createState() => _FnthinkIdentityCardState();
@@ -189,6 +196,24 @@ class _FnthinkIdentityCardState extends State<FnthinkIdentityCard> {
     final code = snapshot.addressCode;
     final pairing = snapshot.pairing;
     final lifecycle = pairing == null ? null : _lifecycle(pairing, snapshot);
+    final contract = widget.contract;
+    // 要印进二维码的那串文本。**同一份载荷**（`FnthinkPairingRequest.qrText`）—— 不另拼一遍，
+    // 否则某天改了载荷拼法而忘了这一处，对端扫到的就是一份旧写法的码而界面看上去完全正常。
+    // 档位取契约名单里的第一档（最低那档）：扫完弹层里那排 chip 仍可改，由用户自己往上点。
+    String? qrText;
+    if (contract != null &&
+        code != null &&
+        pairing != null &&
+        lifecycle != null &&
+        (lifecycle == FnthinkPairingLifecycle.active ||
+            lifecycle == FnthinkPairingLifecycle.unknown)) {
+      qrText = FnthinkPairingRequest(
+        addressCode: code,
+        pairingCode: pairing.code.value,
+        level: contract.pairRequestableLevels.first,
+        contractVersion: contract.contractVersion,
+      ).qrText(contract);
+    }
     return FnthinkCard(
       title: l10n.fnthinkIdentitySection,
       children: [
@@ -270,6 +295,40 @@ class _FnthinkIdentityCardState extends State<FnthinkIdentityCard> {
           FnthinkNote(
             keyName: 'fnthink-pairing-lifecycle',
             text: _lifecycleText(l10n, lifecycle),
+          ),
+        ],
+        // 让对端扫的那张码：只在口令还没「死」的时候画（有效 / 读数不完整但没看见坏消息）。
+        // 用过 / 看起来过期 / 没上到服务器时画出来，对端扫了只会换回一句与"口令错"同形的拒
+        // —— 那等于让这台替一枚死码作担保。载荷就是 `qrText`（与配对链接同一条），不另造一套。
+        if (qrText != null) ...[
+          const SizedBox(height: 10),
+          Center(
+            child: Container(
+              key: const ValueKey('fnthink-pairing-qr'),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.qrPlate,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: SizedBox(
+                width: 180,
+                height: 180,
+                child: PrettyQrView.data(
+                  data: qrText,
+                  // 纠错等级取 M（与端点页那张码同一档）：屏幕显示比打印更吃反光。
+                  errorCorrectLevel: QrErrorCorrectLevel.M,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            l10n.fnthinkPairingQrHint,
+            key: const ValueKey('fnthink-pairing-qr-hint'),
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColors.secondaryLabel(context),
+            ),
           ),
         ],
         if (pairing != null &&

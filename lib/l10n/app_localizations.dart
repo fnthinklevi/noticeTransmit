@@ -8034,6 +8034,48 @@ abstract class AppLocalizations {
   /// **'这两格是刚才那条链接里读出来的，不是你打的 —— 先确认那是你要配的那台'**
   String get fnthinkPairPeerPrefilled;
 
+  /// No description provided for @fnthinkPairPeerScan.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫码填入'**
+  String get fnthinkPairPeerScan;
+
+  /// No description provided for @fnthinkPairPeerScanned.
+  ///
+  /// In zh, this message translates to:
+  /// **'这两格是刚从对端二维码里读出来的，不是你打的 —— 先确认那是你要配的那台'**
+  String get fnthinkPairPeerScanned;
+
+  /// No description provided for @fnthinkScanTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫对端的配对二维码'**
+  String get fnthinkScanTitle;
+
+  /// No description provided for @fnthinkScanHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'把镜头对准另一台设备上显示的配对二维码'**
+  String get fnthinkScanHint;
+
+  /// No description provided for @fnthinkScanRejected.
+  ///
+  /// In zh, this message translates to:
+  /// **'这张码不是本机的配对二维码，或协议版本对不上 —— 留在此页，换一张再扫'**
+  String get fnthinkScanRejected;
+
+  /// No description provided for @fnthinkScanUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'相机打不开（没有相机或未授权）—— 请返回上一页手动填写'**
+  String get fnthinkScanUnavailable;
+
+  /// No description provided for @fnthinkPairingQrHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'让对端扫这张码：它带着本机地址码与这枚一次性口令；对端提交后仍要由你在这里确认'**
+  String get fnthinkPairingQrHint;
+
   /// No description provided for @fnthinkPairLinkRejected.
   ///
   /// In zh, this message translates to:

@@ -4414,6 +4414,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fnthinkPairPeerPrefilled => '这两格是刚才那条链接里读出来的，不是你打的 —— 先确认那是你要配的那台';
 
   @override
+  String get fnthinkPairPeerScan => '扫码填入';
+
+  @override
+  String get fnthinkPairPeerScanned => '这两格是刚从对端二维码里读出来的，不是你打的 —— 先确认那是你要配的那台';
+
+  @override
+  String get fnthinkScanTitle => '扫对端的配对二维码';
+
+  @override
+  String get fnthinkScanHint => '把镜头对准另一台设备上显示的配对二维码';
+
+  @override
+  String get fnthinkScanRejected => '这张码不是本机的配对二维码，或协议版本对不上 —— 留在此页，换一张再扫';
+
+  @override
+  String get fnthinkScanUnavailable => '相机打不开（没有相机或未授权）—— 请返回上一页手动填写';
+
+  @override
+  String get fnthinkPairingQrHint => '让对端扫这张码：它带着本机地址码与这枚一次性口令；对端提交后仍要由你在这里确认';
+
+  @override
   String get fnthinkPairLinkRejected =>
       '本机无法使用此链接：该链接不是幻念推送配对链接，或协议版本不匹配。请回到该设备重新生成配对口令后再试';
 

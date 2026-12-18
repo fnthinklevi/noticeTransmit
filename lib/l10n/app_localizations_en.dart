@@ -4649,6 +4649,32 @@ class AppLocalizationsEn extends AppLocalizations {
       'These two fields came from the link you just opened, not from your typing — check that is the device you mean to pair with';
 
   @override
+  String get fnthinkPairPeerScan => 'Scan to fill';
+
+  @override
+  String get fnthinkPairPeerScanned =>
+      'These two fields were read from the peer\'s QR code just now, not typed by you — check that it is the device you mean to pair with';
+
+  @override
+  String get fnthinkScanTitle => 'Scan the peer\'s pairing QR';
+
+  @override
+  String get fnthinkScanHint =>
+      'Point the camera at the pairing QR shown on the other device';
+
+  @override
+  String get fnthinkScanRejected =>
+      'This code is not a pairing QR for this device, or its protocol version does not match — stay here and scan another one';
+
+  @override
+  String get fnthinkScanUnavailable =>
+      'The camera cannot be opened (no camera, or permission denied) — go back and fill the form by hand';
+
+  @override
+  String get fnthinkPairingQrHint =>
+      'Have the other device scan this code: it carries this device\'s address code and this one-time code; after the peer submits, you still confirm here';
+
+  @override
   String get fnthinkPairLinkRejected =>
       'This device cannot use this link: it is not a Fnthink pairing link, or the protocol version does not match. Return to that device, generate a new pairing code, and try again.';
 

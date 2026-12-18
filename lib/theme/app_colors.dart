@@ -295,6 +295,14 @@ class AppColors {
   /// 避免暗色主题下先闪一块深色再跳白。
   static const Color webViewBackground = Color(0xFFFFFFFF);
 
+  /// 二维码静区白底。`pretty_qr_code` 的默认模块色是黑（`0xFF000000`）：深色主题下
+  /// 不垫白底就是黑压黑、扫不出来。对比度是扫码器的物理判据、不跟主题走，所以恒白。
+  static const Color qrPlate = Color(0xFFFFFFFF);
+
+  /// 相机取景页顶栏下的渐隐遮罩（由上往下淡出）。只给「顶栏底下是相机画面」那一页：
+  /// 白墙 / 纸面 / 模拟器的虚拟场景会把白色标题与返回箭头吃掉（2026-12-18 模拟器实测）。
+  static const Color cameraScrim = Color(0xB3000000);
+
   /// 实底上的次级前景（副标题/辅助说明）。
   static const Color onAccentSecondary = Color(0xB3FFFFFF);
 

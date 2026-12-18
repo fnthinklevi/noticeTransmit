@@ -400,20 +400,27 @@ class _GlassDialogButton extends StatelessWidget {
         key: action.key,
         behavior: HitTestBehavior.opaque,
         onTap: action.onPressed,
-        child: SizedBox(
-          height: 44,
-          child: Center(
-            child: Text(
-              action.label,
-              // 调用点给了字族/字号就照抄（取消那枚 16pt、保存 17pt 是两套既有口径），
-              // 颜色只在「没给 / 被禁用」时才由外壳接管 —— 禁用必须一眼看出点不动。
-              style:
-                  (action.textStyle ??
-                          const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w400,
-                          ))
-                      .copyWith(color: color),
+        // 高度是**下限** 44（iOS 可点区），不是定死 44：两枚按钮并排时每格只有约 160dp 宽，
+        // 「把地址码和一次性口令都填上才发得出去」这种灰态说明会折成 3 行（实测 2026-12-18
+        // 配对弹层，34 号屏）—— 定死 44 的下场是第三行被圆角裁掉、只剩半句话。
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Center(
+              child: Text(
+                action.label,
+                textAlign: TextAlign.center,
+                // 调用点给了字族/字号就照抄（取消那枚 16pt、保存 17pt 是两套既有口径），
+                // 颜色只在「没给 / 被禁用」时才由外壳接管 —— 禁用必须一眼看出点不动。
+                style:
+                    (action.textStyle ??
+                            const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w400,
+                            ))
+                        .copyWith(color: color),
+              ),
             ),
           ),
         ),

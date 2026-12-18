@@ -176,4 +176,116 @@ void main() {
     );
     expect(block, contains('requireEnabled: false'));
   });
+
+  // ── 扫码配对（`docs/todo.md` §2）──────────────────────────────────────────
+  const scanPage = 'lib/pages/fnthink_qr_scan_page.dart';
+  const cardRel = 'widgets/fnthink_identity_card.dart';
+
+  test('扫码页只做「把原文交给包层那一个判据」：不自己拆 query、不打印、不抄前缀', () {
+    final src = stripComments(read(scanPage));
+    expect(
+      RegExp(r'FnthinkPairingRequest\.parse\(').allMatches(src).length,
+      1,
+      reason:
+          '判据只有包层那一份（配对链接走同一个函数）：这里再拆一遍 query ⇒ 两条入口对'
+          '"什么算合法载荷"各说各话，而其中一条迟早放宽成"看着像就行"',
+    );
+    expect(
+      src,
+      isNot(
+        anyOf([
+          contains("split('&')"),
+          contains("split('=')"),
+          contains('Uri.parse'),
+        ]),
+      ),
+      reason: '自己拆载荷 = 第二个解析作者',
+    );
+    for (final bad in [
+      'print(',
+      'debugPrint(',
+      'SharedPreferences',
+      'setString',
+    ]) {
+      expect(
+        src.contains(bad),
+        isFalse,
+        reason: '扫到的原文里带着一次性口令：不许落盘、不许进日志（$bad）',
+      );
+    }
+    expect(
+      src,
+      isNot(contains('fnthink-push')),
+      reason: '二维码前缀只许来自契约（pairing.qrPrefix）：页面里写死一个前缀就是抄了一份协议',
+    );
+    expect(
+      RegExp(r'String\??\s*_\w*(raw|payload|scanned|text)\b')
+          .allMatches(src)
+          .length,
+      0,
+      reason: '把扫到的原文/口令存进字段 ⇒ 一次性的东西开始有副本（只许是一次性的局部变量）',
+    );
+  });
+
+  test('弹层的扫码入口由宿主递进来：widgets 层不认识扫码页，没有出口就不画那一枚', () {
+    final src = stripComments(read(dialog));
+    expect(
+      src,
+      isNot(contains('FnthinkQrScanPage')),
+      reason: '弹层直接推扫码页 = widgets 反向依赖 pages；入口应是宿主从 onScan 递进来的',
+    );
+    expect(
+      src,
+      contains('if (widget.onScan != null)'),
+      reason: 'onScan 为 null 时仍画按钮 = 一枚按下去什么都不发生的假按钮',
+    );
+    expect(
+      src,
+      contains('if (open == null) return;'),
+      reason: 'onScan 为 null 时 _scan 不许硬往下走',
+    );
+    final pageSrc = stripComments(read(page));
+    expect(
+      RegExp(r'onScan: _openPairScan,').allMatches(pageSrc).length,
+      1,
+      reason: '弹层那一枚扫码入口的出口在配对页只有一处',
+    );
+    expect(
+      RegExp(r'FnthinkQrScanPage\(').allMatches(pageSrc).length,
+      1,
+      reason: '扫码页只推一次（唯一入口）',
+    );
+    expect(
+      pageSrc,
+      isNot(contains('MaterialPageRoute')),
+      reason: '页面推入一律 AppPageRoute（ui_style_guards 的总闸也在数这条）',
+    );
+  });
+
+  test('本机那张配对二维码的载荷只许有 qrText 一个作者（与配对链接同一条）', () {
+    final all = libCodeByRel(root);
+    final callers = all.entries
+        .where((e) => e.value.contains('qrText('))
+        .map((e) => e.key)
+        .toList();
+    expect(
+      callers,
+      [cardRel],
+      reason:
+          '载荷只许从 FnthinkPairingRequest.qrText 出来：另拼一遍 ⇒ 某天改载荷拼法时'
+          '这一处还印着旧写法、界面却看不出任何异常',
+    );
+    final src = all[cardRel]!;
+    expect(
+      RegExp(r'qrText\(').allMatches(src).length,
+      1,
+      reason: '身份卡里画码的载荷也只许拼一次',
+    );
+    expect(src, isNot(contains('fnthink-push')), reason: '前缀来自契约，不抄字面量');
+    expect(
+      RegExp(r'final FnthinkContract\? contract;').allMatches(src).length,
+      1,
+      reason: '契约由宿主交进来（可空）：没有契约就不画码，卡不自己编一份载荷',
+    );
+  });
 }

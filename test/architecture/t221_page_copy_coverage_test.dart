@@ -80,11 +80,13 @@ void main() {
     'lib/pages/fnthink_consent_gate.dart': 'reviewed',
     'lib/pages/splash_page.dart': 'reviewed',
     'lib/pages/webhook_settings_page.dart': 'reviewed',
+    // 2026-12-18 扫码配对（todo §2）：新页自带词条即书面语，无改写 ⇒ reviewed-noop。
+    'lib/pages/fnthink_qr_scan_page.dart': 'reviewed-noop',
   };
 
-  test('T221 覆盖台账 48 页齐全，状态与复核清单互相对得上', () {
-    expect(coverage.length, 48);
-    expect(coverage.keys.toSet().length, 48, reason: '台账里同一页只许出现一次');
+  test('T221 覆盖台账 49 页齐全，状态与复核清单互相对得上', () {
+    expect(coverage.length, 49);
+    expect(coverage.keys.toSet().length, 49, reason: '台账里同一页只许出现一次');
     for (final entry in coverage.entries) {
       expect(
         File('$root/${entry.key}').existsSync(),
@@ -152,9 +154,11 @@ void main() {
     //   fnthinkShortcutsBrokenExplain）⇒ 1811。
     // 2026-12-13 B68 应用筛选页双数标题（R110）：+1（selectedCountTotal，只在「可见行数 ≠
     //   真实选中数」时出现）⇒ 1812。
+    // 2026-12-18 扫码配对（R343）：+7（扫码填入 / 扫出来的提示 / 扫码页标题 / 对准提示 /
+    //   判不过 / 相机打不开 / 本机码提示）⇒ 1819。
     // 这条守的仍是「T221 自己只改值、不偷偷加 key」：跨任务加词条时在这里同步基线。
-    expect(keys(zh).length, 1812, reason: '本任务只改值，不新增/删除词条');
-    expect(keys(en).length, 1812);
+    expect(keys(zh).length, 1819, reason: '本任务只改值，不新增/删除词条');
+    expect(keys(en).length, 1819);
     expect(keys(zh).difference(keys(en)), isEmpty);
     expect(keys(en).difference(keys(zh)), isEmpty);
   });
