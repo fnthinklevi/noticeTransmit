@@ -2,16 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notice_transmit/l10n/app_localizations.dart';
 import 'package:notice_transmit/pages/notification_page.dart';
+import 'package:notice_transmit/services/module_guide.dart';
 import 'package:notice_transmit/widgets/app_root.dart';
+import 'package:notice_transmit/widgets/module_guide.dart';
 
-/// 首页顶栏**只有标题，不许有按钮**。
+/// 首页顶栏**除统一的模块使用引导问号外，不许有别的按钮**。
 ///
 /// 来历：T43（`fd4fce7`，2026-10-06）曾在这里加过三格（设置／推送历史／添加设备），
 /// 维护者当天判为多此一举并全部删除 —— 三格的目标都另有路：设置＝底部「更多」tab，
 /// 历史＝本页那张入口卡，配对名单＝幻念推送页与通知引擎页各有一处。
 ///
-/// 这条用例存在的理由不是"测顶栏长什么样"，而是**钉住它别再长回来**：顶栏加按钮
-/// 在界面上永远"看起来是好的"，没有任何测试会因为多一个按钮而红。
+/// 1.7（各模块初次使用引导）要求每个模块都保留 `? / 引导` 手动重看入口，
+/// 因此首页顶栏只放这一枚 `ModuleGuideAction`；原先那三格仍然不许回来。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -43,14 +45,17 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('顶栏里一枚按钮都没有（三格已被判为多余并删除）', (tester) async {
+  testWidgets('顶栏只保留首页使用引导问号（旧三格已被判为多余并删除）', (tester) async {
     await pump(tester);
 
     final bar = tester.widget<AppBar>(find.byType(AppBar).first);
+    final actions = bar.actions ?? const <Widget>[];
+    expect(actions.length, 1, reason: '首页顶栏只允许 1.7 统一引导入口这一枚按钮，别默认"顶栏空着浪费"。');
+    expect(actions.single, isA<ModuleGuideAction>());
     expect(
-      bar.actions == null || bar.actions!.isEmpty,
-      isTrue,
-      reason: '首页顶栏又长出按钮了 —— 要加先问维护者，别默认"顶栏空着浪费"。',
+      (actions.single as ModuleGuideAction).topic,
+      ModuleGuideTopic.home,
+      reason: '首页顶栏那一枚必须是首页自己的使用引导入口',
     );
     for (final key in [
       'home-bar-settings',

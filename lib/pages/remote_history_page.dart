@@ -13,12 +13,14 @@ import '../services/fnthink_remote_action_labels.dart';
 import '../services/fnthink_remote_execution.dart';
 import '../services/fnthink_remote_execution_state_words.dart';
 import '../services/fnthink_remote_outcome_words.dart';
+import '../services/module_guide.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_glass.dart';
 import '../widgets/fnthink_card.dart';
 import '../widgets/help_note_button.dart';
 import '../widgets/history_row_tile.dart';
 import '../widgets/ios_dialog_actions.dart';
+import '../widgets/module_guide.dart';
 
 /// 远程执行历史（片3b-2；维护者 2026-10-03：参照首页的推送历史实现，**区分收指令和发指令**）。
 ///
@@ -256,6 +258,9 @@ class _RemoteHistoryPageState extends State<RemoteHistoryPage>
           l10n.remoteExecHistory,
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
         ),
+        actions: const [
+          ModuleGuideAction(topic: ModuleGuideTopic.remoteControl),
+        ],
       ),
       body: Column(
         children: [

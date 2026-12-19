@@ -7245,4 +7245,311 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fnthinkReportLocationUnavailableValue => 'Not available';
+
+  @override
+  String get moduleGuideLabel => 'Quick guide';
+
+  @override
+  String get moduleGuideWhat => 'What it does';
+
+  @override
+  String get moduleGuideSteps => 'Key steps';
+
+  @override
+  String get moduleGuideNote => 'Notes & next step';
+
+  @override
+  String get moduleGuideOpen => 'View guide';
+
+  @override
+  String get moduleGuideDismiss => 'Got it';
+
+  @override
+  String get moduleGuideNoMore => 'Don\'t show again';
+
+  @override
+  String get moduleGuideButtonTooltip => 'Open this page\'s guide';
+
+  @override
+  String get moduleGuideRulesWhat =>
+      'Rule constraints decide which notifications are forwarded and what action runs when conditions match.';
+
+  @override
+  String get moduleGuideChannelsTitle => 'Channels & Status Guide';
+
+  @override
+  String get moduleGuideChannelsSteps =>
+      '1. Add and enable webhook, self-hosted app, email or Fnthink channels under More > Channels or Notification Engine.\n2. On Channel Status, tap Primary/Backup Settings to set each channel as primary, backup or excluded.\n3. Pull to refresh health probes, or run End-to-End Check to send a real test on each channel; a successful manual check resets that channel\'s consecutive failure count.';
+
+  @override
+  String get moduleGuideHomeTitle => 'Home Guide';
+
+  @override
+  String get moduleGuideHomeWhat =>
+      'This page shows listening and pushing status: the large circle starts or stops service, with active channels and status summaries below.';
+
+  @override
+  String get moduleGuideHomeSteps =>
+      '1. Confirm notification access, then tap the large circle to start listening and pushing.\n2. Check Active Channels for enabled channels and health.\n3. Tap the channel card to open Channel Status for probe results and primary/backup settings.';
+
+  @override
+  String get moduleGuideHomeNote =>
+      'Stopping listening keeps your settings. If nothing is forwarded, check Channel Status, permissions and keep-alive, then run End-to-End Check on the Channel Status page.';
+
+  @override
+  String get moduleGuideHistoryTitle => 'Notification History Guide';
+
+  @override
+  String get moduleGuideHistoryWhat =>
+      'Browse records by received, sent or all directions, with search, filters and batch actions.';
+
+  @override
+  String get moduleGuideHistorySteps =>
+      '1. Enter keywords in the search box, or use the filter button in the top-right to filter by time and app.\n2. Swipe sideways or tap the direction chips to switch between Received, Sent and All.\n3. Open a record for details and delivery results; long-press or enter multi-select to retry, mark or delete in batches.';
+
+  @override
+  String get moduleGuideHistoryNote =>
+      'Deleting or clearing history does not change channel settings; retry resends only saved records.';
+
+  @override
+  String get moduleGuideAppFilterTitle => 'App Filter Guide';
+
+  @override
+  String get moduleGuideAppFilterWhat =>
+      'Choose which apps participate in forwarding: allow only selected apps, or block selected apps.';
+
+  @override
+  String get moduleGuideAppFilterSteps =>
+      '1. Choose Allow selected apps or Block selected apps at the top.\n2. Search apps, or use quick groups, Select All and Invert to build the list.\n3. Tap Done in the top-right to save and return; tap refresh to reload apps after installing or removing them.';
+
+  @override
+  String get moduleGuideAppFilterNote =>
+      'In allow mode, unselected apps are skipped; system apps are hidden by default and can be shown before selecting.';
+
+  @override
+  String get moduleGuideKeywordsTitle => 'Keyword Filter Guide';
+
+  @override
+  String get moduleGuideKeywordsWhat =>
+      'Manage keyword allowlists and blocklists to keep or exclude notification text.';
+
+  @override
+  String get moduleGuideKeywordsSteps =>
+      '1. Open the Allowlist or Blocklist tab and enter keywords; multiple entries are supported.\n2. Tap Add and review the list; remove unwanted entries.\n3. Tap Save in the top-right to apply and return.';
+
+  @override
+  String get moduleGuideKeywordsNote =>
+      'Keywords only match text and do not replace app filters or rule constraints; new settings apply to notifications arriving after saving.';
+
+  @override
+  String get moduleGuidePermissionsTitle => 'Permissions & Keep-alive Guide';
+
+  @override
+  String get moduleGuidePermissionsWhat =>
+      'Check and grant notification access, notification display, battery optimization exemption and vendor background keep-alive permissions here.';
+
+  @override
+  String get moduleGuidePermissionsSteps =>
+      '1. First fix any disabled item under Essential Permissions and follow the prompt to system settings.\n2. Review the keep-alive guide for your device model and enable auto-start, background running and battery allowlist options.\n3. Pull down to refresh and confirm each item shows Enabled.';
+
+  @override
+  String get moduleGuidePermissionsNote =>
+      'If the system revokes a permission, listening may stop; recheck after system upgrades or device restarts.';
+
+  @override
+  String get moduleGuideEngineHubTitle => 'Notification Engine Guide';
+
+  @override
+  String get moduleGuideEngineHubWhat =>
+      'This hub gathers device-state alerts and Fnthink push: battery, temperature, device state and Fnthink pages.';
+
+  @override
+  String get moduleGuideEngineHubSteps =>
+      '1. Set reminder switches and threshold rules in the Battery, Temperature and Device State cards.\n2. Open Receive Settings, Device Pairing, Channels, Remote Control and Endpoints under the Fnthink group.\n3. Use the constraint switch at the top to decide whether device alerts respect keyword filters.';
+
+  @override
+  String get moduleGuideEngineHubNote =>
+      'The preview button on Temperature and Device State only test-runs rules without sending alerts; enable the reminder switch for real alerts.';
+
+  @override
+  String get moduleGuideFnthinkPairTitle =>
+      'Fnthink Pairing & Peer Details Guide';
+
+  @override
+  String get moduleGuideFnthinkPairWhat =>
+      'Manage paired devices, pending pairing requests and this device\'s identity; open a peer to review and adjust its permission level.';
+
+  @override
+  String get moduleGuideFnthinkPairSteps =>
+      '1. View the address code and QR code in the local identity card and share it with the peer to start pairing.\n2. Approve or reject incoming requests in the pending section; track outgoing requests in the list.\n3. Open a paired device to adjust permissions by L1 / L2 / L3 level and save.';
+
+  @override
+  String get moduleGuideFnthinkPairNote =>
+      'Pairing grants a default level only; before raising a level or running remote actions, confirm the peer identity and required level.';
+
+  @override
+  String get moduleGuideReceiveSettingsTitle => 'Receive Settings Guide';
+
+  @override
+  String get moduleGuideReceiveSettingsWhat =>
+      'Control whether this device receives Fnthink pushes, and review polling status, relay consent and bypass wake settings.';
+
+  @override
+  String get moduleGuideReceiveSettingsSteps =>
+      '1. Turn on Receive Push; complete the relay consent gate first if this is your first use.\n2. Review the polling loop and diagnostics lines to confirm the latest fetch or poll is healthy.\n3. For lock-screen delivery, check background permissions and configure the bypass wake app and keywords.';
+
+  @override
+  String get moduleGuideReceiveSettingsNote =>
+      'Turning off Receive Push stops Fnthink delivery on this device; existing remote-control settings remain, but the remote path cannot connect.';
+
+  @override
+  String get moduleGuideRemoteControlTitle => 'Remote Control Guide';
+
+  @override
+  String get moduleGuideRemoteControlWhat =>
+      'Manage remote execution credentials and windows, send notices or commands to peers, and review history.';
+
+  @override
+  String get moduleGuideRemoteControlSteps =>
+      '1. Make sure receive is on and the remote prerequisites pass, then open Remote Execution Settings to enable the switch, adjust delay windows and generate or reset the advanced key and TOTP.\n2. Tap Send to pick a target and Notice or Command tier, fill in title and body and submit; Command requires the pre-send self-check.\n3. Open History and filter Incoming, Outgoing or All to review receipts, failure reasons and cancellable states.';
+
+  @override
+  String get moduleGuideRemoteControlNote =>
+      'Remote execution is off by default and upgrades never enable it; credentials are shown once and cannot be viewed again after leaving, so regenerate if lost.';
+
+  @override
+  String get moduleGuideEndpointTitle => 'Endpoint Guide';
+
+  @override
+  String get moduleGuideEndpointWhat =>
+      'Create and manage endpoints that let external services push content to this device; the secret is shown only once after creation or rotation.';
+
+  @override
+  String get moduleGuideEndpointSteps =>
+      '1. Tap Create Endpoint to generate an entry, then copy the push URL and secret immediately and store them safely.\n2. Tap Read My Endpoints to see which endpoints are still active and when each was last used; close unused ones promptly.\n3. If a secret may be exposed, rotate it, copy the new secret and note the grace-period deadline for the old one.';
+
+  @override
+  String get moduleGuideEndpointNote =>
+      'Endpoint secrets are never stored on this device or in backups; if lost, create a new endpoint or rotate it.';
+
+  @override
+  String get moduleGuideShortcutsTitle => 'Shortcuts Guide';
+
+  @override
+  String get moduleGuideShortcutsWhat =>
+      'Register app screens or links that remote commands may open; only entries registered here are available.';
+
+  @override
+  String get moduleGuideShortcutsSteps =>
+      '1. Tap Add Shortcut, enter a name and choose or paste the target screen or link.\n2. After saving, review the list; broken rows are marked in red with a reason to fix or delete.\n3. When a remote peer asks to open something, only valid entries here can be chosen.';
+
+  @override
+  String get moduleGuideShortcutsNote =>
+      'New or edited shortcuts affect only future remote-open commands and do not rewrite existing history.';
+
+  @override
+  String get moduleGuideReadCapsTitle => 'Read Access Guide';
+
+  @override
+  String get moduleGuideReadCapsWhat =>
+      'Decide item by item which local data a remote peer may read: SMS, calls, contacts, location, camera and more are all off by default.';
+
+  @override
+  String get moduleGuideReadCapsSteps =>
+      '1. Review each capability\'s description, required system permission and retention policy.\n2. Turn on only the items you truly need and grant the matching permission in the system prompt.\n3. Recheck periodically and turn off anything no longer needed.';
+
+  @override
+  String get moduleGuideReadCapsNote =>
+      'If the system permission is not granted or the switch is off, remote reads fail with a reason; enabling a switch does not grant the system permission by itself.';
+
+  @override
+  String get moduleGuideBackupTitle => 'Backup & Restore Guide';
+
+  @override
+  String get moduleGuideBackupWhat =>
+      'Create encrypted backups of local settings and data, or restore from a backup file; useful for device migration and periodic archives.';
+
+  @override
+  String get moduleGuideBackupSteps =>
+      '1. Tap Create Backup, set a password meeting the minimum length and choose where to save the file.\n2. To restore, tap Choose Backup File, enter the same password and pick how to resolve conflicts.\n3. After restoring, follow the page prompt to recheck channel connectivity and permissions before continuing.';
+
+  @override
+  String get moduleGuideBackupNote =>
+      'The backup password cannot be recovered; Overwrite All replaces current data while Fill Gaps leaves existing settings untouched.';
+
+  @override
+  String get moduleGuideStatsTitle => 'Push Statistics Guide';
+
+  @override
+  String get moduleGuideStatsWhat =>
+      'Review today and total pushes, daily trends, delivery health and per-app rankings.';
+
+  @override
+  String get moduleGuideStatsSteps =>
+      '1. Check today and total counts plus failure counts in the summary cards.\n2. Scroll down for daily trends, delivery health and top failure reasons.\n3. Tap refresh in the top-right to recalculate; use Channel Status to investigate persistent failures.';
+
+  @override
+  String get moduleGuideStatsNote =>
+      'Statistics come from local delivery records, so clearing history reduces the numbers; when no data exists an empty state is shown instead of guessing zeros.';
+
+  @override
+  String get moduleGuideTemperatureTitle => 'Temperature Alerts Guide';
+
+  @override
+  String get moduleGuideTemperatureWhat =>
+      'Monitors battery temperature and fires local alert notifications based on battery, device or screen temperature rules.';
+
+  @override
+  String get moduleGuideTemperatureSteps =>
+      '1. Turn on the master switch under Reminder Settings.\n2. Tap + in the top-right to add a threshold rule, choose the temperature type and direction and save.\n3. After adjusting rules, use the preview button to test-run them, then pull down to refresh the current reading.';
+
+  @override
+  String get moduleGuideTemperatureNote =>
+      'The top reading shows battery temperature only; preview validates rules without sending notifications, and real alerts require both the master switch and a rule.';
+
+  @override
+  String get moduleGuideBatteryTitle => 'Battery Alerts Guide';
+
+  @override
+  String get moduleGuideBatteryWhat =>
+      'Check current battery level and charging state, and set rules for high, low or specific battery states.';
+
+  @override
+  String get moduleGuideBatterySteps =>
+      '1. Turn on the master switch under Reminder Settings.\n2. Tap + in the top-right, choose the trigger condition and threshold and name the rule.\n3. Save and review the rule list; edit, duplicate or delete rules as needed.';
+
+  @override
+  String get moduleGuideBatteryNote =>
+      'Battery alerts are generated locally and ignore app and keyword filters by default; turn on Device alerts respect constraints on the Notification Engine page to apply keyword filters.';
+
+  @override
+  String get moduleGuideDeviceStateTitle => 'Device State Guide';
+
+  @override
+  String get moduleGuideDeviceStateWhat =>
+      'Monitors screen brightness and network connectivity changes, alerting when thresholds are crossed or connection changes.';
+
+  @override
+  String get moduleGuideDeviceStateSteps =>
+      '1. Turn on the master switch and confirm the top reading and network state are readable.\n2. Tap + to add a brightness or network rule, set the threshold or direction and save.\n3. Pull down to refresh; tap a rule to edit, swipe or long-press to delete.';
+
+  @override
+  String get moduleGuideDeviceStateNote =>
+      'An event counts only when a threshold is crossed, not while remaining below it; the same category is muted for 30 minutes after firing.';
+
+  @override
+  String get moduleGuideNotificationForwardingTitle =>
+      'Notification Forwarding Guide';
+
+  @override
+  String get moduleGuideNotificationForwardingWhat =>
+      'Control whether notifications are forwarded while the screen is unlocked, call/SMS forwarding, and SMS monitoring.';
+
+  @override
+  String get moduleGuideNotificationForwardingSteps =>
+      '1. With Skip While Unlocked on, regular notifications are forwarded only on the lock screen; locked with screen on still counts as locked.\n2. Turn on Call & SMS Forwarding as needed and choose the SIM filter scope.\n3. Enable SMS monitoring to forward SMS and grant the required permissions when prompted.';
+
+  @override
+  String get moduleGuideNotificationForwardingNote =>
+      'Calls and SMS use a separate path and ignore the unlocked-screen switch; dual-SIM users can restrict sources with the SIM filter.';
 }

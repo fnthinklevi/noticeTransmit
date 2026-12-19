@@ -1,15 +1,16 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/app_localizations.dart';
 import '../l10n/app_localizations_enum_helpers.dart';
 import '../models/notification_rule.dart';
+import '../services/module_guide.dart';
 import '../services/rule_template_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_glass.dart';
 import '../widgets/app_card_style.dart';
 import '../widgets/fnthink_card.dart';
+import '../widgets/module_guide.dart';
 import '../widgets/primary_action_button.dart';
 import '../widgets/rule_template_sheet.dart';
 import 'rule_edit_page.dart';
@@ -30,23 +31,11 @@ class RuleListPage extends StatefulWidget {
 
 class _RuleListPageState extends State<RuleListPage> {
   late List<NotificationRule> _rules;
-  bool _showGuide = false;
 
   @override
   void initState() {
     super.initState();
     _rules = List<NotificationRule>.from(widget.rules);
-    _checkFirstTime();
-  }
-
-  Future<void> _checkFirstTime() async {
-    final prefs = await SharedPreferences.getInstance();
-    final hasSeenGuide = prefs.getBool('rule_engine_guide_seen') ?? false;
-    if (!hasSeenGuide) {
-      if (!mounted) return;
-      setState(() => _showGuide = true);
-      await prefs.setBool('rule_engine_guide_seen', true);
-    }
   }
 
   /// F1：打开规则测试器（模拟通知查看命中链路）
@@ -153,337 +142,228 @@ class _RuleListPageState extends State<RuleListPage> {
   Widget _buildRuleList() {
     final l10n = AppLocalizations.of(context);
     final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
-    return _rules.isEmpty
-        ? Center(
+    if (_rules.isEmpty) {
+      return Column(
+        children: [
+          SizedBox(height: topInset),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: ModuleGuideBanner(
+              topic: ModuleGuideTopic.rules,
+              margin: EdgeInsets.zero,
+            ),
+          ),
+          Expanded(
+            child: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 80,
+                    height: 80,
+                    decoration: BoxDecoration(
+                      color: AppColors.systemGray(context),
+                      borderRadius: BorderRadius.circular(40),
+                    ),
+                    child: Icon(
+                      Icons.filter_list_off,
+                      size: 40,
+                      color: AppColors.secondaryLabel(context),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    l10n.ruleListEmpty,
+                    style: TextStyle(
+                      fontSize: 17,
+                      color: AppColors.primaryLabel(context),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  // T153 片6：空态里那枚「先加一条」是**这一页唯一的创建动作**，
+                  // 与端点页「创建端点」、快捷方式页「添加快捷方式」同一档
+                  // ⇒ 走 `PrimaryActionButton`（全宽填充），不再是裸文字。
+                  PrimaryActionButton(
+                    key: const ValueKey('rule-list-add-first'),
+                    label: l10n.ruleAddFirst,
+                    onPressed: _addRule,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    return ListView.builder(
+      padding: EdgeInsets.fromLTRB(16, 16 + topInset, 16, 24),
+      itemCount: _rules.length + 1,
+      itemBuilder: (context, index) {
+        if (index == 0) {
+          return const ModuleGuideBanner(topic: ModuleGuideTopic.rules);
+        }
+        final rule = _rules[index - 1];
+        return Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          decoration: BoxDecoration(
+            color: AppColors.cardBg(context),
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: appCardShadows(context),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Container(
-                  width: 80,
-                  height: 80,
-                  decoration: BoxDecoration(
-                    color: AppColors.systemGray(context),
-                    borderRadius: BorderRadius.circular(40),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
                   ),
-                  child: Icon(
-                    Icons.filter_list_off,
-                    size: 40,
-                    color: AppColors.secondaryLabel(context),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  l10n.ruleListEmpty,
-                  style: TextStyle(
-                    fontSize: 17,
-                    color: AppColors.primaryLabel(context),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                // T153 片6：空态里那枚「先加一条」是**这一页唯一的创建动作**，
-                // 与端点页「创建端点」、快捷方式页「添加快捷方式」同一档
-                // ⇒ 走 `PrimaryActionButton`（全宽填充），不再是裸文字。
-                PrimaryActionButton(
-                  key: const ValueKey('rule-list-add-first'),
-                  label: l10n.ruleAddFirst,
-                  onPressed: _addRule,
-                ),
-              ],
-            ),
-          )
-        : ListView.builder(
-            padding: EdgeInsets.fromLTRB(16, 16 + topInset, 16, 24),
-            itemCount: _rules.length,
-            itemBuilder: (context, index) {
-              final rule = _rules[index];
-              return Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                decoration: BoxDecoration(
-                  color: AppColors.cardBg(context),
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: appCardShadows(context),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Column(
+                  child: Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 14,
-                        ),
-                        child: Row(
+                      CupertinoSwitch(
+                        value: rule.enabled,
+                        onChanged: (_) => _toggleRule(rule),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            CupertinoSwitch(
-                              value: rule.enabled,
-                              onChanged: (_) => _toggleRule(rule),
+                            Text(
+                              rule.name,
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: rule.enabled
+                                    ? AppColors.primaryLabel(context)
+                                    : AppColors.secondaryLabel(context),
+                              ),
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    rule.name,
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                      color: rule.enabled
-                                          ? AppColors.primaryLabel(context)
-                                          : AppColors.secondaryLabel(context),
-                                    ),
+                            if (rule.description.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(
+                                  rule.description,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: AppColors.secondaryLabel(context),
                                   ),
-                                  if (rule.description.isNotEmpty)
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 4),
-                                      child: Text(
-                                        rule.description,
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          color: AppColors.secondaryLabel(
-                                            context,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                ],
+                                ),
                               ),
-                            ),
                           ],
                         ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 4,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.systemBlue(context)
-                                    .withAlpha(20),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                _getConditionSummary(context, rule),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.systemBlue(context),
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.systemGreen(context)
-                                    .withAlpha(20),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                _getActionSummary(context, rule),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.systemGreen(context),
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.systemGray(context),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                l10n.rulePriorityBadge(rule.priority),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.secondaryLabel(context),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        color: AppColors.separator(context),
-                        height: 0.5,
-                      ),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: FnthinkInlineAction(
-                              key: ValueKey('rule-card-edit-${rule.id}'),
-                              label: l10n.edit,
-                              onPressed: () => _editRule(rule),
-                            ),
-                          ),
-                          Container(
-                            color: AppColors.separator(context),
-                            width: 0.5,
-                            height: 24,
-                          ),
-                          Expanded(
-                            child: FnthinkInlineAction(
-                              key: ValueKey(
-                                'rule-card-save-template-${rule.id}',
-                              ),
-                              label: l10n.ruleTemplateSaveAs,
-                              // 语义色归一到那一张表：原来这里自己挑了橙色，
-                              // 而「存为模板」是"往前走一步"（可逆、非破坏）⇒ action 档。
-                              onPressed: () => _saveRuleAsTemplate(rule),
-                            ),
-                          ),
-                          Container(
-                            color: AppColors.separator(context),
-                            width: 0.5,
-                            height: 24,
-                          ),
-                          Expanded(
-                            child: FnthinkInlineAction(
-                              key: ValueKey('rule-card-delete-${rule.id}'),
-                              label: l10n.delete,
-                              // 删一条规则不可逆 ⇒ 红（与端点页「关掉」同一条判据）。
-                              tone: FnthinkActionTone.destructive,
-                              onPressed: () => _deleteRule(rule),
-                            ),
-                          ),
-                        ],
                       ),
                     ],
                   ),
                 ),
-              );
-            },
-          );
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_showGuide) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _showGuideDialog();
-        setState(() => _showGuide = false);
-      });
-    }
-  }
-
-  /// 规则引导。T90 片26：收进 `IosDialogActions.showExplainer`。
-  ///
-  /// ⚠ **为什么不是 `showInfo`**：`showInfo` 的正文只能是「一句」（`Text(message)`），
-  /// 而这一枚要容纳一组「小标题 + 描述」条目与一个提示框 ⇒ 压进它就得给 `message` 开一个
-  /// `Widget?` 口，那样的参数面开始能接任何东西。
-  ///
-  /// ⚠ **`barrierDismissible: false` 是旧行为**（它强制通过）—— 引导是「读完才行」的东西，
-  /// 但新装配点的默认是**可点穿**（照 Material `showDialog`）。直接照抄会把它变成可以不看完就走开 ⇒
-  /// 明确传 `false`，把“看了片屏就算看过”这件事保留在原地。
-  Future<void> _showGuideDialog() {
-    final l10n = AppLocalizations.of(context);
-    return IosDialogActions.showExplainer(
-      context,
-      title: l10n.ruleGuideTitle,
-      gotItText: l10n.ruleGuideGotIt,
-      barrierDismissible: false,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildGuideItem(
-            context,
-            Icons.plus_one,
-            AppColors.systemBlue(context),
-            l10n.ruleGuideAdd,
-            l10n.ruleGuideAddDesc,
-          ),
-          const SizedBox(height: 16),
-          _buildGuideItem(
-            context,
-            Icons.filter_alt,
-            AppColors.systemOrange(context),
-            l10n.ruleGuideCondition,
-            l10n.ruleGuideConditionDesc,
-          ),
-          const SizedBox(height: 16),
-          _buildGuideItem(
-            context,
-            Icons.play_arrow,
-            AppColors.systemGreen(context),
-            l10n.ruleGuideAction,
-            l10n.ruleGuideActionDesc,
-          ),
-          const SizedBox(height: 16),
-          _buildGuideItem(
-            context,
-            Icons.toggle_on,
-            AppColors.systemPurple(context),
-            l10n.ruleGuideEnable,
-            l10n.ruleGuideEnableDesc,
-          ),
-          const SizedBox(height: 20),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppColors.systemBlue(context).withAlpha(20),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              l10n.ruleGuideTip,
-              style: const TextStyle(fontSize: 13),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildGuideItem(
-    BuildContext context,
-    IconData icon,
-    Color iconColor,
-    String title,
-    String description,
-  ) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 32,
-          height: 32,
-          decoration: BoxDecoration(
-            color: iconColor.withAlpha(20),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Icon(icon, size: 18, color: iconColor),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-              const SizedBox(height: 4),
-              Text(
-                description,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: AppColors.secondaryLabel(context),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.systemBlue(context).withAlpha(20),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          _getConditionSummary(context, rule),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.systemBlue(context),
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.systemGreen(context).withAlpha(20),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          _getActionSummary(context, rule),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.systemGreen(context),
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.systemGray(context),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          l10n.rulePriorityBadge(rule.priority),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.secondaryLabel(context),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                Container(color: AppColors.separator(context), height: 0.5),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FnthinkInlineAction(
+                        key: ValueKey('rule-card-edit-${rule.id}'),
+                        label: l10n.edit,
+                        onPressed: () => _editRule(rule),
+                      ),
+                    ),
+                    Container(
+                      color: AppColors.separator(context),
+                      width: 0.5,
+                      height: 24,
+                    ),
+                    Expanded(
+                      child: FnthinkInlineAction(
+                        key: ValueKey('rule-card-save-template-${rule.id}'),
+                        label: l10n.ruleTemplateSaveAs,
+                        // 语义色归一到那一张表：原来这里自己挑了橙色，
+                        // 而「存为模板」是"往前走一步"（可逆、非破坏）⇒ action 档。
+                        onPressed: () => _saveRuleAsTemplate(rule),
+                      ),
+                    ),
+                    Container(
+                      color: AppColors.separator(context),
+                      width: 0.5,
+                      height: 24,
+                    ),
+                    Expanded(
+                      child: FnthinkInlineAction(
+                        key: ValueKey('rule-card-delete-${rule.id}'),
+                        label: l10n.delete,
+                        // 删一条规则不可逆 ⇒ 红（与端点页「关掉」同一条判据）。
+                        tone: FnthinkActionTone.destructive,
+                        onPressed: () => _deleteRule(rule),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
+        );
+      },
     );
   }
 
@@ -540,10 +420,10 @@ class _RuleListPageState extends State<RuleListPage> {
             onPressed: _openTester,
             tooltip: l10n.ruleTesterTooltip,
           ),
-          IconButton(
-            icon: const Icon(Icons.help_outline),
-            onPressed: _showGuideDialog,
-            tooltip: l10n.ruleHelp,
+          ModuleGuideAction(
+            topic: ModuleGuideTopic.rules,
+            keyName: 'rule-list-guide-help',
+            tooltipOverride: l10n.ruleHelp,
           ),
         ],
       ),

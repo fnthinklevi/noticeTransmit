@@ -1029,7 +1029,7 @@ void main() {
         read('lib/pages/fnthink_peers_page.dart'),
       );
       expect(
-        RegExp(r"AppBar\(title: Text\(l10n\.fnthinkPeersTitle\)\)")
+        RegExp(r'GlassAppBar\(\s*title: Text\(l10n\.fnthinkPeersTitle\),')
             .hasMatch(peersPage),
         isTrue,
         reason: '目标页的 AppBar 不再读 fnthinkPeersTitle ⇒ 行与页标题从此可以各漂各的',

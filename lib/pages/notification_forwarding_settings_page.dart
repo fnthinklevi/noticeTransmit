@@ -2,11 +2,13 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
+import '../services/module_guide.dart';
 import '../services/sms_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_card_style.dart';
 import '../widgets/app_glass.dart';
 import '../widgets/ios_dialog_actions.dart';
+import '../widgets/module_guide.dart';
 
 /// 1.9「通知转发设置」统一设置页：
 /// 亮屏时不转发通知、仅转发电话与短信、短信监听（总开关 / 监听卡 / 验证码监听）。
@@ -95,10 +97,16 @@ class _NotificationForwardingSettingsPageState
           l10n.notificationForwardingSettings,
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
         ),
+        actions: const [
+          ModuleGuideAction(topic: ModuleGuideTopic.notificationForwarding),
+        ],
       ),
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 12 + topInset, 16, 24),
         children: [
+          const ModuleGuideBanner(
+            topic: ModuleGuideTopic.notificationForwarding,
+          ),
           _buildSwitchCard(
             icon: Icons.visibility_off_outlined,
             iconColor: AppColors.indigo,

@@ -7,10 +7,12 @@ import 'package:get_it/get_it.dart';
 import '../l10n/app_localizations.dart';
 import '../services/fnthink_read_settings.dart';
 import '../services/permission_service.dart';
+import '../services/module_guide.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_glass.dart';
 import '../widgets/fnthink_card.dart';
 import '../widgets/help_note_button.dart';
+import '../widgets/module_guide.dart';
 
 /// 「可被远程读取的内容」这一页（T124 片C）。
 ///
@@ -368,10 +370,12 @@ class _FnthinkReadCapsPageState extends State<FnthinkReadCapsPage>
           l10n.fnthinkReadPageTitle,
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
         ),
+        actions: const [ModuleGuideAction(topic: ModuleGuideTopic.readCaps)],
       ),
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 12 + topInset, 16, 24),
         children: [
+          const ModuleGuideBanner(topic: ModuleGuideTopic.readCaps),
           FnthinkCard(
             title: l10n.fnthinkReadPageTitle,
             children: [

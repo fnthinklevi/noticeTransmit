@@ -8,6 +8,7 @@ import '../services/channel_descriptor_service.dart';
 import '../services/channel_display.dart';
 import '../services/channel_health_store.dart';
 import '../services/channel_probe_service.dart';
+import '../services/module_guide.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_glass.dart';
 import '../widgets/card_action_sheet.dart';
@@ -15,6 +16,7 @@ import '../widgets/channel_form_renderer.dart';
 import '../widgets/channel_health_badge.dart';
 import '../widgets/channel_visuals.dart';
 import '../widgets/ios_dialog_actions.dart';
+import '../widgets/module_guide.dart';
 import '../widgets/pull_to_refresh_list.dart';
 import 'app_channel_settings_page.dart';
 
@@ -137,13 +139,24 @@ class _AppChannelListPageState extends State<AppChannelListPage> {
     return Scaffold(
       extendBodyBehindAppBar: true,
       backgroundColor: Colors.transparent,
-      appBar: GlassAppBar(title: Text(l10n.appChannelTitle)),
+      appBar: GlassAppBar(
+        title: Text(l10n.appChannelTitle),
+        actions: const [ModuleGuideAction(topic: ModuleGuideTopic.channels)],
+      ),
       body: PullToRefreshList(
         topInset: topInset,
         onRefresh: _pullToRefresh,
         padding: const EdgeInsets.only(bottom: 88),
-        emptyChild: _channels.isEmpty ? _emptyView(l10n) : null,
+        emptyChild: _channels.isEmpty
+            ? Column(
+                children: [
+                  const ModuleGuideBanner(topic: ModuleGuideTopic.channels),
+                  Expanded(child: _emptyView(l10n)),
+                ],
+              )
+            : null,
         children: [
+          const ModuleGuideBanner(topic: ModuleGuideTopic.channels),
           ...List.generate(_channels.length, (i) => _buildChannelTile(i)),
         ],
       ),

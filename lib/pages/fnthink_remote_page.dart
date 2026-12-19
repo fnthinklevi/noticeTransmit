@@ -13,6 +13,7 @@ import '../services/fnthink_remote_out_record.dart';
 import '../services/fnthink_remote_runner.dart';
 import '../services/fnthink_remote_settings.dart';
 import '../services/fnthink_settings.dart';
+import '../services/module_guide.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_glass.dart';
 import '../widgets/fnthink_card.dart';
@@ -20,6 +21,7 @@ import '../widgets/fnthink_card.dart';
 import 'fnthink_shortcuts_page.dart';
 import 'fnthink_read_caps_page.dart';
 import '../widgets/help_note_button.dart';
+import '../widgets/module_guide.dart';
 import 'fnthink_send_page.dart';
 import 'remote_credential_settings_page.dart';
 import 'remote_history_page.dart';
@@ -159,10 +161,16 @@ class _FnthinkRemotePageState extends State<FnthinkRemotePage> {
           l10n.fnthinkRemoteTitle,
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
         ),
+        actions: const [
+          ModuleGuideAction(topic: ModuleGuideTopic.remoteControl),
+        ],
       ),
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 12 + topInset, 16, 24),
-        children: [_buildRemoteExecCard(l10n)],
+        children: [
+          const ModuleGuideBanner(topic: ModuleGuideTopic.remoteControl),
+          _buildRemoteExecCard(l10n),
+        ],
       ),
     );
   }

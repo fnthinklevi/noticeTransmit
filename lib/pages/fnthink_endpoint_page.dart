@@ -9,12 +9,14 @@ import '../services/fnthink_contract_loader.dart';
 import '../services/fnthink_endpoint_guide.dart';
 import '../services/fnthink_receive_coordinator.dart';
 import '../services/fnthink_settings.dart';
+import '../services/module_guide.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_glass.dart';
 import '../widgets/channel_health_badge.dart';
 import '../widgets/fnthink_card.dart';
 import '../widgets/help_note_button.dart';
 import '../widgets/ios_dialog_actions.dart';
+import '../widgets/module_guide.dart';
 import '../widgets/primary_action_button.dart';
 import 'fnthink_consent_gate.dart';
 
@@ -313,14 +315,13 @@ class _FnthinkEndpointPageState extends State<FnthinkEndpointPage> {
         // 契约读不到时整页只剩一句错误 ⇒ 这一枚也不画（没有路径可讲）。
         actions: [
           if (guide != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: Center(
-                child: HelpNoteButton(
-                  keyName: 'fnthink-endpoint-help',
-                  title: l10n.fnthinkEndpointTutorial,
-                  body: _tutorialBody(l10n, guide),
-                ),
+            ModuleGuideAction(
+              topic: ModuleGuideTopic.endpoint,
+              keyName: 'fnthink-endpoint-help',
+              tooltipOverride: l10n.fnthinkEndpointTutorial,
+              extraBody: Text(
+                _tutorialBody(l10n, guide),
+                style: const TextStyle(fontSize: 13, height: 1.45),
               ),
             ),
         ],
@@ -328,6 +329,7 @@ class _FnthinkEndpointPageState extends State<FnthinkEndpointPage> {
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 12 + topInset, 16, 24),
         children: [
+          const ModuleGuideBanner(topic: ModuleGuideTopic.endpoint),
           // 拿不到契约就只说这一条：上限那个数与教程那条路径都只有一份作者（契约）。
           // keyName 与接收页那一格同名同形：同一件"整页只剩一句错误"的事不该有两套键。
           if (_contractError != null)

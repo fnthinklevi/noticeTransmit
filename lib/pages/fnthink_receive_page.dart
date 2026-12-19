@@ -21,6 +21,7 @@ import '../services/fnthink_relay_consent.dart';
 import '../services/fnthink_settings.dart';
 import '../services/fnthink_start_failure_display.dart';
 import '../services/installed_apps_service.dart';
+import '../services/module_guide.dart';
 import '../services/fnthink_network_status.dart';
 import '../services/permission_service.dart';
 import '../theme/app_colors.dart';
@@ -30,6 +31,7 @@ import '../widgets/app_pick_body.dart';
 import '../widgets/fnthink_card.dart';
 import '../widgets/help_note_button.dart';
 import '../widgets/ios_dialog_actions.dart';
+import '../widgets/module_guide.dart';
 import '../widgets/primary_action_button.dart';
 
 /// 这一页要碰的四样依赖。
@@ -929,11 +931,17 @@ class _FnthinkReceivePageState extends State<FnthinkReceivePage>
     final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: GlassAppBar(title: Text(l10n.fnthinkReceive)),
+      appBar: GlassAppBar(
+        title: Text(l10n.fnthinkReceive),
+        actions: const [
+          ModuleGuideAction(topic: ModuleGuideTopic.receiveSettings),
+        ],
+      ),
       backgroundColor: Colors.transparent,
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 12 + topInset, 16, 24),
         children: [
+          const ModuleGuideBanner(topic: ModuleGuideTopic.receiveSettings),
           if (error != null)
             FnthinkNote(keyName: 'fnthink-contract-error', text: error)
           else ...[

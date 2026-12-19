@@ -11,6 +11,7 @@ import '../services/channel_descriptor_service.dart';
 import '../services/channel_health_store.dart';
 import '../services/channel_probe_service.dart';
 import '../services/email_service.dart';
+import '../services/module_guide.dart';
 import '../services/template_variables.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_glass.dart';
@@ -21,6 +22,7 @@ import '../widgets/channel_health_badge.dart';
 import '../widgets/channel_form_renderer.dart';
 import '../widgets/channel_visuals.dart';
 import '../widgets/ios_dialog_actions.dart';
+import '../widgets/module_guide.dart';
 import '../widgets/pull_to_refresh_list.dart';
 import '../widgets/app_text_selection_menu.dart';
 
@@ -175,13 +177,26 @@ class _EmailSettingsPageState extends State<EmailSettingsPage> {
     final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: GlassAppBar(title: Text(l10n.emailSettingsTitle)),
+      appBar: GlassAppBar(
+        title: Text(l10n.emailSettingsTitle),
+        actions: const [ModuleGuideAction(topic: ModuleGuideTopic.channels)],
+      ),
       body: PullToRefreshList(
         topInset: topInset,
         onRefresh: _pullToRefresh,
         padding: const EdgeInsets.only(bottom: 88),
-        emptyChild: _channels.isEmpty ? _emptyView(l10n) : null,
-        children: [for (final channel in _channels) _buildChannelTile(channel)],
+        emptyChild: _channels.isEmpty
+            ? Column(
+                children: [
+                  const ModuleGuideBanner(topic: ModuleGuideTopic.channels),
+                  Expanded(child: _emptyView(l10n)),
+                ],
+              )
+            : null,
+        children: [
+          const ModuleGuideBanner(topic: ModuleGuideTopic.channels),
+          for (final channel in _channels) _buildChannelTile(channel),
+        ],
       ),
       floatingActionButton: _channels.isNotEmpty
           ? FloatingActionButton(

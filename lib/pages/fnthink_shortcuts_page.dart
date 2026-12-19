@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/fnthink_shortcut_registry.dart';
+import '../services/module_guide.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_glass.dart';
 import '../widgets/app_input_style.dart';
@@ -11,6 +12,7 @@ import '../widgets/primary_action_button.dart';
 import '../widgets/help_note_button.dart';
 import '../widgets/ios_dialog_actions.dart';
 import '../widgets/ios_form_dialog.dart';
+import '../widgets/module_guide.dart';
 
 /// 「可被远程打开的入口」这一页（T124 片B 的 `app:launch` 的本机那一半）。
 ///
@@ -202,10 +204,12 @@ class _FnthinkShortcutsPageState extends State<FnthinkShortcutsPage> {
           l10n.fnthinkShortcutsTitle,
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
         ),
+        actions: const [ModuleGuideAction(topic: ModuleGuideTopic.shortcuts)],
       ),
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 12 + topInset, 16, 24),
         children: [
+          const ModuleGuideBanner(topic: ModuleGuideTopic.shortcuts),
           FnthinkCard(
             title: l10n.fnthinkShortcutsTitle,
             children: [

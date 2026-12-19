@@ -87,8 +87,13 @@ void main() {
     );
     expect(store.saves, 0, reason: '门没过就先写了库 ⇒ 那道门是装饰');
     // 弹层里不许出现既成事实的措辞：这一下**什么都还没发生**。
+    // 只查同意弹层内部：页面底下的引导条原本就可能出现"已启用"等正常说明字样。
+    final dialog = find.byType(CupertinoAlertDialog);
     for (final forbidden in <String>['已保存', '已启用', '已发送']) {
-      expect(find.textContaining(forbidden), findsNothing);
+      expect(
+        find.descendant(of: dialog, matching: find.textContaining(forbidden)),
+        findsNothing,
+      );
     }
   });
 

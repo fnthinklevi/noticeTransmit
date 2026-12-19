@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/channel_display.dart';
+import '../services/module_guide.dart';
 import '../services/notification_service.dart';
 import '../widgets/app_glass.dart';
+import '../widgets/module_guide.dart';
 import '../widgets/app_card_style.dart';
 import '../theme/app_colors.dart';
 
@@ -78,15 +80,26 @@ class _StatsPageState extends State<StatsPage> {
       appBar: GlassAppBar(
         title: Text(l10n.pushStats),
         actions: [
+          const ModuleGuideAction(topic: ModuleGuideTopic.stats),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _loadStats),
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 16),
+                  ModuleGuideBanner(topic: ModuleGuideTopic.stats),
+                ],
+              ),
+            )
           : SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(16, 16 + topInset, 16, 16),
               child: Column(
                 children: [
+                  const ModuleGuideBanner(topic: ModuleGuideTopic.stats),
                   _buildSummaryCards(context),
                   const SizedBox(height: 20),
                   _buildDailyStats(context),

@@ -124,9 +124,14 @@ void main() {
       reason: '问号要么没有、要么有两个 —— 前者那五段说明等于被删，后者两枚会各讲一套',
     );
     expect(
-      src,
-      contains('body: _tutorialBody(l10n, guide),'),
+      RegExp(r'_tutorialBody\(l10n, guide\)').allMatches(src).length,
+      1,
       reason: '问号没接正文 ⇒ 点开是空的（或点开还是那几个网址，而说明不知道去哪儿了）',
+    );
+    expect(
+      src,
+      contains('extraBody: Text('),
+      reason: '1.7 统一引导弹层后，原教程长文必须仍作为 extraBody 挂进同一个问号弹层',
     );
     // 问号**不在**教程块里：教程块要"真用过"才出现，而那几段说明是静态的 ——
     // 放在块里就会跟着一起消失，用户刚建第一把之前根本读不到怎么用。

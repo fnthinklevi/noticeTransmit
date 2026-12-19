@@ -11,6 +11,7 @@ import 'package:pretty_qr_code/pretty_qr_code.dart';
 import '../l10n/app_localizations.dart';
 import '../services/fnthink_contract_loader.dart';
 import '../services/fnthink_remote_settings.dart';
+import '../services/module_guide.dart';
 import '../services/remote_credential_store.dart';
 import '../widgets/app_glass.dart';
 import '../widgets/app_card_style.dart';
@@ -19,6 +20,7 @@ import '../widgets/fnthink_card.dart';
 import '../widgets/help_note_button.dart';
 import '../widgets/ios_dialog_actions.dart';
 import '../widgets/ios_input_dialog.dart';
+import '../widgets/module_guide.dart';
 import 'remote_trigger_filter_page.dart';
 
 import 'package:notice_transmit/widgets/app_page_route.dart';
@@ -345,6 +347,9 @@ class _RemoteCredentialSettingsPageState
           l10n.remoteExecOpenSettings,
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
         ),
+        actions: const [
+          ModuleGuideAction(topic: ModuleGuideTopic.remoteControl),
+        ],
       ),
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 12 + topInset, 16, 24),

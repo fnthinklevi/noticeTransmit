@@ -12100,6 +12100,504 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'未提供'**
   String get fnthinkReportLocationUnavailableValue;
+
+  /// No description provided for @moduleGuideLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用引导'**
+  String get moduleGuideLabel;
+
+  /// No description provided for @moduleGuideWhat.
+  ///
+  /// In zh, this message translates to:
+  /// **'做什么'**
+  String get moduleGuideWhat;
+
+  /// No description provided for @moduleGuideSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'关键步骤'**
+  String get moduleGuideSteps;
+
+  /// No description provided for @moduleGuideNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'注意与下一步'**
+  String get moduleGuideNote;
+
+  /// No description provided for @moduleGuideOpen.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看引导'**
+  String get moduleGuideOpen;
+
+  /// No description provided for @moduleGuideDismiss.
+  ///
+  /// In zh, this message translates to:
+  /// **'知道了'**
+  String get moduleGuideDismiss;
+
+  /// No description provided for @moduleGuideNoMore.
+  ///
+  /// In zh, this message translates to:
+  /// **'不再提示'**
+  String get moduleGuideNoMore;
+
+  /// No description provided for @moduleGuideButtonTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看本页使用引导'**
+  String get moduleGuideButtonTooltip;
+
+  /// No description provided for @moduleGuideRulesWhat.
+  ///
+  /// In zh, this message translates to:
+  /// **'用规则约束决定哪些通知需要转发，以及满足条件后执行什么动作。'**
+  String get moduleGuideRulesWhat;
+
+  /// No description provided for @moduleGuideChannelsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'通道与通道状态导览'**
+  String get moduleGuideChannelsTitle;
+
+  /// No description provided for @moduleGuideChannelsSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'1. 在「更多 → 通道」或通知引擎里添加并启用 webhook、自建应用、邮件或幻念通道。\n2. 在通道状态页点「主备设置」，为每条通道选择主通道、备用或不参与。\n3. 下拉刷新重探健康状态，或点「全链路自检」逐条真发测试；手动验证成功后会按通道重置连续失败计数。'**
+  String get moduleGuideChannelsSteps;
+
+  /// No description provided for @moduleGuideHomeTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'首页导览'**
+  String get moduleGuideHomeTitle;
+
+  /// No description provided for @moduleGuideHomeWhat.
+  ///
+  /// In zh, this message translates to:
+  /// **'这里集中显示监听与推送状态：大圆按钮一键启停，下方是当前通道与状态摘要。'**
+  String get moduleGuideHomeWhat;
+
+  /// No description provided for @moduleGuideHomeSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'1. 确认通知读取权限后，点大圆开启监听与推送。\n2. 看「当前推送通道」核对已启用通道与健康状态。\n3. 点通道卡进入通道状态页，查看探测结果与主备设置。'**
+  String get moduleGuideHomeSteps;
+
+  /// No description provided for @moduleGuideHomeNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'停止监听不会删除配置；一直不转发时先检查通道状态、权限与保活，再点通道状态页的「全链路自检」。'**
+  String get moduleGuideHomeNote;
+
+  /// No description provided for @moduleGuideHistoryTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'通知历史导览'**
+  String get moduleGuideHistoryTitle;
+
+  /// No description provided for @moduleGuideHistoryWhat.
+  ///
+  /// In zh, this message translates to:
+  /// **'这里按接收、发送与全部方向查看转发记录，支持搜索、筛选与批量操作。'**
+  String get moduleGuideHistoryWhat;
+
+  /// No description provided for @moduleGuideHistorySteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'1. 在顶部搜索框输入关键词，或用右上角筛选按钮按时间与应用过滤。\n2. 左右滑动或点方向芯片切换「已接收 / 已发送 / 全部」。\n3. 点开一条看详情与送达结果；长按或进入多选后可批量补推、标记或删除。'**
+  String get moduleGuideHistorySteps;
+
+  /// No description provided for @moduleGuideHistoryNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除或清理历史不会影响通道配置；补推只针对已保存的记录重新发送。'**
+  String get moduleGuideHistoryNote;
+
+  /// No description provided for @moduleGuideAppFilterTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用过滤导览'**
+  String get moduleGuideAppFilterTitle;
+
+  /// No description provided for @moduleGuideAppFilterWhat.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择哪些应用的通知参与转发：可以只转发选中应用，或屏蔽选中应用。'**
+  String get moduleGuideAppFilterWhat;
+
+  /// No description provided for @moduleGuideAppFilterSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'1. 在顶部选择「仅转发选中应用」或「屏蔽选中应用」。\n2. 搜索应用，或用快捷分组、全选与反选勾选名单。\n3. 点右上角「完成」保存并返回；列表有变化时点刷新按钮重读应用。'**
+  String get moduleGuideAppFilterSteps;
+
+  /// No description provided for @moduleGuideAppFilterNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'白名单模式下未选中的应用会被跳过；系统应用默认隐藏，可手动打开显示后再选。'**
+  String get moduleGuideAppFilterNote;
+
+  /// No description provided for @moduleGuideKeywordsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'关键词过滤导览'**
+  String get moduleGuideKeywordsTitle;
+
+  /// No description provided for @moduleGuideKeywordsWhat.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置关键词白名单与黑名单，对通知文本进行保留或排除。'**
+  String get moduleGuideKeywordsWhat;
+
+  /// No description provided for @moduleGuideKeywordsSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'1. 在「白名单」或「黑名单」分页输入关键词，可一次添加多个。\n2. 点添加并检查词条列表；不需要的词条左滑或删除。\n3. 最后点右上角「保存」应用并返回。'**
+  String get moduleGuideKeywordsSteps;
+
+  /// No description provided for @moduleGuideKeywordsNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'关键词只做文本匹配，不替代应用过滤和规则约束；保存后新通知才会按新名单判断。'**
+  String get moduleGuideKeywordsNote;
+
+  /// No description provided for @moduleGuidePermissionsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'权限与保活导览'**
+  String get moduleGuidePermissionsTitle;
+
+  /// No description provided for @moduleGuidePermissionsWhat.
+  ///
+  /// In zh, this message translates to:
+  /// **'集中检查并申请通知读取、通知显示、电池优化与厂商后台保活权限。'**
+  String get moduleGuidePermissionsWhat;
+
+  /// No description provided for @moduleGuidePermissionsSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'1. 先处理「基础权限」里未开启的项，按提示跳转系统设置。\n2. 按机型查看保活引导，逐一完成自启动、后台运行与电池白名单设置。\n3. 回到本页下拉刷新，确认各项显示「已开启」。'**
+  String get moduleGuidePermissionsSteps;
+
+  /// No description provided for @moduleGuidePermissionsNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'权限被系统回收后服务可能停止监听；升级或重启手机后建议回来复查一次。'**
+  String get moduleGuidePermissionsNote;
+
+  /// No description provided for @moduleGuideEngineHubTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'通知引擎导览'**
+  String get moduleGuideEngineHubTitle;
+
+  /// No description provided for @moduleGuideEngineHubWhat.
+  ///
+  /// In zh, this message translates to:
+  /// **'这里是设备状态告警与幻念推送的统一入口，管理电量、温度、设备状态与幻念相关页面。'**
+  String get moduleGuideEngineHubWhat;
+
+  /// No description provided for @moduleGuideEngineHubSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'1. 在电量、温度、设备状态卡片里设置提醒开关与阈值规则。\n2. 在幻念推送分组里进入接收设置、设备配对、通道、远程控制与接入端点。\n3. 用分组顶部的总开关决定设备状态告警是否受关键词约束。'**
+  String get moduleGuideEngineHubSteps;
+
+  /// No description provided for @moduleGuideEngineHubNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'温度与设备状态页顶部的预览按钮只用于试跑规则，不会真的发送告警；正式告警需要开启对应提醒开关。'**
+  String get moduleGuideEngineHubNote;
+
+  /// No description provided for @moduleGuideFnthinkPairTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'幻念配对与设备详情导览'**
+  String get moduleGuideFnthinkPairTitle;
+
+  /// No description provided for @moduleGuideFnthinkPairWhat.
+  ///
+  /// In zh, this message translates to:
+  /// **'管理已配对设备、待处理的配对请求与本机身份；点开一条设备可查看并调整它的权限档位。'**
+  String get moduleGuideFnthinkPairWhat;
+
+  /// No description provided for @moduleGuideFnthinkPairSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'1. 在本机身份卡里查看地址码与二维码，把身份信息提供给对方发起配对。\n2. 收到请求后在待处理区选择批准或拒绝；发出的请求可在列表中查看状态。\n3. 点已配对设备进入详情页，按 L1 / L2 / L3 档位调整权限并保存。'**
+  String get moduleGuideFnthinkPairSteps;
+
+  /// No description provided for @moduleGuideFnthinkPairNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'配对成功后只获得默认档位；每次调高权限或远程执行前，都要确认对方身份与所需档位。'**
+  String get moduleGuideFnthinkPairNote;
+
+  /// No description provided for @moduleGuideReceiveSettingsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'接收设置导览'**
+  String get moduleGuideReceiveSettingsTitle;
+
+  /// No description provided for @moduleGuideReceiveSettingsWhat.
+  ///
+  /// In zh, this message translates to:
+  /// **'控制这台设备是否接收幻念推送，并查看收取状态、同意授权与旁路唤醒设置。'**
+  String get moduleGuideReceiveSettingsWhat;
+
+  /// No description provided for @moduleGuideReceiveSettingsSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'1. 打开「接收推送」总开关；首次使用先完成中转同意门确认。\n2. 查看收取循环与诊断行，确认最近一次收取或轮询是否正常。\n3. 需要锁屏继续收信时，检查后台权限并配置旁路唤醒应用与关键词。'**
+  String get moduleGuideReceiveSettingsSteps;
+
+  /// No description provided for @moduleGuideReceiveSettingsNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭接收推送会停止本机收取幻念消息；已存在的远程控制设置不会被删除，但远程链路无法接通。'**
+  String get moduleGuideReceiveSettingsNote;
+
+  /// No description provided for @moduleGuideRemoteControlTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'远程控制导览'**
+  String get moduleGuideRemoteControlTitle;
+
+  /// No description provided for @moduleGuideRemoteControlWhat.
+  ///
+  /// In zh, this message translates to:
+  /// **'统一管理本机远程执行凭据与窗口、向对端发送通知或指令，以及查看收发历史。'**
+  String get moduleGuideRemoteControlWhat;
+
+  /// No description provided for @moduleGuideRemoteControlSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'1. 先确认接收已开启并通过远程执行前置检查，再进入「远程执行设置」开启总开关、调整延迟窗口并生成或重置高级密钥与 TOTP。\n2. 点「发一条」选择目标设备与通知 / 指令档位，补齐标题与正文后提交；命令档需要先完成发送前自检。\n3. 在「历史」按传入、传出或全部查看回执、失败原因与可撤销状态。'**
+  String get moduleGuideRemoteControlSteps;
+
+  /// No description provided for @moduleGuideRemoteControlNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'远程执行默认关闭，升级不会自动替你打开；凭据只显示一次，离开页面无法再次查看，必须重新生成。'**
+  String get moduleGuideRemoteControlNote;
+
+  /// No description provided for @moduleGuideEndpointTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'接入端点导览'**
+  String get moduleGuideEndpointTitle;
+
+  /// No description provided for @moduleGuideEndpointWhat.
+  ///
+  /// In zh, this message translates to:
+  /// **'创建并管理外部服务向本机推送内容的接入端点；口令只在创建或轮换后显示一次。'**
+  String get moduleGuideEndpointWhat;
+
+  /// No description provided for @moduleGuideEndpointSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'1. 点「创建端点」生成入口，立即复制推送地址与口令并妥善保存。\n2. 点「读取我建过的入口」查看哪些端点还在收信、上次使用时间；不再使用的端点及时关闭。\n3. 怀疑口令泄露时点轮换，按提示抄走新口令，并留意旧口令的宽限期截止时间。'**
+  String get moduleGuideEndpointSteps;
+
+  /// No description provided for @moduleGuideEndpointNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'端点口令不会保存到本机或备份；忘记或遗失只能重新创建或轮换。'**
+  String get moduleGuideEndpointNote;
+
+  /// No description provided for @moduleGuideShortcutsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'快捷入口导览'**
+  String get moduleGuideShortcutsTitle;
+
+  /// No description provided for @moduleGuideShortcutsWhat.
+  ///
+  /// In zh, this message translates to:
+  /// **'登记本机允许被远程指令打开的应用页面或链接，只列出这里登记过的入口。'**
+  String get moduleGuideShortcutsWhat;
+
+  /// No description provided for @moduleGuideShortcutsSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'1. 点「添加快捷方式」，填写名称并选择或输入目标页面 / 链接。\n2. 保存后检查列表，坏行会标红并给出原因，按提示修正或删除。\n3. 远程端发起打开指令时，只能选择这里的有效条目。'**
+  String get moduleGuideShortcutsSteps;
+
+  /// No description provided for @moduleGuideShortcutsNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'新增或修改快捷入口只影响之后的远程打开指令，不会改变已有历史记录。'**
+  String get moduleGuideShortcutsNote;
+
+  /// No description provided for @moduleGuideReadCapsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'读取能力导览'**
+  String get moduleGuideReadCapsTitle;
+
+  /// No description provided for @moduleGuideReadCapsWhat.
+  ///
+  /// In zh, this message translates to:
+  /// **'逐项决定远程对端可以读取本机的哪些数据：短信、通话、通讯录、定位与拍照等，默认全部关闭。'**
+  String get moduleGuideReadCapsWhat;
+
+  /// No description provided for @moduleGuideReadCapsSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'1. 检查每一项读取能力的说明、所需系统权限与保留策略。\n2. 只为确有必要的一项打开开关，并在系统权限弹窗中授予对应权限。\n3. 定期回来复查，不再需要时立刻关闭开关。'**
+  String get moduleGuideReadCapsSteps;
+
+  /// No description provided for @moduleGuideReadCapsNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'未授予系统权限或开关关闭时，远程读取会直接失败并返回原因；打开开关不会自动获得系统权限，需要另行授权。'**
+  String get moduleGuideReadCapsNote;
+
+  /// No description provided for @moduleGuideBackupTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'备份恢复导览'**
+  String get moduleGuideBackupTitle;
+
+  /// No description provided for @moduleGuideBackupWhat.
+  ///
+  /// In zh, this message translates to:
+  /// **'加密备份本机配置与数据，或从备份文件恢复；适合换机与定期留档。'**
+  String get moduleGuideBackupWhat;
+
+  /// No description provided for @moduleGuideBackupSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'1. 点「创建备份」，设置不少于要求长度的备份密码并选择保存位置。\n2. 恢复时点「选择备份文件」，输入同一密码并选择冲突处理方式。\n3. 恢复完成后按页面提示复查通道连通与权限，再继续使用。'**
+  String get moduleGuideBackupSteps;
+
+  /// No description provided for @moduleGuideBackupNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'备份密码无法找回；覆盖全部会替换现有数据，仅补齐空缺项不会改动已有配置。'**
+  String get moduleGuideBackupNote;
+
+  /// No description provided for @moduleGuideStatsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'推送统计导览'**
+  String get moduleGuideStatsTitle;
+
+  /// No description provided for @moduleGuideStatsWhat.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看今日与累计推送量、按天趋势、送达健康度以及应用维度排行。'**
+  String get moduleGuideStatsWhat;
+
+  /// No description provided for @moduleGuideStatsSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'1. 在顶部汇总卡确认今日与累计数量及失败次数。\n2. 往下看每日趋势、送达健康分布与失败原因排行。\n3. 点右上角刷新按钮重新统计；结合通道状态页排查持续失败。'**
+  String get moduleGuideStatsSteps;
+
+  /// No description provided for @moduleGuideStatsNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'统计来自本机送达记录，清理历史后对应数字会随之减少；没有数据时显示空态而不是零值推断。'**
+  String get moduleGuideStatsNote;
+
+  /// No description provided for @moduleGuideTemperatureTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'温度告警导览'**
+  String get moduleGuideTemperatureTitle;
+
+  /// No description provided for @moduleGuideTemperatureWhat.
+  ///
+  /// In zh, this message translates to:
+  /// **'监控电池温度，并按电池、设备或屏幕温度规则在本机发出告警通知。'**
+  String get moduleGuideTemperatureWhat;
+
+  /// No description provided for @moduleGuideTemperatureSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'1. 打开提醒设置里的总开关。\n2. 点右上角「+」新增阈值规则，选择温度类型与触发方向并保存。\n3. 调整规则后先用右上角预览按钮试跑，再下拉刷新当前读数。'**
+  String get moduleGuideTemperatureSteps;
+
+  /// No description provided for @moduleGuideTemperatureNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'顶部读数只显示电池温度；预览只验证规则不会真的发送通知，正式告警依赖总开关与规则同时开启。'**
+  String get moduleGuideTemperatureNote;
+
+  /// No description provided for @moduleGuideBatteryTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'电量告警导览'**
+  String get moduleGuideBatteryTitle;
+
+  /// No description provided for @moduleGuideBatteryWhat.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看当前电量与充电状态，并设置高电量、低电量或指定状态的提醒规则。'**
+  String get moduleGuideBatteryWhat;
+
+  /// No description provided for @moduleGuideBatterySteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'1. 打开提醒设置里的总开关。\n2. 点右上角「+」新增规则，选择触发条件与阈值，填写规则名称。\n3. 保存后检查规则列表；不需要的规则可编辑、复制或删除。'**
+  String get moduleGuideBatterySteps;
+
+  /// No description provided for @moduleGuideBatteryNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'电量告警由本机触发，默认不受应用过滤与关键词约束；可在通知引擎页打开「设备状态告警同样受约束」让关键词过滤生效。'**
+  String get moduleGuideBatteryNote;
+
+  /// No description provided for @moduleGuideDeviceStateTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'设备状态导览'**
+  String get moduleGuideDeviceStateTitle;
+
+  /// No description provided for @moduleGuideDeviceStateWhat.
+  ///
+  /// In zh, this message translates to:
+  /// **'监控屏幕亮度与网络连接变化，并在跨越阈值或连接状态改变时提醒。'**
+  String get moduleGuideDeviceStateWhat;
+
+  /// No description provided for @moduleGuideDeviceStateSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'1. 打开提醒设置里的总开关，确认顶部读数与网络状态可读。\n2. 点右上角「+」新增亮度或网络规则，设置阈值与方向并保存。\n3. 下拉刷新当前读数；点击规则可编辑，左滑或长按可删除。'**
+  String get moduleGuideDeviceStateSteps;
+
+  /// No description provided for @moduleGuideDeviceStateNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'只有跨过阈值的那一刻才计为一次事件，持续低于阈值不会重复提醒；触发后 30 分钟内同类事件不会再次提醒。'**
+  String get moduleGuideDeviceStateNote;
+
+  /// No description provided for @moduleGuideNotificationForwardingTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'通知转发设置导览'**
+  String get moduleGuideNotificationForwardingTitle;
+
+  /// No description provided for @moduleGuideNotificationForwardingWhat.
+  ///
+  /// In zh, this message translates to:
+  /// **'集中控制亮屏时是否转发通知、电话短信转发与短信监听。'**
+  String get moduleGuideNotificationForwardingWhat;
+
+  /// No description provided for @moduleGuideNotificationForwardingSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'1. 打开「亮屏不转发通知」后，普通通知仅在锁屏时转发；锁屏但亮屏仍算锁屏。\n2. 按需打开电话短信转发，并选择 SIM 卡过滤范围。\n3. 需要转发短信时打开短信监听，并按提示授予所需权限。'**
+  String get moduleGuideNotificationForwardingSteps;
+
+  /// No description provided for @moduleGuideNotificationForwardingNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'来电与短信是独立链路，不受普通通知的亮屏开关影响；双卡用户可在 SIM 卡过滤里限定来源。'**
+  String get moduleGuideNotificationForwardingNote;
 }
 
 class _AppLocalizationsDelegate

@@ -5,6 +5,7 @@ import 'package:get_it/get_it.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/battery_service.dart';
+import '../services/module_guide.dart';
 import '../services/platform_channel.dart';
 import '../services/temperature_service.dart';
 import '../theme/app_colors.dart';
@@ -13,6 +14,7 @@ import '../widgets/card_action_sheet.dart';
 import '../widgets/engine_page_sections.dart';
 import '../widgets/ios_dialog_actions.dart';
 import '../widgets/ios_form_dialog.dart';
+import '../widgets/module_guide.dart';
 import '../widgets/pull_to_refresh_list.dart';
 import '../widgets/app_text_selection_menu.dart';
 
@@ -78,6 +80,7 @@ class _BatteryPageState extends State<BatteryPage> {
       appBar: GlassAppBar(
         title: Text(l10n.batteryTitle),
         actions: [
+          const ModuleGuideAction(topic: ModuleGuideTopic.battery),
           IconButton(
             icon: const Icon(Icons.add),
             tooltip: l10n.addRule,
@@ -90,6 +93,7 @@ class _BatteryPageState extends State<BatteryPage> {
         onRefresh: _service.refreshStatus,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
+          const ModuleGuideBanner(topic: ModuleGuideTopic.battery),
           const SizedBox(height: 16),
           EngineReadoutHeader(
             icon: _service.currentIsCharging

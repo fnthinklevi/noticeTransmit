@@ -6,6 +6,7 @@ import '../l10n/app_localizations.dart';
 import '../models/device_snapshot.dart';
 import '../services/device_info_service.dart';
 import '../services/device_state_service.dart';
+import '../services/module_guide.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_glass.dart';
 import '../widgets/app_input_style.dart';
@@ -13,6 +14,7 @@ import '../widgets/card_action_sheet.dart';
 import '../widgets/engine_page_sections.dart';
 import '../widgets/ios_dialog_actions.dart';
 import '../widgets/ios_form_dialog.dart';
+import '../widgets/module_guide.dart';
 import '../widgets/pull_to_refresh_list.dart';
 
 /// 设备状态告警页（T24）：亮度与网络两类**设备态触发源**的规则都在这里。
@@ -75,6 +77,7 @@ class _DeviceStatePageState extends State<DeviceStatePage> {
       appBar: GlassAppBar(
         title: Text(l10n.deviceStateEntry),
         actions: [
+          const ModuleGuideAction(topic: ModuleGuideTopic.deviceState),
           IconButton(
             icon: const Icon(Icons.add),
             tooltip: l10n.addRule,
@@ -90,6 +93,7 @@ class _DeviceStatePageState extends State<DeviceStatePage> {
         onRefresh: _loadReading,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
+          const ModuleGuideBanner(topic: ModuleGuideTopic.deviceState),
           const SizedBox(height: 16),
           EngineReadoutHeader(
             icon: Icons.smartphone,

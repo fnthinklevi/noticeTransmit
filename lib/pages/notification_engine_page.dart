@@ -9,12 +9,14 @@ import '../services/battery_service.dart';
 import '../services/device_state_service.dart';
 import '../services/fnthink_remote_gate.dart';
 import '../services/fnthink_remote_out_record.dart';
+import '../services/module_guide.dart';
 import '../services/temperature_service.dart';
 import '../widgets/app_card_style.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_glass.dart';
 import '../widgets/fnthink_card.dart';
 import '../widgets/help_note_button.dart';
+import '../widgets/module_guide.dart';
 import 'battery_page.dart';
 import 'device_state_page.dart';
 import '../services/fnthink_contract_loader.dart';
@@ -178,11 +180,15 @@ class _NotificationEnginePageState extends State<NotificationEnginePage> {
     final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: GlassAppBar(title: Text(l10n.notificationEngineTitle)),
+      appBar: GlassAppBar(
+        title: Text(l10n.notificationEngineTitle),
+        actions: const [ModuleGuideAction(topic: ModuleGuideTopic.engineHub)],
+      ),
       body: ListView(
         // 末尾 126 = 原 24 + 浮底栏 102；底栏是 overlay，不留 inset 最后一行会压在胶囊下。
         padding: EdgeInsets.fromLTRB(16, 8 + topInset, 16, 126),
         children: [
+          const ModuleGuideBanner(topic: ModuleGuideTopic.engineHub),
           HelpNoteRow(
             noteKey: 'engine-page-desc',
             helpKey: 'engine-page-help',

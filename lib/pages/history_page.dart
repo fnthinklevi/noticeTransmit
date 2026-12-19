@@ -20,6 +20,7 @@ import '../services/fnthink_receive_coordinator.dart';
 import '../services/fnthink_report_display.dart';
 import '../services/fnthink_sender_display.dart';
 import '../services/notification_service.dart';
+import '../services/module_guide.dart';
 import '../services/platform_channel.dart';
 import '../theme/app_colors.dart';
 import '../database/database_helper.dart';
@@ -33,6 +34,7 @@ import '../services/fnthink_remote_execution_state_words.dart';
 import '../services/fnthink_remote_reason_words.dart';
 import '../widgets/app_glass.dart';
 import '../widgets/app_input_style.dart';
+import '../widgets/module_guide.dart';
 import '../widgets/app_page_route.dart';
 import '../widgets/channel_visuals.dart';
 import '../services/fnthink_remote_out_record.dart';
@@ -499,6 +501,7 @@ class _HistoryPageState extends State<HistoryPage>
                 ),
               ]
             : [
+                const ModuleGuideAction(topic: ModuleGuideTopic.history),
                 IconButton(
                   icon: Icon(
                     Icons.filter_list,
@@ -574,6 +577,11 @@ class _HistoryPageState extends State<HistoryPage>
                 },
               ),
             ),
+          ),
+          // 首次进入本模块自动展示一次的使用引导；关掉或看过不再打扰。
+          const ModuleGuideBanner(
+            topic: ModuleGuideTopic.history,
+            margin: EdgeInsets.fromLTRB(16, 0, 16, 8),
           ),
           // 激活筛选条：显示当前时间范围摘要 + 一键清除
           if (_hasActiveFilter)

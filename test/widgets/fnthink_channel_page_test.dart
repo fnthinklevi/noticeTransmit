@@ -264,11 +264,19 @@ void main() {
           '这里还留一枚齿轮 ⇒ 设置页有两个入口，改了一处就会忘另一处；'
           '而"从哪进决定看得见什么"正是 #271 那条装配点守卫反对的事',
     );
+    // 除统一的「查看本页使用引导」问号外，这一页不再挂别的 AppBar 按钮
+    //（尤其不再有通往设置页的齿轮；设置入口都收在通知引擎那一块）。
+    final otherIcons = find
+        .byType(IconButton)
+        .evaluate()
+        .where((e) => e.widget.key != const ValueKey('module-guide-channels'))
+        .toList();
     expect(
-      find.byType(IconButton),
-      findsNothing,
-      reason: '这一页只剩通道本身：列表、下拉刷新、长按菜单，不再兼任别处的门',
+      find.byKey(const ValueKey('module-guide-channels')),
+      findsOneWidget,
+      reason: '1.7 要求每个模块都保留统一的引导手动重看入口',
     );
+    expect(otherIcons, isEmpty, reason: '这一页只剩通道本身与统一引导入口，不再兼任别处的门');
   });
 
   testWidgets('删除走长按菜单 + 二次确认：取消 ⇒ 那一条还在（点了没反应比删错好）', (tester) async {

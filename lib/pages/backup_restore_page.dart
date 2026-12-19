@@ -6,6 +6,7 @@ import 'package:cryptography/cryptography.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/backup_service.dart';
+import '../services/module_guide.dart';
 import '../services/platform_channel.dart';
 import '../widgets/app_glass.dart';
 import '../widgets/app_card_style.dart';
@@ -13,6 +14,7 @@ import '../theme/app_colors.dart';
 import '../widgets/help_note_button.dart';
 import '../widgets/ios_dialog_actions.dart';
 import '../widgets/ios_input_dialog.dart';
+import '../widgets/module_guide.dart';
 
 /// P1 配置备份与恢复页。
 ///
@@ -37,10 +39,14 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
     final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: GlassAppBar(title: Text(l10n.backupRestoreTitle)),
+      appBar: GlassAppBar(
+        title: Text(l10n.backupRestoreTitle),
+        actions: const [ModuleGuideAction(topic: ModuleGuideTopic.backup)],
+      ),
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 12 + topInset, 16, 24),
         children: [
+          const ModuleGuideBanner(topic: ModuleGuideTopic.backup),
           _buildSectionCard(
             context,
             icon: Icons.backup,

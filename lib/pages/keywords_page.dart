@@ -4,6 +4,8 @@ import '../l10n/app_localizations.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_glass.dart';
 import '../widgets/fnthink_card.dart';
+import '../services/module_guide.dart';
+import '../widgets/module_guide.dart';
 import '../widgets/ios_dialog_actions.dart';
 import '../widgets/app_text_selection_menu.dart';
 
@@ -120,12 +122,17 @@ class _KeywordsPageState extends State<KeywordsPage>
           ],
         ),
         actions: [
+          const ModuleGuideAction(topic: ModuleGuideTopic.keywords),
           FnthinkInlineAction(label: l10n.save, onPressed: _saveAndBack),
         ],
       ),
       body: Column(
         children: [
           SizedBox(height: topInset),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: ModuleGuideBanner(topic: ModuleGuideTopic.keywords),
+          ),
           const SizedBox(height: 12),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),

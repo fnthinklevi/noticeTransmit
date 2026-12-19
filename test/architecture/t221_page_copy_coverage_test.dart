@@ -172,9 +172,11 @@ void main() {
     //   （L1 消息档拒绝原因 1 / 权限按档位分组 6 / 回传可读化 27）⇒ 1995。
     // 2026-12-19 1.9 通知转发设置页：+4（亮屏不转发标题/说明、通知转发设置标题/说明），
     //   −2（首页「短信监听」卡片搬家后不再用的 smsMonitorDesc / smsMonitorSettings）⇒ 1997。
+    // 2026-12-19 1.7 各模块初次使用引导：+83（共享 8 / rules 1 / channels 2 /
+    //   其余 18 主题各 4）⇒ 2080。
     // 这条守的仍是「T221 自己只改值、不偷偷加 key」：跨任务加词条时在这里同步基线。
-    expect(keys(zh).length, 1997, reason: '本任务只改值，不新增/删除词条');
-    expect(keys(en).length, 1997);
+    expect(keys(zh).length, 2080, reason: '本任务只改值，不新增/删除词条');
+    expect(keys(en).length, 2080);
     expect(keys(zh).difference(keys(en)), isEmpty);
     expect(keys(en).difference(keys(zh)), isEmpty);
   });

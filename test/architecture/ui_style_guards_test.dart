@@ -1063,10 +1063,6 @@ class FnthinkStatusMark extends StatelessWidget {
           'l10n.backupSectionDesc',
           'l10n.backupSectionShort',
         ],
-        'lib/pages/channel_status_page.dart': [
-          'l10n.channelStatusGuide',
-          'l10n.channelStatusShort',
-        ],
         'lib/pages/device_snapshot_page.dart': [
           'l10n.deviceStatusDesc',
           'l10n.deviceStatusShort',
@@ -1090,6 +1086,27 @@ class FnthinkStatusMark extends StatelessWidget {
             reason: '$short 不在页面上 ⇒ 长文搬走之后那一格什么都不说了',
           );
         }
+      }
+      // 1.7：通道状态页的长文/短说都迁进统一模块引导装配点（页面接 topic 即可），
+      // 判据跟着新宿主走：两枚词条各自仍恰好一处，页面自己接的是 channels 主题。
+      final channelPage = codeByPath['lib/pages/channel_status_page.dart']!;
+      expect(
+        channelPage.contains('ModuleGuideTopic.channels'),
+        isTrue,
+        reason: '通道状态页不再接统一引导主题 ⇒ 首次引导与手动重看都断了',
+      );
+      final guideWidget = stripComments(
+        File('$root/lib/widgets/module_guide.dart').readAsStringSync(),
+      );
+      for (final long in const [
+        'l10n.channelStatusGuide',
+        'l10n.channelStatusShort',
+      ]) {
+        expect(
+          RegExp(long.replaceAll('.', r'\.')).allMatches(guideWidget).length,
+          1,
+          reason: '$long 在统一模块引导里不再恰好出现一次 ⇒ 要么搬丢了，要么两处各说一遍',
+        );
       }
     });
 

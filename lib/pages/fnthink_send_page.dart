@@ -19,6 +19,7 @@ import '../services/fnthink_remote_reason_words.dart';
 import '../services/fnthink_send_failure_reason.dart';
 import '../services/fnthink_send_selfcheck.dart';
 import '../services/fnthink_tier_catalog.dart';
+import '../services/module_guide.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_glass.dart';
 import '../widgets/app_input_style.dart';
@@ -26,6 +27,7 @@ import '../widgets/fnthink_card.dart';
 import '../widgets/fnthink_outcome.dart';
 import '../widgets/help_note_button.dart';
 import '../widgets/ios_dialog_actions.dart';
+import '../widgets/module_guide.dart';
 import '../widgets/primary_action_button.dart';
 import '../services/fnthink_webhook_targets.dart';
 import 'fnthink_consent_gate.dart';
@@ -615,7 +617,12 @@ class _FnthinkSendPageState extends State<FnthinkSendPage> {
     return Scaffold(
       extendBodyBehindAppBar: true,
       backgroundColor: Colors.transparent,
-      appBar: GlassAppBar(title: Text(l10n.fnthinkPeerSend)),
+      appBar: GlassAppBar(
+        title: Text(l10n.fnthinkPeerSend),
+        actions: const [
+          ModuleGuideAction(topic: ModuleGuideTopic.remoteControl),
+        ],
+      ),
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 12 + topInset, 16, 24),
         children: [

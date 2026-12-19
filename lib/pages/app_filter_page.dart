@@ -7,12 +7,14 @@ import 'package:get_it/get_it.dart';
 import '../l10n/app_localizations.dart';
 import '../services/app_quick_select.dart';
 import '../services/installed_apps_service.dart';
+import '../services/module_guide.dart';
 import '../widgets/app_glass.dart';
 import '../widgets/app_card_style.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_permission_prompt.dart';
 import '../widgets/app_quick_select_bar.dart';
 import '../widgets/fnthink_card.dart';
+import '../widgets/module_guide.dart';
 import '../widgets/app_text_selection_menu.dart';
 
 import 'package:notice_transmit/widgets/ios_dialog_actions.dart';
@@ -279,6 +281,7 @@ class _AppFilterPageState extends State<AppFilterPage>
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
         ),
         actions: [
+          const ModuleGuideAction(topic: ModuleGuideTopic.appFilter),
           IconButton(
             icon: _refreshing
                 ? const SizedBox(
@@ -430,6 +433,10 @@ class _AppFilterPageState extends State<AppFilterPage>
       children: [
         SizedBox(height: topInset),
         const SizedBox(height: 8),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 16),
+          child: ModuleGuideBanner(topic: ModuleGuideTopic.appFilter),
+        ),
         _buildModeToggle(l10n),
         const SizedBox(height: 12),
         Padding(

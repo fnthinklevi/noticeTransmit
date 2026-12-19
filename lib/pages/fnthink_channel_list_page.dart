@@ -7,6 +7,7 @@ import '../models/fnthink_channel.dart';
 import '../services/channel_display.dart';
 import '../services/channel_health_store.dart';
 import '../services/fnthink_channel_service.dart';
+import '../services/module_guide.dart';
 import '../widgets/app_glass.dart';
 import '../widgets/app_card_style.dart';
 import '../theme/app_colors.dart';
@@ -14,6 +15,7 @@ import '../widgets/card_action_sheet.dart';
 import '../widgets/channel_health_badge.dart';
 import '../widgets/channel_visuals.dart';
 import '../widgets/ios_dialog_actions.dart';
+import '../widgets/module_guide.dart';
 import '../widgets/pull_to_refresh_list.dart';
 import 'fnthink_channel_settings_page.dart';
 import 'fnthink_consent_gate.dart';
@@ -210,15 +212,22 @@ class _FnthinkChannelListPageState extends State<FnthinkChannelListPage> {
         // T107：右上角那枚「设置」齿轮**删掉了** —— 设置页与端点页的入口都在
         // 「通知引擎 → 幻念推送」那一块里（`engine-fnthink-settings` / `-endpoint`）。
         // 这一页从此只管通道本身：进来看到的是列表，不欠任何一条通往别处的路。
+        actions: const [ModuleGuideAction(topic: ModuleGuideTopic.channels)],
       ),
       body: PullToRefreshList(
         topInset: topInset,
         onRefresh: _reload,
         padding: const EdgeInsets.only(bottom: 88),
         emptyChild: rows != null && rows.isEmpty && _error == null
-            ? _emptyView(l10n)
+            ? Column(
+                children: [
+                  const ModuleGuideBanner(topic: ModuleGuideTopic.channels),
+                  Expanded(child: _emptyView(l10n)),
+                ],
+              )
             : null,
         children: [
+          const ModuleGuideBanner(topic: ModuleGuideTopic.channels),
           if (_error != null)
             Padding(
               // key 与另两族同一口径：「读不到」与「还没有」必须是两个可被用例点名的东西。

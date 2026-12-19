@@ -3,6 +3,7 @@ import 'package:get_it/get_it.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/fnthink_l3_grants.dart';
+import '../services/module_guide.dart';
 import '../services/permission_service.dart';
 import '../services/vendor_family.dart';
 import '../widgets/app_glass.dart';
@@ -12,6 +13,7 @@ import '../widgets/app_info_note_box.dart';
 import '../widgets/pull_to_refresh_list.dart';
 import '../widgets/fnthink_card.dart';
 import '../widgets/ios_dialog_actions.dart';
+import '../widgets/module_guide.dart';
 
 class PermissionSettingsPage extends StatefulWidget {
   // T140 ㉔①：这一页曾经还有六枚 bool 构造参数（通知监听／通知权限／电池优化／
@@ -207,12 +209,16 @@ class _PermissionSettingsPageState extends State<PermissionSettingsPage>
     final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: GlassAppBar(title: Text(l10n.permSettingsTitle)),
+      appBar: GlassAppBar(
+        title: Text(l10n.permSettingsTitle),
+        actions: const [ModuleGuideAction(topic: ModuleGuideTopic.permissions)],
+      ),
       body: PullToRefreshList(
         topInset: topInset,
         onRefresh: _refreshBoth,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
+          const ModuleGuideBanner(topic: ModuleGuideTopic.permissions),
           _buildSectionHeader(
             l10n.essentialPerms,
             keyName: 'permission-section-essential-perms',

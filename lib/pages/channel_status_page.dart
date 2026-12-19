@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../database/database_helper.dart';
 import '../l10n/app_localizations.dart';
@@ -13,6 +12,7 @@ import '../services/channel_display.dart';
 import '../services/channel_failure_summary.dart';
 import '../services/channel_health_store.dart';
 import '../services/chain_self_check.dart';
+import '../services/module_guide.dart';
 import '../services/permission_service.dart';
 import '../widgets/app_glass.dart';
 import '../widgets/app_info_note_box.dart';
@@ -22,6 +22,7 @@ import '../theme/app_colors.dart';
 import '../widgets/fnthink_card.dart';
 import '../widgets/help_note_button.dart';
 import '../widgets/ios_dialog_actions.dart';
+import '../widgets/module_guide.dart';
 import '../widgets/pull_to_refresh_list.dart';
 
 /// 通道状态页（T10）：首页「当前推送通道」那点进来，按族分组列出**已启用**的通道，
@@ -80,9 +81,6 @@ class ChannelStatusPage extends StatefulWidget {
 }
 
 class _ChannelStatusPageState extends State<ChannelStatusPage> {
-  /// 首次进入提示（只弹一次，落 prefs）。键名与 `rule_engine_guide_seen` 同一套写法。
-  bool _showGuide = false;
-
   /// T220 片2b：每个通道「最近一次失败」的读数（读送达日志派生，不新开存储）。
   /// 空 Map = 还没读到或窗口内没有失败 —— 两种都**不画占位**（"从未失败"不该立个牌子）。
   Map<String, ChannelFailureSummary> _failures = const {};
@@ -113,7 +111,6 @@ class _ChannelStatusPageState extends State<ChannelStatusPage> {
   @override
   void initState() {
     super.initState();
-    _checkFirstTime();
     _loadBackupMode();
     unawaited(_loadFailures());
     // T246：排查卡读数（豁免 + 近 24h 失败计数）进页读一轮，下拉刷新再读一轮。
@@ -279,14 +276,6 @@ class _ChannelStatusPageState extends State<ChannelStatusPage> {
     });
   }
 
-  Future<void> _checkFirstTime() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool('channel_status_guide_seen') ?? false) return;
-    await prefs.setBool('channel_status_guide_seen', true);
-    if (!mounted) return;
-    setState(() => _showGuide = true);
-  }
-
   Future<void> _open(String family) async {
     await widget.onOpenChannel(family);
     // 备用模式可能在离开这一页期间被原生锁存，回来要重读一次
@@ -403,6 +392,10 @@ class _ChannelStatusPageState extends State<ChannelStatusPage> {
       appBar: GlassAppBar(
         title: Text(l10n.channelStatusTitle),
         actions: [
+          const ModuleGuideAction(
+            topic: ModuleGuideTopic.channels,
+            keyName: 'channel-status-guide-entry',
+          ),
           // T220 片2b：六档分类的读法收进问号（页面里不许成段堆小字）。
           HelpNoteButton(
             keyName: 'channel-status-failure-help',
@@ -425,22 +418,35 @@ class _ChannelStatusPageState extends State<ChannelStatusPage> {
         onRefresh: _pullToRefresh,
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         emptyChild: channels.isEmpty
-            ? Center(
-                child: Text(
-                  l10n.noChannels,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: AppColors.tertiaryLabel(context),
+            ? Column(
+                children: [
+                  const ModuleGuideBanner(
+                    topic: ModuleGuideTopic.channels,
+                    helpKeyName: 'channel-status-guide-help',
                   ),
-                ),
+                  Expanded(
+                    child: Center(
+                      child: Text(
+                        l10n.noChannels,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: AppColors.tertiaryLabel(context),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               )
             : null,
         children: [
+          const ModuleGuideBanner(
+            topic: ModuleGuideTopic.channels,
+            helpKeyName: 'channel-status-guide-help',
+          ),
           if (_backup?.engaged == true) _backupBanner(context, l10n),
           // 切回之后那一行（T135）：没有锁存、但有一段"刚回到主通道"的事实要说。
           if (_backup?.engaged == false && _backup?.releasedAt != null)
             _returnedLine(context, l10n),
-          if (_showGuide) _guideCard(context, l10n),
           // T220 片2c：四族各一发最小载荷，一次给出一份结论（这一页就是"看状态"的落点）。
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
@@ -483,45 +489,6 @@ class _ChannelStatusPageState extends State<ChannelStatusPage> {
     );
     if (!mounted) return;
     setState(() {});
-  }
-
-  Widget _guideCard(BuildContext context, AppLocalizations l10n) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
-      decoration: BoxDecoration(
-        color: AppColors.blue.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.info_outline, size: 16, color: AppColors.blue),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              l10n.channelStatusShort,
-              style: TextStyle(
-                fontSize: 12.5,
-                height: 1.4,
-                color: AppColors.primaryLabel(context),
-              ),
-            ),
-          ),
-          // 那半句「点任意一条可直接进入它的配置页」收进问号（§1：页面里不许成段堆小字）。
-          // 引导条本身留着可关 —— "读一次就够"由那枚 × 满足；长文一字未删，只换了位置。
-          HelpNoteButton(
-            keyName: 'channel-status-guide-help',
-            title: l10n.channelStatusTitle,
-            body: l10n.channelStatusGuide,
-          ),
-          IconButton(
-            icon: const Icon(Icons.close, size: 16),
-            onPressed: () => setState(() => _showGuide = false),
-          ),
-        ],
-      ),
-    );
   }
 
   List<Widget> _familySection(

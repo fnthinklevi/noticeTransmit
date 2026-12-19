@@ -4,12 +4,14 @@ import 'package:fnthink_push/fnthink_push.dart';
 import '../l10n/app_localizations.dart';
 import '../models/fnthink_peer.dart';
 import '../services/fnthink_peer_grant_display.dart';
+import '../services/module_guide.dart';
 import '../services/fnthink_receive_coordinator.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_glass.dart';
 import '../widgets/fnthink_card.dart';
 import '../widgets/fnthink_grant_editor.dart';
 import '../widgets/help_note_button.dart';
+import '../widgets/module_guide.dart';
 import '../widgets/primary_action_button.dart';
 
 /// 设备详情（T174）—— 一对已配对设备之间那一页。
@@ -106,7 +108,10 @@ class _FnthinkPeerDetailPageState extends State<FnthinkPeerDetailPage> {
     final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: GlassAppBar(title: Text(l10n.fnthinkPeerDetailTitle)),
+      appBar: GlassAppBar(
+        title: Text(l10n.fnthinkPeerDetailTitle),
+        actions: const [ModuleGuideAction(topic: ModuleGuideTopic.fnthinkPair)],
+      ),
       backgroundColor: Colors.transparent,
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 12 + topInset, 16, 24),

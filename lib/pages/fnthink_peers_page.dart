@@ -24,6 +24,7 @@ import '../services/fnthink_peer_service.dart';
 import '../services/fnthink_receive_coordinator.dart';
 import '../services/fnthink_remote_out_record.dart';
 import '../services/fnthink_sender_display.dart';
+import '../services/module_guide.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_glass.dart';
 import '../widgets/card_action_sheet.dart';
@@ -32,6 +33,7 @@ import '../widgets/fnthink_card.dart';
 import '../widgets/fnthink_identity_card.dart';
 import '../widgets/fnthink_outcome.dart';
 import '../widgets/help_note_button.dart';
+import '../widgets/module_guide.dart';
 import '../widgets/primary_action_button.dart';
 import '../widgets/fnthink_pair_dialog.dart';
 import 'fnthink_consent_gate.dart';
@@ -471,11 +473,15 @@ class _FnthinkPeersPageState extends State<FnthinkPeersPage> {
     final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: GlassAppBar(title: Text(l10n.fnthinkPeersTitle)),
+      appBar: GlassAppBar(
+        title: Text(l10n.fnthinkPeersTitle),
+        actions: const [ModuleGuideAction(topic: ModuleGuideTopic.fnthinkPair)],
+      ),
       backgroundColor: Colors.transparent,
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 12 + topInset, 16, 24),
         children: [
+          const ModuleGuideBanner(topic: ModuleGuideTopic.fnthinkPair),
           if (error != null)
             FnthinkNote(keyName: 'fnthink-peers-contract-error', text: error)
           else ...[

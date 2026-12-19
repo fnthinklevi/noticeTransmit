@@ -7,6 +7,7 @@ import '../l10n/app_localizations.dart';
 import '../models/temperature_preview.dart';
 import '../models/device_snapshot.dart';
 import '../services/device_info_service.dart';
+import '../services/module_guide.dart';
 import '../services/temperature_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_glass.dart';
@@ -15,6 +16,7 @@ import '../widgets/ios_form_dialog.dart';
 import '../widgets/app_text_selection_menu.dart';
 import '../widgets/card_action_sheet.dart';
 import '../widgets/engine_page_sections.dart';
+import '../widgets/module_guide.dart';
 import '../widgets/pull_to_refresh_list.dart';
 
 /// 自建应用通道体系的温度规则设置页（与 BatteryPage 同级独立入口）。
@@ -78,6 +80,7 @@ class _TemperaturePageState extends State<TemperaturePage> {
       appBar: GlassAppBar(
         title: Text(l10n.temperatureTitle),
         actions: [
+          const ModuleGuideAction(topic: ModuleGuideTopic.temperature),
           IconButton(
             icon: const Icon(Icons.science_outlined),
             tooltip: l10n.tempTestEntry,
@@ -98,6 +101,7 @@ class _TemperaturePageState extends State<TemperaturePage> {
         onRefresh: _loadReading,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
+          const ModuleGuideBanner(topic: ModuleGuideTopic.temperature),
           const SizedBox(height: 16),
           EngineReadoutHeader(
             icon: Icons.thermostat,
