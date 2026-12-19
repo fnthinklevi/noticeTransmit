@@ -524,10 +524,10 @@ scrape_configs:
 "Which build is this server actually running?" used to depend on memory: `contractVersion` is always 1, and `status:ok` only means the process is alive. It is now **one manifest plus one self-check**:
 
 - **File set**: `tools/server_file_set.json` (the single source of truth, 42 files: `server.js`, `lib/**`, `package.json` / `package-lock.json`, and `protocol/fnthink-v1.json`).
-- **Header block**: every included file starts with a `/* @fnthink-file` block (JSON uses a top-level `_file`) carrying the file version, repo tag, author, last editor and date. A script maintains it — **do not edit it by hand**.
+- **Header block**: every included file starts with a `/* @fnthink-file` block (JSON uses a top-level `_file`) carrying the file version, server release version (from the root `pubspec.yaml`), author, last editor and date. A script maintains it — **do not edit it by hand**.
 - **Manifest**: `server/server-manifest.json` (a build artifact, uploaded together with `server/`), sha256 per file. Hashes are **line-ending normalized** (CRLF→LF) so a Windows checkout and CI cannot disagree.
 
-After changing server code, run these two **in your local repository** (the `server/` directory) before releasing, and commit the result with the change:
+After changing server code, run these two **in your local repository** (the `server/` directory) before releasing, and commit the result with the change. The version is resolved in the order `SERVER_VERSION` → `--version` → root `pubspec.yaml` release version → existing manifest fallback, with **no git tag lookup**; the local standard release script stamps everything before releasing:
 
 ```bash
 cd server
