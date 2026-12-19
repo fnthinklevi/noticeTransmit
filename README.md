@@ -464,7 +464,7 @@ push 到仓库本体时漂移由 CI 自动校平并回写（`--fix`），PR / fo
 | Dart 测试行数（test/） | 106185 行 <!--k:dart_loc_test--> |
 | Kotlin 源码行数（android main） | 29056 行 <!--k:kotlin_loc_main--> |
 | Kotlin 测试行数（android test） | 23099 行 <!--k:kotlin_loc_test--> |
-| 应用版本（pubspec） | 1.6.12+219 <!--k:app_version--> |
+| 应用版本（pubspec） | 1.6.12+220 <!--k:app_version--> |
 | 数据库 schema 版本 | 31 v <!--k:db_version--> |
 | Flutter（CI pin） | 3.47.7 <!--k:flutter_version--> |
 | Dart SDK 地板（pubspec） | 3.13.0 <!--k:dart_sdk--> |
