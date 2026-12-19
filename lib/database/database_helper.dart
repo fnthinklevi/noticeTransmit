@@ -1921,8 +1921,10 @@ class DatabaseHelper
 
   /// T246：近 [window] 的推送失败计数与最近一次失败时间（送达日志，status='failed'）。
   ///
-  /// 口径是**全部失败**——BIZ_FAIL 与网络类在日志里同为 `failed`（原始枚举名不落库），
+  /// 口径是**全部真失败**——BIZ_FAIL 与网络类在日志里同为 `failed`（原始枚举名不落库），
   /// 所以返回值只说「推送失败」；排查卡的文案不得冒充"网络类"区分。
+  /// 排除 `chan:blocked` 拦截伪通道的旧 failed 行（黑名单/应用过滤/仅记录从没尝试发送，
+  /// 不算通道失败；新写入也不再落日志）。
   /// 返回 (计数, 最近一次失败时间)；无失败返回 (0, null)。
   Future<(int, DateTime?)> recentDeliveryFailureStats({
     Duration window = const Duration(hours: 24),
@@ -1931,8 +1933,9 @@ class DatabaseHelper
     final cutoff = DateTime.now().subtract(window).millisecondsSinceEpoch;
     final rows = await db.rawQuery(
       'SELECT COUNT(*) AS c, MAX(timestamp) AS latest '
-      'FROM webhook_delivery_log WHERE status = ? AND timestamp >= ?',
-      ['failed', cutoff],
+      'FROM webhook_delivery_log '
+      'WHERE status = ? AND tag != ? AND timestamp >= ?',
+      ['failed', deliveryKeyBlocked, cutoff],
     );
     final row = rows.isEmpty ? null : rows.first;
     final c = row?['c'];
@@ -2657,6 +2660,10 @@ class DatabaseHelper
     return n > 0;
   }
 
+  /// 通道健康统计只认真正交给通道试过的结果（[attemptDeliveryStatuses]）：
+  /// 黑名单/应用过滤/仅记录等 `intercepted`、`paused`、`backup_disabled`、`not_routed`
+  /// 都是限制规则导致的未发送，`queued` 是排队中，统统不算通道失败也不拉低成功率；
+  /// 旧版写下的 `chan:blocked + failed` 拦截伪通道行（deliveryKeyBlocked）也无条件排除。
   /// 送达健康统计：N 天内各通道 推送数/成功数（webhook_delivery_log 聚合）
   Future<List<Map<String, dynamic>>> getChannelSuccessRates({
     int days = 7,
@@ -2665,17 +2672,29 @@ class DatabaseHelper
     final since = DateTime.now()
         .subtract(Duration(days: days))
         .millisecondsSinceEpoch;
+    final attemptMarks = List.filled(
+      attemptDeliveryStatuses.length,
+      '?',
+    ).join(',');
+    final successMarks = List.filled(deliveredStatuses.length, '?').join(',');
     return await db.rawQuery(
       'SELECT tag, COUNT(*) AS total, '
-      "SUM(CASE WHEN status = 'success' THEN 1 ELSE 0 END) AS success "
-      'FROM webhook_delivery_log WHERE timestamp >= ? '
+      'SUM(CASE WHEN status IN ($successMarks) THEN 1 ELSE 0 END) AS success '
+      'FROM webhook_delivery_log WHERE timestamp >= ? AND tag != ? '
+      'AND status IN ($attemptMarks) '
       'GROUP BY tag ORDER BY total DESC',
-      [since],
+      [
+        ...deliveredStatuses,
+        since,
+        deliveryKeyBlocked,
+        ...attemptDeliveryStatuses,
+      ],
     );
   }
 
   /// T220 片2b：最近 N 天的送达日志（按时间倒序），供「最近一次失败」读数用。
   ///
+  /// 排除拦截伪通道 `chan:blocked`（旧版把黑名单/应用过滤写成 failed，实际根本没发送）。
   /// ⚠ 只取一页（默认 400 条）而不是全表：这一格回答的是"最近一次"，几百条足够覆盖
   /// 活跃通道的连续失败；取全表会把一次进页变成一次大查询。
   /// ⚠ 列名是表列（`http_code`），不是送达格里的驼峰键 —— 两类读者各用各的名字。
@@ -2689,13 +2708,14 @@ class DatabaseHelper
         .millisecondsSinceEpoch;
     return await db.rawQuery(
       'SELECT tag, status, http_code, message, timestamp '
-      'FROM webhook_delivery_log WHERE timestamp >= ? '
+      'FROM webhook_delivery_log WHERE timestamp >= ? AND tag != ? '
       'ORDER BY timestamp DESC LIMIT ?',
-      [since, limit],
+      [since, deliveryKeyBlocked, limit],
     );
   }
 
-  /// 失败原因 TOP：N 天内按 HTTP 码聚类（code 为空 = 网络/连接类失败）
+  /// 失败原因 TOP：N 天内真失败（`status = 'failed'`）按 HTTP 码聚类（code 为空 = 网络/连接类失败）。
+  /// 只认真失败；拦截/暂停/主备未路由/排队中与旧 `chan:blocked` 伪通道行都不算。
   Future<List<Map<String, dynamic>>> getTopFailureReasons({
     int days = 7,
     int limit = 5,
@@ -2707,9 +2727,9 @@ class DatabaseHelper
     return await db.rawQuery(
       'SELECT COALESCE(http_code, -1) AS code, COUNT(*) AS cnt '
       'FROM webhook_delivery_log '
-      "WHERE status != 'success' AND timestamp >= ? "
+      'WHERE status = ? AND tag != ? AND timestamp >= ? '
       'GROUP BY code ORDER BY cnt DESC LIMIT ?',
-      [since, limit],
+      ['failed', deliveryKeyBlocked, since, limit],
     );
   }
 
@@ -2743,7 +2763,18 @@ class DatabaseHelper
       'WHERE notification_id = ? ORDER BY timestamp DESC',
       [notificationId],
     );
-    return dedupeDeliveryLogs(rows);
+    return dedupeDeliveryLogs(rows.map(_normalizeLegacyBlockedLog).toList());
+  }
+
+  /// 旧版把 FILTER/SMS 拦截伪通道写成了 `chan:blocked + failed`；它从来没尝试发送，
+  /// 读出来时按 `intercepted`（未推送）展示，不能继续冒充通道失败。
+  static Map<String, dynamic> _normalizeLegacyBlockedLog(
+    Map<String, dynamic> row,
+  ) {
+    if (row['tag'] != deliveryKeyBlocked || row['status'] != 'failed') {
+      return row;
+    }
+    return {...row, 'status': 'intercepted'};
   }
 
   /// 送达日志展示层折叠：按 (tag, status, http_code, message) 去重，

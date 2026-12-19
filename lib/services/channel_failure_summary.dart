@@ -1,4 +1,5 @@
 import '../l10n/app_localizations.dart';
+import 'channel_display.dart';
 
 /// T220 片2b：一个通道「最近一次失败」怎么读 —— 分类词表与判据的**唯一作者**。
 ///
@@ -168,7 +169,7 @@ Map<String, ChannelFailureSummary> summarizeChannelFailures(
   final counting = <String>{};
   for (final row in rows) {
     final tag = row['tag']?.toString() ?? '';
-    if (tag.isEmpty) continue;
+    if (tag.isEmpty || tag == deliveryKeyBlocked) continue;
     final status = row['status']?.toString() ?? '';
     final existing = out[tag];
     if (existing == null) {

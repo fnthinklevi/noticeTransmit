@@ -220,5 +220,18 @@ void main() {
       expect(out['chan:a']!.lastFailedAt, 500);
       expect(out['chan:b']!.lastFailedAt, 400);
     });
+
+    test('拦截伪通道 chan:blocked 的旧 failed 行不算任何通道失败', () {
+      final out = summarizeChannelFailures([
+        row(
+          tag: 'chan:blocked',
+          status: 'failed',
+          timestamp: 900,
+          message: '黑名单（命中: 验证码）',
+        ),
+        row(tag: 'chan:a', status: 'success', timestamp: 800),
+      ]);
+      expect(out, isEmpty);
+    });
   });
 }

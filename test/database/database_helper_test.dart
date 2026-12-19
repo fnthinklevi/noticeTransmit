@@ -406,4 +406,151 @@ void main() {
       });
     }
   });
+
+  group('通道健康和失败统计：限制规则未发送不算通道失败', () {
+    late Database db;
+
+    setUp(() async {
+      db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
+      await helper.createSchemaForTest(db);
+      helper.debugDatabase = db;
+    });
+
+    tearDown(() async {
+      helper.debugDatabase = null;
+      await db.close();
+    });
+
+    Future<void> log(
+      String tag,
+      String status, {
+      String notificationId = 'n-stats',
+      int httpCode = 0,
+      String message = '',
+      int? timestamp,
+    }) async {
+      await db.insert('webhook_delivery_log', {
+        'channel_url': '',
+        'notification_id': notificationId,
+        'tag': tag,
+        'status': status,
+        'http_code': httpCode,
+        'message': message,
+        'retryable': 0,
+        'timestamp': timestamp ?? DateTime.now().millisecondsSinceEpoch,
+      });
+    }
+
+    test('成功率只认真正尝试过的结果，拦截/暂停/主备未路由/排队不计入', () async {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      for (final status in ['success', 'delivered', 'displayed']) {
+        await log(
+          'chan:dingtalk',
+          status,
+          httpCode: 200,
+          timestamp: now - 9000,
+        );
+      }
+      await log(
+        'chan:dingtalk',
+        'failed',
+        httpCode: 502,
+        timestamp: now - 6000,
+      );
+      await log(
+        'chan:dingtalk',
+        'queued',
+        httpCode: 202,
+        timestamp: now - 5000,
+      );
+      await log(
+        'chan:dingtalk',
+        'intercepted',
+        message: '黑名单（命中: 验证码）',
+        timestamp: now - 4000,
+      );
+      await log('chan:dingtalk', 'paused', timestamp: now - 3000);
+      await log('chan:dingtalk', 'backup_disabled', timestamp: now - 2000);
+      await log('chan:dingtalk', 'not_routed', timestamp: now - 1000);
+      await log('chan:feishu', 'intercepted', timestamp: now - 900);
+      await log('chan:feishu', 'backup_disabled', timestamp: now - 800);
+      await log('chan:feishu', 'not_routed', timestamp: now - 700);
+      await log(
+        'chan:blocked',
+        'failed',
+        message: '黑名单（命中: 验证码）',
+        timestamp: now - 600,
+      );
+
+      final rates = await helper.getChannelSuccessRates(days: 7);
+      expect(rates, hasLength(1));
+      expect(rates.single['tag'], 'chan:dingtalk');
+      expect(rates.single['total'], 4, reason: '只算 3 成功 + 1 真失败');
+      expect(rates.single['success'], 3, reason: 'delivered/displayed 也属于成功');
+    });
+
+    test('失败原因与近 24h 失败计数只认真实 failed，排除拦截伪通道与非失败状态', () async {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await log(
+        'chan:dingtalk',
+        'failed',
+        httpCode: 502,
+        message: 'bad gateway',
+        timestamp: now - 3000,
+      );
+      await log(
+        'chan:dingtalk',
+        'success',
+        httpCode: 200,
+        timestamp: now - 2500,
+      );
+      await log(
+        'chan:blocked',
+        'failed',
+        message: '黑名单（命中: 验证码）',
+        timestamp: now - 200,
+      );
+      await log('chan:feishu', 'intercepted', timestamp: now - 100);
+      await log('chan:feishu', 'backup_disabled', timestamp: now - 90);
+      await log('chan:feishu', 'queued', httpCode: 202, timestamp: now - 80);
+
+      final reasons = await helper.getTopFailureReasons(days: 7);
+      expect(reasons, hasLength(1));
+      expect(reasons.single['code'], 502);
+      expect(reasons.single['cnt'], 1);
+
+      final (count, latest) = await helper.recentDeliveryFailureStats(
+        window: const Duration(hours: 24),
+      );
+      expect(count, 1, reason: 'chan:blocked 的旧 failed 行不算失败');
+      expect(latest?.millisecondsSinceEpoch, now - 3000);
+
+      final recent = await helper.getRecentDeliveryLogs(days: 30);
+      expect(recent.map((r) => r['tag']), isNot(contains('chan:blocked')));
+    });
+
+    test('历史详情读旧 chan:blocked+failed 时按 intercepted（未推送）展示', () async {
+      await log(
+        'chan:blocked',
+        'failed',
+        notificationId: 'n-blocked',
+        message: '黑名单（命中: 验证码）',
+        timestamp: 2,
+      );
+      await log(
+        'chan:dingtalk',
+        'failed',
+        notificationId: 'n-blocked',
+        httpCode: 502,
+        message: 'bad gateway',
+        timestamp: 1,
+      );
+
+      final logs = await helper.getDeliveryLogsByNotification('n-blocked');
+      final blocked = logs.firstWhere((r) => r['tag'] == 'chan:blocked');
+      expect(blocked['status'], 'intercepted');
+      final real = logs.firstWhere((r) => r['tag'] == 'chan:dingtalk');
+      expect(real['status'], 'failed');
+    });
+  });
 }

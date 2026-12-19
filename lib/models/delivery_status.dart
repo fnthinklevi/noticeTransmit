@@ -54,6 +54,18 @@ const List<String> deliveredStatuses = <String>[
   peerDisplayedStatus,
 ];
 
+/// 真正交给通道试过、拿到结果的送达状态（成功三档 + 真失败 `failed`）。
+///
+/// 通道健康统计只能拿这一族当分母/失败集合：
+/// - `intercepted`（黑名单/应用过滤/按规则仅记录）、`paused`（用户暂停）、
+///   `backup_disabled` / `not_routed`（主备路由未选中）都是**规则决定的未发送**，
+///   不是通道失败，不能算进成功率或失败原因；
+/// - `queued`（已受理/排队中）同样不是失败，且还没到"成功送达"终态，不参与成败分母。
+const List<String> attemptDeliveryStatuses = <String>[
+  'failed',
+  ...deliveredStatuses,
+];
+
 /// 端到端两个终态的**强弱次序**（数字越大越强）。
 ///
 /// 回执会迟到、重复、乱序：后到的 `delivered` 不许把 `displayed` 降级 ——

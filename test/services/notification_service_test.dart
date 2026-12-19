@@ -1,7 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:notice_transmit/database/database_helper.dart'
-    show WebhookChannelStore;
+    show DatabaseHelper, WebhookChannelStore;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:notice_transmit/services/notification_service.dart';
 import 'package:notice_transmit/services/webhook_service.dart';
 
@@ -423,6 +424,43 @@ void main() {
       final status = bareService.records.first.deliveryStatus;
       expect(status['chan:blocked']['status'], 'intercepted');
       expect(status['chan:blocked']['message'], '黑名单（命中: 验证码）');
+    });
+
+    test('拦截/暂停/主备未路由回传不落送达日志，真实失败仍落 failed', () async {
+      final helper = DatabaseHelper();
+      final db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
+      await helper.createSchemaForTest(db);
+      helper.debugDatabase = db;
+      addTearDown(() async {
+        helper.debugDatabase = null;
+        await db.close();
+      });
+      const id = 'sms_1700000000000_filter_log';
+      service.addRecord(smsRecord(id: id));
+
+      await service.updateDelivery(id, 'FILTER', 'BIZ_FAIL', '黑名单（命中: 验证码）');
+      await service.updateDelivery(id, 'SMS', 'BIZ_FAIL', '应用过滤');
+      await service.updateDelivery(id, 'EMAIL', 'PAUSED', '用户暂停推送');
+      await service.updateDelivery(id, 'FEISHU', 'BACKUP_DISABLED', '');
+      await service.updateDelivery(id, 'DINGTALK', 'NOT_ROUTED', '');
+
+      expect(
+        await db.query('webhook_delivery_log'),
+        isEmpty,
+        reason: '规则拦截 / 暂停 / 主备未路由都没实际发送，不能落成失败日志',
+      );
+
+      await service.updateDelivery(
+        id,
+        'WECHAT_WORK',
+        'HTTP_FAIL',
+        'HTTP 502',
+        httpCode: 502,
+      );
+      final logs = await db.query('webhook_delivery_log');
+      expect(logs, hasLength(1));
+      expect(logs.single['tag'], 'chan:wechat_work');
+      expect(logs.single['status'], 'failed');
     });
 
     // ⚠ 存量迁移那条用例挪去了 test/services/history_paging_service_test.dart ——

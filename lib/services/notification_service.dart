@@ -917,7 +917,9 @@ class NotificationService {
   }
 
   /// 更新单条记录的送达状态（Kotlin 端 onDeliveryResult 回传），
-  /// 终态（success/failed）同时写入 webhook_delivery_log 送达日志。
+  /// 真正尝试过的结果写入 webhook_delivery_log 送达日志；黑名单/应用过滤/仅记录等
+  /// 拦截回传（`FILTER`/`SMS` 伪通道）、暂停、主备未路由/备份未启用都不落日志，
+  /// 它们不是通道失败。
   ///
   /// [viaBackup]：原生本轮主备路由（T12）降级走了备用通道，标在该通道的送达条目上。
   /// [attempts] / [elapsedMs]（T220）：原生这一发试了几次、花了多久；0 = 该链路没报。
@@ -1036,9 +1038,16 @@ class NotificationService {
       );
       return;
     }
-    // 送达日志只记真正尝试过的终态：暂停/未路由/备份未启用都没实际发送，不落日志。
-    if (normalized != 'paused' &&
-        !routingSkippedStatuses.contains(normalized)) {
+    // 送达日志只记真正交给通道试过的结果：黑名单/应用过滤/按规则仅记录（FILTER/SMS
+    // 伪通道）、暂停、主备未路由/备份未启用都没实际发送，不落日志；否则会被健康统计
+    // 与失败计数误当成一次通道失败（用户 2026-12-19：限制规则导致的未发送不算通道失败）。
+    final blockedPseudo = channelKey(kotlinType) == kBlockedChannelKey;
+    final nonAttempted =
+        blockedPseudo ||
+        normalized == 'intercepted' ||
+        normalized == 'paused' ||
+        routingSkippedStatuses.contains(normalized);
+    if (!nonAttempted) {
       try {
         await DatabaseHelper().insertDeliveryLog(
           channelUrl: channelUrl,
@@ -1288,6 +1297,8 @@ class NotificationService {
   }
 
   /// 送达健康：通道成功率 / 失败原因 TOP / 高峰时段（webhook_delivery_log + notifications 聚合）
+  /// 通道健康统计只认真正尝试过的结果：限制规则导致的未发送（被拦截/暂停/主备未路由）
+  /// 与排队中都不计入成功率或失败原因。
   Future<List<Map<String, dynamic>>> getChannelSuccessRates({int days = 7}) =>
       DatabaseHelper().getChannelSuccessRates(days: days);
 
