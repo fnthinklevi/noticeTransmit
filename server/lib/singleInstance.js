@@ -1,7 +1,7 @@
 /* @fnthink-file
  * @file        server/lib/singleInstance.js
  * @fileVersion 1
- * @version     v1.6.12
+ * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
  * @date        2026-11-27

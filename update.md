@@ -2,6 +2,66 @@
 
 > 每个版本条目均为中英双版：先完整中文版，分隔线后为逐条对应的英文翻译。
 
+### v1.6.13+223 - 2026-12-19
+
+**远程控制三档与旁路唤醒，通知转发稳定性提升（1.6.13 build 223）**
+
+🎛️ 远程控制三档细分
+- 新增 L1 只读基础状态查询（电量、电池温度、信号、网络、设备信息、存储与内存），配对后即可使用
+- L2 应用动作扩展：响铃、搜索短信 / 通话记录 / 通讯录、收到指令立刻定位并回传经纬度、高度、精度与地址、拍照、回传最近通知原文、开关推送通道、推送设备状态等
+- L3 系统设置补充「回复通知」等能力，执行前可撤销，系统设置每次执行前确认；权限设置按 L1 / L2 / L3 分组
+- 发送端把设备信息、定位、拍照等回传结果分项显示为可读文本；失败原因说明发生环节、具体原因与下一步
+
+🔔 幻念推送与旁路唤醒
+- 新增「旁路唤醒」独立设置页，入口位于接收页「锁屏持续接收」下方，包含首次引导、门铃应用与关键词设置，以及可选应用类型的说明和举例
+- 配对弹层支持「手动输入 / 扫码配对」二选一，配对二维码加密展示，不直接暴露协议和口令明文；支持重置本机身份
+- 各模块新增首次使用引导，并可从页面右上角手动重看
+
+📮 通知转发修复与体验
+- 常驻 / 静默通知内容没有变化时不再重复转发，修复耳机等设备常驻卡片反复通知的问题
+- 开启「亮屏时不转发」后，解锁亮屏期间的通知仍写入历史并标注「未推送 · 原因：亮屏」，来电与短信不受影响
+- 修复飞书自建应用转发缺少鉴权头、短信分组汇总通知误转发、聚合推送与主备路由结果不准确、通道手动验证成功后未恢复路由等问题
+- 黑名单、应用过滤、主备通道等限制规则导致的未发送不再计入通道失败统计
+- 通知转发设置统一收进「更多 → 过滤与转发」，按转发范围、电话与短信、短信识别三段整理
+
+🧩 界面与权限
+- 应用选择弹层修复灰块问题；缺少读取已安装应用列表权限时，提供说明并跳转系统设置授权
+- 液态玻璃顶栏与页面底色统一；配对历史支持长按删除、多选批量删除与全部清空
+- 隐私政策同步最新说明，补充 L1 / L2 / L3 远程控制、旁路唤醒、最近通知原文回传与应用列表权限用途
+
+现在非常欢迎各位来参与项目给我支持和改进建议！
+
+---
+
+**Three-level remote control, bypass wake, and more reliable notification forwarding (1.6.13 build 223)**
+
+🎛️ Three-level remote control
+- Added L1 read-only basic status queries (battery, battery temperature, signal, network, device info, storage and memory), available once paired
+- Expanded L2 app actions: ring, search SMS / call logs / contacts, get current location immediately on receiving the command and return latitude, longitude, altitude, accuracy and address, take a photo, return recent notification text, toggle push channels, push device state, and more
+- L3 system settings now include replying to notifications; each system setting execution requires confirmation, with a cancellable window; permissions are grouped by L1 / L2 / L3
+- Response data such as device info, location and photos is shown as readable items on the sender; failure messages explain the stage, cause and next step
+
+🔔 Fnthink Push and bypass wake
+- Added a dedicated Bypass Wake settings page below "Keep receiving while locked", with first-use guidance, doorbell app and keyword settings, and examples of suitable app types
+- The pairing sheet now offers "manual input / scan to pair" as two clear choices; pairing QR codes are encrypted and no longer expose the protocol or pairing secret in plain text; added local identity reset
+- Added first-use guides for modules, with a manual reopen entry in the top-right corner of each page
+
+📮 Notification forwarding fixes and improvements
+- Persistent / silent notifications are no longer forwarded repeatedly when content is unchanged, fixing repeated alerts from device cards such as earphone battery notifications
+- With "Don't forward while screen is on" enabled, notifications received while unlocked with the screen on are still recorded in history as "Not forwarded · Screen on"; calls and SMS are unaffected
+- Fixed Feishu self-built app forwarding missing the authorization header, SMS group summary notifications being forwarded incorrectly, inaccurate aggregate and primary/backup routing results, and manually verified channels not being restored to routing
+- Non-deliveries caused by restriction rules such as blocklist, app filtering or backup channels no longer count as channel failures
+- Notification forwarding settings are grouped under "More → Filtering & Forwarding" into forwarding scope, calls & SMS, and SMS recognition
+
+🧩 UI and permissions
+- Fixed the gray-block issue in the app picker; when the installed-apps list permission is missing, show an explanation and link to system settings
+- Unified liquid-glass top bars with page backgrounds; pairing history now supports long-press delete, multi-select batch delete and clear all
+- Updated the privacy policy for L1 / L2 / L3 remote control, bypass wake, recent notification text returns and installed-apps permission usage
+
+Everyone is very welcome to join the project and share support and improvement suggestions!
+
+---
+
 ### v1.6.12+198 - 2026-12-16
 
 **幻念 Webhook 自动恢复与全链路自检覆盖全部通道（1.6.12 build 198）**

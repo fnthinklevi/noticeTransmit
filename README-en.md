@@ -16,7 +16,7 @@ A privacy-first Android notification forwarding and device collaboration tool. T
 [![AGP](https://badgen.net/badge/AGP/9.4.1/3DDC84?icon=android)](https://developer.android.com/build/releases/gradle-plugin)
 [![Gradle](https://badgen.net/badge/Gradle/9.8.2/02303A?icon=gradle)](https://gradle.org/)
 [![Platform](https://badgen.net/badge/Platform/Android/3DDC84?icon=android)](#)
-[![Version](https://badgen.net/badge/Version/1.6.12/007AFF?icon=android)](https://github.com/fnthinklevi/noticeTransmit/releases)
+[![Version](https://badgen.net/badge/Version/1.6.13/007AFF?icon=android)](https://github.com/fnthinklevi/noticeTransmit/releases)
 [![License](https://badgen.net/badge/License/Apache--2.0/green)](#license)
 
 🌐 **Official site**: [notice.fnthink.top](https://notice.fnthink.top) · [notice.fnthink.com](https://notice.fnthink.com) — introduction, client download and admin console
@@ -390,7 +390,7 @@ noticeTransmit/
 ├── docs/                                 # server_deploy_and_update_guide.md · cert_rotation_runbook.md (internal ledgers stay out of the repo)
 ├── .github/                              # workflows/ (CI) and scripts/ (format, version consistency, local release)
 ├── assets/                               # Resource files
-├── pubspec.yaml                          # Flutter configuration (version: 1.6.12+222)
+├── pubspec.yaml                          # Flutter configuration (version: 1.6.13+223)
 └── README.md
 ```
 
@@ -503,7 +503,7 @@ committed back (`--fix`), while PR / fork runs fail the build and ask for a loca
 | Dart test lines (test/) | 109632 <!--k:dart_loc_test--> |
 | Kotlin lines (android main) | 29929 <!--k:kotlin_loc_main--> |
 | Kotlin test lines (android test) | 24084 <!--k:kotlin_loc_test--> |
-| App version (pubspec) | 1.6.12+222 <!--k:app_version--> |
+| App version (pubspec) | 1.6.13+223 <!--k:app_version--> |
 | Database schema version | 31 <!--k:db_version--> |
 | Flutter (CI pin) | 3.47.7 <!--k:flutter_version--> |
 | Dart SDK floor (pubspec) | 3.13.0 <!--k:dart_sdk--> |

@@ -16,7 +16,7 @@
 [![AGP](https://badgen.net/badge/AGP/9.4.1/3DDC84?icon=android)](https://developer.android.com/build/releases/gradle-plugin)
 [![Gradle](https://badgen.net/badge/Gradle/9.8.2/02303A?icon=gradle)](https://gradle.org/)
 [![Platform](https://badgen.net/badge/Platform/Android/3DDC84?icon=android)](#)
-[![Version](https://badgen.net/badge/Version/1.6.12/007AFF?icon=android)](https://github.com/fnthinklevi/noticeTransmit/releases)
+[![Version](https://badgen.net/badge/Version/1.6.13/007AFF?icon=android)](https://github.com/fnthinklevi/noticeTransmit/releases)
 [![License](https://badgen.net/badge/License/Apache--2.0/green)](#许可证)
 
 🌐 **官方网站**：[notice.fnthink.top](https://notice.fnthink.top) · [notice.fnthink.com](https://notice.fnthink.com) — 软件介绍、客户端下载与后台管理入口
@@ -394,7 +394,7 @@ noticeTransmit/
 ├── docs/                                # server_deploy_and_update_guide.md · cert_rotation_runbook.md（路线图等内部流水不入库）
 ├── .github/                             # workflows/（CI）与 scripts/（格式、版本一致性、本地发版）
 ├── assets/                              # 图标资源
-├── pubspec.yaml                         # version: 1.6.12+222
+├── pubspec.yaml                         # version: 1.6.13+223
 └── README.md
 ```
 
@@ -501,7 +501,7 @@ push 到仓库本体时漂移由 CI 自动校平并回写（`--fix`），PR / fo
 | Dart 测试行数（test/） | 109632 行 <!--k:dart_loc_test--> |
 | Kotlin 源码行数（android main） | 29929 行 <!--k:kotlin_loc_main--> |
 | Kotlin 测试行数（android test） | 24084 行 <!--k:kotlin_loc_test--> |
-| 应用版本（pubspec） | 1.6.12+222 <!--k:app_version--> |
+| 应用版本（pubspec） | 1.6.13+223 <!--k:app_version--> |
 | 数据库 schema 版本 | 31 v <!--k:db_version--> |
 | Flutter（CI pin） | 3.47.7 <!--k:flutter_version--> |
 | Dart SDK 地板（pubspec） | 3.13.0 <!--k:dart_sdk--> |
