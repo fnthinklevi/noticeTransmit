@@ -27,7 +27,8 @@ import java.security.KeyStore
  * `("Ed25519","AndroidKeyStore")`、`getEntry()` 读不回 Ed25519 条目）都落在这里，
  * 平台哪天变了，红的会是这条测试而不是线上的一次投递失败。
  *
- * 跑法：`./gradlew :app:connectedDebugAndroidTest`（模拟器或真机；本项目用 ci_api34_pixel6）。
+ * 跑法：`./gradlew :app:connectedDebugAndroidTest`（模拟器或真机；单跑默认 ci_api34_pixel6，
+ * 发版阶段 6.2 在 api24/api31/ci34/flutter_emulator/api37 五台 AVD 逐台跑）。
  */
 @RunWith(AndroidJUnit4::class)
 class FnthinkIdentityInstrumentedTest {
