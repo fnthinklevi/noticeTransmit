@@ -66,6 +66,14 @@ class NotificationProcessor(private val context: Context) {
                 Log.d(TAG, "Call chain cannot deliver number (permission missing); falling back to normal notification path: $packageName")
             }
             NotificationSourceClassifier.Kind.SMS -> {
+                // 系统短信应用的「分组汇总通知」（如魅族 com.android.mms id=999，2 条及以上
+                // 未读时出现）：只是通知栏分组容器，常只有标题「信息」、无正文。每条真实短信
+                // 已由各自子通知（及广播/短信库链路）处理；若落进普通通知路径，会额外推一条
+                // 「【信息】标题：信息」。只跳过汇总容器，非汇总短信内容不足仍按 P2-4 回落。
+                if (NotificationSourceClassifier.isGroupSummary(notification.flags)) {
+                    Log.d(TAG, "Skip SMS group summary: $packageName")
+                    return null
+                }
                 // 短信应用通知：第三兜底链路（source=notification）。
                 // 系统「验证码安全保护」（MIUI/HyperOS 等默认开启）会拦截 SMS_RECEIVED 广播、
                 // 并对第三方应用隐藏短信库内容，使 SmsReceiver / SmsObserver 双链路同时失效；

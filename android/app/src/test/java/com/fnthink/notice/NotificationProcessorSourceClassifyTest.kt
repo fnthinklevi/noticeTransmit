@@ -64,6 +64,26 @@ class NotificationProcessorSourceClassifyTest {
     }
 
     @Test
+    fun `短信分组汇总通知直接跳过且不回落普通路径`() {
+        val block = source.substring(
+            source.indexOf("NotificationSourceClassifier.Kind.SMS ->"),
+            source.indexOf("NotificationSourceClassifier.Kind.OTHER ->"),
+        )
+        val dispatchAt = block.indexOf("if (dispatchSmsFromNotification(sbn)) return null")
+        val summaryAt = block.indexOf("if (NotificationSourceClassifier.isGroupSummary(notification.flags))")
+        assertTrue("短信分支没有识别 FLAG_GROUP_SUMMARY 汇总通知", summaryAt >= 0)
+        assertTrue("dispatch 调用点不见了", dispatchAt > summaryAt)
+        val guardBody = block.substring(summaryAt, dispatchAt)
+        assertTrue("汇总通知必须直接 return null，不能落普通通知路径", guardBody.contains("return null"))
+        assertTrue("跳过汇总通知没留日志", guardBody.contains("Skip SMS group summary"))
+        // 非汇总短信内容不足仍须保留 P2-4 回落（见上一条用例）。
+        assertTrue(
+            "内容不足回落守卫丢了",
+            source.contains("if (sender.isEmpty() || body.isEmpty()) return false"),
+        )
+    }
+
+    @Test
     fun `电话分支在电话链拿不到号码时回落`() {
         // 与短信那条回落同形：Android 9 起读号码要 READ_CALL_LOG + READ_PHONE_STATE 两枚，
         // 缺一枚时来电链一条都不推，这里再无条件 return null 就等于来电彻底不留痕。

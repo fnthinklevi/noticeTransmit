@@ -28,7 +28,19 @@ object NotificationSourceClassifier {
     /** 与 `android.app.Notification.CATEGORY_CALL` 同值（AOSP "call"）。 */
     const val CATEGORY_CALL = "call"
 
+    /** 与 `android.app.Notification.FLAG_GROUP_SUMMARY` 同值（AOSP 0x00000200）。 */
+    const val FLAG_GROUP_SUMMARY = 0x00000200
+
     enum class Kind { SMS, CALL, OTHER }
+
+    /**
+     * 是否为系统通知分组的汇总通知（容器，不是一条独立消息）。
+     *
+     * 短信应用（如魅族 `com.android.mms` id=999）在 2 条及以上未读时会额外发一条
+     * `FLAG_GROUP_SUMMARY` 汇总通知，常只有应用名/标题「信息」、无正文；真实短信已由
+     * 各条子通知与广播/短信库链路处理，汇总通知不能进入普通通知路径。
+     */
+    fun isGroupSummary(flags: Int): Boolean = (flags and FLAG_GROUP_SUMMARY) != 0
 
     /**
      * 已知系统短信应用的包名前缀（`startsWith`，不是 `contains`）。

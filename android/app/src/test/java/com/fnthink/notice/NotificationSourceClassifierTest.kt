@@ -1,6 +1,8 @@
 package com.fnthink.notice
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -22,6 +24,23 @@ class NotificationSourceClassifierTest {
     fun `类别常量与 AOSP 同值`() {
         assertEquals(android.app.Notification.CATEGORY_MESSAGE, NotificationSourceClassifier.CATEGORY_MESSAGE)
         assertEquals(android.app.Notification.CATEGORY_CALL, NotificationSourceClassifier.CATEGORY_CALL)
+    }
+
+    @Test
+    fun `分组汇总常量与系统同值且只认 GROUP_SUMMARY 标志`() {
+        assertEquals(
+            android.app.Notification.FLAG_GROUP_SUMMARY,
+            NotificationSourceClassifier.FLAG_GROUP_SUMMARY,
+        )
+        assertTrue(
+            NotificationSourceClassifier.isGroupSummary(
+                android.app.Notification.FLAG_GROUP_SUMMARY or android.app.Notification.FLAG_AUTO_CANCEL,
+            ),
+        )
+        assertFalse(NotificationSourceClassifier.isGroupSummary(0))
+        assertFalse(
+            NotificationSourceClassifier.isGroupSummary(android.app.Notification.FLAG_AUTO_CANCEL),
+        )
     }
 
     @Test
