@@ -641,8 +641,8 @@
       "en": "Signature not recognized: this device's identity does not match on the server (re-pairing may be required)"
     },
     "fnthinkSendRejectedCapability": {
-      "zh": "对端未授予本档权限，或双方尚未配对",
-      "en": "The other device did not grant this level, or the two devices are not paired yet"
+      "zh": "对端拒绝了这一步（回执不含更细的拒绝原因）",
+      "en": "The other device rejected this step (the receipt does not say which check failed)"
     },
     "fnthinkSendReplayed": {
       "zh": "触发去重窗口：请稍后重新发送，以免重复触发",

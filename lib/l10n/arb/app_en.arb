@@ -1955,11 +1955,25 @@
   "fnthinkServerVersionLabel": "Server version",
   "fnthinkServerVersionMatch": "{version} · {files} files verified",
   "@fnthinkServerVersionMatch": {
-    "placeholders": { "version": { "type": "String" }, "files": { "type": "int" } }
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "files": {
+        "type": "int"
+      }
+    }
   },
   "fnthinkServerVersionDrift": "{version} · {count} files differ from the manifest",
   "@fnthinkServerVersionDrift": {
-    "placeholders": { "version": { "type": "String" }, "count": { "type": "int" } }
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "fnthinkServerVersionUnknown": "Unknown (older server or missing manifest)",
   "fnthinkReachabilityOk": "Reachable · {n} ms ({ago})",
@@ -2492,9 +2506,9 @@
   },
   "fnthinkPairPeerPrefilled": "These two fields came from the link you just opened, not from your typing — check that is the device you mean to pair with",
   "fnthinkPairPeerScan": "Open camera to scan",
-    "fnthinkPairModeManual": "Enter manually",
-    "fnthinkPairModeScan": "Scan to pair",
-    "fnthinkPairShowOwnQr": "Show my QR code",
+  "fnthinkPairModeManual": "Enter manually",
+  "fnthinkPairModeScan": "Scan to pair",
+  "fnthinkPairShowOwnQr": "Show my QR code",
   "fnthinkPairOwnQrTitle": "This device's pairing QR",
   "fnthinkPairPeerScanned": "These two fields were read from the peer's QR code just now, not typed by you — check that it is the device you mean to pair with",
   "fnthinkScanTitle": "Scan the peer's pairing QR",
@@ -2539,7 +2553,7 @@
     }
   },
   "fnthinkSendRejectedUnsigned": "Signature not recognized: this device's identity does not match on the server (re-pairing may be required)",
-  "fnthinkSendRejectedCapability": "The other device did not grant this level, or the two devices are not paired yet",
+  "fnthinkSendRejectedCapability": "The other device rejected this step (the receipt does not say which check failed)",
   "fnthinkSendReplayed": "De-duplication window hit: wait a moment before sending again to avoid duplicate dispatch",
   "fnthinkSendNeedsCalibration": "Clock not calibrated: run Receive now once, then send",
   "fnthinkSendRateLimited": "Too many sends this minute; try again in {seconds} seconds",
@@ -3799,7 +3813,7 @@
   "fnthinkAppLabel": "App",
   "remoteReasonSendAccepted": "Accepted by the server (not yet delivered)",
   "remoteReasonSendRejectedUnsigned": "The server did not accept this device's signature (register or pair again)",
-  "remoteReasonSendRejectedCapability": "Identity proven, but this action is not allowed (not paired, level too low, or type not in the vocabulary)",
+  "remoteReasonSendRejectedCapability": "Identity proven, but the other device rejected this step (the receipt does not say which check failed)",
   "remoteReasonSendReplayed": "This nonce was already used (resend with a new nonce)",
   "remoteReasonSendNeedsCalibration": "The local clock differs too much from the server (calibrate before retrying)",
   "remoteReasonSendRateLimited": "Rate-limited by the server (wait as instructed, then retry)",
@@ -3866,8 +3880,7 @@
   },
   "remoteReasonHelpTitle": "About this error",
   "remoteReasonHelpShort": "Error explanations and common causes",
-  "remoteReasonHelpIntro": "These codes can appear in the Reason field. A code not listed here is one we have not written an explanation for yet; it is shown together with its raw text rather than replaced by a guess.",
-  "remoteReasonHelpFamilyNote": "Codes shaped like \"family:detail\": the family states the cause and the detail is carried through verbatim (we do not rewrite it).",
+  "remoteReasonHelpIntro": "This explains only the current error code. A code not in the list is shown together with its raw text and a prompt to report it.",
   "remoteReasonMissSeen": "This page has {n} reason(s) with no explanation yet (raw codes are shown on each row).",
   "@remoteReasonMissSeen": {
     "placeholders": {
@@ -3879,5 +3892,184 @@
   "whatsNewTitle": "What's new in this update",
   "whatsNewEntry": "What's new",
   "whatsNewEntryDesc": "See what this update changed",
-  "whatsNewEntryEmpty": "No update notes are recorded for this version (side-loaded installs, or upgrades not done through the in-app updater, have none)."
+  "whatsNewEntryEmpty": "No update notes are recorded for this version (side-loaded installs, or upgrades not done through the in-app updater, have none).",
+  "remoteReasonStageSend": "Sending",
+  "remoteReasonStageReceive": "Local receive checks",
+  "remoteReasonStageDecision": "Pairing and permission checks",
+  "remoteReasonStageAuth": "Credential verification",
+  "remoteReasonStageExecute": "Execution on the other device",
+  "remoteReasonStageReport": "Result reporting",
+  "remoteReasonStageDelivery": "Delivery and receipts",
+  "remoteReasonStageState": "State machine and history",
+  "remoteReasonStageUnknown": "Unknown stage",
+  "remoteReasonAdviceRemoteSettings": "On this device, open Remote control > Credentials and window and check the remote execution switch, local notification trigger, and allowed apps.",
+  "remoteReasonAdvicePairing": "On Device pairing, check that this device is still listed, then verify the level and per-item grants on the other device; pair again if needed.",
+  "remoteReasonAdviceArgument": "Return to the send page, reselect the action or fill in its argument as required, then send again.",
+  "remoteReasonAdviceCredential": "On this device, open Remote control > Credentials and window, check or regenerate the advanced key or TOTP secret, then send again with the new value.",
+  "remoteReasonAdviceCredentialMode": "Use a credential method listed by the protocol; if the two app versions differ, update both before retrying.",
+  "remoteReasonAdviceVersion": "The protocol version or action vocabulary differs between the two devices; update both apps and retry.",
+  "remoteReasonAdviceState": "This record is already terminal or cannot move further; check it in Remote history and do not repeat the action.",
+  "remoteReasonAdviceRetry": "Wait a moment and send again; if it still fails, check this device network and service address.",
+  "remoteReasonAdviceConnection": "Check this device network and the service address under Fnthink push, confirm the server is reachable, then retry.",
+  "remoteReasonAdviceCalibration": "Calibrate this device clock, or run Receive now once under Fnthink push, then retry.",
+  "remoteReasonAdviceSigning": "Check this device identity and credentials under Fnthink push; after an identity reset or credential corruption, pair again.",
+  "remoteReasonAdviceReceipt": "Check later receipts for this row in Remote history; while the state is unknown, do not resend repeatedly, check again later.",
+  "remoteReasonAdviceCancelled": "This command was cancelled and needs no further action; send a new one if it is still needed.",
+  "remoteReasonAdviceExecution": "On the other device, confirm the system permissions, feature switches, or credentials this action depends on, then resend.",
+  "remoteReasonAdviceLocalData": "On the other device, confirm the relevant data source is readable (SMS, call log, contacts permissions), then resend.",
+  "remoteReasonAdviceChannel": "On the other device, confirm this channel exists and is enabled, verify the channel id, then resend.",
+  "remoteReasonAdviceConfirm": "Confirm this command on the other device, then check the later receipts.",
+  "remoteReasonAdviceDelivery": "Check later receipts for this row in Remote history; if result reporting failed, confirm permissions on the other device and run it again.",
+  "remoteReasonAdviceEndpoint": "On this device, open Fnthink push > Inbound endpoints, check the webhook address and secret, confirm it is an endpoint accepted by this service, then resend.",
+  "remoteReasonAdvicePrecondition": "Check that this device service address, inbound endpoints, and protocol resources are ready, then retry.",
+  "remoteReasonAdviceFeedback": "Report the raw code to the developer; meanwhile you can check the other device state and network and retry once.",
+  "remoteReasonSendUnpaired": "This device has no pairing record for that peer (pairing may have been revoked on either side)",
+  "remoteReasonSendRejectedOther": "The other device rejected this step, and this device cannot see a more specific reason",
+  "remoteReasonSendLevelInsufficient": "The level recorded locally for the other device is lower than the requested {x}",
+  "remoteReasonSendItemNotGranted": "The other device did not grant this item, or pairing was revoked: {x}",
+  "remoteReasonSendUnknownItem": "The action is not in this device protocol vocabulary: {x}",
+  "remoteReasonNotEndpointTarget": "This webhook address is not an inbound endpoint accepted by this device service",
+  "remoteReasonContractUnavailable": "The protocol contract could not be read, so this step cannot be verified",
+  "remoteReasonEndpointHttp": "The inbound endpoint returned HTTP {x}",
+  "remoteReasonEndpointRejected": "The inbound endpoint rejected this message (wrong secret or no permission)",
+  "remoteReasonHelpStageLine": "Stage: {stage}",
+  "remoteReasonHelpCauseLine": "Cause: {cause}",
+  "remoteReasonHelpNextLine": "Next step: {next}",
+  "remoteReasonHelpCodeLine": "Raw code: {code}",
+  "remoteSelfCheckTitle": "Pre-send self-check",
+  "remoteSelfCheckShort": "Checks the preconditions visible on this device; each issue says where to fix it, with a button where possible.",
+  "remoteSelfCheckRun": "Run self-check",
+  "remoteSelfCheckRerun": "Run again",
+  "remoteSelfCheckRunning": "Checking...",
+  "remoteSelfCheckReceiveTitle": "Local receive switch",
+  "remoteSelfCheckReceiveOn": "The local receive switch is on.",
+  "remoteSelfCheckReceiveOff": "The local receive switch is off: this send is still allowed, but later receipts from the other device will not arrive.",
+  "remoteSelfCheckConsentTitle": "Relay consent",
+  "remoteSelfCheckConsentOn": "Relay consent for routing notification content through the server is granted.",
+  "remoteSelfCheckConsentOff": "Relay consent has not been granted; nothing can be sent until it is.",
+  "remoteSelfCheckRemoteSwitchTitle": "Remote execution switch",
+  "remoteSelfCheckRemoteSwitchOn": "The local remote execution switch is on.",
+  "remoteSelfCheckRemoteSwitchOff": "The local remote execution switch is off: this device can still send commands, but others cannot direct this device.",
+  "remoteSelfCheckLocalTriggerTitle": "Local notification trigger and app allowlist",
+  "remoteSelfCheckLocalTriggerOff": "The local notification trigger is off: app notifications will not become command sources (this does not affect sending here).",
+  "remoteSelfCheckLocalTriggerEmpty": "The local notification trigger is on, but the allowlist is empty, so no app can trigger it.",
+  "remoteSelfCheckLocalTriggerOn": "The local notification trigger is configured ({count} item(s) in the list).",
+  "remoteSelfCheckPairingTitle": "Pairing and level",
+  "remoteSelfCheckNoPeer": "No target device is selected; choose one or pair a device under Device pairing first.",
+  "remoteSelfCheckPeerMissing": "That device is not in this device pairing list; pairing may have been revoked on either side.",
+  "remoteSelfCheckLevelUnknown": "The selected level is not in the protocol vocabulary; choose another level.",
+  "remoteSelfCheckLevelTooHigh": "The locally recorded level for the other device is {peerLevel}, lower than the requested {level}; confirm or raise the grant on that device.",
+  "remoteSelfCheckPairingOk": "Selected {peer}; the requested level {level} is within the locally recorded range.",
+  "remoteSelfCheckItemTitle": "Action selection",
+  "remoteSelfCheckItemUnknown": "The action is not in this device protocol vocabulary: {item}",
+  "remoteSelfCheckCredentialTitle": "Credential requirement",
+  "remoteSelfCheckCredentialNeededMissing": "This level requires an advanced key or a two-step code; both fields are empty.",
+  "remoteSelfCheckCredentialNeededOk": "This level requires a credential and one is filled in; the other device must also have the matching key or TOTP secret configured.",
+  "remoteSelfCheckCredentialOptionalEmpty": "This level does not require a credential; if the other device has one configured, fill it in as that device requires.",
+  "remoteSelfCheckCredentialOptionalOk": "A credential is filled in; this level does not require one.",
+  "remoteSelfCheckPresenceTitle": "Peer online state",
+  "remoteSelfCheckPresenceOnline": "The peer is online.",
+  "remoteSelfCheckPresenceOffline": "The peer is offline.",
+  "remoteSelfCheckPresenceUnknown": "The peer does not share its online state.",
+  "remoteSelfCheckPresenceUnread": "The peer online state could not be read this time.",
+  "remoteSelfCheckStillSendable": "You can still send; undelivered parts wait in the server queue or for receipt confirmation.",
+  "remoteSelfCheckTargetPermTitle": "Permissions required on the target device",
+  "remoteSelfCheckTargetPermUnknown": "The protocol exposes no remote permission readout: confirm on the other device the system permissions, feature switches, and credential requirements this action depends on.",
+  "remoteSelfCheckFixReceive": "Open receive settings",
+  "remoteSelfCheckFixConsent": "Open consent",
+  "remoteSelfCheckFixRemote": "Open remote control settings",
+  "remoteSelfCheckFixLocalTrigger": "Open notification trigger settings",
+  "remoteSelfCheckFixWhitelist": "Configure allowlist",
+  "remoteSelfCheckFixPeers": "Open device pairing",
+  "remoteSelfCheckFixPeerDetail": "View peer details",
+  "@remoteReasonSendLevelInsufficient": {
+    "placeholders": {
+      "x": {
+        "type": "String"
+      }
+    }
+  },
+  "@remoteReasonSendItemNotGranted": {
+    "placeholders": {
+      "x": {
+        "type": "String"
+      }
+    }
+  },
+  "@remoteReasonSendUnknownItem": {
+    "placeholders": {
+      "x": {
+        "type": "String"
+      }
+    }
+  },
+  "@remoteReasonEndpointHttp": {
+    "placeholders": {
+      "x": {
+        "type": "String"
+      }
+    }
+  },
+  "@remoteReasonHelpStageLine": {
+    "placeholders": {
+      "stage": {
+        "type": "String"
+      }
+    }
+  },
+  "@remoteReasonHelpCauseLine": {
+    "placeholders": {
+      "cause": {
+        "type": "String"
+      }
+    }
+  },
+  "@remoteReasonHelpNextLine": {
+    "placeholders": {
+      "next": {
+        "type": "String"
+      }
+    }
+  },
+  "@remoteReasonHelpCodeLine": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "@remoteSelfCheckLocalTriggerOn": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@remoteSelfCheckLevelTooHigh": {
+    "placeholders": {
+      "peerLevel": {
+        "type": "String"
+      },
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "@remoteSelfCheckPairingOk": {
+    "placeholders": {
+      "peer": {
+        "type": "String"
+      },
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "@remoteSelfCheckItemUnknown": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -4809,7 +4809,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fnthinkSendRejectedCapability =>
-      'The other device did not grant this level, or the two devices are not paired yet';
+      'The other device rejected this step (the receipt does not say which check failed)';
 
   @override
   String get fnthinkSendReplayed =>
@@ -6596,7 +6596,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get remoteReasonSendRejectedCapability =>
-      'Identity proven, but this action is not allowed (not paired, level too low, or type not in the vocabulary)';
+      'Identity proven, but the other device rejected this step (the receipt does not say which check failed)';
 
   @override
   String get remoteReasonSendReplayed =>
@@ -6700,11 +6700,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get remoteReasonHelpIntro =>
-      'These codes can appear in the Reason field. A code not listed here is one we have not written an explanation for yet; it is shown together with its raw text rather than replaced by a guess.';
-
-  @override
-  String get remoteReasonHelpFamilyNote =>
-      'Codes shaped like \"family:detail\": the family states the cause and the detail is carried through verbatim (we do not rewrite it).';
+      'This explains only the current error code. A code not in the list is shown together with its raw text and a prompt to report it.';
 
   @override
   String remoteReasonMissSeen(int n) {
@@ -6723,4 +6719,343 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get whatsNewEntryEmpty =>
       'No update notes are recorded for this version (side-loaded installs, or upgrades not done through the in-app updater, have none).';
+
+  @override
+  String get remoteReasonStageSend => 'Sending';
+
+  @override
+  String get remoteReasonStageReceive => 'Local receive checks';
+
+  @override
+  String get remoteReasonStageDecision => 'Pairing and permission checks';
+
+  @override
+  String get remoteReasonStageAuth => 'Credential verification';
+
+  @override
+  String get remoteReasonStageExecute => 'Execution on the other device';
+
+  @override
+  String get remoteReasonStageReport => 'Result reporting';
+
+  @override
+  String get remoteReasonStageDelivery => 'Delivery and receipts';
+
+  @override
+  String get remoteReasonStageState => 'State machine and history';
+
+  @override
+  String get remoteReasonStageUnknown => 'Unknown stage';
+
+  @override
+  String get remoteReasonAdviceRemoteSettings =>
+      'On this device, open Remote control > Credentials and window and check the remote execution switch, local notification trigger, and allowed apps.';
+
+  @override
+  String get remoteReasonAdvicePairing =>
+      'On Device pairing, check that this device is still listed, then verify the level and per-item grants on the other device; pair again if needed.';
+
+  @override
+  String get remoteReasonAdviceArgument =>
+      'Return to the send page, reselect the action or fill in its argument as required, then send again.';
+
+  @override
+  String get remoteReasonAdviceCredential =>
+      'On this device, open Remote control > Credentials and window, check or regenerate the advanced key or TOTP secret, then send again with the new value.';
+
+  @override
+  String get remoteReasonAdviceCredentialMode =>
+      'Use a credential method listed by the protocol; if the two app versions differ, update both before retrying.';
+
+  @override
+  String get remoteReasonAdviceVersion =>
+      'The protocol version or action vocabulary differs between the two devices; update both apps and retry.';
+
+  @override
+  String get remoteReasonAdviceState =>
+      'This record is already terminal or cannot move further; check it in Remote history and do not repeat the action.';
+
+  @override
+  String get remoteReasonAdviceRetry =>
+      'Wait a moment and send again; if it still fails, check this device network and service address.';
+
+  @override
+  String get remoteReasonAdviceConnection =>
+      'Check this device network and the service address under Fnthink push, confirm the server is reachable, then retry.';
+
+  @override
+  String get remoteReasonAdviceCalibration =>
+      'Calibrate this device clock, or run Receive now once under Fnthink push, then retry.';
+
+  @override
+  String get remoteReasonAdviceSigning =>
+      'Check this device identity and credentials under Fnthink push; after an identity reset or credential corruption, pair again.';
+
+  @override
+  String get remoteReasonAdviceReceipt =>
+      'Check later receipts for this row in Remote history; while the state is unknown, do not resend repeatedly, check again later.';
+
+  @override
+  String get remoteReasonAdviceCancelled =>
+      'This command was cancelled and needs no further action; send a new one if it is still needed.';
+
+  @override
+  String get remoteReasonAdviceExecution =>
+      'On the other device, confirm the system permissions, feature switches, or credentials this action depends on, then resend.';
+
+  @override
+  String get remoteReasonAdviceLocalData =>
+      'On the other device, confirm the relevant data source is readable (SMS, call log, contacts permissions), then resend.';
+
+  @override
+  String get remoteReasonAdviceChannel =>
+      'On the other device, confirm this channel exists and is enabled, verify the channel id, then resend.';
+
+  @override
+  String get remoteReasonAdviceConfirm =>
+      'Confirm this command on the other device, then check the later receipts.';
+
+  @override
+  String get remoteReasonAdviceDelivery =>
+      'Check later receipts for this row in Remote history; if result reporting failed, confirm permissions on the other device and run it again.';
+
+  @override
+  String get remoteReasonAdviceEndpoint =>
+      'On this device, open Fnthink push > Inbound endpoints, check the webhook address and secret, confirm it is an endpoint accepted by this service, then resend.';
+
+  @override
+  String get remoteReasonAdvicePrecondition =>
+      'Check that this device service address, inbound endpoints, and protocol resources are ready, then retry.';
+
+  @override
+  String get remoteReasonAdviceFeedback =>
+      'Report the raw code to the developer; meanwhile you can check the other device state and network and retry once.';
+
+  @override
+  String get remoteReasonSendUnpaired =>
+      'This device has no pairing record for that peer (pairing may have been revoked on either side)';
+
+  @override
+  String get remoteReasonSendRejectedOther =>
+      'The other device rejected this step, and this device cannot see a more specific reason';
+
+  @override
+  String remoteReasonSendLevelInsufficient(String x) {
+    return 'The level recorded locally for the other device is lower than the requested $x';
+  }
+
+  @override
+  String remoteReasonSendItemNotGranted(String x) {
+    return 'The other device did not grant this item, or pairing was revoked: $x';
+  }
+
+  @override
+  String remoteReasonSendUnknownItem(String x) {
+    return 'The action is not in this device protocol vocabulary: $x';
+  }
+
+  @override
+  String get remoteReasonNotEndpointTarget =>
+      'This webhook address is not an inbound endpoint accepted by this device service';
+
+  @override
+  String get remoteReasonContractUnavailable =>
+      'The protocol contract could not be read, so this step cannot be verified';
+
+  @override
+  String remoteReasonEndpointHttp(String x) {
+    return 'The inbound endpoint returned HTTP $x';
+  }
+
+  @override
+  String get remoteReasonEndpointRejected =>
+      'The inbound endpoint rejected this message (wrong secret or no permission)';
+
+  @override
+  String remoteReasonHelpStageLine(String stage) {
+    return 'Stage: $stage';
+  }
+
+  @override
+  String remoteReasonHelpCauseLine(String cause) {
+    return 'Cause: $cause';
+  }
+
+  @override
+  String remoteReasonHelpNextLine(String next) {
+    return 'Next step: $next';
+  }
+
+  @override
+  String remoteReasonHelpCodeLine(String code) {
+    return 'Raw code: $code';
+  }
+
+  @override
+  String get remoteSelfCheckTitle => 'Pre-send self-check';
+
+  @override
+  String get remoteSelfCheckShort =>
+      'Checks the preconditions visible on this device; each issue says where to fix it, with a button where possible.';
+
+  @override
+  String get remoteSelfCheckRun => 'Run self-check';
+
+  @override
+  String get remoteSelfCheckRerun => 'Run again';
+
+  @override
+  String get remoteSelfCheckRunning => 'Checking...';
+
+  @override
+  String get remoteSelfCheckReceiveTitle => 'Local receive switch';
+
+  @override
+  String get remoteSelfCheckReceiveOn => 'The local receive switch is on.';
+
+  @override
+  String get remoteSelfCheckReceiveOff =>
+      'The local receive switch is off: this send is still allowed, but later receipts from the other device will not arrive.';
+
+  @override
+  String get remoteSelfCheckConsentTitle => 'Relay consent';
+
+  @override
+  String get remoteSelfCheckConsentOn =>
+      'Relay consent for routing notification content through the server is granted.';
+
+  @override
+  String get remoteSelfCheckConsentOff =>
+      'Relay consent has not been granted; nothing can be sent until it is.';
+
+  @override
+  String get remoteSelfCheckRemoteSwitchTitle => 'Remote execution switch';
+
+  @override
+  String get remoteSelfCheckRemoteSwitchOn =>
+      'The local remote execution switch is on.';
+
+  @override
+  String get remoteSelfCheckRemoteSwitchOff =>
+      'The local remote execution switch is off: this device can still send commands, but others cannot direct this device.';
+
+  @override
+  String get remoteSelfCheckLocalTriggerTitle =>
+      'Local notification trigger and app allowlist';
+
+  @override
+  String get remoteSelfCheckLocalTriggerOff =>
+      'The local notification trigger is off: app notifications will not become command sources (this does not affect sending here).';
+
+  @override
+  String get remoteSelfCheckLocalTriggerEmpty =>
+      'The local notification trigger is on, but the allowlist is empty, so no app can trigger it.';
+
+  @override
+  String remoteSelfCheckLocalTriggerOn(int count) {
+    return 'The local notification trigger is configured ($count item(s) in the list).';
+  }
+
+  @override
+  String get remoteSelfCheckPairingTitle => 'Pairing and level';
+
+  @override
+  String get remoteSelfCheckNoPeer =>
+      'No target device is selected; choose one or pair a device under Device pairing first.';
+
+  @override
+  String get remoteSelfCheckPeerMissing =>
+      'That device is not in this device pairing list; pairing may have been revoked on either side.';
+
+  @override
+  String get remoteSelfCheckLevelUnknown =>
+      'The selected level is not in the protocol vocabulary; choose another level.';
+
+  @override
+  String remoteSelfCheckLevelTooHigh(String peerLevel, String level) {
+    return 'The locally recorded level for the other device is $peerLevel, lower than the requested $level; confirm or raise the grant on that device.';
+  }
+
+  @override
+  String remoteSelfCheckPairingOk(String peer, String level) {
+    return 'Selected $peer; the requested level $level is within the locally recorded range.';
+  }
+
+  @override
+  String get remoteSelfCheckItemTitle => 'Action selection';
+
+  @override
+  String remoteSelfCheckItemUnknown(String item) {
+    return 'The action is not in this device protocol vocabulary: $item';
+  }
+
+  @override
+  String get remoteSelfCheckCredentialTitle => 'Credential requirement';
+
+  @override
+  String get remoteSelfCheckCredentialNeededMissing =>
+      'This level requires an advanced key or a two-step code; both fields are empty.';
+
+  @override
+  String get remoteSelfCheckCredentialNeededOk =>
+      'This level requires a credential and one is filled in; the other device must also have the matching key or TOTP secret configured.';
+
+  @override
+  String get remoteSelfCheckCredentialOptionalEmpty =>
+      'This level does not require a credential; if the other device has one configured, fill it in as that device requires.';
+
+  @override
+  String get remoteSelfCheckCredentialOptionalOk =>
+      'A credential is filled in; this level does not require one.';
+
+  @override
+  String get remoteSelfCheckPresenceTitle => 'Peer online state';
+
+  @override
+  String get remoteSelfCheckPresenceOnline => 'The peer is online.';
+
+  @override
+  String get remoteSelfCheckPresenceOffline => 'The peer is offline.';
+
+  @override
+  String get remoteSelfCheckPresenceUnknown =>
+      'The peer does not share its online state.';
+
+  @override
+  String get remoteSelfCheckPresenceUnread =>
+      'The peer online state could not be read this time.';
+
+  @override
+  String get remoteSelfCheckStillSendable =>
+      'You can still send; undelivered parts wait in the server queue or for receipt confirmation.';
+
+  @override
+  String get remoteSelfCheckTargetPermTitle =>
+      'Permissions required on the target device';
+
+  @override
+  String get remoteSelfCheckTargetPermUnknown =>
+      'The protocol exposes no remote permission readout: confirm on the other device the system permissions, feature switches, and credential requirements this action depends on.';
+
+  @override
+  String get remoteSelfCheckFixReceive => 'Open receive settings';
+
+  @override
+  String get remoteSelfCheckFixConsent => 'Open consent';
+
+  @override
+  String get remoteSelfCheckFixRemote => 'Open remote control settings';
+
+  @override
+  String get remoteSelfCheckFixLocalTrigger =>
+      'Open notification trigger settings';
+
+  @override
+  String get remoteSelfCheckFixWhitelist => 'Configure allowlist';
+
+  @override
+  String get remoteSelfCheckFixPeers => 'Open device pairing';
+
+  @override
+  String get remoteSelfCheckFixPeerDetail => 'View peer details';
 }

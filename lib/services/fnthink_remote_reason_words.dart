@@ -1,6 +1,6 @@
 import '../l10n/app_localizations.dart';
 
-/// 远程执行历史里「理由」那一格的人话 —— **唯一作者**（T144 片2，维护者 2026-10-12 裁定 3）。
+/// 远程执行历史与发送失败弹层里「理由」那一格的人话 —— **唯一作者**（T144 片2，维护者 2026-10-12 裁定 3）。
 ///
 /// ## 为什么是一张表而不是页面里的一句翻译
 /// 判定层（`RemoteCommandRecognizer.judge`）、状态机与两侧执行器各自造 reason 串，
@@ -20,10 +20,13 @@ import '../l10n/app_localizations.dart';
 ///    不留成一次看不见的改动。
 ///
 /// ⚠ `item:` 是个**包装**（判定层把"这一项的问题"统一挂在这个前缀下），先剥掉再走上面三档。
+///
+/// ## 1.6：逐码补上「发生环节 + 具体原因 + 下一步怎么做」
+/// 只翻一句原因不知道下一步去哪修。每一枚整串词与每一个前缀族都在 [_exactMeta] / [_familyMeta]
+/// 显式登记环节与处置建议（守卫按双向集合钉住，漏一个就红）。帮助正文只讲**当前这一条码**，
+/// 不再把整张词典平铺给用户。
 String remoteReasonText(String reason, AppLocalizations l10n) {
-  final inner = reason.startsWith('item:')
-      ? reason.substring('item:'.length)
-      : reason;
+  final inner = _stripWrapper(reason);
   final exact = _exact[inner];
   if (exact != null) return exact(l10n);
 
@@ -43,9 +46,7 @@ String remoteReasonText(String reason, AppLocalizations l10n) {
 ///
 /// 与 [remoteReasonText] 共用同一张三档表：不另写一份"什么算认得"的判据。
 bool remoteReasonIsKnown(String reason) {
-  final inner = reason.startsWith('item:')
-      ? reason.substring('item:'.length)
-      : reason;
+  final inner = _stripWrapper(reason);
   if (_exact.containsKey(inner)) return true;
   final at = inner.indexOf(':');
   if (at > 0) {
@@ -55,22 +56,180 @@ bool remoteReasonIsKnown(String reason) {
   return false;
 }
 
-/// 报错说明弹层的正文（T201 ④⑤）：**从同一张表生成**，不另抄一份说明。
-///
-/// 它给两张远程执行页与发送后的当场结论共用：用户读到「bad-keyword:xxx」时，
-/// 点这一枚问号能查到这一族在说什么，而不是只有一枚英文码。
-///
-/// [missCount] 是**屏幕上这一屏**里词表外的那些（T201 ③）。它由调用点从当场那几行
-/// 现算，不在这里再数一遍：这里数不到"用户看见的是哪几行"，而把读数写成恒有的
-/// 一句会造出一个不存在的缺口。0 = 一句不加（这一屏没有漏词条，就不许宣称有）。
-String remoteReasonHelpBody(AppLocalizations l10n, {int missCount = 0}) {
-  final lines = <String>[l10n.remoteReasonHelpIntro];
-  for (final entry in _exact.entries) {
-    lines.add('· ${entry.key}：${entry.value(l10n)}');
+String _stripWrapper(String reason) =>
+    reason.startsWith('item:') ? reason.substring('item:'.length) : reason;
+
+/// 一条失败码的完整说明：哪一环、具体原因、下一步去哪修、原始码。
+class RemoteReasonDetails {
+  const RemoteReasonDetails({
+    required this.known,
+    required this.stage,
+    required this.cause,
+    required this.nextStep,
+    required this.code,
+  });
+
+  /// 词典认不认得这枚码；false 时 [stage] 是「未知环节」，[nextStep] 是反馈建议。
+  final bool known;
+
+  /// 发生环节的人话（发送前 / 本机接收判定 / 凭据校验 / 目标机执行 / 结果回传 / 送达与回执 / 状态机与历史）。
+  final String stage;
+
+  /// 具体原因的人话（与 [remoteReasonText] 同一作者）。
+  final String cause;
+
+  /// 下一步怎么做（按码给对应建议，不是一句通用"请重试"）。
+  final String nextStep;
+
+  /// 原始码（调用方传进来的原串，含 `item:` 包装也原样保留）。
+  final String code;
+}
+
+/// 发生环节。
+enum RemoteReasonStage {
+  send,
+  receive,
+  decision,
+  auth,
+  execute,
+  report,
+  delivery,
+  state,
+  unknown,
+}
+
+/// 下一步建议。只在表里出名字；真正文案从 ARB 读，中英各一份。
+enum RemoteReasonAdvice {
+  remoteSettings,
+  pairing,
+  argument,
+  credential,
+  credentialMode,
+  version,
+  state,
+  retry,
+  connection,
+  calibration,
+  signing,
+  receipt,
+  cancelled,
+  execution,
+  localData,
+  channel,
+  confirm,
+  delivery,
+  endpoint,
+  precondition,
+  feedback,
+}
+
+class _ReasonMeta {
+  const _ReasonMeta(this.stage, this.advice);
+
+  final RemoteReasonStage stage;
+  final RemoteReasonAdvice advice;
+}
+
+String _stageText(RemoteReasonStage stage, AppLocalizations l10n) {
+  return switch (stage) {
+    RemoteReasonStage.send => l10n.remoteReasonStageSend,
+    RemoteReasonStage.receive => l10n.remoteReasonStageReceive,
+    RemoteReasonStage.decision => l10n.remoteReasonStageDecision,
+    RemoteReasonStage.auth => l10n.remoteReasonStageAuth,
+    RemoteReasonStage.execute => l10n.remoteReasonStageExecute,
+    RemoteReasonStage.report => l10n.remoteReasonStageReport,
+    RemoteReasonStage.delivery => l10n.remoteReasonStageDelivery,
+    RemoteReasonStage.state => l10n.remoteReasonStageState,
+    RemoteReasonStage.unknown => l10n.remoteReasonStageUnknown,
+  };
+}
+
+String _adviceText(RemoteReasonAdvice advice, AppLocalizations l10n) {
+  return switch (advice) {
+    RemoteReasonAdvice.remoteSettings => l10n.remoteReasonAdviceRemoteSettings,
+    RemoteReasonAdvice.pairing => l10n.remoteReasonAdvicePairing,
+    RemoteReasonAdvice.argument => l10n.remoteReasonAdviceArgument,
+    RemoteReasonAdvice.credential => l10n.remoteReasonAdviceCredential,
+    RemoteReasonAdvice.credentialMode => l10n.remoteReasonAdviceCredentialMode,
+    RemoteReasonAdvice.version => l10n.remoteReasonAdviceVersion,
+    RemoteReasonAdvice.state => l10n.remoteReasonAdviceState,
+    RemoteReasonAdvice.retry => l10n.remoteReasonAdviceRetry,
+    RemoteReasonAdvice.connection => l10n.remoteReasonAdviceConnection,
+    RemoteReasonAdvice.calibration => l10n.remoteReasonAdviceCalibration,
+    RemoteReasonAdvice.signing => l10n.remoteReasonAdviceSigning,
+    RemoteReasonAdvice.receipt => l10n.remoteReasonAdviceReceipt,
+    RemoteReasonAdvice.cancelled => l10n.remoteReasonAdviceCancelled,
+    RemoteReasonAdvice.execution => l10n.remoteReasonAdviceExecution,
+    RemoteReasonAdvice.localData => l10n.remoteReasonAdviceLocalData,
+    RemoteReasonAdvice.channel => l10n.remoteReasonAdviceChannel,
+    RemoteReasonAdvice.confirm => l10n.remoteReasonAdviceConfirm,
+    RemoteReasonAdvice.delivery => l10n.remoteReasonAdviceDelivery,
+    RemoteReasonAdvice.endpoint => l10n.remoteReasonAdviceEndpoint,
+    RemoteReasonAdvice.precondition => l10n.remoteReasonAdvicePrecondition,
+    RemoteReasonAdvice.feedback => l10n.remoteReasonAdviceFeedback,
+  };
+}
+
+/// 取出一条失败码的完整说明（环节 + 原因 + 下一步 + 原始码）。
+RemoteReasonDetails remoteReasonDetails(String reason, AppLocalizations l10n) {
+  final inner = _stripWrapper(reason);
+  final cause = remoteReasonText(reason, l10n);
+  final exactMeta = _exactMeta[inner];
+  if (exactMeta != null) {
+    return RemoteReasonDetails(
+      known: true,
+      stage: _stageText(exactMeta.stage, l10n),
+      cause: cause,
+      nextStep: _adviceText(exactMeta.advice, l10n),
+      code: reason,
+    );
   }
-  lines.add(l10n.remoteReasonHelpFamilyNote);
-  if (missCount > 0) lines.add(l10n.remoteReasonMissSeen(missCount));
-  return lines.join('\n');
+  final at = inner.indexOf(':');
+  if (at > 0) {
+    final family = inner.substring(0, at);
+    final familyMeta = _familyMeta[family];
+    if (familyMeta != null) {
+      return RemoteReasonDetails(
+        known: true,
+        stage: _stageText(familyMeta.stage, l10n),
+        cause: cause,
+        nextStep: _adviceText(familyMeta.advice, l10n),
+        code: reason,
+      );
+    }
+    if (family == 'auth') {
+      return RemoteReasonDetails(
+        known: true,
+        stage: _stageText(RemoteReasonStage.auth, l10n),
+        cause: cause,
+        nextStep: _adviceText(RemoteReasonAdvice.credential, l10n),
+        code: reason,
+      );
+    }
+  }
+  return RemoteReasonDetails(
+    known: false,
+    stage: _stageText(RemoteReasonStage.unknown, l10n),
+    cause: cause,
+    nextStep: _adviceText(RemoteReasonAdvice.feedback, l10n),
+    code: reason,
+  );
+}
+
+/// 报错说明弹层的正文（T201 ④⑤；1.6 起**只讲当前这一条码**）。
+///
+/// 由 [remoteReasonDetails] 生成同一份「环节 / 原因 / 下一步 / 原始码」，不另抄一份说明。
+/// 调用点只剩两个：发送后的当场结论与远程历史行的问号（都带着那一条码进来）。
+/// 词表外的码也走这里：保留原文、承认没写过、并提示反馈开发者。
+String remoteReasonHelpBody(AppLocalizations l10n, String reason) {
+  final d = remoteReasonDetails(reason, l10n);
+  return [
+    l10n.remoteReasonHelpIntro,
+    l10n.remoteReasonHelpStageLine(d.stage),
+    l10n.remoteReasonHelpCauseLine(d.cause),
+    l10n.remoteReasonHelpNextLine(d.nextStep),
+    l10n.remoteReasonHelpCodeLine(d.code),
+  ].join('\n');
 }
 
 /// 整串封闭词。每一枚都必须真的被源码造出来，且源码造的每一枚都在这里 ——
@@ -126,6 +285,13 @@ final Map<String, String Function(AppLocalizations)> _exact = {
   'HTTP_FAIL': (l) => l.remoteReasonHttpFail,
   'NETWORK_FAIL': (l) => l.remoteReasonNetworkFail,
   'RATE_LIMITED': (l) => l.remoteReasonRateLimitedNative,
+  // ── 1.6：发送前/发送中本机就能细分出来的拒绝码 ──────────────────────
+  'send-unpaired': (l) => l.remoteReasonSendUnpaired,
+  'send-rejected-other': (l) => l.remoteReasonSendRejectedOther,
+  // 接入端点那条面（`fnthink_endpoint_send.dart` / `fnthink_webhook_targets.dart`）
+  'not-an-endpoint-target': (l) => l.remoteReasonNotEndpointTarget,
+  'contract-unavailable': (l) => l.remoteReasonContractUnavailable,
+  'endpoint-rejected': (l) => l.remoteReasonEndpointRejected,
 };
 
 /// 前缀族：族名 →（尾串原样带出）。
@@ -162,10 +328,330 @@ final Map<String, String Function(AppLocalizations, String)> _families = {
   'rate-limited': (l, t) => l.remoteReasonRateLimitFamily(t),
   'capability': (l, t) => l.remoteReasonCapabilityFamily(t),
   'unexpected-status': (l, t) => l.remoteReasonUnexpectedStatus(t),
+  // ── 1.6：发送页细分出的拒绝码 + 接入端点 HTTP 码 ──────────────────────
+  'send-level-insufficient': (l, t) => l.remoteReasonSendLevelInsufficient(t),
+  'send-item-not-granted': (l, t) => l.remoteReasonSendItemNotGranted(t),
+  'send-unknown-item': (l, t) => l.remoteReasonSendUnknownItem(t),
+  'endpoint-http': (l, t) => l.remoteReasonEndpointHttp(t),
 };
 
-/// 两张键集，**只给守卫用**（双向差集要拿表与源码对；表本身不对外可写）。
+/// 每一枚整串词的环节 + 下一步（与 [_exact] 逐 key 一一对应，守卫双向钉）。
+const Map<String, _ReasonMeta> _exactMeta = {
+  'switch-off': _ReasonMeta(
+    RemoteReasonStage.receive,
+    RemoteReasonAdvice.remoteSettings,
+  ),
+  'local-trigger-off': _ReasonMeta(
+    RemoteReasonStage.receive,
+    RemoteReasonAdvice.remoteSettings,
+  ),
+  'app-not-allowed': _ReasonMeta(
+    RemoteReasonStage.receive,
+    RemoteReasonAdvice.remoteSettings,
+  ),
+  'missing-item': _ReasonMeta(
+    RemoteReasonStage.receive,
+    RemoteReasonAdvice.argument,
+  ),
+  'confirm-required': _ReasonMeta(
+    RemoteReasonStage.receive,
+    RemoteReasonAdvice.confirm,
+  ),
+  'auth:wrong': _ReasonMeta(
+    RemoteReasonStage.auth,
+    RemoteReasonAdvice.credential,
+  ),
+  'auth:missing-required': _ReasonMeta(
+    RemoteReasonStage.auth,
+    RemoteReasonAdvice.credential,
+  ),
+  'auth:unsupported-mode': _ReasonMeta(
+    RemoteReasonStage.auth,
+    RemoteReasonAdvice.credentialMode,
+  ),
+  'terminal-state': _ReasonMeta(
+    RemoteReasonStage.state,
+    RemoteReasonAdvice.state,
+  ),
+  'illegal-move': _ReasonMeta(
+    RemoteReasonStage.state,
+    RemoteReasonAdvice.state,
+  ),
+  'interrupted': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.retry,
+  ),
+  'no-receipt': _ReasonMeta(
+    RemoteReasonStage.delivery,
+    RemoteReasonAdvice.receipt,
+  ),
+  'cancelled-by-user': _ReasonMeta(
+    RemoteReasonStage.state,
+    RemoteReasonAdvice.cancelled,
+  ),
+  'cancelled-from-status-bar': _ReasonMeta(
+    RemoteReasonStage.state,
+    RemoteReasonAdvice.cancelled,
+  ),
+  'report-not-sent': _ReasonMeta(
+    RemoteReasonStage.report,
+    RemoteReasonAdvice.delivery,
+  ),
+  'report-failed': _ReasonMeta(
+    RemoteReasonStage.report,
+    RemoteReasonAdvice.delivery,
+  ),
+  'sms-search-failed': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.localData,
+  ),
+  'calls-search-failed': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.localData,
+  ),
+  'location-failed': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.execution,
+  ),
+  'camera-snap-failed': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.execution,
+  ),
+  'contacts-search-failed': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.localData,
+  ),
+  'device-state-push-refused': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.execution,
+  ),
+  'alert-ring-refused': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.execution,
+  ),
+  'listener:start': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.execution,
+  ),
+  'listener:stop': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.execution,
+  ),
+  'accepted': _ReasonMeta(
+    RemoteReasonStage.delivery,
+    RemoteReasonAdvice.receipt,
+  ),
+  'rejectedUnsigned': _ReasonMeta(
+    RemoteReasonStage.auth,
+    RemoteReasonAdvice.signing,
+  ),
+  'rejectedCapability': _ReasonMeta(
+    RemoteReasonStage.decision,
+    RemoteReasonAdvice.pairing,
+  ),
+  'replayed': _ReasonMeta(RemoteReasonStage.send, RemoteReasonAdvice.retry),
+  'needsCalibration': _ReasonMeta(
+    RemoteReasonStage.send,
+    RemoteReasonAdvice.calibration,
+  ),
+  'rateLimited': _ReasonMeta(RemoteReasonStage.send, RemoteReasonAdvice.retry),
+  'transportError': _ReasonMeta(
+    RemoteReasonStage.send,
+    RemoteReasonAdvice.connection,
+  ),
+  'signingUnavailable': _ReasonMeta(
+    RemoteReasonStage.auth,
+    RemoteReasonAdvice.signing,
+  ),
+  'preconditionFailed': _ReasonMeta(
+    RemoteReasonStage.send,
+    RemoteReasonAdvice.precondition,
+  ),
+  'badInput': _ReasonMeta(RemoteReasonStage.send, RemoteReasonAdvice.argument),
+  'unparseable': _ReasonMeta(
+    RemoteReasonStage.send,
+    RemoteReasonAdvice.connection,
+  ),
+  'ts-expired-needs-calibration': _ReasonMeta(
+    RemoteReasonStage.auth,
+    RemoteReasonAdvice.calibration,
+  ),
+  'nonce-replayed': _ReasonMeta(
+    RemoteReasonStage.auth,
+    RemoteReasonAdvice.retry,
+  ),
+  'unsigned-or-unknown': _ReasonMeta(
+    RemoteReasonStage.auth,
+    RemoteReasonAdvice.signing,
+  ),
+  'accepted-without-message-id': _ReasonMeta(
+    RemoteReasonStage.delivery,
+    RemoteReasonAdvice.receipt,
+  ),
+  'BIZ_FAIL': _ReasonMeta(
+    RemoteReasonStage.delivery,
+    RemoteReasonAdvice.delivery,
+  ),
+  'HTTP_FAIL': _ReasonMeta(
+    RemoteReasonStage.delivery,
+    RemoteReasonAdvice.connection,
+  ),
+  'NETWORK_FAIL': _ReasonMeta(
+    RemoteReasonStage.delivery,
+    RemoteReasonAdvice.connection,
+  ),
+  'RATE_LIMITED': _ReasonMeta(
+    RemoteReasonStage.delivery,
+    RemoteReasonAdvice.retry,
+  ),
+  'send-unpaired': _ReasonMeta(
+    RemoteReasonStage.decision,
+    RemoteReasonAdvice.pairing,
+  ),
+  'send-rejected-other': _ReasonMeta(
+    RemoteReasonStage.decision,
+    RemoteReasonAdvice.pairing,
+  ),
+  'not-an-endpoint-target': _ReasonMeta(
+    RemoteReasonStage.send,
+    RemoteReasonAdvice.endpoint,
+  ),
+  'contract-unavailable': _ReasonMeta(
+    RemoteReasonStage.send,
+    RemoteReasonAdvice.precondition,
+  ),
+  'endpoint-rejected': _ReasonMeta(
+    RemoteReasonStage.send,
+    RemoteReasonAdvice.endpoint,
+  ),
+};
+
+/// 每一个前缀族的环节 + 下一步（与 [_families] 逐 key 一一对应，守卫双向钉）。
+const Map<String, _ReasonMeta> _familyMeta = {
+  'source-not-allowed': _ReasonMeta(
+    RemoteReasonStage.receive,
+    RemoteReasonAdvice.remoteSettings,
+  ),
+  'not-granted': _ReasonMeta(
+    RemoteReasonStage.decision,
+    RemoteReasonAdvice.pairing,
+  ),
+  'missing-grant': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.execution,
+  ),
+  'unknown-action': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.argument,
+  ),
+  'unknown-setting': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.argument,
+  ),
+  'unknown-item': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.argument,
+  ),
+  'unknown-ceiling': _ReasonMeta(
+    RemoteReasonStage.decision,
+    RemoteReasonAdvice.pairing,
+  ),
+  'level': _ReasonMeta(RemoteReasonStage.decision, RemoteReasonAdvice.pairing),
+  'unmapped-action': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.execution,
+  ),
+  'not-applied': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.execution,
+  ),
+  'bad-argument-kind': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.argument,
+  ),
+  'bad-argument-format': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.argument,
+  ),
+  'bad-argument-json': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.argument,
+  ),
+  'bad-channel-argument': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.channel,
+  ),
+  'bad-keyword': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.argument,
+  ),
+  'bad-report-count': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.argument,
+  ),
+  'missing-argument': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.argument,
+  ),
+  'no-such-channel': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.channel,
+  ),
+  'unexpected-argument': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.argument,
+  ),
+  'unknown-target-word': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.argument,
+  ),
+  'threw': _ReasonMeta(RemoteReasonStage.execute, RemoteReasonAdvice.execution),
+  'signing': _ReasonMeta(RemoteReasonStage.auth, RemoteReasonAdvice.signing),
+  'transport': _ReasonMeta(
+    RemoteReasonStage.send,
+    RemoteReasonAdvice.connection,
+  ),
+  'rate-limited': _ReasonMeta(RemoteReasonStage.send, RemoteReasonAdvice.retry),
+  'capability': _ReasonMeta(
+    RemoteReasonStage.decision,
+    RemoteReasonAdvice.pairing,
+  ),
+  'unexpected-status': _ReasonMeta(
+    RemoteReasonStage.send,
+    RemoteReasonAdvice.precondition,
+  ),
+  'send-level-insufficient': _ReasonMeta(
+    RemoteReasonStage.decision,
+    RemoteReasonAdvice.pairing,
+  ),
+  'send-item-not-granted': _ReasonMeta(
+    RemoteReasonStage.decision,
+    RemoteReasonAdvice.pairing,
+  ),
+  'send-unknown-item': _ReasonMeta(
+    RemoteReasonStage.decision,
+    RemoteReasonAdvice.version,
+  ),
+  'endpoint-http': _ReasonMeta(
+    RemoteReasonStage.send,
+    RemoteReasonAdvice.endpoint,
+  ),
+};
+
+/// 两张键集与两张元数据表，**只给守卫用**（双向差集要拿表与源码对；表本身不对外可写）。
 Set<String> get remoteReasonExactKeys => _exact.keys.toSet();
 
 /// 前缀族名集合（同上调；`item:` 是包装、不算一族，故不在这里）。
 Set<String> get remoteReasonFamilyNames => _families.keys.toSet();
+
+/// 元数据是否齐全的守卫读口（只返回缺 meta 的 key，正常应为空）。
+Set<String> get remoteReasonKeysMissingMeta => {
+  for (final k in _exact.keys)
+    if (!_exactMeta.containsKey(k)) k,
+  for (final k in _families.keys)
+    if (!_familyMeta.containsKey(k)) k,
+  for (final k in _exactMeta.keys)
+    if (!_exact.containsKey(k)) 'meta:$k',
+  for (final k in _familyMeta.keys)
+    if (!_families.containsKey(k)) 'meta:$k',
+};

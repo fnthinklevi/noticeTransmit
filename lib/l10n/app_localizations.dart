@@ -8301,7 +8301,7 @@ abstract class AppLocalizations {
   /// No description provided for @fnthinkSendRejectedCapability.
   ///
   /// In zh, this message translates to:
-  /// **'对端未授予本档权限，或双方尚未配对'**
+  /// **'对端拒绝了这一步（回执不含更细的拒绝原因）'**
   String get fnthinkSendRejectedCapability;
 
   /// No description provided for @fnthinkSendReplayed.
@@ -11072,7 +11072,7 @@ abstract class AppLocalizations {
   /// No description provided for @remoteReasonSendRejectedCapability.
   ///
   /// In zh, this message translates to:
-  /// **'身份已证明，但这一步不被允许（没配对、档位不够或类型不在词表）'**
+  /// **'身份已证明，但对端拒绝了这一步（回执不含更细的拒绝原因）'**
   String get remoteReasonSendRejectedCapability;
 
   /// No description provided for @remoteReasonSendReplayed.
@@ -11222,14 +11222,8 @@ abstract class AppLocalizations {
   /// No description provided for @remoteReasonHelpIntro.
   ///
   /// In zh, this message translates to:
-  /// **'下面这些码会出现在「理由」那一格；没有列出的码属于本机还没写过说明的那一类，它会连同原文一起显示，不会变成一句猜出来的原因。'**
+  /// **'下面只说明当前这一条报错码；没有写过的码会连同原文一起显示，并提示反馈开发者。'**
   String get remoteReasonHelpIntro;
-
-  /// No description provided for @remoteReasonHelpFamilyNote.
-  ///
-  /// In zh, this message translates to:
-  /// **'形如「族：细节」的码：族说明原因，细节原样带出（本机不替它改写）。'**
-  String get remoteReasonHelpFamilyNote;
 
   /// No description provided for @remoteReasonMissSeen.
   ///
@@ -11260,6 +11254,540 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'本机没有这一版的更新内容记录（侧载安装、或不是通过应用内更新升级的，不会有这份记录）。'**
   String get whatsNewEntryEmpty;
+
+  /// No description provided for @remoteReasonStageSend.
+  ///
+  /// In zh, this message translates to:
+  /// **'发送链路'**
+  String get remoteReasonStageSend;
+
+  /// No description provided for @remoteReasonStageReceive.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机接收判定'**
+  String get remoteReasonStageReceive;
+
+  /// No description provided for @remoteReasonStageDecision.
+  ///
+  /// In zh, this message translates to:
+  /// **'对端配对与授权判定'**
+  String get remoteReasonStageDecision;
+
+  /// No description provided for @remoteReasonStageAuth.
+  ///
+  /// In zh, this message translates to:
+  /// **'凭据校验'**
+  String get remoteReasonStageAuth;
+
+  /// No description provided for @remoteReasonStageExecute.
+  ///
+  /// In zh, this message translates to:
+  /// **'目标机执行'**
+  String get remoteReasonStageExecute;
+
+  /// No description provided for @remoteReasonStageReport.
+  ///
+  /// In zh, this message translates to:
+  /// **'结果回传'**
+  String get remoteReasonStageReport;
+
+  /// No description provided for @remoteReasonStageDelivery.
+  ///
+  /// In zh, this message translates to:
+  /// **'送达与回执'**
+  String get remoteReasonStageDelivery;
+
+  /// No description provided for @remoteReasonStageState.
+  ///
+  /// In zh, this message translates to:
+  /// **'状态机与历史'**
+  String get remoteReasonStageState;
+
+  /// No description provided for @remoteReasonStageUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'未知环节'**
+  String get remoteReasonStageUnknown;
+
+  /// No description provided for @remoteReasonAdviceRemoteSettings.
+  ///
+  /// In zh, this message translates to:
+  /// **'到本机「远程控制 → 凭据与窗口」核对远程执行总开关、本机通知触发与可触发的应用清单。'**
+  String get remoteReasonAdviceRemoteSettings;
+
+  /// No description provided for @remoteReasonAdvicePairing.
+  ///
+  /// In zh, this message translates to:
+  /// **'到「设备配对」确认这台设备仍在名单里，并在对端设备详情核对档位与逐项授权；必要时重新配对。'**
+  String get remoteReasonAdvicePairing;
+
+  /// No description provided for @remoteReasonAdviceArgument.
+  ///
+  /// In zh, this message translates to:
+  /// **'回到发送页按动作要求重新选择或填写参数后重发。'**
+  String get remoteReasonAdviceArgument;
+
+  /// No description provided for @remoteReasonAdviceCredential.
+  ///
+  /// In zh, this message translates to:
+  /// **'到本机「远程控制 → 凭据与窗口」核对或重新生成高级密钥或 TOTP 种子，再把新值带上重发。'**
+  String get remoteReasonAdviceCredential;
+
+  /// No description provided for @remoteReasonAdviceCredentialMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'改用协议列出的凭据方式；若两端版本不一致，先升级两端应用再重试。'**
+  String get remoteReasonAdviceCredentialMode;
+
+  /// No description provided for @remoteReasonAdviceVersion.
+  ///
+  /// In zh, this message translates to:
+  /// **'两端协议版本或动作词表不一致；升级两端应用后重试。'**
+  String get remoteReasonAdviceVersion;
+
+  /// No description provided for @remoteReasonAdviceState.
+  ///
+  /// In zh, this message translates to:
+  /// **'这条记录已经走到终态或不允许再迁移；回到远程历史确认状态，不要重复操作。'**
+  String get remoteReasonAdviceState;
+
+  /// No description provided for @remoteReasonAdviceRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'稍等片刻后重发；若仍失败，检查本机网络与服务地址。'**
+  String get remoteReasonAdviceRetry;
+
+  /// No description provided for @remoteReasonAdviceConnection.
+  ///
+  /// In zh, this message translates to:
+  /// **'检查本机网络与「幻念推送」里的服务地址，确认服务器可达后重试。'**
+  String get remoteReasonAdviceConnection;
+
+  /// No description provided for @remoteReasonAdviceCalibration.
+  ///
+  /// In zh, this message translates to:
+  /// **'先校准本机时间，或在「幻念推送」里执行一次「立即收取」，再重试。'**
+  String get remoteReasonAdviceCalibration;
+
+  /// No description provided for @remoteReasonAdviceSigning.
+  ///
+  /// In zh, this message translates to:
+  /// **'到「幻念推送」检查本机身份与凭据是否正常；身份重置或凭据损坏后需要重新配对。'**
+  String get remoteReasonAdviceSigning;
+
+  /// No description provided for @remoteReasonAdviceReceipt.
+  ///
+  /// In zh, this message translates to:
+  /// **'到远程历史查看这一条的后续回执；状态未知时不要连续重发，稍后再查一次。'**
+  String get remoteReasonAdviceReceipt;
+
+  /// No description provided for @remoteReasonAdviceCancelled.
+  ///
+  /// In zh, this message translates to:
+  /// **'这条已被撤销，不需要再处理；如仍需要执行，请重新发一条。'**
+  String get remoteReasonAdviceCancelled;
+
+  /// No description provided for @remoteReasonAdviceExecution.
+  ///
+  /// In zh, this message translates to:
+  /// **'到对端设备确认该动作依赖的系统权限、功能开关或凭据要求后再重发。'**
+  String get remoteReasonAdviceExecution;
+
+  /// No description provided for @remoteReasonAdviceLocalData.
+  ///
+  /// In zh, this message translates to:
+  /// **'到对端设备确认对应数据源可读（短信、通话记录、联系人等权限）后再重发。'**
+  String get remoteReasonAdviceLocalData;
+
+  /// No description provided for @remoteReasonAdviceChannel.
+  ///
+  /// In zh, this message translates to:
+  /// **'到对端设备确认这条通道存在且启用，再核对通道号后重发。'**
+  String get remoteReasonAdviceChannel;
+
+  /// No description provided for @remoteReasonAdviceConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'在对端设备当场确认这一次指令，再查看后续回执。'**
+  String get remoteReasonAdviceConfirm;
+
+  /// No description provided for @remoteReasonAdviceDelivery.
+  ///
+  /// In zh, this message translates to:
+  /// **'到远程历史查看这条的后续回执；若是结果报告失败，可在对端确认权限后重新执行。'**
+  String get remoteReasonAdviceDelivery;
+
+  /// No description provided for @remoteReasonAdviceEndpoint.
+  ///
+  /// In zh, this message translates to:
+  /// **'到本机「幻念推送 → 接入端点」核对 Webhook 地址与口令，确认是本机服务认可的端点后再重发。'**
+  String get remoteReasonAdviceEndpoint;
+
+  /// No description provided for @remoteReasonAdvicePrecondition.
+  ///
+  /// In zh, this message translates to:
+  /// **'核对本机服务地址、接入端点与协议资源是否就绪后再重试。'**
+  String get remoteReasonAdvicePrecondition;
+
+  /// No description provided for @remoteReasonAdviceFeedback.
+  ///
+  /// In zh, this message translates to:
+  /// **'请把原始码反馈给开发者；同时可先核对对端设备状态与网络后重试一次。'**
+  String get remoteReasonAdviceFeedback;
+
+  /// No description provided for @remoteReasonSendUnpaired.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机配对名单里没有这台设备（可能已在任一端撤销配对）'**
+  String get remoteReasonSendUnpaired;
+
+  /// No description provided for @remoteReasonSendRejectedOther.
+  ///
+  /// In zh, this message translates to:
+  /// **'对端拒绝了这一步，本机看不到更细的拒绝原因'**
+  String get remoteReasonSendRejectedOther;
+
+  /// No description provided for @remoteReasonSendLevelInsufficient.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机记录的对端档位低于本次要用的 {x}'**
+  String remoteReasonSendLevelInsufficient(String x);
+
+  /// No description provided for @remoteReasonSendItemNotGranted.
+  ///
+  /// In zh, this message translates to:
+  /// **'对端未逐项授权这一项，或已撤销配对：{x}'**
+  String remoteReasonSendItemNotGranted(String x);
+
+  /// No description provided for @remoteReasonSendUnknownItem.
+  ///
+  /// In zh, this message translates to:
+  /// **'动作不在本机协议词表里：{x}'**
+  String remoteReasonSendUnknownItem(String x);
+
+  /// No description provided for @remoteReasonNotEndpointTarget.
+  ///
+  /// In zh, this message translates to:
+  /// **'这条 Webhook 地址不是本机服务认可的接入端点'**
+  String get remoteReasonNotEndpointTarget;
+
+  /// No description provided for @remoteReasonContractUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'读不到协议契约，无法确认这一步是否允许'**
+  String get remoteReasonContractUnavailable;
+
+  /// No description provided for @remoteReasonEndpointHttp.
+  ///
+  /// In zh, this message translates to:
+  /// **'接入端点返回 HTTP {x}'**
+  String remoteReasonEndpointHttp(String x);
+
+  /// No description provided for @remoteReasonEndpointRejected.
+  ///
+  /// In zh, this message translates to:
+  /// **'接入端点拒绝了这条消息（口令不对或没有权限）'**
+  String get remoteReasonEndpointRejected;
+
+  /// No description provided for @remoteReasonHelpStageLine.
+  ///
+  /// In zh, this message translates to:
+  /// **'发生环节：{stage}'**
+  String remoteReasonHelpStageLine(String stage);
+
+  /// No description provided for @remoteReasonHelpCauseLine.
+  ///
+  /// In zh, this message translates to:
+  /// **'具体原因：{cause}'**
+  String remoteReasonHelpCauseLine(String cause);
+
+  /// No description provided for @remoteReasonHelpNextLine.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一步：{next}'**
+  String remoteReasonHelpNextLine(String next);
+
+  /// No description provided for @remoteReasonHelpCodeLine.
+  ///
+  /// In zh, this message translates to:
+  /// **'原始码：{code}'**
+  String remoteReasonHelpCodeLine(String code);
+
+  /// No description provided for @remoteSelfCheckTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'发送前自检'**
+  String get remoteSelfCheckTitle;
+
+  /// No description provided for @remoteSelfCheckShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'检查本机能看到的前置；问题会写清去哪修，能跳的给按钮。'**
+  String get remoteSelfCheckShort;
+
+  /// No description provided for @remoteSelfCheckRun.
+  ///
+  /// In zh, this message translates to:
+  /// **'运行自检'**
+  String get remoteSelfCheckRun;
+
+  /// No description provided for @remoteSelfCheckRerun.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新检查'**
+  String get remoteSelfCheckRerun;
+
+  /// No description provided for @remoteSelfCheckRunning.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在检查…'**
+  String get remoteSelfCheckRunning;
+
+  /// No description provided for @remoteSelfCheckReceiveTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机接收开关'**
+  String get remoteSelfCheckReceiveTitle;
+
+  /// No description provided for @remoteSelfCheckReceiveOn.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机接收总开关已开。'**
+  String get remoteSelfCheckReceiveOn;
+
+  /// No description provided for @remoteSelfCheckReceiveOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机接收总开关关着：不挡这一发发出，但之后收不到对端回执。'**
+  String get remoteSelfCheckReceiveOff;
+
+  /// No description provided for @remoteSelfCheckConsentTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'中转同意'**
+  String get remoteSelfCheckConsentTitle;
+
+  /// No description provided for @remoteSelfCheckConsentOn.
+  ///
+  /// In zh, this message translates to:
+  /// **'已同意通知内容经服务器中转。'**
+  String get remoteSelfCheckConsentOn;
+
+  /// No description provided for @remoteSelfCheckConsentOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'尚未同意通知内容经服务器中转；不先同意就无法发送。'**
+  String get remoteSelfCheckConsentOff;
+
+  /// No description provided for @remoteSelfCheckRemoteSwitchTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'远程执行总开关'**
+  String get remoteSelfCheckRemoteSwitchTitle;
+
+  /// No description provided for @remoteSelfCheckRemoteSwitchOn.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机远程执行总开关已开。'**
+  String get remoteSelfCheckRemoteSwitchOn;
+
+  /// No description provided for @remoteSelfCheckRemoteSwitchOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机远程执行总开关关着：不影响本机发出指令，但别人无法指挥这台设备。'**
+  String get remoteSelfCheckRemoteSwitchOff;
+
+  /// No description provided for @remoteSelfCheckLocalTriggerTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机通知触发与应用白名单'**
+  String get remoteSelfCheckLocalTriggerTitle;
+
+  /// No description provided for @remoteSelfCheckLocalTriggerOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机通知触发关着：应用通知不会成为指令来源（不影响本页发送）。'**
+  String get remoteSelfCheckLocalTriggerOff;
+
+  /// No description provided for @remoteSelfCheckLocalTriggerEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机通知触发开着，但允许名单为空，等于没有应用能触发。'**
+  String get remoteSelfCheckLocalTriggerEmpty;
+
+  /// No description provided for @remoteSelfCheckLocalTriggerOn.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机通知触发已配置（清单 {count} 项）。'**
+  String remoteSelfCheckLocalTriggerOn(int count);
+
+  /// No description provided for @remoteSelfCheckPairingTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'配对关系与档位'**
+  String get remoteSelfCheckPairingTitle;
+
+  /// No description provided for @remoteSelfCheckNoPeer.
+  ///
+  /// In zh, this message translates to:
+  /// **'尚未选择目标设备；请先在「设备配对」选择或完成配对。'**
+  String get remoteSelfCheckNoPeer;
+
+  /// No description provided for @remoteSelfCheckPeerMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机配对名单里没有这台设备，可能已在任一端撤销配对。'**
+  String get remoteSelfCheckPeerMissing;
+
+  /// No description provided for @remoteSelfCheckLevelUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'所选档位不在协议词表里，请重新选择档位。'**
+  String get remoteSelfCheckLevelUnknown;
+
+  /// No description provided for @remoteSelfCheckLevelTooHigh.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机记录的对端档位是 {peerLevel}，低于本次要用的 {level}；请在对端设备详情确认或提高授权。'**
+  String remoteSelfCheckLevelTooHigh(String peerLevel, String level);
+
+  /// No description provided for @remoteSelfCheckPairingOk.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选中 {peer}，本次档位 {level} 在本机记录范围内。'**
+  String remoteSelfCheckPairingOk(String peer, String level);
+
+  /// No description provided for @remoteSelfCheckItemTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'动作选择'**
+  String get remoteSelfCheckItemTitle;
+
+  /// No description provided for @remoteSelfCheckItemUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'动作不在本机协议词表里：{item}'**
+  String remoteSelfCheckItemUnknown(String item);
+
+  /// No description provided for @remoteSelfCheckCredentialTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'凭据要求'**
+  String get remoteSelfCheckCredentialTitle;
+
+  /// No description provided for @remoteSelfCheckCredentialNeededMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'这一档必须带高级密钥或二步验证码；当前两项都没填。'**
+  String get remoteSelfCheckCredentialNeededMissing;
+
+  /// No description provided for @remoteSelfCheckCredentialNeededOk.
+  ///
+  /// In zh, this message translates to:
+  /// **'这一档要求凭据，已填写；对端还需配置对应的密钥或 TOTP 种子。'**
+  String get remoteSelfCheckCredentialNeededOk;
+
+  /// No description provided for @remoteSelfCheckCredentialOptionalEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'这一档不强制凭据；如对端已设凭据，请按对端要求填写。'**
+  String get remoteSelfCheckCredentialOptionalEmpty;
+
+  /// No description provided for @remoteSelfCheckCredentialOptionalOk.
+  ///
+  /// In zh, this message translates to:
+  /// **'已填写凭据；这一档不强制要求。'**
+  String get remoteSelfCheckCredentialOptionalOk;
+
+  /// No description provided for @remoteSelfCheckPresenceTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'对端在线状态'**
+  String get remoteSelfCheckPresenceTitle;
+
+  /// No description provided for @remoteSelfCheckPresenceOnline.
+  ///
+  /// In zh, this message translates to:
+  /// **'对端在线。'**
+  String get remoteSelfCheckPresenceOnline;
+
+  /// No description provided for @remoteSelfCheckPresenceOffline.
+  ///
+  /// In zh, this message translates to:
+  /// **'对端当前离线。'**
+  String get remoteSelfCheckPresenceOffline;
+
+  /// No description provided for @remoteSelfCheckPresenceUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'对端没有共享在线状态。'**
+  String get remoteSelfCheckPresenceUnknown;
+
+  /// No description provided for @remoteSelfCheckPresenceUnread.
+  ///
+  /// In zh, this message translates to:
+  /// **'这次没读到对端在线状态。'**
+  String get remoteSelfCheckPresenceUnread;
+
+  /// No description provided for @remoteSelfCheckStillSendable.
+  ///
+  /// In zh, this message translates to:
+  /// **'仍可发送，未送达部分会在服务端排队或留待回执确认。'**
+  String get remoteSelfCheckStillSendable;
+
+  /// No description provided for @remoteSelfCheckTargetPermTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'目标机所需权限'**
+  String get remoteSelfCheckTargetPermTitle;
+
+  /// No description provided for @remoteSelfCheckTargetPermUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'协议不提供目标机权限读数：请到对端设备确认动作依赖的系统权限、功能开关与凭据要求。'**
+  String get remoteSelfCheckTargetPermUnknown;
+
+  /// No description provided for @remoteSelfCheckFixReceive.
+  ///
+  /// In zh, this message translates to:
+  /// **'去接收设置'**
+  String get remoteSelfCheckFixReceive;
+
+  /// No description provided for @remoteSelfCheckFixConsent.
+  ///
+  /// In zh, this message translates to:
+  /// **'去同意'**
+  String get remoteSelfCheckFixConsent;
+
+  /// No description provided for @remoteSelfCheckFixRemote.
+  ///
+  /// In zh, this message translates to:
+  /// **'去远程控制设置'**
+  String get remoteSelfCheckFixRemote;
+
+  /// No description provided for @remoteSelfCheckFixLocalTrigger.
+  ///
+  /// In zh, this message translates to:
+  /// **'去通知触发设置'**
+  String get remoteSelfCheckFixLocalTrigger;
+
+  /// No description provided for @remoteSelfCheckFixWhitelist.
+  ///
+  /// In zh, this message translates to:
+  /// **'去配置白名单'**
+  String get remoteSelfCheckFixWhitelist;
+
+  /// No description provided for @remoteSelfCheckFixPeers.
+  ///
+  /// In zh, this message translates to:
+  /// **'去设备配对'**
+  String get remoteSelfCheckFixPeers;
+
+  /// No description provided for @remoteSelfCheckFixPeerDetail.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看对端详情'**
+  String get remoteSelfCheckFixPeerDetail;
 }
 
 class _AppLocalizationsDelegate

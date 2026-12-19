@@ -40,6 +40,9 @@ void main() {
     'services/fnthink_grant_items.dart',
     'services/fnthink_sender_grant.dart',
     'services/fnthink_remote_out_record.dart',
+    'services/fnthink_send_failure_reason.dart',
+    'services/fnthink_endpoint_send.dart',
+    'services/fnthink_webhook_targets.dart',
   ];
 
   /// 包装前缀：`item:` 只是"这一项的问题"这层包装，不是一族（表在 `remoteReasonText` 里剥）。
@@ -262,7 +265,7 @@ void main() {
     );
     expect(RegExp(r"'([a-z][a-z0-9-]*):[$]").hasMatch(sample), isTrue);
     // 表非空是这条尺自己的下限（空表会让 ① 恒绿）。
-    // 现值：整串 43 枚 + 前缀族 24 族。
+    // 现值：整串 49 枚 + 前缀族 30 族（1.6 新增细分拒绝码与端点码）。
     expect(remoteReasonExactKeys.length, greaterThan(20));
     expect(remoteReasonFamilyNames.length, greaterThan(15));
     expect(FnthinkContract.readFile(), isNotNull);
@@ -277,29 +280,78 @@ void main() {
     expect(text, contains('没拿到回执'));
   });
 
-  test('⑧ T201：报错说明弹层的正文从同一张表生成（不是第二份抄本）', () {
+  test('⑧ T201/1.6：报错说明弹层只讲当前这一条码（环节 / 原因 / 下一步 / 原始码）', () {
     final zh = lookupAppLocalizations(const Locale('zh'));
-    final body = remoteReasonHelpBody(zh);
-    for (final key in ['rejectedCapability', 'badInput', 'BIZ_FAIL']) {
-      expect(body, contains(key), reason: '说明里少了 $key ⇒ 用户点了问号也查不到这一条');
+    for (final key in [
+      'rejectedCapability',
+      'badInput',
+      'BIZ_FAIL',
+      'threw:x',
+    ]) {
+      final body = remoteReasonHelpBody(zh, key);
+      expect(
+        body,
+        contains(
+          zh.remoteReasonHelpStageLine(remoteReasonDetails(key, zh).stage),
+        ),
+      );
+      expect(
+        body,
+        contains(zh.remoteReasonHelpCauseLine(remoteReasonText(key, zh))),
+      );
+      expect(
+        body,
+        contains(
+          zh.remoteReasonHelpNextLine(remoteReasonDetails(key, zh).nextStep),
+        ),
+      );
+      expect(body, contains(zh.remoteReasonHelpCodeLine(key)));
     }
-    expect(body, contains(remoteReasonText('rejectedCapability', zh)));
-    expect(body, contains('还没写过说明'));
+    final rejected = remoteReasonHelpBody(zh, 'rejectedCapability');
+    expect(rejected, isNot(contains('BIZ_FAIL')), reason: '不再平铺整张词典');
+    final unknown = remoteReasonHelpBody(zh, 'brand-new-token');
+    expect(unknown, contains('还没写过说明'));
+    expect(unknown, contains('brand-new-token'));
+    expect(unknown, contains(zh.remoteReasonAdviceFeedback));
   });
 
-  test('⑨ T201：那句「这一屏有几条没写过」只在真有条数时出现', () {
-    final zh = lookupAppLocalizations(const Locale('zh'));
-    final plain = remoteReasonHelpBody(zh);
-    final withMiss = remoteReasonHelpBody(zh, missCount: 2);
-    // 0 = 一句不加：这一屏没有缺口却宣称有，就是一句不实陈述。
-    expect(plain, isNot(contains(zh.remoteReasonMissSeen(0))));
-    expect(
-      withMiss,
-      contains(zh.remoteReasonMissSeen(2)),
-      reason: '条数没进正文 ⇒ 漏词条在屏上又变得看不见了（T201 ③ 要的正是要看得见）',
+  test('⑨ 1.6：未知码计数仍留在页面且只在有条数时出现', () {
+    final page = stripComments(
+      librarySource(root, 'lib/pages/remote_history_page.dart'),
     );
-    // 只**追加**一句：不许因为多一个数字就把那张表重排或改写。
-    expect(withMiss, '$plain\n${zh.remoteReasonMissSeen(2)}');
+    expect(page, contains('remoteReasonMissSeen(_reasonMissCount)'));
+    expect(page, contains('if (_reasonMissCount > 0)'));
+    final zh = lookupAppLocalizations(const Locale('zh'));
+    final unknown = remoteReasonDetails('brand-new-token', zh);
+    expect(unknown.known, isFalse);
+    expect(unknown.code, 'brand-new-token');
+    expect(unknown.nextStep, zh.remoteReasonAdviceFeedback);
+  });
+
+  test('⑪ 1.6：每一枚整串词与前缀族都逐码登记环节与下一步（元数据不缺、不空、中英真翻）', () {
+    final zh = lookupAppLocalizations(const Locale('zh'));
+    final en = lookupAppLocalizations(const Locale('en'));
+    expect(remoteReasonKeysMissingMeta, isEmpty);
+    final samples = [
+      ...remoteReasonExactKeys,
+      for (final family in remoteReasonFamilyNames) '$family:tail',
+    ];
+    for (final code in samples) {
+      final a = remoteReasonDetails(code, zh);
+      final b = remoteReasonDetails(code, en);
+      expect(a.known, isTrue, reason: '$code 应当认得');
+      expect(a.stage, isNotEmpty);
+      expect(
+        a.stage,
+        isNot(zh.remoteReasonStageUnknown),
+        reason: '$code 没登记环节',
+      );
+      expect(a.cause, isNotEmpty);
+      expect(a.nextStep, isNotEmpty);
+      expect(b.stage, isNot(a.stage));
+      expect(b.nextStep, isNot(a.nextStep));
+      expect(a.code, code);
+    }
   });
 
   test('⑩ T201：「认不认得」与「翻不翻得出」是同一张三档表（不许长第二个判据）', () {

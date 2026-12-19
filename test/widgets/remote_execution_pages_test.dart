@@ -14,6 +14,8 @@ import 'package:notice_transmit/services/fnthink_remote_action_labels.dart';
 import 'package:notice_transmit/services/fnthink_remote_reason_words.dart';
 import 'package:notice_transmit/services/fnthink_remote_execution.dart';
 import 'package:notice_transmit/services/fnthink_remote_out_record.dart';
+import 'package:notice_transmit/services/fnthink_send_selfcheck.dart';
+import 'package:notice_transmit/services/fnthink_remote_settings.dart';
 import 'package:notice_transmit/pages/fnthink_send_page.dart';
 import 'package:notice_transmit/pages/remote_history_page.dart';
 import 'package:notice_transmit/widgets/app_root.dart';
@@ -63,6 +65,8 @@ void main() {
     send,
     void Function(FnthinkRemoteExecutionRecord record)? onSaved,
     List<String>? trace,
+    Future<FnthinkPeerPresenceResult> Function()? loadPresence,
+    Future<void> Function(FnthinkSelfCheckFix fix)? onSelfCheckFix,
   }) async {
     final events = trace ?? <String>[];
     tester.view.physicalSize = const Size(1080, 5400);
@@ -100,6 +104,8 @@ void main() {
                   );
                 },
             contractOf: contractOf ?? () async => contract,
+            loadPresence: loadPresence,
+            onSelfCheckFix: onSelfCheckFix,
           ),
         ),
       ),
@@ -1674,7 +1680,7 @@ void main() {
       await _confirmIfPresent(tester);
     }
 
-    testWidgets('发送失败 ⇒ 当场结论多一枚说明；点开读到同一张表', (tester) async {
+    testWidgets('发送失败 ⇒ 当场结论多一枚说明；点开只讲当前这一条码', (tester) async {
       await pumpSend(
         tester,
         send:
@@ -1693,14 +1699,23 @@ void main() {
         findsOneWidget,
         reason: '失败结论没有说明入口 ⇒ 用户只看到一枚英文裸码',
       );
+      expect(
+        find.textContaining('transport:SocketException'),
+        findsNothing,
+        reason: '主弹层不再裸奔原始码，原始码折进说明里',
+      );
       await tester.tap(find.text(zhL10n.remoteReasonHelpShort));
       await tester.pumpAndSettle();
       expect(find.text(zhL10n.remoteReasonHelpTitle), findsOneWidget);
-      expect(find.textContaining('BIZ_FAIL'), findsWidgets);
-      expect(find.textContaining('还没写过说明'), findsWidgets);
+      expect(
+        find.text(remoteReasonHelpBody(zhL10n, 'transport:SocketException')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('transport:SocketException'), findsWidgets);
+      expect(find.textContaining('BIZ_FAIL'), findsNothing, reason: '不再平铺整张词典');
     });
 
-    testWidgets('发送失败且那枚码在词表外 ⇒ 当场那份说明也带上这一条', (tester) async {
+    testWidgets('发送失败且那枚码在词表外 ⇒ 当场那份说明也带上这一条并提示反馈', (tester) async {
       await pumpSend(
         tester,
         send:
@@ -1717,9 +1732,13 @@ void main() {
       await tester.tap(find.text(zhL10n.remoteReasonHelpShort));
       await tester.pumpAndSettle();
       expect(
-        find.text(remoteReasonHelpBody(zhL10n, missCount: 1)),
+        find.text(remoteReasonHelpBody(zhL10n, 'brand-new-token')),
         findsOneWidget,
-        reason: '发送页读的是同一张表：这一发的码没写过，说明里就要数出这一条',
+        reason: '发送页读的是同一张表：词表外的码保留原文并提示反馈开发者',
+      );
+      expect(
+        find.textContaining(zhL10n.remoteReasonAdviceFeedback),
+        findsWidgets,
       );
     });
 
@@ -1733,7 +1752,7 @@ void main() {
       );
     });
 
-    testWidgets('历史行 reason 旁有一枚；点开是同一份表', (tester) async {
+    testWidgets('历史行 reason 旁有一枚；点开只讲这一条码', (tester) async {
       await pumpHistory(
         tester,
         loadRecords: (_) async => [
@@ -1752,10 +1771,14 @@ void main() {
       await tester.tap(help);
       await tester.pumpAndSettle();
       expect(find.text(zhL10n.remoteReasonHelpTitle), findsOneWidget);
-      expect(find.textContaining('BIZ_FAIL'), findsWidgets);
+      expect(
+        find.text(remoteReasonHelpBody(zhL10n, 'brand-new-token')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('BIZ_FAIL'), findsNothing);
     });
 
-    testWidgets('这一屏有词表外的码 ⇒ 问号正文多那一句条数（数的是当场这几行）', (tester) async {
+    testWidgets('这一屏有词表外的码 ⇒ 页面多那一句条数（数的是当场这几行）', (tester) async {
       await pumpHistory(
         tester,
         loadRecords: (_) async => [
@@ -1764,18 +1787,22 @@ void main() {
           record('x0000003', state: 'failed', reason: 'switch-off'),
         ],
       );
+      expect(
+        find.text(zhL10n.remoteReasonMissSeen(2)),
+        findsOneWidget,
+        reason: '三行里两行落在词表外，页面计数却报 0 条或报 3 条 ⇒ 数字与屏上的行对不上',
+      );
       await tester.tap(
         find.byKey(const ValueKey('remote-history-reason-help-x0000001')),
       );
       await tester.pumpAndSettle();
       expect(
-        find.text(remoteReasonHelpBody(zhL10n, missCount: 2)),
+        find.text(remoteReasonHelpBody(zhL10n, 'brand-new-token')),
         findsOneWidget,
-        reason: '三行里两行落在词表外，问号正文却报 0 条或报 3 条 ⇒ 数字与屏上的行对不上',
       );
     });
 
-    testWidgets('这一屏的码全在词表里 ⇒ 正文不出现那一句（不许宣称一个不存在的缺口）', (tester) async {
+    testWidgets('这一屏的码全在词表里 ⇒ 页面不出现那一句（不许宣称一个不存在的缺口）', (tester) async {
       await pumpHistory(
         tester,
         loadRecords: (_) async => [
@@ -1783,14 +1810,17 @@ void main() {
           record('x0000002', state: 'failed', reason: 'auth:wrong'),
         ],
       );
+      expect(
+        find.byKey(const ValueKey('remote-history-reason-miss')),
+        findsNothing,
+      );
       await tester.tap(
         find.byKey(const ValueKey('remote-history-reason-help-x0000001')),
       );
       await tester.pumpAndSettle();
       expect(
-        find.text(remoteReasonHelpBody(zhL10n)),
+        find.text(remoteReasonHelpBody(zhL10n, 'switch-off')),
         findsOneWidget,
-        reason: '这一屏没有词表外的码，多那一句就是不实陈述',
       );
     });
 
@@ -1828,7 +1858,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(
-        find.text(remoteReasonHelpBody(zhL10n, missCount: 1)),
+        find.text(zhL10n.remoteReasonMissSeen(1)),
         findsOneWidget,
         reason: '计数与那一格显示的条件必须是同一个；把不画的那一行算进去就是多报一条',
       );
@@ -1853,6 +1883,145 @@ void main() {
         findsNothing,
         reason: '那一格不画，行尾那枚问号也不该跟着出现（它没有可解释的码）',
       );
+    });
+  });
+
+  group('1.6 发送前自检', () {
+    Future<void> revealSelfCheckRun(WidgetTester tester) =>
+        tester.scrollUntilVisible(
+          find.byKey(const ValueKey('remote-selfcheck-run')),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+
+    testWidgets('运行自检 ⇒ 列出本机可见前置与可跳转按钮，目标机权限诚实标「读不到」', (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        FnthinkSettings.keyReceiveEnabled: true,
+        FnthinkSettings.keyConsentVersion: 1,
+        FnthinkRemoteSettings.keyEnabled: false,
+        FnthinkRemoteSettings.keyLocalTriggerEnabled: true,
+        FnthinkRemoteSettings.keyLocalTriggerMode: 'allow',
+        FnthinkRemoteSettings.keyLocalTriggerPackages: '[]',
+      });
+      FnthinkSelfCheckFix? opened;
+      await pumpSend(tester, onSelfCheckFix: (fix) async => opened = fix);
+      await tester.tap(
+        find.byKey(const ValueKey('remote-send-peer-8K3FJ6QPTM9WZ4VHNS')),
+      );
+      await tester.pumpAndSettle();
+      await revealSelfCheckRun(tester);
+      await tester.tap(find.byKey(const ValueKey('remote-selfcheck-run')));
+      await tester.pumpAndSettle();
+      expect(find.text(zhL10n.remoteSelfCheckReceiveOn), findsOneWidget);
+      expect(find.text(zhL10n.remoteSelfCheckConsentOn), findsOneWidget);
+      expect(find.text(zhL10n.remoteSelfCheckRemoteSwitchOff), findsOneWidget);
+      expect(
+        find.text(zhL10n.remoteSelfCheckLocalTriggerEmpty),
+        findsOneWidget,
+      );
+      expect(find.text(zhL10n.remoteSelfCheckPresenceUnread), findsOneWidget);
+      expect(
+        find.text(zhL10n.remoteSelfCheckTargetPermUnknown),
+        findsOneWidget,
+      );
+      expect(
+        find.text(zhL10n.remoteSelfCheckPairingOk(peer.whoLabel, 'L1')),
+        findsOneWidget,
+      );
+      expect(
+        find.text(zhL10n.remoteSelfCheckCredentialOptionalEmpty),
+        findsOneWidget,
+      );
+
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('remote-selfcheck-fix-remote-switch')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('remote-selfcheck-fix-remote-switch')),
+      );
+      await tester.pumpAndSettle();
+      expect(opened?.kind, FnthinkSelfCheckTargetKind.remoteSettings);
+
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('remote-selfcheck-fix-local-trigger')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('remote-selfcheck-fix-local-trigger')),
+      );
+      await tester.pumpAndSettle();
+      expect(opened?.kind, FnthinkSelfCheckTargetKind.localTriggerFilter);
+      expect(opened?.filterMode, 'allow');
+    });
+
+    testWidgets('档位高于本机记录 + 对端离线 ⇒ 写清问题与仍可发送，并给「查看对端详情」', (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        FnthinkSettings.keyReceiveEnabled: true,
+        FnthinkSettings.keyConsentVersion: 1,
+        FnthinkRemoteSettings.keyEnabled: true,
+        FnthinkRemoteSettings.keyLocalTriggerEnabled: true,
+        FnthinkRemoteSettings.keyLocalTriggerMode: 'block',
+        FnthinkRemoteSettings.keyLocalTriggerPackages: '[]',
+      });
+      FnthinkSelfCheckFix? opened;
+      await pumpSend(
+        tester,
+        peers: const [
+          FnthinkPeer(
+            peerAddress: '8K3FJ6QPTM9WZ4VHNS',
+            publicKey: 'pk-AAAA',
+            level: 'L1',
+            grantedAt: 1700000000000,
+          ),
+        ],
+        loadPresence: () async => FnthinkPeerPresenceResult(
+          status: FnthinkPollStatus.ok,
+          signedWhileUncalibrated: false,
+          peers: [
+            FnthinkPeerPresence(
+              addressCode: '8K3FJ6QPTM9WZ4VHNS',
+              presence: contract.presenceOfflineState,
+              ageSeconds: 120,
+            ),
+          ],
+        ),
+        onSelfCheckFix: (fix) async => opened = fix,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('remote-send-peer-8K3FJ6QPTM9WZ4VHNS')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('remote-send-level-L2')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('remote-send-action-listener:start')),
+      );
+      await tester.pumpAndSettle();
+      await revealSelfCheckRun(tester);
+      await tester.tap(find.byKey(const ValueKey('remote-selfcheck-run')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(zhL10n.remoteSelfCheckLevelTooHigh('L1', 'L2')),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(zhL10n.remoteSelfCheckStillSendable),
+        findsOneWidget,
+      );
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('remote-selfcheck-fix-pairing')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('remote-selfcheck-fix-pairing')),
+      );
+      await tester.pumpAndSettle();
+      expect(opened?.kind, FnthinkSelfCheckTargetKind.peerDetail);
+      expect(opened?.peer?.peerAddress, '8K3FJ6QPTM9WZ4VHNS');
     });
   });
 }

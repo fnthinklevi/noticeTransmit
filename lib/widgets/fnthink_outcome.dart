@@ -17,6 +17,11 @@
 /// ## ⚠ 两档而不是三档
 /// 「还在等对面答复」在用户这一侧就是**这一发做成了**（`ok:true`）：等答复是后续状态，
 /// 不是失败。做成第三档会诱导用户重发那一发，而重发会换掉 `requestId`。
+///
+/// ## 1.6：失败时带「下一步」与按当前码的说明
+/// [reason] 给了且失败 ⇒ 正文下面追加那枚码对应的下一步；问号打开 [remoteReasonHelpBody]
+/// 只讲**当前这一条码**（环节 / 原因 / 下一步 / 原始码）。原始码不在正文里裸奔，而是折叠在
+/// 这份说明里。没有 reason 的失败（例如配对链的普通失败）不出现问号：没有码可解释。
 library;
 
 import 'package:flutter/widgets.dart';
@@ -27,11 +32,8 @@ import 'ios_dialog_actions.dart';
 
 /// 弹一次结论。[detail] 必须是那一页现有那句结论的**原话**，不许在这里另拼。
 ///
-/// T201 ⑤：**失败那一发**多一枚「这条报错说明」——正文与两张远程执行页读同一张表
-/// （[remoteReasonHelpBody]）。成功那一发不出现这一枚：它没有需要解释的码。
-///
-/// [reason] 是那枚**原始码**（不是翻过的那句）。给了它，问号里才会多那句「这条本机
-/// 还没写过说明」；没给（空串）就只出正文那一串词表，不假装数过。
+/// [reason] 是那枚**原始码**（不是翻过的那句）。失败且非空时：正文追加该码对应的下一步；
+/// 问号里按这一条码读 [remoteReasonHelpBody]（词表外照原文承认没写过并提示反馈）。
 Future<void> showFnthinkOutcome(
   BuildContext context, {
   required bool ok,
@@ -41,23 +43,26 @@ Future<void> showFnthinkOutcome(
   VoidCallback? onRetry,
 }) {
   final l10n = AppLocalizations.of(context);
-  final miss = reason.isEmpty || remoteReasonIsKnown(reason) ? 0 : 1;
+  final hasReason = !ok && reason.isNotEmpty;
+  final message = hasReason
+      ? '$detail\n${l10n.remoteReasonHelpNextLine(remoteReasonDetails(reason, l10n).nextStep)}'
+      : detail;
   return IosDialogActions.showInfo(
     context,
     title: ok ? l10n.fnthinkOutcomeDone : l10n.fnthinkOutcomeFailed,
-    message: detail,
-    helpText: ok ? null : l10n.remoteReasonHelpShort,
+    message: message,
+    helpText: hasReason ? l10n.remoteReasonHelpShort : null,
     retryLabel: retryLabel,
     onRetry: onRetry,
-    onHelp: ok
-        ? null
-        : () => IosDialogActions.showExplainer<void>(
+    onHelp: hasReason
+        ? () => IosDialogActions.showExplainer<void>(
             context,
             title: l10n.remoteReasonHelpTitle,
             body: SingleChildScrollView(
-              child: Text(remoteReasonHelpBody(l10n, missCount: miss)),
+              child: Text(remoteReasonHelpBody(l10n, reason)),
             ),
             bodyHeight: 360,
-          ),
+          )
+        : null,
   );
 }

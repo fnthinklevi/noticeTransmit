@@ -105,7 +105,8 @@ void main() {
     );
     // ⚠ 弹层不许自带第二份措辞：那一页的正文作者本来就是 fnthinkSendResultText /
     // remoteSendStartedNote+remoteSendFailed，弹的那一句必须是**同一个变量**。
-    expect(src, contains('final note = fnthinkSendResultText(l10n, result);'));
+    expect(src, contains('final note = fnthinkSendResultText('));
+    expect(src, contains('capabilityReason: code'));
     expect(src, contains('detail: note'));
     expect(
       RegExp('detail: l10n\\.').allMatches(src).length,

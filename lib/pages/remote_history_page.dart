@@ -334,6 +334,11 @@ class _RemoteHistoryPageState extends State<RemoteHistoryPage>
       //   而这一格记的是"发生过什么"，一次性的提示等于没记。
       if (_note != null)
         FnthinkNote(keyName: 'remote-history-note', text: _note!),
+      if (_reasonMissCount > 0)
+        FnthinkNote(
+          keyName: 'remote-history-reason-miss',
+          text: l10n.remoteReasonMissSeen(_reasonMissCount),
+        ),
       for (final row in rows) _row(l10n, row),
       // T149 片1：那句边界不再摊在页尾 —— 收成一行短说 + 问号（维护者 2026-10-12 第 4 条
       // 把 T90 的"两种去处"收窄成一处：长说明只进右上问号弹层）。**正文没删**，只是挪了位置。
@@ -392,7 +397,7 @@ class _RemoteHistoryPageState extends State<RemoteHistoryPage>
               fnthinkRemoteOutcomeText(l10n, row.result),
             ),
           ),
-        if (_showsReasonNote(row.reason))
+        if (_showsReasonNote(row.reason)) ...[
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -403,7 +408,7 @@ class _RemoteHistoryPageState extends State<RemoteHistoryPage>
                   // ⚠ 不许退回 `row.reason`：那会让屏上同时出现人话与机器词，
                   //   而用户分不清哪句是系统的结论（roadmap T144 那句「半翻比不翻更坏」）。
                   // ⚠ T201：这一行右侧那枚问号读**同一张表**（`remoteReasonHelpBody`），
-                  //   用户不必知道码长什么样就能查这一族在说什么。
+                  //   1.6 起只讲当前这一条码（环节 / 原因 / 下一步 / 原始码）。
                   text: l10n.remoteHistoryReason(
                     remoteReasonText(row.reason, l10n),
                   ),
@@ -412,11 +417,18 @@ class _RemoteHistoryPageState extends State<RemoteHistoryPage>
               HelpNoteButton(
                 keyName: 'remote-history-reason-help-${row.execId}',
                 title: l10n.remoteReasonHelpTitle,
-                body: remoteReasonHelpBody(l10n, missCount: _reasonMissCount),
+                body: remoteReasonHelpBody(l10n, row.reason),
                 bodyHeight: 360,
               ),
             ],
           ),
+          FnthinkNote(
+            keyName: 'remote-history-reason-next-${row.execId}',
+            text: l10n.remoteReasonHelpNextLine(
+              remoteReasonDetails(row.reason, l10n).nextStep,
+            ),
+          ),
+        ],
         // ⚠ 已终态的那一行**不给**这一下：它在界面上会是一个点了没反应的按钮，
         //   而"点了没反应"正是这一格要防的那种形状。
         // ⚠ **发起端那一行也不给**（T143 片1 带出来的新形状）：out 的 `pending` 说的是

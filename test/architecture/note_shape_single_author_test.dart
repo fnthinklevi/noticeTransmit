@@ -26,7 +26,11 @@ void main() {
 
   /// 每一页现在由公共件画出多少格小字。改代码要同时改这本账 —— 它是剩余工作量，也是回退网。
   const kNoteUsageByFile = <String, int>{
-    'pages/remote_history_page.dart': 7,
+    // 1.6（2026-12-19）：7 → **9**。远程历史页新增两格 `FnthinkNote`：
+    //   ① 失败行理由下的「下一步」说明（`remote-history-reason-next-*`，逐码来自唯一词表）；
+    //   ② 本屏出现词表外码时的条数提示（`remote-history-reason-miss`）。
+    //   两格都是说明性格子，不是读数，也不该在页面里另抄一枚小字壳。
+    'pages/remote_history_page.dart': 9,
     // T145 片1（2026-10-13）：远程执行设置页新增「本机通知触发」那一格 ⇒ +2 枚。
     //   两枚各有独立理由，都不是"顺手多说一句"：
     //   ① 那颗开关的当前状态（关着时必须说"任何通知正文都不会被执行" —— 这一路今天的

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:fnthink_push/fnthink_push.dart';
+import 'package:get_it/get_it.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/fnthink_peer.dart';
@@ -14,6 +15,9 @@ import '../services/fnthink_receive_coordinator.dart';
 import '../services/fnthink_remote_action_categories.dart';
 import '../services/fnthink_remote_action_labels.dart';
 import '../services/fnthink_remote_out_record.dart';
+import '../services/fnthink_remote_reason_words.dart';
+import '../services/fnthink_send_failure_reason.dart';
+import '../services/fnthink_send_selfcheck.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_glass.dart';
 import '../widgets/app_input_style.dart';
@@ -24,7 +28,10 @@ import '../widgets/ios_dialog_actions.dart';
 import '../widgets/primary_action_button.dart';
 import '../services/fnthink_webhook_targets.dart';
 import 'fnthink_consent_gate.dart';
+import 'fnthink_peer_detail_page.dart';
 import 'fnthink_peers_page.dart';
+import 'remote_credential_settings_page.dart';
+import 'remote_trigger_filter_page.dart';
 
 import 'package:notice_transmit/widgets/app_page_route.dart';
 
@@ -83,6 +90,8 @@ class FnthinkSendDeps {
     required this.saveRemoteExecution,
     this.loadWebhooks,
     this.sendToWebhook,
+    this.loadPresence,
+    this.onSelfCheckFix,
   });
 
   /// 名单**只**从读咽喉取（页面不自己排、也不自己读库）。
@@ -117,6 +126,13 @@ class FnthinkSendDeps {
     required String body,
   })?
   sendToWebhook;
+
+  /// 发送前自检里「对端在线状态」的读口。不传 ⇒ 生产走 locator 里的协调者；
+  /// 测试可注入固定读数。
+  final Future<FnthinkPeerPresenceResult> Function()? loadPresence;
+
+  /// 自检项的跳转替身（widget 测试用；生产不传，走真实页面）。
+  final Future<void> Function(FnthinkSelfCheckFix fix)? onSelfCheckFix;
 }
 
 /// 两档。枚举而不是布尔：加第三档（比如带附件的那一路）时这里要一起想清楚。
@@ -189,6 +205,8 @@ class _FnthinkSendPageState extends State<FnthinkSendPage> {
   String? _note;
   bool _sent = false;
   bool _busy = false;
+  bool _checkingSelfCheck = false;
+  List<FnthinkSendSelfCheckItem>? _selfChecks;
 
   @override
   void initState() {
@@ -423,10 +441,20 @@ class _FnthinkSendPageState extends State<FnthinkSendPage> {
             body: _body.text,
           );
     if (!mounted) return;
-    final note = fnthinkSendResultText(l10n, result);
+    final sent = result.status == FnthinkSendStatus.accepted;
+    final code = sent
+        ? ''
+        : fnthinkSendFailureReason(
+            result: result,
+            contract: _contract,
+            peers: _peers,
+            peerAddress: peer,
+            endpointTarget: hook != null,
+          );
+    final note = fnthinkSendResultText(l10n, result, capabilityReason: code);
     setState(() {
       _busy = false;
-      _sent = result.status == FnthinkSendStatus.accepted;
+      _sent = sent;
       _note = note;
     });
     // T126 片3：结论同时**当场弹一次**。小字留着（它是"这一页现在什么状态"），
@@ -442,6 +470,7 @@ class _FnthinkSendPageState extends State<FnthinkSendPage> {
       context,
       ok: _sent,
       detail: note,
+      reason: code,
       retryLabel: retryable ? l10n.retry : null,
       onRetry: retryable ? () => unawaited(_sendNotice()) : null,
     );
@@ -524,9 +553,19 @@ class _FnthinkSendPageState extends State<FnthinkSendPage> {
       text: wire,
     );
     final sent = result.status == FnthinkSendStatus.accepted;
-    // 那枚**原始码**只有一个作者：落库、当场那句结论、问号里的「还没写过说明」三处读同一份。
-    // 各写一遍 `result.reason ?? result.status.name` 会长出三个口径（T201 ⑤ 要的就是这一处不再分叉）。
-    final code = sent ? '' : (result.reason ?? result.status.name);
+    // 那枚**原始码**只有一个作者：落库、当场那句结论、问号里的说明三处读同一份。
+    // 1.6：rejectedCapability 在这里按本机看得到的数据细分成未配对 / 档位不够 /
+    // 逐项未授权 / 动作不在词表，存进历史与弹层的都是细分后的码。
+    final code = sent
+        ? ''
+        : fnthinkSendFailureReason(
+            result: result,
+            contract: contract,
+            peers: _peers,
+            peerAddress: peer,
+            level: _level,
+            item: _item,
+          );
     // 没交出去 ⇒ 同一行改写成 `failed` + 那枚机器词（`execId` 不变，不留两行）。
     // 交出去 ⇒ 原样停在 `pending`：对面执没执行是两段回执的事，
     // 而回执什么时候回来、回不回都改不了这一格已经定下来的事实（我按下了）。
@@ -537,7 +576,7 @@ class _FnthinkSendPageState extends State<FnthinkSendPage> {
     if (!mounted) return;
     final note = sent
         ? l10n.remoteSendStartedNote
-        : l10n.remoteSendFailed(code);
+        : l10n.remoteSendFailed(remoteReasonText(code, l10n));
     setState(() {
       _busy = false;
       _sent = sent;
@@ -601,6 +640,8 @@ class _FnthinkSendPageState extends State<FnthinkSendPage> {
           if (_tier == FnthinkSendTier.notice)
             _noticeCard(context, l10n)
           else if (_contract != null) ...[
+            _selfCheckCard(l10n),
+            const SizedBox(height: 12),
             // T204 ②：档位与动作原来各占一张卡，可它们回答的是同一件事（"这档要做什么"）。
             // 收进同一张卡的两个组（组标题走 `FnthinkRowLabel`），不再让两枚卡套着同一层主语。
             _actionCard(l10n),
@@ -672,6 +713,7 @@ class _FnthinkSendPageState extends State<FnthinkSendPage> {
       _block = null;
       _note = null;
       _sent = false;
+      _selfChecks = null;
       // 切到指令档时把 Webhook 目标摘掉：那一档只发给设备，留着它等于让一个选不中的
       // 目标继续挂在状态里（提交时还得靠第二个判据决定打哪发）。
       if (tier == FnthinkSendTier.command) _webhook = null;
@@ -879,6 +921,193 @@ class _FnthinkSendPageState extends State<FnthinkSendPage> {
         ),
       ],
     );
+  }
+
+  Future<void> _runSelfCheck() async {
+    final contract = _contract;
+    if (contract == null || _busy || _checkingSelfCheck) return;
+    final l10n = AppLocalizations.of(context);
+    setState(() => _checkingSelfCheck = true);
+    FnthinkPeer? selected;
+    for (final row in _peers ?? const <FnthinkPeer>[]) {
+      if (row.peerAddress == _peerAddress) {
+        selected = row;
+        break;
+      }
+    }
+    final knownItems = _actionsFor(contract, _level);
+    final itemKnown = _item.isEmpty || knownItems.contains(_item);
+    final loader = widget.deps.loadPresence;
+    final presenceOf =
+        loader ??
+        (GetIt.instance.isRegistered<FnthinkReceiveCoordinator>()
+            ? GetIt.instance<FnthinkReceiveCoordinator>().peerPresence
+            : null);
+    List<FnthinkSendSelfCheckItem> items;
+    try {
+      items = await runFnthinkSendSelfCheck(
+        l10n: l10n,
+        contract: contract,
+        selectedPeer: selected,
+        peerAddress: _peerAddress,
+        level: _level,
+        item: _item,
+        itemKnown: itemKnown,
+        levelRequiresAuth: _needsCredential(contract),
+        hasCredential:
+            _key.text.trim().isNotEmpty || _totp.text.trim().isNotEmpty,
+        presenceOf: presenceOf,
+      );
+    } catch (_) {
+      final unread = l10n.remoteSelfCheckPresenceUnread;
+      items = [
+        FnthinkSendSelfCheckItem(
+          id: 'selfcheck-error',
+          title: l10n.remoteSelfCheckTitle,
+          status: FnthinkSelfCheckStatus.unknown,
+          detail: unread,
+        ),
+      ];
+    }
+    if (!mounted) return;
+    setState(() {
+      _checkingSelfCheck = false;
+      _selfChecks = items;
+    });
+  }
+
+  Widget _selfCheckCard(AppLocalizations l10n) {
+    final checks = _selfChecks;
+    return FnthinkCard(
+      title: l10n.remoteSelfCheckTitle,
+      children: [
+        FnthinkNote(
+          keyName: 'remote-selfcheck-short',
+          text: l10n.remoteSelfCheckShort,
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FnthinkInlineAction(
+            key: const ValueKey('remote-selfcheck-run'),
+            label: _checkingSelfCheck
+                ? l10n.remoteSelfCheckRunning
+                : (checks == null
+                      ? l10n.remoteSelfCheckRun
+                      : l10n.remoteSelfCheckRerun),
+            onPressed: _busy || _checkingSelfCheck
+                ? null
+                : () => unawaited(_runSelfCheck()),
+          ),
+        ),
+        if (checks != null)
+          for (final item in checks)
+            Padding(
+              key: ValueKey('remote-selfcheck-item-${item.id}'),
+              padding: const EdgeInsets.only(top: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        _selfCheckIcon(item.status),
+                        size: 16,
+                        color: _selfCheckColor(item.status),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          item.title,
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    item.detail,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  if (item.fix != null)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: FnthinkInlineAction(
+                        key: ValueKey('remote-selfcheck-fix-${item.id}'),
+                        label: item.fix!.actionLabel,
+                        onPressed: _busy
+                            ? null
+                            : () => unawaited(_openSelfCheckFix(item.fix!)),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+      ],
+    );
+  }
+
+  IconData _selfCheckIcon(FnthinkSelfCheckStatus status) => switch (status) {
+    FnthinkSelfCheckStatus.ok => Icons.check_circle,
+    FnthinkSelfCheckStatus.warn => Icons.warning_amber_rounded,
+    FnthinkSelfCheckStatus.blocked => Icons.cancel,
+    FnthinkSelfCheckStatus.unknown => Icons.help_outline,
+  };
+
+  Color _selfCheckColor(FnthinkSelfCheckStatus status) => switch (status) {
+    FnthinkSelfCheckStatus.ok => AppColors.green,
+    FnthinkSelfCheckStatus.warn => AppColors.orange,
+    FnthinkSelfCheckStatus.blocked => AppColors.red,
+    FnthinkSelfCheckStatus.unknown => AppColors.blue,
+  };
+
+  Future<void> _openSelfCheckFix(FnthinkSelfCheckFix fix) async {
+    final override = widget.deps.onSelfCheckFix;
+    if (override != null) {
+      await override(fix);
+    } else {
+      switch (fix.kind) {
+        case FnthinkSelfCheckTargetKind.receiveSettings:
+          await openFnthinkConsentPage(context);
+        case FnthinkSelfCheckTargetKind.remoteSettings:
+          await Navigator.of(context).push(
+            AppPageRoute<void>(
+              builder: (_) => const RemoteCredentialSettingsPage(),
+            ),
+          );
+        case FnthinkSelfCheckTargetKind.localTriggerFilter:
+          await Navigator.of(context).push(
+            AppPageRoute<void>(
+              builder: (_) => RemoteTriggerFilterPage(
+                initialMode: fix.filterMode,
+                enabledPackages: fix.filterPackages,
+              ),
+            ),
+          );
+        case FnthinkSelfCheckTargetKind.peers:
+          await _openPeersPage();
+        case FnthinkSelfCheckTargetKind.peerDetail:
+          final contract = _contract;
+          final peer = fix.peer;
+          if (contract != null &&
+              peer != null &&
+              GetIt.instance.isRegistered<FnthinkReceiveCoordinator>()) {
+            await Navigator.of(context).push(
+              AppPageRoute<void>(
+                builder: (_) => FnthinkPeerDetailPage(
+                  contract: contract,
+                  peer: peer,
+                  coordinator: GetIt.instance<FnthinkReceiveCoordinator>(),
+                ),
+              ),
+            );
+            await _loadPeers();
+          } else {
+            await _openPeersPage();
+          }
+      }
+    }
+    if (mounted) await _runSelfCheck();
   }
 
   /// 空名单那条出路（T123）：推到「设备配对」那一页。
@@ -1243,11 +1472,21 @@ bool levelNeedsAuth(FnthinkContract contract, String level) {
 
 /// 发送结论那一句的原话。**全仓唯一一处**：每一档状态说的都是"用户下一步做什么"，
 /// 折叠成一句"发送失败"就是让他去点第二下。
-String fnthinkSendResultText(AppLocalizations l10n, FnthinkSendResult result) {
+///
+/// [capabilityReason] 是发送页细分后的拒绝码（未配对 / 档位不够 / 逐项未授权 /
+/// 端点拒绝）：rejectedCapability 时优先读它，避免把三种可能混成一句。
+String fnthinkSendResultText(
+  AppLocalizations l10n,
+  FnthinkSendResult result, {
+  String capabilityReason = '',
+}) {
   final base = switch (result.status) {
     FnthinkSendStatus.accepted => l10n.fnthinkSendSent(result.messageId ?? ''),
     FnthinkSendStatus.rejectedUnsigned => l10n.fnthinkSendRejectedUnsigned,
-    FnthinkSendStatus.rejectedCapability => l10n.fnthinkSendRejectedCapability,
+    FnthinkSendStatus.rejectedCapability =>
+      capabilityReason.isEmpty
+          ? l10n.fnthinkSendRejectedCapability
+          : remoteReasonText(capabilityReason, l10n),
     FnthinkSendStatus.replayed => l10n.fnthinkSendReplayed,
     FnthinkSendStatus.needsCalibration => l10n.fnthinkSendNeedsCalibration,
     FnthinkSendStatus.rateLimited => l10n.fnthinkSendRateLimited(
@@ -1256,7 +1495,9 @@ String fnthinkSendResultText(AppLocalizations l10n, FnthinkSendResult result) {
     FnthinkSendStatus.transportError => l10n.fnthinkSendTransportError,
     FnthinkSendStatus.signingUnavailable => l10n.fnthinkSendSigningUnavailable,
     FnthinkSendStatus.preconditionFailed => l10n.fnthinkSendPrecondition(
-      result.reason ?? '',
+      (result.reason ?? '').isEmpty
+          ? ''
+          : remoteReasonText(result.reason!, l10n),
     ),
     FnthinkSendStatus.badInput => l10n.fnthinkSendBadInput,
     FnthinkSendStatus.unparseable => l10n.fnthinkSendUnparseable,

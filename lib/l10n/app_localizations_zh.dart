@@ -4559,7 +4559,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fnthinkSendRejectedUnsigned => '签名无法识别：本机身份与服务端记录不一致（可能需要重新配对）';
 
   @override
-  String get fnthinkSendRejectedCapability => '对端未授予本档权限，或双方尚未配对';
+  String get fnthinkSendRejectedCapability => '对端拒绝了这一步（回执不含更细的拒绝原因）';
 
   @override
   String get fnthinkSendReplayed => '触发去重窗口：请稍后重新发送，以免重复触发';
@@ -6208,7 +6208,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get remoteReasonSendRejectedCapability =>
-      '身份已证明，但这一步不被允许（没配对、档位不够或类型不在词表）';
+      '身份已证明，但对端拒绝了这一步（回执不含更细的拒绝原因）';
 
   @override
   String get remoteReasonSendReplayed => '同一个 nonce 已经用过（重发要换一个 nonce）';
@@ -6295,11 +6295,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get remoteReasonHelpShort => '报错说明与常见原因';
 
   @override
-  String get remoteReasonHelpIntro =>
-      '下面这些码会出现在「理由」那一格；没有列出的码属于本机还没写过说明的那一类，它会连同原文一起显示，不会变成一句猜出来的原因。';
-
-  @override
-  String get remoteReasonHelpFamilyNote => '形如「族：细节」的码：族说明原因，细节原样带出（本机不替它改写）。';
+  String get remoteReasonHelpIntro => '下面只说明当前这一条报错码；没有写过的码会连同原文一起显示，并提示反馈开发者。';
 
   @override
   String remoteReasonMissSeen(int n) {
@@ -6318,4 +6314,310 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get whatsNewEntryEmpty =>
       '本机没有这一版的更新内容记录（侧载安装、或不是通过应用内更新升级的，不会有这份记录）。';
+
+  @override
+  String get remoteReasonStageSend => '发送链路';
+
+  @override
+  String get remoteReasonStageReceive => '本机接收判定';
+
+  @override
+  String get remoteReasonStageDecision => '对端配对与授权判定';
+
+  @override
+  String get remoteReasonStageAuth => '凭据校验';
+
+  @override
+  String get remoteReasonStageExecute => '目标机执行';
+
+  @override
+  String get remoteReasonStageReport => '结果回传';
+
+  @override
+  String get remoteReasonStageDelivery => '送达与回执';
+
+  @override
+  String get remoteReasonStageState => '状态机与历史';
+
+  @override
+  String get remoteReasonStageUnknown => '未知环节';
+
+  @override
+  String get remoteReasonAdviceRemoteSettings =>
+      '到本机「远程控制 → 凭据与窗口」核对远程执行总开关、本机通知触发与可触发的应用清单。';
+
+  @override
+  String get remoteReasonAdvicePairing =>
+      '到「设备配对」确认这台设备仍在名单里，并在对端设备详情核对档位与逐项授权；必要时重新配对。';
+
+  @override
+  String get remoteReasonAdviceArgument => '回到发送页按动作要求重新选择或填写参数后重发。';
+
+  @override
+  String get remoteReasonAdviceCredential =>
+      '到本机「远程控制 → 凭据与窗口」核对或重新生成高级密钥或 TOTP 种子，再把新值带上重发。';
+
+  @override
+  String get remoteReasonAdviceCredentialMode =>
+      '改用协议列出的凭据方式；若两端版本不一致，先升级两端应用再重试。';
+
+  @override
+  String get remoteReasonAdviceVersion => '两端协议版本或动作词表不一致；升级两端应用后重试。';
+
+  @override
+  String get remoteReasonAdviceState => '这条记录已经走到终态或不允许再迁移；回到远程历史确认状态，不要重复操作。';
+
+  @override
+  String get remoteReasonAdviceRetry => '稍等片刻后重发；若仍失败，检查本机网络与服务地址。';
+
+  @override
+  String get remoteReasonAdviceConnection => '检查本机网络与「幻念推送」里的服务地址，确认服务器可达后重试。';
+
+  @override
+  String get remoteReasonAdviceCalibration =>
+      '先校准本机时间，或在「幻念推送」里执行一次「立即收取」，再重试。';
+
+  @override
+  String get remoteReasonAdviceSigning =>
+      '到「幻念推送」检查本机身份与凭据是否正常；身份重置或凭据损坏后需要重新配对。';
+
+  @override
+  String get remoteReasonAdviceReceipt => '到远程历史查看这一条的后续回执；状态未知时不要连续重发，稍后再查一次。';
+
+  @override
+  String get remoteReasonAdviceCancelled => '这条已被撤销，不需要再处理；如仍需要执行，请重新发一条。';
+
+  @override
+  String get remoteReasonAdviceExecution => '到对端设备确认该动作依赖的系统权限、功能开关或凭据要求后再重发。';
+
+  @override
+  String get remoteReasonAdviceLocalData =>
+      '到对端设备确认对应数据源可读（短信、通话记录、联系人等权限）后再重发。';
+
+  @override
+  String get remoteReasonAdviceChannel => '到对端设备确认这条通道存在且启用，再核对通道号后重发。';
+
+  @override
+  String get remoteReasonAdviceConfirm => '在对端设备当场确认这一次指令，再查看后续回执。';
+
+  @override
+  String get remoteReasonAdviceDelivery =>
+      '到远程历史查看这条的后续回执；若是结果报告失败，可在对端确认权限后重新执行。';
+
+  @override
+  String get remoteReasonAdviceEndpoint =>
+      '到本机「幻念推送 → 接入端点」核对 Webhook 地址与口令，确认是本机服务认可的端点后再重发。';
+
+  @override
+  String get remoteReasonAdvicePrecondition => '核对本机服务地址、接入端点与协议资源是否就绪后再重试。';
+
+  @override
+  String get remoteReasonAdviceFeedback => '请把原始码反馈给开发者；同时可先核对对端设备状态与网络后重试一次。';
+
+  @override
+  String get remoteReasonSendUnpaired => '本机配对名单里没有这台设备（可能已在任一端撤销配对）';
+
+  @override
+  String get remoteReasonSendRejectedOther => '对端拒绝了这一步，本机看不到更细的拒绝原因';
+
+  @override
+  String remoteReasonSendLevelInsufficient(String x) {
+    return '本机记录的对端档位低于本次要用的 $x';
+  }
+
+  @override
+  String remoteReasonSendItemNotGranted(String x) {
+    return '对端未逐项授权这一项，或已撤销配对：$x';
+  }
+
+  @override
+  String remoteReasonSendUnknownItem(String x) {
+    return '动作不在本机协议词表里：$x';
+  }
+
+  @override
+  String get remoteReasonNotEndpointTarget => '这条 Webhook 地址不是本机服务认可的接入端点';
+
+  @override
+  String get remoteReasonContractUnavailable => '读不到协议契约，无法确认这一步是否允许';
+
+  @override
+  String remoteReasonEndpointHttp(String x) {
+    return '接入端点返回 HTTP $x';
+  }
+
+  @override
+  String get remoteReasonEndpointRejected => '接入端点拒绝了这条消息（口令不对或没有权限）';
+
+  @override
+  String remoteReasonHelpStageLine(String stage) {
+    return '发生环节：$stage';
+  }
+
+  @override
+  String remoteReasonHelpCauseLine(String cause) {
+    return '具体原因：$cause';
+  }
+
+  @override
+  String remoteReasonHelpNextLine(String next) {
+    return '下一步：$next';
+  }
+
+  @override
+  String remoteReasonHelpCodeLine(String code) {
+    return '原始码：$code';
+  }
+
+  @override
+  String get remoteSelfCheckTitle => '发送前自检';
+
+  @override
+  String get remoteSelfCheckShort => '检查本机能看到的前置；问题会写清去哪修，能跳的给按钮。';
+
+  @override
+  String get remoteSelfCheckRun => '运行自检';
+
+  @override
+  String get remoteSelfCheckRerun => '重新检查';
+
+  @override
+  String get remoteSelfCheckRunning => '正在检查…';
+
+  @override
+  String get remoteSelfCheckReceiveTitle => '本机接收开关';
+
+  @override
+  String get remoteSelfCheckReceiveOn => '本机接收总开关已开。';
+
+  @override
+  String get remoteSelfCheckReceiveOff => '本机接收总开关关着：不挡这一发发出，但之后收不到对端回执。';
+
+  @override
+  String get remoteSelfCheckConsentTitle => '中转同意';
+
+  @override
+  String get remoteSelfCheckConsentOn => '已同意通知内容经服务器中转。';
+
+  @override
+  String get remoteSelfCheckConsentOff => '尚未同意通知内容经服务器中转；不先同意就无法发送。';
+
+  @override
+  String get remoteSelfCheckRemoteSwitchTitle => '远程执行总开关';
+
+  @override
+  String get remoteSelfCheckRemoteSwitchOn => '本机远程执行总开关已开。';
+
+  @override
+  String get remoteSelfCheckRemoteSwitchOff =>
+      '本机远程执行总开关关着：不影响本机发出指令，但别人无法指挥这台设备。';
+
+  @override
+  String get remoteSelfCheckLocalTriggerTitle => '本机通知触发与应用白名单';
+
+  @override
+  String get remoteSelfCheckLocalTriggerOff =>
+      '本机通知触发关着：应用通知不会成为指令来源（不影响本页发送）。';
+
+  @override
+  String get remoteSelfCheckLocalTriggerEmpty => '本机通知触发开着，但允许名单为空，等于没有应用能触发。';
+
+  @override
+  String remoteSelfCheckLocalTriggerOn(int count) {
+    return '本机通知触发已配置（清单 $count 项）。';
+  }
+
+  @override
+  String get remoteSelfCheckPairingTitle => '配对关系与档位';
+
+  @override
+  String get remoteSelfCheckNoPeer => '尚未选择目标设备；请先在「设备配对」选择或完成配对。';
+
+  @override
+  String get remoteSelfCheckPeerMissing => '本机配对名单里没有这台设备，可能已在任一端撤销配对。';
+
+  @override
+  String get remoteSelfCheckLevelUnknown => '所选档位不在协议词表里，请重新选择档位。';
+
+  @override
+  String remoteSelfCheckLevelTooHigh(String peerLevel, String level) {
+    return '本机记录的对端档位是 $peerLevel，低于本次要用的 $level；请在对端设备详情确认或提高授权。';
+  }
+
+  @override
+  String remoteSelfCheckPairingOk(String peer, String level) {
+    return '已选中 $peer，本次档位 $level 在本机记录范围内。';
+  }
+
+  @override
+  String get remoteSelfCheckItemTitle => '动作选择';
+
+  @override
+  String remoteSelfCheckItemUnknown(String item) {
+    return '动作不在本机协议词表里：$item';
+  }
+
+  @override
+  String get remoteSelfCheckCredentialTitle => '凭据要求';
+
+  @override
+  String get remoteSelfCheckCredentialNeededMissing =>
+      '这一档必须带高级密钥或二步验证码；当前两项都没填。';
+
+  @override
+  String get remoteSelfCheckCredentialNeededOk =>
+      '这一档要求凭据，已填写；对端还需配置对应的密钥或 TOTP 种子。';
+
+  @override
+  String get remoteSelfCheckCredentialOptionalEmpty =>
+      '这一档不强制凭据；如对端已设凭据，请按对端要求填写。';
+
+  @override
+  String get remoteSelfCheckCredentialOptionalOk => '已填写凭据；这一档不强制要求。';
+
+  @override
+  String get remoteSelfCheckPresenceTitle => '对端在线状态';
+
+  @override
+  String get remoteSelfCheckPresenceOnline => '对端在线。';
+
+  @override
+  String get remoteSelfCheckPresenceOffline => '对端当前离线。';
+
+  @override
+  String get remoteSelfCheckPresenceUnknown => '对端没有共享在线状态。';
+
+  @override
+  String get remoteSelfCheckPresenceUnread => '这次没读到对端在线状态。';
+
+  @override
+  String get remoteSelfCheckStillSendable => '仍可发送，未送达部分会在服务端排队或留待回执确认。';
+
+  @override
+  String get remoteSelfCheckTargetPermTitle => '目标机所需权限';
+
+  @override
+  String get remoteSelfCheckTargetPermUnknown =>
+      '协议不提供目标机权限读数：请到对端设备确认动作依赖的系统权限、功能开关与凭据要求。';
+
+  @override
+  String get remoteSelfCheckFixReceive => '去接收设置';
+
+  @override
+  String get remoteSelfCheckFixConsent => '去同意';
+
+  @override
+  String get remoteSelfCheckFixRemote => '去远程控制设置';
+
+  @override
+  String get remoteSelfCheckFixLocalTrigger => '去通知触发设置';
+
+  @override
+  String get remoteSelfCheckFixWhitelist => '去配置白名单';
+
+  @override
+  String get remoteSelfCheckFixPeers => '去设备配对';
+
+  @override
+  String get remoteSelfCheckFixPeerDetail => '查看对端详情';
 }

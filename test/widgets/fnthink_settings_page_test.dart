@@ -4459,8 +4459,12 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('fnthink-send-submit')));
       await tester.pumpAndSettle();
       // T126 片3：同一句现在**弹一次**，所以屏幕上有两处 —— 断言按面分开：
-      // 小字仍在（那一页的状态），弹层说的是**同一句**（不多造一份措辞）。
-      expect(find.text(l10n.fnthinkSendRejectedCapability), findsNWidgets(2));
+      // 小字仍在（那一页的状态），弹层正文在它后面追加了下一步。
+      expect(find.text(l10n.remoteReasonSendRejectedOther), findsOneWidget);
+      expect(
+        find.textContaining(l10n.remoteReasonSendRejectedOther),
+        findsNWidgets(2),
+      );
       expect(find.byKey(const ValueKey('fnthink-send-note')), findsOneWidget);
     });
 

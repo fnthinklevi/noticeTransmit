@@ -1975,11 +1975,25 @@
   "fnthinkServerVersionLabel": "服务端版本",
   "fnthinkServerVersionMatch": "{version} · {files} 个文件一致",
   "@fnthinkServerVersionMatch": {
-    "placeholders": { "version": { "type": "String" }, "files": { "type": "int" } }
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "files": {
+        "type": "int"
+      }
+    }
   },
   "fnthinkServerVersionDrift": "{version} · 与清单不符 {count} 个文件",
   "@fnthinkServerVersionDrift": {
-    "placeholders": { "version": { "type": "String" }, "count": { "type": "int" } }
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "fnthinkServerVersionUnknown": "未知（旧服务端或清单缺失）",
   "fnthinkReachabilityOk": "可达 · {n} ms（{ago}）",
@@ -2513,9 +2527,9 @@
   },
   "fnthinkPairPeerPrefilled": "这两格是刚才那条链接里读出来的，不是你打的 —— 先确认那是你要配的那台",
   "fnthinkPairPeerScan": "打开相机扫码",
-    "fnthinkPairModeManual": "手动输入",
-    "fnthinkPairModeScan": "扫码配对",
-    "fnthinkPairShowOwnQr": "展示自己二维码",
+  "fnthinkPairModeManual": "手动输入",
+  "fnthinkPairModeScan": "扫码配对",
+  "fnthinkPairShowOwnQr": "展示自己二维码",
   "fnthinkPairOwnQrTitle": "本机配对二维码",
   "fnthinkPairPeerScanned": "这两格是刚从对端二维码里读出来的，不是你打的 —— 先确认那是你要配的那台",
   "fnthinkScanTitle": "扫对端的配对二维码",
@@ -2560,7 +2574,7 @@
     }
   },
   "fnthinkSendRejectedUnsigned": "签名无法识别：本机身份与服务端记录不一致（可能需要重新配对）",
-  "fnthinkSendRejectedCapability": "对端未授予本档权限，或双方尚未配对",
+  "fnthinkSendRejectedCapability": "对端拒绝了这一步（回执不含更细的拒绝原因）",
   "fnthinkSendReplayed": "触发去重窗口：请稍后重新发送，以免重复触发",
   "fnthinkSendNeedsCalibration": "时间未校准：请先执行一次「立即收取」，再发送",
   "fnthinkSendRateLimited": "本分钟发送次数过多，请在 {seconds} 秒后重试",
@@ -3834,7 +3848,7 @@
   "fnthinkAppLabel": "应用",
   "remoteReasonSendAccepted": "服务器已受理（还不等于对方收到）",
   "remoteReasonSendRejectedUnsigned": "服务器没认下这台设备的签名（要重新登记或配对）",
-  "remoteReasonSendRejectedCapability": "身份已证明，但这一步不被允许（没配对、档位不够或类型不在词表）",
+  "remoteReasonSendRejectedCapability": "身份已证明，但对端拒绝了这一步（回执不含更细的拒绝原因）",
   "remoteReasonSendReplayed": "同一个 nonce 已经用过（重发要换一个 nonce）",
   "remoteReasonSendNeedsCalibration": "本机时间与服务器差得太多（先校准时间再重试）",
   "remoteReasonSendRateLimited": "被服务器限流（按提示等一会再试）",
@@ -3901,8 +3915,7 @@
   },
   "remoteReasonHelpTitle": "此条报错说明",
   "remoteReasonHelpShort": "报错说明与常见原因",
-  "remoteReasonHelpIntro": "下面这些码会出现在「理由」那一格；没有列出的码属于本机还没写过说明的那一类，它会连同原文一起显示，不会变成一句猜出来的原因。",
-  "remoteReasonHelpFamilyNote": "形如「族：细节」的码：族说明原因，细节原样带出（本机不替它改写）。",
+  "remoteReasonHelpIntro": "下面只说明当前这一条报错码；没有写过的码会连同原文一起显示，并提示反馈开发者。",
   "remoteReasonMissSeen": "本页有 {n} 条理由本机还没写过说明（原文见各行）。",
   "@remoteReasonMissSeen": {
     "placeholders": {
@@ -3914,5 +3927,184 @@
   "whatsNewTitle": "本次更新的内容",
   "whatsNewEntry": "更新内容",
   "whatsNewEntryDesc": "查看本次更新带来的变化",
-  "whatsNewEntryEmpty": "本机没有这一版的更新内容记录（侧载安装、或不是通过应用内更新升级的，不会有这份记录）。"
+  "whatsNewEntryEmpty": "本机没有这一版的更新内容记录（侧载安装、或不是通过应用内更新升级的，不会有这份记录）。",
+  "remoteReasonStageSend": "发送链路",
+  "remoteReasonStageReceive": "本机接收判定",
+  "remoteReasonStageDecision": "对端配对与授权判定",
+  "remoteReasonStageAuth": "凭据校验",
+  "remoteReasonStageExecute": "目标机执行",
+  "remoteReasonStageReport": "结果回传",
+  "remoteReasonStageDelivery": "送达与回执",
+  "remoteReasonStageState": "状态机与历史",
+  "remoteReasonStageUnknown": "未知环节",
+  "remoteReasonAdviceRemoteSettings": "到本机「远程控制 → 凭据与窗口」核对远程执行总开关、本机通知触发与可触发的应用清单。",
+  "remoteReasonAdvicePairing": "到「设备配对」确认这台设备仍在名单里，并在对端设备详情核对档位与逐项授权；必要时重新配对。",
+  "remoteReasonAdviceArgument": "回到发送页按动作要求重新选择或填写参数后重发。",
+  "remoteReasonAdviceCredential": "到本机「远程控制 → 凭据与窗口」核对或重新生成高级密钥或 TOTP 种子，再把新值带上重发。",
+  "remoteReasonAdviceCredentialMode": "改用协议列出的凭据方式；若两端版本不一致，先升级两端应用再重试。",
+  "remoteReasonAdviceVersion": "两端协议版本或动作词表不一致；升级两端应用后重试。",
+  "remoteReasonAdviceState": "这条记录已经走到终态或不允许再迁移；回到远程历史确认状态，不要重复操作。",
+  "remoteReasonAdviceRetry": "稍等片刻后重发；若仍失败，检查本机网络与服务地址。",
+  "remoteReasonAdviceConnection": "检查本机网络与「幻念推送」里的服务地址，确认服务器可达后重试。",
+  "remoteReasonAdviceCalibration": "先校准本机时间，或在「幻念推送」里执行一次「立即收取」，再重试。",
+  "remoteReasonAdviceSigning": "到「幻念推送」检查本机身份与凭据是否正常；身份重置或凭据损坏后需要重新配对。",
+  "remoteReasonAdviceReceipt": "到远程历史查看这一条的后续回执；状态未知时不要连续重发，稍后再查一次。",
+  "remoteReasonAdviceCancelled": "这条已被撤销，不需要再处理；如仍需要执行，请重新发一条。",
+  "remoteReasonAdviceExecution": "到对端设备确认该动作依赖的系统权限、功能开关或凭据要求后再重发。",
+  "remoteReasonAdviceLocalData": "到对端设备确认对应数据源可读（短信、通话记录、联系人等权限）后再重发。",
+  "remoteReasonAdviceChannel": "到对端设备确认这条通道存在且启用，再核对通道号后重发。",
+  "remoteReasonAdviceConfirm": "在对端设备当场确认这一次指令，再查看后续回执。",
+  "remoteReasonAdviceDelivery": "到远程历史查看这条的后续回执；若是结果报告失败，可在对端确认权限后重新执行。",
+  "remoteReasonAdviceEndpoint": "到本机「幻念推送 → 接入端点」核对 Webhook 地址与口令，确认是本机服务认可的端点后再重发。",
+  "remoteReasonAdvicePrecondition": "核对本机服务地址、接入端点与协议资源是否就绪后再重试。",
+  "remoteReasonAdviceFeedback": "请把原始码反馈给开发者；同时可先核对对端设备状态与网络后重试一次。",
+  "remoteReasonSendUnpaired": "本机配对名单里没有这台设备（可能已在任一端撤销配对）",
+  "remoteReasonSendRejectedOther": "对端拒绝了这一步，本机看不到更细的拒绝原因",
+  "remoteReasonSendLevelInsufficient": "本机记录的对端档位低于本次要用的 {x}",
+  "remoteReasonSendItemNotGranted": "对端未逐项授权这一项，或已撤销配对：{x}",
+  "remoteReasonSendUnknownItem": "动作不在本机协议词表里：{x}",
+  "remoteReasonNotEndpointTarget": "这条 Webhook 地址不是本机服务认可的接入端点",
+  "remoteReasonContractUnavailable": "读不到协议契约，无法确认这一步是否允许",
+  "remoteReasonEndpointHttp": "接入端点返回 HTTP {x}",
+  "remoteReasonEndpointRejected": "接入端点拒绝了这条消息（口令不对或没有权限）",
+  "remoteReasonHelpStageLine": "发生环节：{stage}",
+  "remoteReasonHelpCauseLine": "具体原因：{cause}",
+  "remoteReasonHelpNextLine": "下一步：{next}",
+  "remoteReasonHelpCodeLine": "原始码：{code}",
+  "remoteSelfCheckTitle": "发送前自检",
+  "remoteSelfCheckShort": "检查本机能看到的前置；问题会写清去哪修，能跳的给按钮。",
+  "remoteSelfCheckRun": "运行自检",
+  "remoteSelfCheckRerun": "重新检查",
+  "remoteSelfCheckRunning": "正在检查…",
+  "remoteSelfCheckReceiveTitle": "本机接收开关",
+  "remoteSelfCheckReceiveOn": "本机接收总开关已开。",
+  "remoteSelfCheckReceiveOff": "本机接收总开关关着：不挡这一发发出，但之后收不到对端回执。",
+  "remoteSelfCheckConsentTitle": "中转同意",
+  "remoteSelfCheckConsentOn": "已同意通知内容经服务器中转。",
+  "remoteSelfCheckConsentOff": "尚未同意通知内容经服务器中转；不先同意就无法发送。",
+  "remoteSelfCheckRemoteSwitchTitle": "远程执行总开关",
+  "remoteSelfCheckRemoteSwitchOn": "本机远程执行总开关已开。",
+  "remoteSelfCheckRemoteSwitchOff": "本机远程执行总开关关着：不影响本机发出指令，但别人无法指挥这台设备。",
+  "remoteSelfCheckLocalTriggerTitle": "本机通知触发与应用白名单",
+  "remoteSelfCheckLocalTriggerOff": "本机通知触发关着：应用通知不会成为指令来源（不影响本页发送）。",
+  "remoteSelfCheckLocalTriggerEmpty": "本机通知触发开着，但允许名单为空，等于没有应用能触发。",
+  "remoteSelfCheckLocalTriggerOn": "本机通知触发已配置（清单 {count} 项）。",
+  "remoteSelfCheckPairingTitle": "配对关系与档位",
+  "remoteSelfCheckNoPeer": "尚未选择目标设备；请先在「设备配对」选择或完成配对。",
+  "remoteSelfCheckPeerMissing": "本机配对名单里没有这台设备，可能已在任一端撤销配对。",
+  "remoteSelfCheckLevelUnknown": "所选档位不在协议词表里，请重新选择档位。",
+  "remoteSelfCheckLevelTooHigh": "本机记录的对端档位是 {peerLevel}，低于本次要用的 {level}；请在对端设备详情确认或提高授权。",
+  "remoteSelfCheckPairingOk": "已选中 {peer}，本次档位 {level} 在本机记录范围内。",
+  "remoteSelfCheckItemTitle": "动作选择",
+  "remoteSelfCheckItemUnknown": "动作不在本机协议词表里：{item}",
+  "remoteSelfCheckCredentialTitle": "凭据要求",
+  "remoteSelfCheckCredentialNeededMissing": "这一档必须带高级密钥或二步验证码；当前两项都没填。",
+  "remoteSelfCheckCredentialNeededOk": "这一档要求凭据，已填写；对端还需配置对应的密钥或 TOTP 种子。",
+  "remoteSelfCheckCredentialOptionalEmpty": "这一档不强制凭据；如对端已设凭据，请按对端要求填写。",
+  "remoteSelfCheckCredentialOptionalOk": "已填写凭据；这一档不强制要求。",
+  "remoteSelfCheckPresenceTitle": "对端在线状态",
+  "remoteSelfCheckPresenceOnline": "对端在线。",
+  "remoteSelfCheckPresenceOffline": "对端当前离线。",
+  "remoteSelfCheckPresenceUnknown": "对端没有共享在线状态。",
+  "remoteSelfCheckPresenceUnread": "这次没读到对端在线状态。",
+  "remoteSelfCheckStillSendable": "仍可发送，未送达部分会在服务端排队或留待回执确认。",
+  "remoteSelfCheckTargetPermTitle": "目标机所需权限",
+  "remoteSelfCheckTargetPermUnknown": "协议不提供目标机权限读数：请到对端设备确认动作依赖的系统权限、功能开关与凭据要求。",
+  "remoteSelfCheckFixReceive": "去接收设置",
+  "remoteSelfCheckFixConsent": "去同意",
+  "remoteSelfCheckFixRemote": "去远程控制设置",
+  "remoteSelfCheckFixLocalTrigger": "去通知触发设置",
+  "remoteSelfCheckFixWhitelist": "去配置白名单",
+  "remoteSelfCheckFixPeers": "去设备配对",
+  "remoteSelfCheckFixPeerDetail": "查看对端详情",
+  "@remoteReasonSendLevelInsufficient": {
+    "placeholders": {
+      "x": {
+        "type": "String"
+      }
+    }
+  },
+  "@remoteReasonSendItemNotGranted": {
+    "placeholders": {
+      "x": {
+        "type": "String"
+      }
+    }
+  },
+  "@remoteReasonSendUnknownItem": {
+    "placeholders": {
+      "x": {
+        "type": "String"
+      }
+    }
+  },
+  "@remoteReasonEndpointHttp": {
+    "placeholders": {
+      "x": {
+        "type": "String"
+      }
+    }
+  },
+  "@remoteReasonHelpStageLine": {
+    "placeholders": {
+      "stage": {
+        "type": "String"
+      }
+    }
+  },
+  "@remoteReasonHelpCauseLine": {
+    "placeholders": {
+      "cause": {
+        "type": "String"
+      }
+    }
+  },
+  "@remoteReasonHelpNextLine": {
+    "placeholders": {
+      "next": {
+        "type": "String"
+      }
+    }
+  },
+  "@remoteReasonHelpCodeLine": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "@remoteSelfCheckLocalTriggerOn": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@remoteSelfCheckLevelTooHigh": {
+    "placeholders": {
+      "peerLevel": {
+        "type": "String"
+      },
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "@remoteSelfCheckPairingOk": {
+    "placeholders": {
+      "peer": {
+        "type": "String"
+      },
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "@remoteSelfCheckItemUnknown": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  }
 }
