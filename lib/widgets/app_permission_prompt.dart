@@ -9,9 +9,12 @@ import '../theme/app_colors.dart';
 /// 大按钮会抢走这一屏的主视觉。仍是一枚真正的按钮：`CupertinoButton` 给按压反馈，
 /// 箭头给"这里点得动"的静态线索；两页共用同一份，避免再分成两个作者。
 class AppPermissionPrompt extends StatelessWidget {
-  const AppPermissionPrompt({required this.onTap, super.key});
+  const AppPermissionPrompt({required this.onTap, this.message, super.key});
 
   final VoidCallback onTap;
+
+  /// 不给时用应用筛选页的默认说明；应用选择器等场景可传自己的短句。
+  final String? message;
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +31,7 @@ class AppPermissionPrompt extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                l10n.appFilterNoPermPrompt,
+                message ?? l10n.appFilterNoPermPrompt,
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 14, height: 1.6, color: color),
               ),
