@@ -10,11 +10,11 @@
 
 1. 本文件（`AGENTS.md`）。
 2. `docs/base/base.md` —— 技术底座**主册**：技术栈、架构、MethodChannel 清单、数据库 schema、开发与构建规范、标准发版流程（§10.2）、测试基线（§12.3）、部署（§14）。
-3. 需要知道「这件事以前怎么处理的、踩过什么坑」时，读 `docs/base/base_audit.md` —— 批次**审计分册**：编号 51–350 的 265 条历史条目 + 13 条版本校准说明，开头有「编号索引」（编号 → 日期 → 主题），先查索引再翻正文。
-4. 待办与路线图三件套（都在 `docs/todo/`，规则见 §4）：
+3. 需要知道「这件事以前怎么处理的、踩过什么坑」时，读 `docs/base/base_audit.md` —— 批次**审计分册**：编号从 51 起至当前最新条目（当前最新 360，以册头为准）的批次条目 + 13 条版本校准说明，开头有「编号索引」（编号 → 日期 → 主题），先查索引再翻正文。
+4. 待办与路线图三件套（都在 `docs/todo/`，规则见 §1 第 7 条与 §4）：
    - `docs/todo/todo.md` —— **唯一待办入口**（只留未完成：现在能做 / 等拍板 / 等真机），开工先看它；
-   - `docs/todo/roadmap.md` —— 路线图**当前态**（真机读数 / 架构与定稿决策 / §2 活跃任务表 / 推进顺序 / 待确认 / 编号映射 / 附录）；
-   - `docs/todo/roadmap_history.md` —— **只读归档**（原 §6 执行记录、原 §7 版本记录、旧版整份快照、原 §2 全文、已完成任务索引）；只查历史时进这份。
+   - `docs/todo/roadmap.md` —— 路线图**当前态**（近期决策与归档指针 / §1 定稿架构决策 / §2 少量遗留活跃项 / §2.1 需设备复验 / §3 推进顺序）；旧 T 大表与历史过程在 `roadmap_history.md`；
+   - `docs/todo/roadmap_history.md` —— **历史归档**（原 §6 执行记录、原 §7 版本记录、旧版整份快照、原 §2 全文、已完成任务索引、2026-12-19 瘦身前 roadmap 快照）；日常不追加流水，只查历史或归档当前态快照时进这份。
 5. 专项手册：`docs/server_deploy_and_update_guide.md`（服务端部署/更新）、`docs/cert_rotation_runbook.md`（证书轮换）、`docs/release_regression_matrix.md`（发版回归矩阵）。
 6. 专题方案 / 清单（都在 `docs/` 同级，按任务查）：`docs/core_paths_verification.md`（核心链路验证清单）、`docs/fnthink_bypass_wake_guide.md`（旁路唤醒实施指导）、`docs/liquid_glass_implementation.md`、`docs/fnthink_delay_fix_plan.md`、`docs/fnthink_message_loss_audit.md`、`docs/prd/` 等。
 
@@ -24,7 +24,7 @@
 
 ---
 
-## 1. 六条硬规矩（每次都适用）
+## 1. 七条硬规矩（每次都适用）
 
 1. **完成重大任务或发版前，必须更新两个文件**：`docs/base/base.md`（主册）**和** `docs/base/base_audit.md`（审计分册）。缺任何一个都不算完成。
    - 主册：只改技术事实 / 流程 / 结构 / 版本号 / 元信息，**不追加批次条目**。
@@ -34,6 +34,7 @@
 4. **提交只带本任务的路径**：`git add -- <paths>` 或 `git commit -- <paths>`。工作区可能同时有别的队列/会话的在途改动，**不裹进自己的提交、不 checkout/restore 别人的文件**；`git status --short` 里出现的无关改动在交付说明里点明即可。**不 push**，除非用户当次显式授权（授权是按次、按分支的，不是常驻）。
 5. **临时文件不落仓库、不入暂存区**：脚本 / 日志 / 中间稿只写 `.tmp_local/`（已被 `.gitignore` 忽略）或系统临时目录，禁止放在受跟踪的目录或仓库根；禁止 `git add` 任何临时文件。用完即删，确需留档的就在交付说明里写明路径。
 6. **冒烟 / 集成测试只准用模拟器，禁止真机**：`flutter test integration_test/...`、`release_emulator.sh` 等会在设备上安装 debug/test 包。**即使 `flutter devices` 看到真机在线，也必须显式走模拟器**（先 `flutter emulators --launch <id>`，再用 `-d emulator-...`）；只有用户当次明确说「可以用真机」才例外，不能把「真机连着」当成许可。原因：真机上的生产包是 release 签名，同包名 debug/test 包签名不同，Android 会先卸载生产包 ⇒ `/data/user/0/com.fnthink.notice` 连同通知历史、配置一起被清空（2026-12-13 已发生过一次，5224 条历史丢失）。本地要装测试包时，优先用仓库已有的 `-PnoticeTestAppIdSuffix=.devtest` 隔离包名。
+7. **每次会话都要把 `roadmap.md` 与 `roadmap_history.md` 纳入检查范围**：开工读三件套；收尾前复检本次改动是否影响 `roadmap.md` 的当前态（定稿架构决策 / 需设备复验项 / 推进顺序 / 遗留活跃行），有影响就同步。`roadmap_history.md` 是历史归档：日常交付流水不往里追加（结论写 `base_audit.md`），但每次都要检查归档指针是否失效；当前态大改或瘦身时，把被替换的旧版 `roadmap.md` 快照归档进 `roadmap_history.md` 并更新其顶部目录，原有历史原文不改。只改 `todo.md` 不算完成三件套检查。
 
 ---
 
@@ -122,12 +123,12 @@ python tools/gen_readings.py --collect
 - **公开文档不许引用不入库的 `docs/*`**：README / README-en / CONTRIBUTING / server/README 里别写 `docs/...` 链接（`deploy_hygiene_guard_test.dart` 守卫，写了就是死链）；内部文档只在本地文档之间互引。
 - **MethodChannel 双端契约**：新增 / 删除方法要同时改 Kotlin Handler 与 Dart 调用方，并同步 `test/services/channel_method_parity_test.dart` 的总数（153）与按域分布；漏登记必红（方向 1：Dart 调用了 Kotlin 没定义 = 运行时 `MissingPluginException`）。
 - **注释与文档写事实**：写明「为什么」和踩过的坑；不确定的数字先跑命令再写。
-- **待办 / 路线图三件套的写法**（`docs/todo/`，2026-12-19 整理，原 `docs/roadmap.md` 2.74 MB + `docs/todo.md` 合并拆分）：
+- **待办 / 路线图三件套的写法**（`docs/todo/`，2026-12-19 整理，原 `docs/roadmap.md` 2.74 MB + `docs/todo.md` 合并拆分；2026-12-19 按方案 1 瘦身）：
   - `todo.md` 是**唯一待办入口**，只留未完成项（`[ ]`）。做完一条**就从 todo 删掉**，结论写进 `docs/base/base_audit.md` —— 不要在 todo 里留 `[x]` 已完成区。
-  - `roadmap.md` 只留**当前态**（§0 真机读数 · §1 架构与定稿决策 · §2 活跃任务表 · §2.1 需设备复验 · §3 推进顺序 · §4 待确认 · §5 编号映射 · §8 附录）；§6 / §7 只留占位，正文写「→ §6」指 `roadmap_history.md` 同名小节。
-  - **不再往顶部贴「上一版（第 8.xxx 版：…）」累积链**；一次更新要记过程就写 `docs/base/base_audit.md`，要补任务详情写 `roadmap_history.md` 对应段。
-  - `roadmap.md` 的 §2 只列**活跃行**（`[ ]` / `[~]`），每行 **4 格 + 行尾收尾竖线 + 一条任务不折行**（`test/architecture/roadmap_table_shape_guard_test.dart` 读的就是 `docs/todo/roadmap.md` 的 §2；格内竖线写 `\|`）；单行控制在 ~1500 字符内，别把整段过程塞进状态格。
-  - `roadmap_history.md` 是**只读归档，不再追加**（原文逐字保留，只把顶部粘连长链按 `上一版（` 边界拆过行）。
+  - `roadmap.md` 只留**当前态**：§0 指针与近期决策 · §1 定稿架构决策 · §2 少量遗留活跃行（不再重复维护旧 81 条 T 大表）· §2.1 需设备复验 · §3 推进顺序（以 todo 为准）· §4–§8 指向归档的占位；正文写「→ §6」「§7」指 `roadmap_history.md` 同名小节。**每次会话收尾都要检查 roadmap.md 是否需要同步**：只有影响定稿决策 / 设备复验 / 推进顺序 / 遗留活跃行才改；todo 的普通完成项只需删 todo + 写 base_audit。
+  - **不再往顶部贴「上一版（第 8.xxx 版：…）」累积链**；一次更新要记过程就写 `docs/base/base_audit.md`。
+  - `roadmap.md` 的 §2 若保留任务表：只列当前仍活跃的少量行（任务行 ≤ 20），每行 **4 格 + 行尾收尾竖线 + 一条任务不折行**（`test/architecture/roadmap_table_shape_guard_test.dart` 读的就是 `docs/todo/roadmap.md` 的 §2；格内竖线写 `\|`）；单行控制在 ~1500 字符内，别把整段过程塞进状态格。
+  - `roadmap_history.md` 是**历史归档**：原 §6/§7、旧版快照、原 §2 全文、已完成索引原文不改；日常交付流水不追加。**每次会话也纳入检查范围**：当前态大改/瘦身时，把被替换的旧版 `roadmap.md` 快照整段归档到末尾并更新顶部目录；历史归档指针失效时同步修正指针（不改原文）。
 
 ---
 

@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/source_guards.dart';
 
-/// `docs/todo/roadmap.md` 的 §2 任务表：**每个逻辑任务行恰好 4 格**，且**行尾有收尾竖线**。
+/// `docs/todo/roadmap.md` 的 §2 任务表：**若存在任务表，每个逻辑任务行恰好 4 格**，且**行尾有收尾竖线**；
+/// 2026-12-19 按「方案 1」瘦身后 §2 只留少量遗留活跃行（≤ 20），旧 81 条活跃大表已归档到 `roadmap_history.md`。
+/// 因而本文件不再要求读盘样本 >50 行，改为守卫「不再膨胀回旧式大表」。
 ///
 /// 这条守卫的第一版**自己是错的**，错法值得留在文件里：它用 `split('|')` 数格子，
 /// 于是把描述里**已经正确转义**的 `\|` 也当成分隔符 ⇒ T26 / T28 / T91 / T66 四行被报成
@@ -185,7 +187,7 @@ void main() {
   });
 
   test(
-    '反向锚点：真能数出 4 格的行（防提取退化成恒真）',
+    '§2 保持瘦身：不再膨胀回旧式大批任务表（活跃表行 ≤ 20）',
     skip: skipRoadmapFile ? ciSkipReason : null,
     () {
       final four = logicalRows(section2())
@@ -193,10 +195,10 @@ void main() {
           .length;
       expect(
         four,
-        greaterThan(50),
+        lessThanOrEqualTo(20),
         reason:
-            '§2 里能数出 4 格的任务行只有 $four 条 ——'
-            '要么解析退化了，要么表被大面积切坏，两种都要知道',
+            '§2 现在只留少量遗留活跃行（实际 $four 行）——'
+            '旧 81 条 T 活跃大表已归档到 roadmap_history.md，别再搬回来',
       );
     },
   );
