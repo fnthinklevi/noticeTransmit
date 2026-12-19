@@ -193,7 +193,8 @@ class _ChannelStatusPageState extends State<ChannelStatusPage> {
   /// 一键全链路自检（T220 片2c）：先确认（要真发测试消息），再串行跑每个已启用通道，
   /// 最后一张结果框。
   ///
-  /// 判据与边界都在 [runChainSelfCheck] 里（同族多条全测、串行、不写历史、不动主备锁存）；
+  /// 判据与边界都在 [runChainSelfCheck] 里（同族多条全测、串行、不写送达历史、不改主备锁存；
+  /// 成功时与手动测试同口径写健康记录，保证清完连续失败计数后下一次路由不再被旧记录挡住）；
   /// 这一层只负责确认与把结论画出来 —— 页面不重算"通没通"。
   Future<void> _runSelfCheck() async {
     final l10n = AppLocalizations.of(context);
@@ -214,6 +215,7 @@ class _ChannelStatusPageState extends State<ChannelStatusPage> {
           : await runChainSelfCheck(
               channels: collectActiveChannels(),
               send: defaultChainCheckSend,
+              onSuccess: recordChainCheckSuccess,
             );
     } catch (e) {
       // 整轮没跑起来（装配缺失等）：四族都给不出一行结论时，如实说这一轮没跑成。

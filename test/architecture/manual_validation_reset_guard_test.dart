@@ -81,6 +81,18 @@ void main() {
     expect(fnthink, contains('if (health.reachable'));
   });
 
+  test('全链路自检结论为通时补写健康单点，避免清计数后被旧记录挡回', () {
+    final chain = stripComments(read('lib/services/chain_self_check.dart'));
+    expect(chain, contains('Future<void> recordChainCheckSuccess('));
+    expect(
+      chain,
+      contains("const _chainHealthFamilies = {'webhook', 'app', 'email'};"),
+    );
+    expect(chain, contains('if (result.ok && onSuccess != null)'));
+    final page = stripComments(read('lib/pages/channel_status_page.dart'));
+    expect(page, contains('onSuccess: recordChainCheckSuccess'));
+  });
+
   test('幻念：探针为通与设置页测试成功都回调原生清零，失败不清', () {
     final probe = stripComments(
       read('lib/services/fnthink_channel_probe.dart'),

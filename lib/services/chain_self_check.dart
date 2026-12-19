@@ -6,7 +6,9 @@
 /// 三条硬边界（写在这里，因为这是所有调用点共享的那一份口径）：
 ///  ① **只打最小载荷**：webhook / 自建应用 / 邮件走各自的既有测试原语（一条测试消息），
 ///     幻念走非侵入探针（`/probe`，一条都不投）—— 不占幻念额度；
-///  ② **不写历史、不动主备锁存**：这几个原语本来就不经投递链，这里只做编排，不新增写口；
+///  ② **不写送达历史、不直接改主备锁存**：这几个原语本来就不经投递链，这里只做编排；
+///     但「结论为通」与手动测试同口径写一条新鲜可达的健康记录（[recordChainCheckSuccess]），
+///     否则原生连续失败计数虽已清零，路由仍会被旧的 Dart 健康记录判成不可用；
 ///  ③ **逐条串行、所有已启用通道都测**：同一族配了多条（例如 Webhook 族里同时有企微与
 ///     幻念）时每条各测一次，不再每族只挑一条；串行发起，避免并发让「结论一致」的验收
 ///     取决于谁先回来（用户连点两次时，第二次的结果取决于第一次的发完没发完）。
@@ -86,6 +88,7 @@ List<ActiveChannel> chainCheckTargets(List<ActiveChannel> channels) {
 Future<List<ChainCheckEntry>> runChainSelfCheck({
   required List<ActiveChannel> channels,
   required ChainCheckSend send,
+  Future<void> Function(ActiveChannel channel, int latencyMs)? onSuccess,
 }) async {
   final byFamily = <String, List<ActiveChannel>>{};
   for (final c in chainCheckTargets(channels)) {
@@ -105,7 +108,14 @@ Future<List<ChainCheckEntry>> runChainSelfCheck({
           ? target.configName
           : target.displayName;
       try {
+        final watch = Stopwatch()..start();
         final result = await send(target).timeout(kChainCheckBudget);
+        if (result.ok && onSuccess != null) {
+          // 健康记录写失败不能把已经通过的自检改判失败（与手动测试同口径）。
+          try {
+            await onSuccess(target, watch.elapsedMilliseconds);
+          } catch (_) {}
+        }
         out.add(
           ChainCheckEntry(
             family: family,
@@ -137,6 +147,37 @@ Future<List<ChainCheckEntry>> runChainSelfCheck({
     }
   }
   return out;
+}
+
+const _chainHealthFamilies = {'webhook', 'app', 'email'};
+
+/// 全链路自检结论为通后，把成功写进 Dart 健康单点（R374 验证补漏）。
+///
+/// 原生测试原语按 `family:id` 清掉了 `ChannelAvailability` 的连续失败计数，但路由的
+/// `available` 还读 Dart 健康记录：没有记录（NEVER_PROBED）、旧失败记录（FRESH_FAILURE）
+/// 或过期记录（STALE_SUCCESS）都会让刚清完计数的主通道继续被判不可用，下一次推送仍绕开它。
+/// 手动测试页本来就写这份记录；全链路自检原先只清零不写记录 —— 这里补齐，与手动测试同口径。
+///
+/// 幻念族不在此重写：`_checkFnthink` 的探针已经通过 `probeFnthinkChannels` 写过健康单点，
+/// 再写一次会把 `okSuccesses` 重复累加。空 id 不写；健康单点未装配/写失败吞掉，不改自检结论。
+Future<void> recordChainCheckSuccess(
+  ActiveChannel channel,
+  int latencyMs, {
+  ChannelHealthStore? health,
+}) async {
+  if (channel.id.isEmpty || !_chainHealthFamilies.contains(channel.family)) {
+    return;
+  }
+  try {
+    await (health ?? GetIt.instance<ChannelHealthStore>()).record(
+      channel.family,
+      channel.id,
+      reachable: true,
+      latencyMs: latencyMs,
+    );
+  } catch (_) {
+    // 健康记录是派生缓存：写失败不该把已经成功的自检改判成失败。
+  }
 }
 
 /// 生产那一发：按族走既有原语，**不新造第二套发送路径**。
