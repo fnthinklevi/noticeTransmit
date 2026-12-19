@@ -11,11 +11,15 @@
 1. 本文件（`AGENTS.md`）。
 2. `docs/base/base.md` —— 技术底座**主册**：技术栈、架构、MethodChannel 清单、数据库 schema、开发与构建规范、标准发版流程（§10.2）、测试基线（§12.3）、部署（§14）。
 3. 需要知道「这件事以前怎么处理的、踩过什么坑」时，读 `docs/base/base_audit.md` —— 批次**审计分册**：编号 51–331 的 246 条历史条目 + 13 条版本校准说明，开头有「编号索引」（编号 → 日期 → 主题），先查索引再翻正文。
-4. 专项手册：`docs/server_deploy_and_update_guide.md`（服务端部署/更新）、`docs/cert_rotation_runbook.md`（证书轮换）、`docs/release_regression_matrix.md`（发版回归矩阵）。
+4. 待办与路线图三件套（都在 `docs/todo/`，规则见 §4）：
+   - `docs/todo/todo.md` —— **唯一待办入口**（只留未完成：现在能做 / 等拍板 / 等真机），开工先看它；
+   - `docs/todo/roadmap.md` —— 路线图**当前态**（真机读数 / 架构与定稿决策 / §2 活跃任务表 / 推进顺序 / 待确认 / 编号映射 / 附录）；
+   - `docs/todo/roadmap_history.md` —— **只读归档**（原 §6 执行记录、原 §7 版本记录、旧版整份快照、原 §2 全文、已完成任务索引）；只查历史时进这份。
+5. 专项手册：`docs/server_deploy_and_update_guide.md`（服务端部署/更新）、`docs/cert_rotation_runbook.md`（证书轮换）、`docs/release_regression_matrix.md`（发版回归矩阵）。
 
 **冲突优先级**：代码 / 配置 / 测试的现读结果 **>** 本文件 **>** `base.md` 的陈述。文档与代码不一致时以代码为准，并在同一批里把文档改对（别只留一句"文档过时了"）。
 
-> 两册 base 文档在 `.gitignore` 的 `docs/*` 范围内，**不入 git、禁止上传 GitHub**，但仍必须在本机维护 —— 看不到它们在 `git status` 里，不等于可以不更新。
+> 两册 base 文档与 `docs/todo/` 三件套都在 `.gitignore` 的 `docs/*` 范围内，**不入 git、禁止上传 GitHub**，但仍必须在本机维护 —— 看不到它们在 `git status` 里，不等于可以不更新。
 
 ---
 
@@ -48,6 +52,7 @@ Android 端「通知推送助手」：监听通知栏消息 → 规则引擎过�
 | `test/`、`integration_test/` | Dart 单测 / 模拟器全功能闸门 |
 | `.github/workflows/`、`.github/scripts/` | CI 与本地发版脚本（`release_local.sh` / `release_emulator.sh` / `check_format.sh` / `check_version_consistency.sh`） |
 | `docs/base/` | 主册 `base.md` + 审计分册 `base_audit.md`（本地维护，不入库） |
+| `docs/todo/` | `todo.md`（唯一待办入口）/ `roadmap.md`（路线图·当前态）/ `roadmap_history.md`（只读归档）（本地维护，不入库） |
 
 版本基线（以现读为准，别照抄）：Flutter 3.47.7 / Dart 3.13.5、AGP 9.4.1 / Gradle 9.8.2 / Kotlin 2.4.21、JDK 21、Node 24 LTS、minSdk 24 / targetSdk 37、DB schema v27 / 12 表。
 
@@ -104,6 +109,12 @@ cd server; npm run server:stamp; npm run server:manifest; npm run server:verify;
 - **数据库迁移只向前兼容**：schema 变更走 `onUpgrade` 增量迁移，不许重建空库、不许丢历史记录；迁移脚本要有测试。
 - **契约单真值**：跨端字段以 `server/protocol/fnthink-v1.json` 为准，客户端/服务端/向量表三处断言；不要在一端"顺手"改名。
 - **注释与文档写事实**：写明「为什么」和踩过的坑；不确定的数字先跑命令再写。
+- **待办 / 路线图三件套的写法**（`docs/todo/`，2026-12-19 整理，原 `docs/roadmap.md` 2.74 MB + `docs/todo.md` 合并拆分）：
+  - `todo.md` 是**唯一待办入口**，只留未完成项（`[ ]`）。做完一条**就从 todo 删掉**，结论写进 `docs/base/base_audit.md` —— 不要在 todo 里留 `[x]` 已完成区。
+  - `roadmap.md` 只留**当前态**（§0 真机读数 · §1 架构与定稿决策 · §2 活跃任务表 · §2.1 需设备复验 · §3 推进顺序 · §4 待确认 · §5 编号映射 · §8 附录）；§6 / §7 只留占位，正文写「→ §6」指 `roadmap_history.md` 同名小节。
+  - **不再往顶部贴「上一版（第 8.xxx 版：…）」累积链**；一次更新要记过程就写 `docs/base/base_audit.md`，要补任务详情写 `roadmap_history.md` 对应段。
+  - `roadmap.md` 的 §2 只列**活跃行**（`[ ]` / `[~]`），每行 **4 格 + 行尾收尾竖线 + 一条任务不折行**（`test/architecture/roadmap_table_shape_guard_test.dart` 读的就是 `docs/todo/roadmap.md` 的 §2；格内竖线写 `\|`）；单行控制在 ~1500 字符内，别把整段过程塞进状态格。
+  - `roadmap_history.md` 是**只读归档，不再追加**（原文逐字保留，只把顶部粘连长链按 `上一版（` 边界拆过行）。
 
 ---
 
@@ -114,7 +125,7 @@ cd server; npm run server:stamp; npm run server:manifest; npm run server:verify;
 - **一次提交一件事**；"格式化全仓"与"逻辑修改"分开提交，保证 diff 可审。
 - 只提交本任务文件（见 §1 第 4 条）；提交前 `git status --short` 自查。
 - 禁止：`git reset --hard`、`git checkout -- .`、强推、改写已推送历史、未经授权 push、提交密钥/`.env`/恢复码/内部文档。
-- 若某文件被 `.gitignore` 忽略（如 `docs/base/*`、`update.md`），改动只在本机生效 —— 仍要改，并在交付说明里写清"未入库"。
+- 若某文件被 `.gitignore` 忽略（如 `docs/base/*`、`docs/todo/*`、`update.md`），改动只在本机生效 —— 仍要改，并在交付说明里写清"未入库"。
 
 ---
 

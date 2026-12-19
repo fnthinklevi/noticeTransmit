@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/source_guards.dart';
 
-/// `docs/roadmap.md` 的 §2 任务表：**每个逻辑任务行恰好 4 格**，且**行尾有收尾竖线**。
+/// `docs/todo/roadmap.md` 的 §2 任务表：**每个逻辑任务行恰好 4 格**，且**行尾有收尾竖线**。
 ///
 /// 这条守卫的第一版**自己是错的**，错法值得留在文件里：它用 `split('|')` 数格子，
 /// 于是把描述里**已经正确转义**的 `\|` 也当成分隔符 ⇒ T26 / T28 / T91 / T66 四行被报成
@@ -20,7 +20,7 @@ import '../support/source_guards.dart';
 ///
 /// ## 为什么这个文件里有两组用例（一组读盘、一组纯内联）
 ///
-/// `docs/` 整目录在 `.gitignore:109`，**roadmap 永远不在 CI 的 checkout 里**（它记着真实
+/// `docs/` 整目录在 `.gitignore`（`docs/*`），**roadmap 永远不在 CI 的 checkout 里**（它记着真实
 /// 域名与服务器 runbook，按策略不入库）。第一版把 5 条用例全部挂在读盘上，于是 CI 里
 /// 4 条必红（第 5 条 `正向锚点` 不碰盘，是唯一过去的那条）—— 不是代码坏了，是**守卫放错
 /// 了层**：没入库的文件不可能由 CI 跑的单元套件来守。`build-apk.yml:44` 同样跑
@@ -33,7 +33,7 @@ import '../support/source_guards.dart';
 ///    悄悄通过）；在本地跑则照常执行，读不到仍然是 ABORT —— 本地那半条牙齿没丢。
 void main() {
   final root = projectRoot();
-  final file = File('$root/docs/roadmap.md');
+  final file = File('$root/docs/todo/roadmap.md');
 
   // skip 必须**同时**满足「文件不在」与「在 CI 上」：只按 GITHUB_ACTIONS 判，
   // 就等于给 CI 发了张通行证；只按文件缺失判，本地误删/改名会被静默跳过（假绿）。
@@ -96,7 +96,7 @@ void main() {
         file.existsSync(),
         isTrue,
         reason:
-            'docs/roadmap.md 不在 —— 这条守卫必须为真，'
+            'docs/todo/roadmap.md 不在 —— 这条守卫必须为真，'
             '否则它会变成「永远通过」的那一种假绿',
       );
     },
