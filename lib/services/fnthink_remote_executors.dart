@@ -36,8 +36,9 @@ class DeviceL1Executor implements FnthinkL1Executor {
   ) async {
     try {
       final snapshot = await readSnapshot();
-      if (snapshot == null)
+      if (snapshot == null) {
         return const FnthinkL1Result.failed('report-failed');
+      }
       return FnthinkL1Result.ok(build(snapshot));
     } catch (_) {
       return const FnthinkL1Result.failed('report-failed');
