@@ -114,6 +114,15 @@ dev_dependencies:
 # vendored 补丁只改两处 cast，详见 third_party/sqflite_common/PATCHES.md。
 # 上游修复后删除本 override 与 third_party 目录。
 #
+# sqflite_sqlcipher 3.4.1 的可写库 open 没带 ENABLE_WRITE_AHEAD_LOGGING：
+# Dart 侧把库持久设为 WAL 后，每个新连接在 native open 里仍执行
+# setJournalMode("DELETE")，多连接开库抢排他锁 ⇒ 真机日志
+# "Could not change the database journal mode ... from 'wal' to 'delete' ...
+# database is locked"（2026-12-19 魅族/小米），切换窗口内其它连接写还会吃
+# SQLITE_BUSY（配对账没落下去 code 5）。vendored 补丁只在 `open()` 的 flags
+# 上按位或 `ENABLE_WRITE_AHEAD_LOGGING`，详见 third_party/sqflite_sqlcipher/PATCHES.md。
+# 上游修复后删除本 override 与 third_party 目录。
+#
 # shared_preferences_android 2.5.x 把读路换成 JNI，其类型转换表只认
 # Long/Double/String/Boolean/数组/List/Map，不认 Integer/Float；而原生往
 # FlutterSharedPreferences 写过 putInt（FnthinkLiveMode / ChannelAvailability），
@@ -126,6 +135,8 @@ dev_dependencies:
 dependency_overrides:
   sqflite_common:
     path: third_party/sqflite_common
+  sqflite_sqlcipher:
+    path: third_party/sqflite_sqlcipher
   shared_preferences_android: 2.4.28
 
 # sqlite3（dev 依赖，经 sqflite_common_ffi 供宿主侧 Dart 测试）的 build hook 默认
