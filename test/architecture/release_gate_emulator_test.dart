@@ -184,6 +184,53 @@ void main() {
       );
     });
 
+    test('CI 覆盖 API 34 基线 + API 37，且矩阵里的 37.0 必须带引号', () {
+      // API 37 的 SDK 包名是 android-37.0（官方仓库没有 android-37）；而
+      // android-emulator-runner 直接拼 `platforms;android-${apiLevel}` 与
+      // `system-images;android-${apiLevel};...`。若矩阵写成不带引号的 37.0，YAML 会把它
+      // 解析成浮点数 37（或渲染丢小数），装模拟器那一步就会找不到包。
+      final src = read('.github/workflows/integration_test.yml');
+      expect(
+        RegExp(r'api-level:\s*34\b').hasMatch(src),
+        isFalse,
+        reason: 'api-level 被写死成 34 ⇒ API 37 没进 CI',
+      );
+      expect(
+        RegExp(r"api_level: '34'").allMatches(src).length,
+        2,
+        reason: '两个 job 都要保留 API 34 稳定基线',
+      );
+      expect(
+        RegExp(r"api_level: '37\.0'").allMatches(src).length,
+        2,
+        reason: "两个 job 都要覆盖 API 37（写成带引号的 '37.0'）",
+      );
+      expect(
+        src.contains(r'api-level: "${{ matrix.api_level }}"'),
+        isTrue,
+        reason: 'api-level 必须从矩阵取值，不能退回单个固定版本',
+      );
+      expect(
+        RegExp(
+          r'^\s*fail-fast: false\s*$',
+          multiLine: true,
+        ).allMatches(src).length,
+        2,
+        reason: 'fail-fast: false ⇒ 一个 API 版本红不让另一个版本被取消、丢结论',
+      );
+      for (final artifact in [
+        r'name: device-basic-report-api${{ matrix.api_label }}',
+        r'name: device-basic-build-api${{ matrix.api_label }}',
+        r'name: walkthrough-report-api${{ matrix.api_label }}',
+      ]) {
+        expect(
+          src.contains(artifact),
+          isTrue,
+          reason: '$artifact 缺了 ⇒ 两个矩阵腿产物重名，upload-artifact 会互相顶掉',
+        );
+      }
+    });
+
     test('每个 job 都有显式超时预算，且失败会在 run 页面留痕', () {
       final src = read('.github/workflows/integration_test.yml');
       // 只在 jobs: 段里数（on: 下也有两空格缩进的键，会混进来）

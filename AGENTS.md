@@ -70,8 +70,11 @@ flutter test test/xxx_test.dart   # 单文件
 flutter gen-l10n
 
 # 集成/冒烟：必须模拟器（见 §1 第 6 条），禁止 -d 真机序列号
+# CI（integration_test.yml）两个 job 都跑 API 34 基线 + API 37（targetSdk 37）；
+# 注意 API 37 的 SDK 包名是 android-37.0（没有 android-37），CI 矩阵里写 '37.0'
 flutter emulators --launch ci_api34_pixel6
 flutter test integration_test/smoke_test.dart -d emulator-5554
+# CI 的模拟器带 -camera-back none：扫码只覆盖降级分支；真实相机预览/解码仍用带模拟摄像头的本地 AVD 验
 
 # Kotlin 单测（改 android/ 后；gradlew 在 android/ 下）
 cd android; .\gradlew.bat :app:testDebugUnitTest; cd ..

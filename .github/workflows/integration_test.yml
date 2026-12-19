@@ -8,6 +8,12 @@
 #     · walkthrough    = 发版全功能点击闸门（一条长链路，单独预算，不与上面抢时间）
 #   两个 job 各判各的 ⇒ 哪个红一目了然，也不会互相顶掉结论。
 #
+# API 覆盖（2026-12-19）：两个 job 都跑 API 34（稳定基线）+ API 37（targetSdk 37）。
+#   ⚠ android-emulator-runner 会把 api-level 原样拼成 platforms;android-${apiLevel} 与
+#     system-images;android-${apiLevel};${target};${arch}；API 37 的 SDK 包名是
+#     android-37.0（没有 android-37，另有 37.1/37.2），所以矩阵里必须写 '37.0' 而不是 37，
+#     否则 sdkmanager 找不到包直接红在装模拟器这一步。
+#
 # 每条失败都会：写 ::error:: 注解（run 页面直接可见，不再只能下日志）、把设备日志
 # 落进 test_report/、无论成败都上传产物（绿的时候要能证明它真跑过，而不是"没跑所以绿"）。
 name: Integration Test
@@ -27,9 +33,17 @@ env:
 
 jobs:
   device-basic:
-    name: 冒烟主链路 + 仪表测试
+    name: 冒烟主链路 + 仪表测试（API ${{ matrix.api_level }}）
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api_level: '34'
+            api_label: '34'
+          - api_level: '37.0'
+            api_label: '37'
     steps:
       - uses: actions/checkout@v7
 
@@ -65,7 +79,7 @@ jobs:
       - name: Run smoke + instrumented tests on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: "${{ matrix.api_level }}"
           arch: x86_64
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
@@ -100,10 +114,10 @@ jobs:
             adb logcat -d -v time -t 3000 > test_report/logcat.txt 2>&1
             adb shell dumpsys activity activities > test_report/activities.txt 2>&1
             adb logcat -d -b crash -t 500 > test_report/logcat_crash.txt 2>&1
-            echo "CI-STATUS device-basic smoke=$(cat test_report/smoke_status.txt) connectedAndroidTest=$(cat test_report/connected_status.txt)"
-            if [ "$(cat test_report/smoke_status.txt)" != "0" ]; then echo "::error::device-basic 失败 smoke=$(cat test_report/smoke_status.txt) connectedAndroidTest=$(cat test_report/connected_status.txt)"; fi
+            echo "CI-STATUS device-basic api=${{ matrix.api_level }} smoke=$(cat test_report/smoke_status.txt) connectedAndroidTest=$(cat test_report/connected_status.txt)"
+            if [ "$(cat test_report/smoke_status.txt)" != "0" ]; then echo "::error::device-basic（API ${{ matrix.api_level }}）失败 smoke=$(cat test_report/smoke_status.txt) connectedAndroidTest=$(cat test_report/connected_status.txt)"; fi
             if [ "$(cat test_report/connected_status.txt)" != "0" ]; then echo "::warning::connectedAndroidTest=$(cat test_report/connected_status.txt)（历史遗留问题，不阻塞发版）"; tail -n 60 test_report/connected.log; fi
-            if [ -n "$GITHUB_STEP_SUMMARY" ]; then { echo "### device-basic"; echo "- smoke（4 个分步用例）：exit \`$(cat test_report/smoke_status.txt)\`"; echo "- connectedAndroidTest：exit \`$(cat test_report/connected_status.txt)\` ⚠ 软警告（历史遗留）"; grep -E "All tests passed|Some tests failed|FAILURE|Exception" test_report/smoke.log | tail -n 15; true; } >> "$GITHUB_STEP_SUMMARY"; fi
+            if [ -n "$GITHUB_STEP_SUMMARY" ]; then { echo "### device-basic（API ${{ matrix.api_level }}）"; echo "- smoke（4 个分步用例）：exit \`$(cat test_report/smoke_status.txt)\`"; echo "- connectedAndroidTest：exit \`$(cat test_report/connected_status.txt)\` ⚠ 软警告（历史遗留）"; grep -E "All tests passed|Some tests failed|FAILURE|Exception" test_report/smoke.log | tail -n 15; true; } >> "$GITHUB_STEP_SUMMARY"; fi
             # 只 smoke 硬失败才让 job fail；connectedAndroidTest 不阻塞
             [ "$(cat test_report/smoke_status.txt)" = "0" ]
 
@@ -111,7 +125,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: device-basic-report
+          name: device-basic-report-api${{ matrix.api_label }}
           path: test_report/
           if-no-files-found: error
           retention-days: 14
@@ -120,18 +134,26 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: device-basic-build
+          name: device-basic-build-api${{ matrix.api_label }}
           path: build/
           if-no-files-found: ignore
 
   walkthrough:
-    name: 发版全功能点击闸门
+    name: 发版全功能点击闸门（API ${{ matrix.api_level }}）
     runs-on: ubuntu-24.04
     # 单独预算：闸门按用例分**独立调用**跑（一条挂住会带走同 isolate 里后面的用例，
     # 见 release_emulator.sh 第 16 轮的说明），所以这里的算式是
     #   Σ(四条用例超时)=25′ + 每次调用的重装/启动 4×4′ + smoke + 构建
     # 顶格 45′ 会被"四条同时挂满"这种病态形状先掐掉 ⇒ 提到 60′（正常轮实测 ~12′）。
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api_level: '34'
+            api_label: '34'
+          - api_level: '37.0'
+            api_label: '37'
     steps:
       - uses: actions/checkout@v7
 
@@ -166,7 +188,7 @@ jobs:
       - name: Run full-feature click gate on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: "${{ matrix.api_level }}"
           arch: x86_64
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
@@ -183,16 +205,16 @@ jobs:
             cat test_report/walkthrough.log
             adb logcat -d -v time -t 3000 > test_report/logcat.txt 2>&1
             adb logcat -d -b crash -t 500 > test_report/logcat_crash.txt 2>&1
-            echo "CI-STATUS walkthrough release_walkthrough_test=$(cat test_report/walk_status.txt)"
-            if [ "$(cat test_report/walk_status.txt)" != "0" ]; then grep -E "GATE-STEP-FAIL|GATE-DIAG" test_report/walkthrough.log | tail -n 40; tail -n 60 test_report/logcat_crash.txt; echo "::error::walkthrough 失败 exit=$(cat test_report/walk_status.txt)（GATE-STEP-FAIL 见日志与产物）"; fi
-            if [ -n "$GITHUB_STEP_SUMMARY" ]; then { echo "### walkthrough"; echo "- release_walkthrough_test.dart：exit \`$(cat test_report/walk_status.txt)\`"; grep -E "GATE-STEP-FAIL|All tests passed|Some tests failed" test_report/walkthrough.log | tail -n 15; true; } >> "$GITHUB_STEP_SUMMARY"; fi
+            echo "CI-STATUS walkthrough api=${{ matrix.api_level }} release_walkthrough_test=$(cat test_report/walk_status.txt)"
+            if [ "$(cat test_report/walk_status.txt)" != "0" ]; then grep -E "GATE-STEP-FAIL|GATE-DIAG" test_report/walkthrough.log | tail -n 40; tail -n 60 test_report/logcat_crash.txt; echo "::error::walkthrough（API ${{ matrix.api_level }}）失败 exit=$(cat test_report/walk_status.txt)（GATE-STEP-FAIL 见日志与产物）"; fi
+            if [ -n "$GITHUB_STEP_SUMMARY" ]; then { echo "### walkthrough（API ${{ matrix.api_level }}）"; echo "- release_walkthrough_test.dart：exit \`$(cat test_report/walk_status.txt)\`"; grep -E "GATE-STEP-FAIL|All tests passed|Some tests failed" test_report/walkthrough.log | tail -n 15; true; } >> "$GITHUB_STEP_SUMMARY"; fi
             [ "$(cat test_report/walk_status.txt)" = "0" ]
 
       - name: Upload test report（无论成败都留档）
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: walkthrough-report
+          name: walkthrough-report-api${{ matrix.api_label }}
           path: test_report/
           if-no-files-found: error
           retention-days: 14
