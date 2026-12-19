@@ -219,6 +219,7 @@ class AppChannelSender(private val context: Context) {
                 secret = null,
                 recordId = info.id,
                 force = force,
+                extraHeaders = headers,
                 appChannelId = cfg.id,
                 appTypeLabel = cfg.type,
                 onResult = { result ->

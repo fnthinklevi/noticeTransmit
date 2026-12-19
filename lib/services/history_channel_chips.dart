@@ -32,6 +32,8 @@ int deliveryAttention(String status) {
     'intercepted': 2,
     'sending': 3,
     'pending': 3,
+    backupDisabledStatus: 4,
+    notRoutedStatus: 4,
     'success': 4,
   };
   return attention[status] ?? 3;
@@ -84,6 +86,7 @@ class DeliveryTally {
     required this.blacklisted,
     required this.notPushed,
     required this.inFlight,
+    required this.backupDisabled,
   });
 
   final int total;
@@ -98,6 +101,9 @@ class DeliveryTally {
 
   final int inFlight;
 
+  /// 备用通道本轮未启用（主备路由未选中），不计入失败/在途。
+  final int backupDisabled;
+
   bool get isEmpty => total == 0;
 }
 
@@ -108,9 +114,15 @@ DeliveryTally tallyDelivery(Map<String, dynamic> deliveryStatus) {
   var blacklisted = 0;
   var notPushed = 0;
   var other = 0;
+  var backupDisabled = 0;
   for (final info in deliveryStatus.values) {
     final status = info is Map ? (info['status']?.toString() ?? '') : '';
-    if (deliveredStatuses.contains(status)) {
+    if (status == backupDisabledStatus) {
+      backupDisabled++;
+    } else if (status == notRoutedStatus) {
+      // 本轮被路由跳过（如降级走备用时的原主通道）：不是投递失败，也不该算在途。
+      notPushed++;
+    } else if (deliveredStatuses.contains(status)) {
       done++;
     } else if (notDeliveredStatuses.contains(status)) {
       // "没成"的三种再分口径：真失败 / 黑名单拦下 / 其余没发出去。词表不在这里列，
@@ -136,5 +148,6 @@ DeliveryTally tallyDelivery(Map<String, dynamic> deliveryStatus) {
     blacklisted: blacklisted,
     notPushed: notPushed,
     inFlight: other,
+    backupDisabled: backupDisabled,
   );
 }

@@ -952,6 +952,9 @@ class NotificationService {
       'DELIVERED' => peerDeliveredStatus,
       'DISPLAYED' => peerDisplayedStatus,
       'DROPPED' => 'failed',
+      // 主备路由未选中这个通道：原生给的真实终态（避免快照里的 pending 永远「发送中」）。
+      'BACKUP_DISABLED' => backupDisabledStatus,
+      'NOT_ROUTED' => notRoutedStatus,
       _ => 'failed',
     };
     // 送达键：deliveryStatus 的键与 webhook_delivery_log.tag 共用同一串，
@@ -1033,8 +1036,9 @@ class NotificationService {
       );
       return;
     }
-    // 送达日志只记终态（paused 未实际发送，不落日志）
-    if (normalized != 'paused') {
+    // 送达日志只记真正尝试过的终态：暂停/未路由/备份未启用都没实际发送，不落日志。
+    if (normalized != 'paused' &&
+        !routingSkippedStatuses.contains(normalized)) {
       try {
         await DatabaseHelper().insertDeliveryLog(
           channelUrl: channelUrl,

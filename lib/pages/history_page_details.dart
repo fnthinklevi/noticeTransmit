@@ -80,6 +80,14 @@ extension _HistoryPageDetails on _HistoryPageState {
               color: deliveryStatusColor(context, 'intercepted'),
             ),
           ),
+        if (tally.backupDisabled > 0)
+          Text(
+            dot + l10n.historyTallyBackupDisabled(tally.backupDisabled),
+            style: TextStyle(
+              fontSize: 10,
+              color: deliveryStatusColor(context, backupDisabledStatus),
+            ),
+          ),
         if (tally.inFlight > 0)
           Text(
             dot + l10n.historyTallyInFlight(tally.inFlight),
@@ -168,6 +176,8 @@ extension _HistoryPageDetails on _HistoryPageState {
                     l10n.historyTallyBlacklisted(tally.blacklisted),
                   if (tally.notPushed > 0)
                     l10n.historyTallyNotPushed(tally.notPushed),
+                  if (tally.backupDisabled > 0)
+                    l10n.historyTallyBackupDisabled(tally.backupDisabled),
                   if (tally.inFlight > 0)
                     l10n.historyTallyInFlight(tally.inFlight),
                 ].join(' · '),

@@ -361,6 +361,8 @@ extension _HistoryPageRows on _HistoryPageState {
         if (tally.blacklisted > 0)
           l10n.historyTallyBlacklisted(tally.blacklisted),
         if (tally.notPushed > 0) l10n.historyTallyNotPushed(tally.notPushed),
+        if (tally.backupDisabled > 0)
+          l10n.historyTallyBackupDisabled(tally.backupDisabled),
         if (tally.inFlight > 0) l10n.historyTallyInFlight(tally.inFlight),
       ].join(' · '),
       corner: index == 0

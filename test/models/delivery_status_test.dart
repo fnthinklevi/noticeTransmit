@@ -109,6 +109,27 @@ void main() {
         isFalse,
       );
     });
+
+    test('备份未启用/本轮未发送不污染「没发出去的」与「已送达」的桶', () {
+      final mixed = statusOf(['success', 'backup_disabled', 'not_routed']);
+      expect(
+        matchDeliveryFilter(mixed, deliveryFilterDelivered),
+        isTrue,
+        reason: '主通道已成功，未参与路由的备份格不该把整条记录拉成未送达',
+      );
+      expect(matchDeliveryFilter(mixed, deliveryFilterNotDelivered), isFalse);
+      expect(
+        matchDeliveryFilter(
+          statusOf(['failed', 'backup_disabled']),
+          deliveryFilterNotDelivered,
+        ),
+        isTrue,
+      );
+      expect(
+        deliveryBucketOf(statusOf(['backup_disabled'])),
+        deliveryBucketNone,
+      );
+    });
   });
 
   group('精筛：已送达那一档', () {

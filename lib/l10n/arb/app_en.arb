@@ -1150,6 +1150,8 @@
   "deliveryNotAccounted": "Not accounted",
   "deliveryUnknown": "Status unknown",
   "deliveryPausedNotSent": "Paused · not sent",
+  "deliveryBackupDisabled": "Backup channel not enabled",
+  "deliveryNotRouted": "Not sent this round",
   "pushPausedByUser": "Paused by user",
   "deliveryNotPushed": "Not sent",
   "deliveryBlacklistNotPushed": "Not sent · blacklist",
@@ -1198,6 +1200,14 @@
   },
   "historyTallyInFlight": "{n} in flight",
   "@historyTallyInFlight": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "historyTallyBackupDisabled": "{n} not enabled",
+  "@historyTallyBackupDisabled": {
     "placeholders": {
       "n": {
         "type": "int"

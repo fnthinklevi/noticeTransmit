@@ -2154,6 +2154,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deliveryPausedNotSent => '暂停未发送';
 
   @override
+  String get deliveryBackupDisabled => '备份渠道未启用';
+
+  @override
+  String get deliveryNotRouted => '本轮未发送';
+
+  @override
   String get pushPausedByUser => '已暂停';
 
   @override
@@ -2199,6 +2205,11 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String historyTallyInFlight(int n) {
     return '$n 在途';
+  }
+
+  @override
+  String historyTallyBackupDisabled(int n) {
+    return '$n 条未启用';
   }
 
   @override

@@ -1149,6 +1149,8 @@
   "deliveryNotAccounted": "未入账",
   "deliveryUnknown": "状态未知",
   "deliveryPausedNotSent": "暂停未发送",
+  "deliveryBackupDisabled": "备份渠道未启用",
+  "deliveryNotRouted": "本轮未发送",
   "pushPausedByUser": "已暂停",
   "deliveryNotPushed": "未推送",
   "deliveryBlacklistNotPushed": "黑名单未推送",
@@ -1197,6 +1199,14 @@
   },
   "historyTallyInFlight": "{n} 在途",
   "@historyTallyInFlight": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "historyTallyBackupDisabled": "{n} 条未启用",
+  "@historyTallyBackupDisabled": {
     "placeholders": {
       "n": {
         "type": "int"

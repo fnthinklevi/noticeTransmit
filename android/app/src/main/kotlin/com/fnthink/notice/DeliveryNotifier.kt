@@ -23,6 +23,18 @@ object DeliveryNotifier {
      */
     const val STATUS_DROPPED = "DROPPED"
 
+    /**
+     * 主备路由的**未参与**终态（同样不是一次投递尝试，不写送达日志）：
+     * - [STATUS_BACKUP_DISABLED]：备用通道因本轮未启用备用路由而没有参与（如未开启主备自动切换，
+     *   主通道存在时只推主通道）；
+     * - [STATUS_NOT_ROUTED]：其他未参与路由的启用通道（例如降级走备用时的原主通道）。
+     *
+     * 手推/合成记录/延迟到点等路径的送达快照会先给全部启用通道写 `pending`，但原生路由
+     * 只把通知交给子集——不回传这两个终态，没被选中的那一格就永远停在「发送中」。
+     */
+    const val STATUS_BACKUP_DISABLED = "BACKUP_DISABLED"
+    const val STATUS_NOT_ROUTED = "NOT_ROUTED"
+
     fun notify(
         context: Context,
         notificationId: String,

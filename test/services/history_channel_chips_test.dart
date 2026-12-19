@@ -167,7 +167,12 @@ void main() {
       expect(t.done, 0);
       expect(t.failed, 0);
       expect(
-        t.inFlight + t.done + t.failed + t.blacklisted + t.notPushed,
+        t.inFlight +
+            t.done +
+            t.failed +
+            t.blacklisted +
+            t.notPushed +
+            t.backupDisabled,
         t.total,
         reason: '各档必须覆盖全部：漏一档就会出现"共 3 条 · 2 成功"这种对不上的账',
       );
@@ -190,7 +195,38 @@ void main() {
         'chan:g': {'status': 'weird'},
       });
       expect(t.total, 7);
-      expect(t.inFlight + t.done + t.failed + t.blacklisted + t.notPushed, 7);
+      expect(
+        t.inFlight +
+            t.done +
+            t.failed +
+            t.blacklisted +
+            t.notPushed +
+            t.backupDisabled,
+        7,
+      );
+    });
+
+    test('备份渠道未启用单独成一档，不算失败也不算在途', () {
+      final t = tallyDelivery({
+        'chan:feishu_app': {'status': 'failed'},
+        'chan:feishu': {'status': 'backup_disabled'},
+        'chan:fnthink': {'status': 'backup_disabled'},
+        'chan:email': {'status': 'not_routed'},
+      });
+      expect(t.total, 4);
+      expect(t.failed, 1);
+      expect(t.backupDisabled, 2);
+      expect(t.notPushed, 1);
+      expect(t.inFlight, 0);
+      expect(
+        t.inFlight +
+            t.done +
+            t.failed +
+            t.blacklisted +
+            t.notPushed +
+            t.backupDisabled,
+        4,
+      );
     });
   });
 }

@@ -2250,6 +2250,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deliveryPausedNotSent => 'Paused · not sent';
 
   @override
+  String get deliveryBackupDisabled => 'Backup channel not enabled';
+
+  @override
+  String get deliveryNotRouted => 'Not sent this round';
+
+  @override
   String get pushPausedByUser => 'Paused by user';
 
   @override
@@ -2295,6 +2301,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String historyTallyInFlight(int n) {
     return '$n in flight';
+  }
+
+  @override
+  String historyTallyBackupDisabled(int n) {
+    return '$n not enabled';
   }
 
   @override

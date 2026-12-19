@@ -78,6 +78,20 @@ const List<String> notDeliveredStatuses = <String>[
 /// 它是终态 —— 判据见 [deliveryCellIsAcceptedOnly]）。
 const List<String> unsettledStatuses = <String>['pending', 'queued'];
 
+/// 主备路由判定没有选中这一格时，原生回传的两个**未参与终态**：
+/// - [backupDisabledStatus]：备用通道本轮未启用（主通道存在且未开启主备自动切换等）；
+/// - [notRoutedStatus]：其他已启用但本轮没被路由到的通道。
+///
+/// 它们不是"没发出去"的失败，也不该让一条已由主通道送到的记录在筛选里掉进
+/// "没发出去的"；算桶与统计时按"不参与送达判定"处理，但历史详情里的那一格仍照实显示，
+/// 不让它永远停在 `pending`（「发送中」）。
+const String backupDisabledStatus = 'backup_disabled';
+const String notRoutedStatus = 'not_routed';
+const List<String> routingSkippedStatuses = <String>[
+  backupDisabledStatus,
+  notRoutedStatus,
+];
+
 /// 超时清扫写下的原因（历史详情会原样显示）。
 const String deliveryNoReceiptReason = 'no-receipt';
 
@@ -322,6 +336,7 @@ String deliveryBucketOf(Map<String, dynamic> status) {
   final states = status.values
       .whereType<Map>()
       .map((m) => m['status']?.toString())
+      .where((s) => !routingSkippedStatuses.contains(s))
       .toList();
   // 顺序有意：先认"没发出去的"（任一命中）再认"已送达"（全部相等）。
   // 一条既有 failed 又有 success 的记录，用户要看到的是"它没全送出去"，不是"它送出去过"。

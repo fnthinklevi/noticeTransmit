@@ -63,6 +63,11 @@ String deliveryStatusText(
       // T175 ③：快照有这一族、送达表没有这一格。旧界面直接不画那一行，
       // 用户读到的就是"这条只发过一个通道"——而事实是这一格从来没被写过。
       return l10n.deliveryNotAccounted;
+    case backupDisabledStatus:
+      // 主备路由没有选中备用通道：给一个明确终态，不再一直说「发送中」误导用户。
+      return l10n.deliveryBackupDisabled;
+    case notRoutedStatus:
+      return l10n.deliveryNotRouted;
     default:
       return l10n.deliveryUnknown;
   }
@@ -88,6 +93,8 @@ Color deliveryStatusColor(BuildContext context, String status) {
     // 球在服务器那边"。两档都画蓝会让"哪一段没做完"这件事在屏上分不出来。
     'queued' => AppColors.teal,
     notAccountedStatus => AppColors.orange,
+    backupDisabledStatus => AppColors.systemGray(context),
+    notRoutedStatus => AppColors.systemGray(context),
     _ => AppColors.systemGray(context),
   };
 }

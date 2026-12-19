@@ -95,6 +95,15 @@ void main() {
       expect(delivery['status'], 'queued');
     });
 
+    test('主备路由未选中回传：BACKUP_DISABLED → backup_disabled（不是 failed）', () async {
+      const id = 'sms_1700000000001_backup';
+      service.addRecord(smsRecord(id: id));
+      await service.updateDelivery(id, 'FEISHU', 'BACKUP_DISABLED', '');
+      final delivery = service.records.first.deliveryStatus['chan:feishu'];
+      expect(delivery, isNotNull);
+      expect(delivery['status'], 'backup_disabled');
+    });
+
     test('幻念端点回执：DELIVERED 回传 → delivered（不是 failed）', () async {
       service.addRecord(smsRecord());
       await service.updateDelivery(

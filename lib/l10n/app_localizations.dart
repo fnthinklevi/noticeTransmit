@@ -4051,6 +4051,18 @@ abstract class AppLocalizations {
   /// **'暂停未发送'**
   String get deliveryPausedNotSent;
 
+  /// No description provided for @deliveryBackupDisabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'备份渠道未启用'**
+  String get deliveryBackupDisabled;
+
+  /// No description provided for @deliveryNotRouted.
+  ///
+  /// In zh, this message translates to:
+  /// **'本轮未发送'**
+  String get deliveryNotRouted;
+
   /// No description provided for @pushPausedByUser.
   ///
   /// In zh, this message translates to:
@@ -4122,6 +4134,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'{n} 在途'**
   String historyTallyInFlight(int n);
+
+  /// No description provided for @historyTallyBackupDisabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'{n} 条未启用'**
+  String historyTallyBackupDisabled(int n);
 
   /// No description provided for @historyDeliveryDetail.
   ///

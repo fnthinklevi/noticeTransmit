@@ -4,6 +4,47 @@ import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 
+/** 主备路由后**没有被本轮选中**的启用通道类型：只用于给历史快照补上真实终态。 */
+internal enum class UnroutedChannelKind {
+    BACKUP_DISABLED,
+    NOT_ROUTED,
+}
+
+internal data class UnroutedDeliveryChannel(
+    val wireType: String,
+    val kind: UnroutedChannelKind,
+)
+
+/**
+ * 把本轮在扇出范围内、但路由没有选中的通道按线值类型汇总。
+ *
+ * 同一线值类型可能在配置里有多条（如两个飞书 webhook）——它们共用 Dart 侧同一格
+ * `chan:<type>`；只要该类型里有一条被路由选中，就不能把这一格判成"未参与"。
+ * 其余没被选中的类型：若该类型所有候选角色都是 BACKUP，就是「备份渠道未启用」；
+ * 其他（降级走备用时被跳过的原主通道等）归「本轮未发送」。
+ */
+internal fun classifyUnroutedDeliveryChannels(
+    scopedCandidates: List<Pair<String, ChannelRole>>,
+    routedWireTypes: Set<String>,
+): List<UnroutedDeliveryChannel> {
+    val routed = routedWireTypes.map { it.lowercase() }.toSet()
+    val rolesByType = linkedMapOf<String, MutableList<ChannelRole>>()
+    for ((wireType, role) in scopedCandidates) {
+        if (wireType.lowercase() in routed) continue
+        rolesByType.getOrPut(wireType) { mutableListOf() }.add(role)
+    }
+    return rolesByType.map { (wireType, roles) ->
+        UnroutedDeliveryChannel(
+            wireType = wireType,
+            kind = if (roles.all { it == ChannelRole.BACKUP }) {
+                UnroutedChannelKind.BACKUP_DISABLED
+            } else {
+                UnroutedChannelKind.NOT_ROUTED
+            },
+        )
+    }
+}
+
 /**
  * 四族通道扇出与主备路由（P1-2）。
  *
@@ -118,6 +159,12 @@ internal class ChannelFanout(
             // 只有这一条路知道本轮真正路由到哪些通道；历史快照必须按这一份建，
             // 否则没被选中的备用通道会在历史里永远停在「在途」。
             webhookSender.sendBroadcast(info, routedChannels = routed.deliveryTypes)
+        } else if (onWebhooksComplete == null) {
+            // 手推 / 合成记录 / 延迟到点这些路已经没有机会再建快照（Dart 侧落库时
+            // 先给全部启用通道写了 pending），但实际只发给 routed 那几族。没被选中的
+            // 通道必须收到一个真实终态，否则那一格会永远停在「发送中」。
+            // 聚合组有 onWebhooksComplete（成员由 MERGE 汇总回写），不在这里逐格回传。
+            notifyUnroutedChannels(info.id, routed.unrouted)
         }
         webhookSender.sendWebhooksOnly(
             info,
@@ -146,6 +193,25 @@ internal class ChannelFanout(
         )
     }
 
+    private fun notifyUnroutedChannels(
+        notificationId: String,
+        channels: List<UnroutedDeliveryChannel>,
+    ) {
+        for (channel in channels) {
+            val status = when (channel.kind) {
+                UnroutedChannelKind.BACKUP_DISABLED -> DeliveryNotifier.STATUS_BACKUP_DISABLED
+                UnroutedChannelKind.NOT_ROUTED -> DeliveryNotifier.STATUS_NOT_ROUTED
+            }
+            DeliveryNotifier.notifyRaw(
+                context = context,
+                notificationId = notificationId,
+                type = channel.wireType,
+                status = status,
+                message = "",
+            )
+        }
+    }
+
     /** 一次扇出对应的四族目标集合（路由后的结果，可能比配置里少） */
     private class RoutedChannels(
         val webhooks: List<ConfigManager.WebhookChannelConfig>,
@@ -154,6 +220,8 @@ internal class ChannelFanout(
         val fnthinks: List<FnthinkChannelConfig>,
         /** 本轮为「降级走备用」：直接取 [ChannelRouting.Decision.engagedBackup]，不自行推断 */
         val viaBackup: Boolean,
+        /** 扇出范围内、但本轮路由没有选中的通道类型及其未参与原因 */
+        val unrouted: List<UnroutedDeliveryChannel>,
     ) {
         /**
          * 本轮真正交给发送器的通道类型。历史广播带这一份，Dart 才不会把没被选中的
@@ -229,16 +297,34 @@ internal class ChannelFanout(
         // 自建应用取 `cfg.type`（本就是 `wecom_app` 这一形态），邮件/幻念各只有一种 slug
         // （回传侧写的就是 "EMAIL" / "fnthink"，见 dispatchEmail 与 dispatchFnthinkHook）。
         fun inScope(slug: String) = RepushScope.accepts(onlySlugs, slug)
+        val selectedWebhooks = webhooks.filter {
+            ("webhook:" + it.id) in want && inScope(ChannelRegistry.spec(it.type).slug)
+        }
+        val selectedApps = apps.filter { ("app:" + it.id) in want && inScope(it.type.lowercase()) }
+        val selectedEmails = emails.filter { ("email:" + it.id) in want && inScope("email") }
+        val selectedFnthinks = fnthinks.filter { ("fnthink:" + it.id) in want && inScope("fnthink") }
+        val routedTypes = routedDeliveryTypes(
+            selectedWebhooks.map { it.type.name },
+            selectedApps.map { it.type },
+            selectedEmails.isNotEmpty(),
+            selectedFnthinks.isNotEmpty(),
+        )
+        val scopedCandidates = buildList {
+            webhooks.filter { inScope(ChannelRegistry.spec(it.type).slug) }
+                .forEach { add(it.type.name to it.role) }
+            apps.filter { inScope(it.type.lowercase()) }.forEach { add(it.type to it.role) }
+            emails.filter { inScope("email") }.forEach { add("EMAIL" to it.role) }
+            fnthinks.filter { inScope("fnthink") }.forEach { add("fnthink" to it.role) }
+        }
         return RoutedChannels(
-            webhooks.filter {
-                ("webhook:" + it.id) in want && inScope(ChannelRegistry.spec(it.type).slug)
-            },
-            apps.filter { ("app:" + it.id) in want && inScope(it.type.lowercase()) },
-            emails.filter { ("email:" + it.id) in want && inScope("email") },
-            fnthinks.filter { ("fnthink:" + it.id) in want && inScope("fnthink") },
+            selectedWebhooks,
+            selectedApps,
+            selectedEmails,
+            selectedFnthinks,
             // T132：标记取 `viaBackup`（本轮不是"只推可用主"），不再取锁存位 `engagedBackup` ——
             // 后者只答"要不要从此以备用为准"，兜底那一档推了全部候选却不该锁存。
             viaBackup = decision.viaBackup,
+            unrouted = classifyUnroutedDeliveryChannels(scopedCandidates, routedTypes.toSet()),
         )
     }
 

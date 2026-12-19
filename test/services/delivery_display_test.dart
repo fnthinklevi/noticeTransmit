@@ -20,7 +20,8 @@ void main() {
     // T154 端到端：六档 → **七档**（加 `delivered`，对端取走后的回执档）；
     // T175 ③：七档 → **八档**（加 `notAccounted`，快照有这一族而送达表缺这一格）；
     // P2-1：八档 → **九档**（加 `displayed`，对端显示出来了 —— 与 `delivered` 分开）。
-    test('九个认得的状态各有一句，且互不相同', () {
+    // R369：九档 → **十一档**（主备路由未参与终态：`backup_disabled` / `not_routed`）。
+    test('十一个认得的状态各有一句，且互不相同', () {
       final said = <String, String>{
         for (final s in const [
           'success',
@@ -32,10 +33,12 @@ void main() {
           'pending',
           'queued',
           'not_accounted',
+          'backup_disabled',
+          'not_routed',
         ])
           s: deliveryStatusText(zh, s),
       };
-      expect(said.values.toSet(), hasLength(9), reason: '两档共用一句话 = 这一档白分');
+      expect(said.values.toSet(), hasLength(11), reason: '两档共用一句话 = 这一档白分');
       expect(said['success'], zh.deliverySuccess);
       expect(said['delivered'], zh.deliveryPeerDelivered);
       expect(said['displayed'], zh.deliveryPeerDisplayed);
@@ -58,6 +61,10 @@ void main() {
       expect(said['not_accounted'], zh.deliveryNotAccounted);
       expect(said['not_accounted'], isNot(zh.deliveryUnknown));
       expect(said['not_accounted'], isNot(said['pending']));
+      expect(said['backup_disabled'], zh.deliveryBackupDisabled);
+      expect(said['backup_disabled'], isNot(said['pending']));
+      expect(said['not_routed'], zh.deliveryNotRouted);
+      expect(said['not_routed'], isNot(said['pending']));
       // T154 端到端：`delivered` 是服务端按 messageId 交回来的「对端取走了」。
       // 它与 queued 必须是两句话 —— 前者是终点，后者还在等。
       expect(said['delivered'], isNot(said['queued']));
@@ -160,6 +167,11 @@ void main() {
       expect(deliveryStatusColor(ctx, 'failed'), AppColors.red);
       expect(deliveryStatusColor(ctx, 'intercepted'), AppColors.orange);
       expect(deliveryStatusColor(ctx, 'paused'), AppColors.orange);
+      expect(
+        deliveryStatusColor(ctx, 'backup_disabled'),
+        deliveryStatusColor(ctx, ''),
+        reason: '未启用的备份渠道不是有结论的失败/在途，复用中性灰',
+      );
       for (final concluded in const [
         AppColors.blue,
         AppColors.green,
