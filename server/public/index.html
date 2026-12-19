@@ -8,7 +8,7 @@
 <link rel="shortcut icon" href="favicon.ico?v=20260719">
 <link rel="apple-touch-icon" href="app_icon.png?v=20260719">
 <title>NoticeTransmit · 通知推送助手</title>
-<meta name="description" content="通知推送助手 —— Android 通知监听、转发与设备协同工具。三条线：① 通知转发（12 类 Webhook 通道 / 企业微信·飞书自建应用通道 / SMTP 邮件，含应用筛选、关键词过滤、可视化规则约束、规则测试器、桌面小部件一键启停、电量与温度提醒）；② 幻念推送（两台设备无账号直投，逐条签名可验，服务端只存投递元数据不存正文，支持接入端点与自部署）；③ 远程控制（L2 应用动作与 L3 系统设置分档逐条授权，执行前有可撤销的延时窗口，两段回执）。开源、免费。崩溃上报默认关闭，经用户同意后才启用。" />
+<meta name="description" content="通知推送助手 —— Android 通知监听、转发与设备协同工具。三条线：① 通知转发（12 类 Webhook 通道 / 企业微信·飞书自建应用通道 / SMTP 邮件，含应用筛选与权限引导、关键词过滤、可视化规则约束、规则测试器、桌面小部件一键启停、电量与温度提醒）；② 幻念推送（两台设备无账号直投，逐条签名可验，服务端只存投递元数据不存正文，支持接入端点、自部署与旁路唤醒通知门铃）；③ 远程控制（L1 只读基础状态查询、L2 应用动作与 L3 系统设置三档，逐项授权、执行前有可撤销的延时窗口、两段回执，回传结果可读化展示）。开源、免费。崩溃上报默认关闭，经用户同意后才启用。" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1024 1024'%3E%3Cpath fill='%23467CFD' d='M939.6 850.4 854.1 659V401.8a342.6 342.6 0 0 0-266.8-333.6C578.4 29.2 548.1 0 512 0s-66.4 29.2-75.4 68.2a342.6 342.6 0 0 0-266.8 333.6V659l-85.5 191.4a45 45 0 0 0 40.8 63.4h773.4a45 45 0 0 0 40.8-63.4z'/%3E%3Cpath fill='%238BAEF7' d='M512 959.7a80.8 80.8 0 0 1-72.5-45.9h-68a145 145 0 0 0 33.5 62.6 147 147 0 0 0 28 24 145 145 0 0 0 91 19.6 145.8 145.8 0 0 0 132-100.2h-63.5a80.8 80.8 0 0 1-72.5 45.9z'/%3E%3C/svg%3E" />
 <link rel="preconnect" href="https://fonts.googleapis.cn" />
 <link rel="preconnect" href="https://fonts.gstatic.cn" crossorigin />
@@ -428,7 +428,7 @@
     <div class="hero-copy">
       <span class="badge"><span class="dot"></span> <span data-i18n="hero.badge">开源免费 · 本地处理</span></span>
       <h1>让每条通知，<br><span class="grad">抵达每个平台</span></h1>
-      <p class="sub">通知推送助手是一款 Android 通知监听与推送工具。把手机上的任意通知，通过 Webhook（企业微信 / 钉钉 / 飞书 / Telegram / Bark / Server酱 / PushPlus / ntfy / Gotify / Slack / Discord）、自建应用通道（企业微信 / 飞书）、幻念推送（另一台手机，或由第三方经接入端点推给这台设备）或 SMTP 邮件实时转发——支持应用筛选、关键词过滤、可视化规则约束（通知优先级分级、定时/延迟推送）、桌面小部件一键启停与电量/温度提醒。</p>
+      <p class="sub">通知推送助手是一款 Android 通知监听、转发与设备协同工具。把手机上的任意通知，通过 Webhook（企业微信 / 钉钉 / 飞书 / Telegram / Bark / Server酱 / PushPlus / ntfy / Gotify / Slack / Discord）、自建应用通道（企业微信 / 飞书）、幻念推送（另一台手机，或由第三方经接入端点推给这台设备）或 SMTP 邮件实时转发——支持应用筛选、关键词过滤、可视化规则约束（通知优先级分级、定时/延迟推送）、桌面小部件一键启停与电量/温度提醒；还能在已配对设备间做 L1/L2/L3 远程控制，并用旁路唤醒（通知门铃）在锁屏时即时叫醒接收。</p>
       <div class="hero-actions">
         <a class="btn btn-primary btn-lg" href="#download">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13m0 0 4-4m-4 4-4-4M5 21h14"/></svg>
@@ -497,10 +497,11 @@
       <div class="card reveal"><span class="tag">Core</span><div class="fi">🔔</div><h3>全量通知监听</h3><p>监听系统所有应用的通知栏消息，自动识别微信、QQ、短信、来电、支付宝、微博、抖音、系统通知等 20 类通知来源，并以 %notifyType% 变量随推送下发。</p></div>
       <div class="card reveal"><span class="tag">Core</span><div class="fi">🔗</div><h3>Webhook + 邮件多通道</h3><p>12 种 Webhook 通道类型（企业微信 / 钉钉 / 飞书 / Telegram / Bark / Server酱 / PushPlus / ntfy / Gotify / Slack / Discord / 自定义，ntfy 与 Gotify 支持自建服务器）+ SMTP 邮件（465 SSL / 587 STARTTLS），每个通道独立开关，主题与正文支持模板变量。</p></div>
       <div class="card reveal"><span class="tag">Core</span><div class="fi">🏗️</div><h3>自建应用通道</h3><p>与 Webhook 并行的独立通道体系：企业微信自建应用 / 飞书自建应用，走「凭据换 token → 调用消息端点」两阶段 API，按 corpid/agentid 或 app_id/receive_id 定向推送；官方端点可替换为你自己的私有化部署地址，凭据加密存储，送达回传与失败重试同 Webhook 通道。</p></div>
-      <div class="card reveal"><span class="tag">Core</span><div class="fi">🔮</div><h3>幻念推送通道</h3><p>与 Webhook、自建应用、邮件并列的第四类通道「幻念推送」：把通知送到另一台装了本应用的手机（两台设备配对、逐条签名投递），或由 NAS、脚本、第三方平台经接入端点（一把长期口令）推给这台设备。正文在你的设备上加密后才发出；收取节奏由长轮询 / 实时门铃自动决定，无需手动设置间隔；可用官方实例，也可自行部署。</p></div>
+      <div class="card reveal"><span class="tag">Core</span><div class="fi">🔮</div><h3>幻念推送通道</h3><p>与 Webhook、自建应用、邮件并列的第四类通道「幻念推送」：把通知送到另一台装了本应用的手机（两台设备配对、逐条签名投递），或由 NAS、脚本、第三方平台经接入端点（一把长期口令）推给这台设备。正文在你的设备上加密后才发出；收取节奏由长轮询 / 实时门铃自动决定，无需手动设置间隔；可用官方实例，也可自行部署。配对支持手动输入地址码 / 口令或扫码（二维码使用加密封套，不直接暴露协议与配对码明文），也可重置本机身份。</p></div>
+      <div class="card reveal"><span class="tag">Core</span><div class="fi">🔔</div><h3>旁路唤醒（通知门铃）</h3><p>默认关闭的本地唤醒通道，独立设置页位于「幻念推送 → 接收」页「锁屏持续接收」按钮下方：选择一个能稳定弹通知的门铃应用并填写关键词，只在本机比对来源应用与标题 / 正文；命中后静默消除该通知并唤醒幻念去服务器取真消息，不转发该通知、不写入消息历史、不保存正文。设置页内置可选应用类型说明与举例（即时通讯 / 群机器人、邮箱、Bark / ntfy 等），并提示避免私人聊天、短信 / 电话与聚合通知应用。</p></div>
       <div class="card reveal"><span class="tag">Core</span><div class="fi">🧠</div><h3>可视化规则约束</h3><p>IF 条件组合（包名 / 标题与正文的含或不含关键词 / 优先级 / 时间段 / 正则，共 8 类条件）+ THEN 动作配置，按通知优先级（高/中/低）分级处理——静默忽略 / 仅记录 / 定时与延迟推送 / 立即推送 / 同应用合并推送（可设窗口期，支持满 N 条提前触发与按会话分组）；内置验证码优先、广告拦截、夜间免打扰等默认规则，开箱即用。</p></div>
       <div class="card reveal"><span class="tag">Pro</span><div class="fi">🏷️</div><h3>关键词过滤</h3><p>白名单 + 黑名单双模式关键词过滤，精准控制哪些内容推送、哪些内容拦截。</p></div>
-      <div class="card reveal"><span class="tag">Pro</span><div class="fi">📱</div><h3>应用筛选</h3><p>自定义选择需要推送的应用，支持「通知 / 不通知」双模式与一键全选、反选。</p></div>
+      <div class="card reveal"><span class="tag">Pro</span><div class="fi">📱</div><h3>应用筛选</h3><p>自定义选择需要推送的应用，支持「仅转发选中应用 / 屏蔽选中应用」双模式、一键全选 / 反选、搜索、显示系统应用与刷新；缺少「读取已安装应用列表」权限时给出独立引导并跳转系统设置，权限只在本机使用、不上传。</p></div>
       <div class="card reveal"><span class="tag">Pro</span><div class="fi">🔋</div><h3>自定义电量提醒</h3><p>充电 / 断开 / 指定电量阈值全自定义规则，息屏 Doze 下依然可靠推送，可增删改。</p></div>
       <div class="card reveal"><span class="tag">Pro</span><div class="fi">🌡️</div><h3>温度推送</h3><p>电池温度 / 设备温度 / 屏幕温度三维度独立规则，自定义阈值触发推送；触发后 30 分钟冷却，防温度波动重复推送。</p></div>
       <div class="card reveal"><span class="tag">Pro</span><div class="fi">📋</div><h3>历史记录</h3><p>推送历史完整保存于本地（无条数上限），支持全量搜索与按日 / 时间段 / 应用 / 包名 / 送达状态筛选，详情查看与导出，随时回溯每一条通知去向；失败记录支持多选批量补推。</p></div>
@@ -509,7 +510,7 @@
       <div class="card reveal"><span class="tag">Pro</span><div class="fi">📶</div><h3>短信监听设置中心</h3><p>监听短信 / 验证码监听 / 监听卡选择三大开关集中管理，单卡设备自动灰化选卡；卡槽过滤同时作用于短信与来电，推送正文可附「卡1，运营商」双语信息行。</p></div>
       <div class="card reveal"><span class="tag">Pro</span><div class="fi">💾</div><h3>配置备份与恢复</h3><p>一键将 Webhook / 自建应用 / 邮件 / 幻念推送四类的通道与接收设置、通知规则、短信设置、应用筛选、黑白名单关键词、电量 / 温度 / 设备状态规则、设备名、主题与语言等 14 类配置加密导出为 .nbackup 文件（AES-256-GCM + PBKDF2 210k 迭代口令派生），换机重装输入口令即可还原，覆盖或仅补空缺由你决定；备份格式 v2 向后兼容 v1，通知历史不在备份范围内。幻念推送的身份私钥、配对名单与各类口令不进备份，换机后需重建端点、重新配对。</p></div>
       <div class="card reveal"><span class="tag">UX</span><div class="fi">🧊</div><h3>液态玻璃视觉</h3><p>iOS 26 液态玻璃语言：全局背景层、底部导航胶囊与表单 / 输入 / 进度 / 选择 / 动作条弹层统一玻璃材质；底栏浮于内容之上，内容可从胶囊周围透出，椭圆外不再有大底面遮罩，滚到最后一行也不会被胶囊挡住。</p></div>
-      <div class="card reveal"><span class="tag">UX</span><div class="fi">🌐</div><h3>多语言国际化</h3><p>全应用中英双语支持（中英各 1812 词条，键集由 CI 强制对齐），设置页一键切换语言；桌面图标随界面语言提供 17 款 × 中/英两套 alias 入口。</p></div>
+      <div class="card reveal"><span class="tag">UX</span><div class="fi">🌐</div><h3>多语言国际化</h3><p>全应用中英双语支持（中英各 2115 词条，键集由 CI 强制对齐），设置页一键切换语言；桌面图标随界面语言提供 17 款 × 中/英两套 alias 入口。</p></div>
       <div class="card reveal"><span class="tag">UX</span><div class="fi">🌙</div><h3>深色模式</h3><p>浅色 / 深色 / 跟随系统三种主题；液态玻璃背景与弹层随深浅色同步适配，底部导航胶囊与 Cupertino 控件保持统一 iOS 观感。</p></div>
       <div class="card reveal"><span class="tag">UX</span><div class="fi">💬</div><h3>在线反馈 · 更新内容</h3><p>「更多 → 关于与更新」内置在线反馈，应用内直接打开飞书表单；每次升级后首启弹出「这次更新带来了什么」，「更多 → 更新内容」常驻，随时回看。</p></div>
       <div class="card reveal"><span class="tag">UX</span><div class="fi">🔄</div><h3>后台保活 · 在线更新</h3><p>前台服务 + 长轮询 / 实时门铃（SSE）+ 电量白名单 + 开机自启，稳定常驻；被系统回收或划掉最近任务后 1 秒自动尝试重启；锁屏可持续保持唤醒以更及时收货；关闭监听后来电与短信不再转发，也可单独开启「仅转发电话与短信」；小米 / 红米 / POCO 保活专组覆盖省电策略、电池优化、自启动、任务锁定等 8 项，接收页提供一键自检；支持版本更新，无需重装。</p></div>
@@ -567,6 +568,7 @@
         <div class="sec-item reveal"><div class="sic">🔐</div><div><h4>二步验证（TOTP）</h4><p>管理后台登录启用 2FA，兼容 Google Authenticator，防止凭据泄露。</p></div></div>
         <div class="sec-item reveal"><div class="sic">🔑</div><div><h4>bcrypt 哈希</h4><p>Token 使用 bcrypt 哈希验证，抵御暴力破解与彩虹表攻击。</p></div></div>
         <div class="sec-item reveal"><div class="sic">🛡️</div><div><h4>IP 智能封锁</h4><p>10 分钟内验证码错误 5 次自动封锁 IP 1 小时，阻断自动化爆破。</p></div></div>
+        <div class="sec-item reveal"><div class="sic">🧭</div><div><h4>远程控制授权边界</h4><p>L1 只读基础状态查询配对即有；L2 应用动作与 L3 系统设置默认关闭、逐项授权，L3 每次执行前有不可绕过的可撤销窗口并要求高级密钥或 TOTP；最近通知原文、短信、通话记录、通讯录、立刻定位、拍照等远程读取默认关闭，逐项授权后才执行（其中通话记录、通讯录、立刻定位、拍照还需在「可被远程读取的内容」单独开启并授予系统权限），回传内容与回执保存在双方消息历史。</p></div></div>
         <div class="sec-item reveal"><div class="sic">🔢</div><div><h4>恢复码机制</h4><p>生成 8 个一次性恢复码，设备丢失时安全找回账户。</p></div></div>
         <div class="sec-item reveal"><div class="sic">🔒</div><div><h4>AES-256-GCM 加密</h4><p>TOTP secret 等敏感数据加密存储，密钥泄露也无法直接读取。</p></div></div>
         <div class="sec-item reveal"><div class="sic">💾</div><div><h4>配置备份加密</h4><p>备份文件以 AES-256-GCM 认证加密、PBKDF2（210k 迭代）派生密钥，口令错误或密文被篡改均无法解密。</p></div></div>
@@ -578,10 +580,11 @@
           <div class="big">🛡️</div>
           <h3>通知，默认留在你自己的设备上</h3>
           <div class="cases">
-            <p>默认情况下，通知与短信内容只在你的设备本地处理，推送只经你自己配置的通道发出——Webhook、自建应用、SMTP 邮件，以及幻念推送；已安装应用列表也只用于本机的应用筛选与规则匹配。</p>
+            <p>默认情况下，通知与短信内容只在你的设备本地处理，推送只经你自己配置的通道发出——Webhook、自建应用、SMTP 邮件，以及幻念推送；已安装应用列表也只用于本机的应用筛选、规则匹配、远程触发应用清单与旁路唤醒门铃应用选择，不上传。</p>
             <p>① 不使用「幻念推送」——全部逻辑在本机完成，通知内容不经过任何服务器。</p>
             <p>② 只用本软件转发通知——同样不经过服务器，我们不收集通知内容。</p>
-            <p>③ 使用「幻念推送」（设备互推，或第三方经接入端点推给手机）——需经服务器中转才能送达，且要先由你在应用内一次性显式同意；未送达期间正文在服务端加密暂存、最长保留 7 天，送达或到期立即删除，配对口令与身份私钥不上传，审计只保存元数据（不含正文）。</p>
+            <p>③ 使用「幻念推送」（设备互推，或第三方经接入端点推给手机）或已配对设备的远程控制——消息、回传内容与回执需经你选定的服务器中转才能送达，且使用幻念推送前要先由你在应用内一次性显式同意；未送达期间正文在服务端加密暂存、最长保留 7 天，送达或到期立即删除，配对口令与身份私钥不上传，审计只保存元数据（不含正文）。</p>
+            <p>⑤ 旁路唤醒与远程控制——旁路唤醒（默认关闭）只在本机比对通知来源应用与关键词，命中后静默消除该通知并唤醒幻念取件，不转发该通知、不写入消息历史、不保存正文；已配对设备的远程控制中，L1 六项只读基础状态查询（电量、电池温度、信号、网络、设备信息、存储与内存）配对即有但不接收参数，L2 应用动作与 L3 系统设置默认关闭、逐项授权，L3 每次执行前有不可绕过的可撤销窗口且必须携带高级密钥或 TOTP；最近通知原文、短信、通话记录、通讯录、立刻定位（经纬度、高度、精度与地址）与拍照等远程读取项默认关闭，逐项授权后才执行（其中通话记录、通讯录、立刻定位、拍照还需本机独立开关与系统权限），读取结果与回执经你选定的服务器中转并存入双方消息历史。</p>
             <p>④ 官方实例与自行部署——官方实例（push.fnthink.top／中国大陆 push.fnthink.com）由本项目方运营；自行部署由你自己运行与掌控，本项目方既不运营也不接触，也因此没有官方侧的限流与风控兜底，保护强度取决于你自己的运维。两种形态共用同一套协议：正文在你的设备上加密后才发出，服务器不落明文正文，差别只在谁在运营那台机器，不在谁能看到正文。</p>
             <p>崩溃统计（腾讯 Bugly）默认关闭，仅在你主动开启后采集崩溃堆栈与设备型号，可随时关闭。</p>
           </div>
@@ -623,7 +626,7 @@
       <p>除了把通知发到聊天软件和邮箱，幻念推送还能把它们送到<b>另一台手机</b>，或者由 NAS、脚本、第三方平台经接入端点推进来。</p>
     </div>
     <div class="platforms reveal">
-      <div class="plat"><span class="pi" style="background:rgba(70,124,253,.16)">📱</span><div><b>设备互推</b><small>两台设备配对后逐条签名投递</small></div></div>
+      <div class="plat"><span class="pi" style="background:rgba(70,124,253,.16)">📱</span><div><b>设备互推</b><small>手动口令或扫码配对，逐条签名投递</small></div></div>
       <div class="plat"><span class="pi" style="background:rgba(0,209,209,.15)">🔌</span><div><b>接入端点</b><small>一把长期口令，脚本与平台推给你</small></div></div>
       <div class="plat"><span class="pi" style="background:rgba(38,190,110,.16)">🌐</span><div><b>官方实例 / 自部署</b><small>同一套协议，差别在谁运营那台机器</small></div></div>
       <div class="plat"><span class="pi" style="background:rgba(255,159,107,.16)">🔒</span><div><b>正文不落明文</b><small>设备上加密后才发出，送达或到期即删</small></div></div>
@@ -666,27 +669,28 @@
     <div class="s-head center reveal">
       <div class="eyebrow">Remote Control</div>
       <h2>远程控制：让另一台设备替你做那件事</h2>
-      <p>与幻念推送同一条链路，接收端把<b>应用动作</b>与<b>系统设置</b>分成两档、逐条授权。 每一条执行前都有一次看得见的撤销机会，执行完回执告诉你做到哪一步。</p>
+      <p>与幻念推送同一条链路，按 L1（只读基础状态查询，配对即有）、L2（应用动作，逐项授权）、L3（系统设置，默认全关、逐项授权）三档管理。L2/L3 每次执行前都有一次看得见的撤销机会，执行完回执告诉你做到哪一步；回传结果在发送端分项可读展示。</p>
     </div>
     <div class="platforms reveal">
-      <div class="plat"><span class="pi" style="background:rgba(70,124,253,.16)">🎧</span><div><b>L2 应用动作</b><small>启停监听 · 开关通道 · 回传数据 · 打开入口</small></div></div>
-      <div class="plat"><span class="pi" style="background:rgba(0,209,209,.15)">⚙️</span><div><b>L3 系统设置</b><small>默认全关，逐条单独开</small></div></div>
-      <div class="plat"><span class="pi" style="background:rgba(255,159,107,.16)">⏱️</span><div><b>可撤销的延时窗口</b><small>状态栏与横幅两处都能取消</small></div></div>
-      <div class="plat"><span class="pi" style="background:rgba(38,190,110,.16)">🧾</span><div><b>两段回执</b><small>开始 / 结束各一条，带结果</small></div></div>
+      <div class="plat"><span class="pi" style="background:rgba(70,124,253,.16)">📊</span><div><b>L1 只读基础状态</b><small>电量 · 温度 · 信号 · 网络 · 设备信息 · 存储与内存（配对即有）</small></div></div>
+      <div class="plat"><span class="pi" style="background:rgba(0,209,209,.15)">🎧</span><div><b>L2 应用动作</b><small>响铃 · 启停通道 · 回传通知 / 短信 / 通话 / 通讯录 · 立刻定位 · 拍照 · 打开入口</small></div></div>
+      <div class="plat"><span class="pi" style="background:rgba(255,159,107,.16)">⚙️</span><div><b>L3 系统设置</b><small>权限跳转 · 监听 / 收件开关 · 回复通知（默认全关）</small></div></div>
+      <div class="plat"><span class="pi" style="background:rgba(38,190,110,.16)">🧾</span><div><b>两段回执 · 可撤销窗口</b><small>开始 / 结束各一条；状态栏与横幅都能取消</small></div></div>
     </div>
     <div class="fnpush reveal">
+      <h3>三档各能做什么</h3>
+      <p class="note">L1 仅支持电量、电池温度、信号、网络、设备信息、存储与内存六项只读查询，不接收参数、无需凭据；L2 对用户开放 10 项应用动作：开关通道、推设备状态、回传最近通知原文、响铃提醒、按关键词搜短信、打开入口、按关键词搜通话记录、立刻定位、拍一张、按关键词搜通讯录；L3 对用户开放 7 项系统设置：通知监听授权、精确闹钟、电池优化豁免、厂商自启动、通知转发监听开关、幻念收件开关、回复通知。旧动作 listener:start / listener:stop 与 L3 监听开关重叠，已隐藏仅作兼容。所有档位共用封闭词表，不在表内一律拒收。</p>
       <h3>四道闸，缺一不可</h3>
       <div class="sec-list" style="margin-top:6px">
-        <div class="sec-item"><div class="sic">🔑</div><div><h4>凭据</h4><p>L2 可带可不带；<b>L3 必须带</b>其中之一 —— 一把接收端生成、只存哈希的高级密钥，或一份 6 位 / 30 秒的 TOTP（TOTP 由接收端生成、<b>不经服务器</b>，当面扫码交给发送端）。缺失或错误一律拒收。</p></div></div>
-        <div class="sec-item"><div class="sic">⏱️</div><div><h4>延时窗口</h4><p>执行前默认 10 秒（0–60 可调），窗口内可经状态栏通知与界面顶端横幅取消，超时默认执行。你在不在设备前<b>不影响计时</b> —— 这是给你的一次可见撤销机会，不是再弹一次确认框；它<b>不许被绕过</b>。</p></div></div>
-        <div class="sec-item"><div class="sic">🚫</div><div><h4>封闭词表</h4><p>L2 的每个应用动作与 L3 的每项设置都在契约里逐条列全，<b>不在表内的一律拒收</b>，不做「认不出就先跳过」—— 那等于让对端拿编出来的名字试探这台设备的边界。第三方平台接入端点最高只到 L1。</p></div></div>
-        <div class="sec-item"><div class="sic">🧯</div><div><h4>熔断与留痕</h4><p>每分钟失败 5 次自动降级到 L1；每次执行都写留痕。服务端只保存元数据，<b>指令正文与凭据都不进审计</b>。</p></div></div>
+        <div class="sec-item"><div class="sic">🔑</div><div><h4>凭据</h4><p>L1 只读状态查询配对即有、无需凭据；L2 可带可不带；L3 必须携带其一 —— 一把接收端生成、只存哈希的高级密钥，或一份 6 位 / 30 秒的 TOTP（TOTP 由接收端生成、不经服务器，当面扫码交给发送端）。缺失或错误一律拒收。</p></div></div>
+        <div class="sec-item"><div class="sic">⏱️</div><div><h4>延时窗口</h4><p>执行前默认 10 秒（0–60 可调），窗口内可经状态栏通知与界面顶端横幅取消，超时默认执行。你在不在设备前不影响计时 —— 这是给你的一次可见撤销机会，不是再弹一次确认框；它不许被绕过，L3 每次执行同样必须经过这道窗口。</p></div></div>
+        <div class="sec-item"><div class="sic">🚫</div><div><h4>封闭词表</h4><p>L1 的 6 项只读查询、L2 的 10 项应用动作与 L3 的 7 项设置都在契约里逐条列全，不在表内的一律拒收，不做「认不出就先跳过」—— 那等于让对端拿编出来的名字试探这台设备的边界。第三方平台接入端点最高只到 L1。</p></div></div>
+        <div class="sec-item"><div class="sic">🧯</div><div><h4>熔断与留痕</h4><p>每分钟失败 5 次自动降级到 L1；每次执行都写留痕。服务端只保存元数据，指令正文与凭据都不进审计。</p></div></div>
       </div>
-      <p class="note">两件事要分清：<b>设备身份私钥</b>证明「我是这台设备」，<b>远程执行的高级密钥 / TOTP</b>授权「这条远程指令」—— 不是同一把。 另外 L3 的每项设置分两种落法：<code>grant</code> 是跳系统设置页请你自己点（不可逆动作必须由你完成）， <code>toggle</code> 是翻这台设备自己的一项开关。<b>没有「静默改系统设置」这一档</b>。</p>
-      <p class="note">需要读本机数据的动作（如「按关键词搜通话记录」「读最近一次定位」「拍一张」「搜通讯录」「按关键词搜本机短信」）另有本机开关，默认关、单独开：打开时才向系统要那一条权限，关掉立即生效；其中「按关键词搜本机短信」还能再开一枚同样默认关的开关，把这台已经监听的短信留存一起搜进去（那一格本来就存在本机数据库里，不需要额外系统权限）；读到的内容只当一条普通消息回传（有回执、进收件箱），不是把设备的读取权交出去。其中「拍一张」的照片会随回传消息把图像一起带回发起的那台（经你选定的服务器中转）。</p>
+      <p class="note">两件事要分清：设备身份私钥证明「我是这台设备」，远程执行的高级密钥 / TOTP 授权「这条远程指令」—— 不是同一把。另外 L3 的每项设置分三种落法：grant 是跳系统设置页请你自己点（不可逆动作必须由你完成），toggle 是翻这台设备自己的一项开关，execute 是回复一条通知（由通知监听服务把回复文字填入对应通知的快捷回复框，需携带该通知的 sbnKey 与回复文字）。没有「静默改系统设置」这一档。</p>
+      <p class="note">需要读本机数据的动作（按关键词搜通话记录、按关键词搜本机短信、按关键词搜通讯录、收到指令立刻定位并回传经纬度 / 高度 / 精度与地址、拍一张、回传最近的通知原文）都要先在 L2 里逐项授权（默认关闭）；其中通话记录、通讯录、立刻定位、拍照还在「可被远程读取的内容」页各有独立本机开关（默认关），打开时才向系统申请对应权限，关掉立即生效；拍照需应用处于前台可见。短信搜索要求本机已开启短信监听（直查系统短信库需短信权限），另有默认关闭的「已监听的短信留存」开关可一并搜索已留存的短信（无需额外系统权限）。读到的内容只当一条普通消息回传（有回执、进收件箱），不是把设备的读取权交出去；发送端收到回传后分项可读展示（其中「拍一张」的图像随回传消息带回，超过 32 KiB 时只回文字事实并标注照片未随本条回传）。</p>
     </div>
   </section>
-
   <!-- FAQ -->
   <section id="faq">
     <div class="s-head center reveal">
@@ -694,7 +698,8 @@
       <h2>常见问题</h2>
     </div>
     <div class="faq">
-      <details class="qa reveal"><summary>它会不会上传我的通知或短信内容？<span class="plus"></span></summary><div class="a">不会——除非你启用「幻念推送」并显式同意。默认的监听、过滤与转发全在本机完成，Webhook / 自建应用 / SMTP 邮件三条通道都是你的设备直连对方，我们不存储经这些通道推送的内容。只有幻念推送需要中转：未送达期间正文在服务端加密暂存、最长保留 7 天，送达或到期立即删除，配对口令与身份私钥不上传，审计只保存元数据（不含正文）；服务可用官方实例也可自行部署，两种形态都不落明文正文。逐条边界写在上面「把安全，做进每一层」那一节。</div></details>
+      <details class="qa reveal"><summary>它会不会上传我的通知或短信内容？<span class="plus"></span></summary><div class="a">不会——默认不收集：通知与短信内容在设备本地监听、处理与推送，旁路唤醒只在本机比对来源应用与关键词，命中后静默消除通知、不转发、不写消息历史也不保存正文；已安装应用列表也只在本机用于应用筛选、规则匹配、远程触发应用清单与旁路唤醒应用选择。Webhook / 自建应用 / SMTP 邮件三条通道由你的设备直连目标，开发者不存储经这些通道推送的内容。只有启用「幻念推送」或使用已配对设备的远程控制时，消息、回传内容与回执才经你选定的服务器中转：未送达期间正文在服务端加密暂存、最长保留 7 天，送达或到期立即删除，配对口令与身份私钥不上传，审计只保存元数据（不含正文）；L1 六项只读状态查询配对即有，L2/L3 与短信、通话记录、通讯录、最近通知原文、定位、拍照等远程读取默认关闭、逐项授权，L3 每次执行前需经过不可跳过的可撤销窗口并携带凭据。逐条边界写在上面「把安全，做进每一层」那一节。</div></details>
+      <details class="qa reveal"><summary>远程控制分哪几档？<span class="plus"></span></summary><div class="a">L1 是消息与只读基础状态查询（电量、电池温度、信号、网络、设备信息、存储与内存），配对即有、无需凭据、不接收参数；L2 是应用动作，默认关闭、逐项勾选，凭据可带可不带；L3 是系统设置，默认全关、逐项开启、每次执行前都要经过可撤销窗口且必须携带高级密钥或 TOTP。L2/L3 动作与 L3 设置都在契约封闭词表内，不在表内一律拒收；读取本机数据的动作也要先在 L2 逐项授权，其中通话记录 / 通讯录 / 定位 / 拍照另有默认关闭的本机开关和系统权限，短信搜索还需开启短信监听。</div></details>
       <details class="qa reveal"><summary>支持哪些推送平台？<span class="plus"></span></summary><div class="a">Webhook 通道内置适配 11 类平台消息格式（企业微信群机器人、钉钉、飞书、Telegram、Bark、Server酱、PushPlus、ntfy（官方/自建）、Gotify（自建）、Slack、Discord），加上通用自定义 Webhook 共 12 种通道类型；另有独立的企业微信自建应用 / 飞书自建应用通道（凭据换 token → 消息端点的两阶段 API，可配置私有化部署地址）；同时支持 SMTP 邮件推送（SSL/STARTTLS）。此外还有一条自有通道「幻念推送」：把通知送到另一台装了本应用的手机，或由第三方经接入端点推给你（见上方「幻念推送」那一节）。自定义 Webhook 可对接兼容的第三方平台或你自己的服务端。</div></details>
       <details class="qa reveal"><summary>为什么有时候收不到推送？<span class="plus"></span></summary><div class="a">请依次检查：① 通知访问权限是否开启；② 是否已忽略电池优化（应用会在首次启用时引导）；③ 前台服务是否运行；④ 厂商自启动 / 后台权限是否放行；⑤ Webhook 地址是否正确（设置页可测试）；⑥ 是否被应用筛选或关键词过滤拦截。</div></details>
       <details class="qa reveal"><summary>需要 root 或特殊权限吗？<span class="plus"></span></summary><div class="a">无需 root。仅需授予通知监听权限，并按需开启短信 / 来电识别、忽略电池优化、开机自启等常规权限即可稳定运行。</div></details>

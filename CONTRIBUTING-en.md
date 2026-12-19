@@ -133,8 +133,9 @@ It covers three toolchains:
 - **Theme & colors**: use `AppColors` (Cupertino-style semantic colors, `lib/theme/app_colors.dart`) and `AppThemeColors` (`ThemeExtension`, `lib/theme/app_theme.dart`). **Do not hardcode colors**, or dark mode will break.
 - **Cross-platform comms**: Flutter ↔ Android use a single `MethodChannel('com.fnthink.notice/notification')`
   (the Dart constant lives in `lib/services/platform_channel.dart`). The native side is split by
-  domain into 7 handlers (`Config` / `Device` / `File` / `Permission` / `Stats` / `Fnthink` / `RemoteExec` under
-  `android/app/src/main/kotlin/com/fnthink/notice/channels/`), **122** method names in total (7 handlers = 120, plus 2 workers = 2). The
+  domain into 9 handlers (`Config` / `Permission` / `Device` / `File` / `Stats` / `RemoteAction` / `Fnthink` / `RemoteExec` /
+  `ChannelMirrorInvalidation` under `android/app/src/main/kotlin/com/fnthink/notice/channels/`), **154** method names in
+  total (9 handlers = 149, plus 2 workers × 1 and 3 resident service-engine entries). The
   two-sided contract is pinned by `test/services/channel_method_parity_test.dart` — adding or
   renaming a method requires updating both the Dart call sites and that test's expected total.
 - **State & DI**: use the `get_it`-injected Service classes (registered in `lib/di/service_locator.dart`); do not `new` singletons inside Widgets.

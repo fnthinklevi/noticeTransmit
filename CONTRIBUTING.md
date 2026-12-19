@@ -131,9 +131,10 @@ bash .github/scripts/check_format.sh --fix    # 就地格式化（三路一并�
 - **空安全优先**：禁止对可能为空的数据做硬转换。本项目曾因 `rule['type'] as String` 在旧数据缺字段时整页崩溃——读取外部/存储数据时统一用 `as Type? ?? 默认值` 或 `map['x'] as int? ?? 0`。
 - **主题与配色**：统一使用 `AppColors`（Cupertino 风格语义色，`lib/theme/app_colors.dart`）与 `AppThemeColors`（`ThemeExtension`，`lib/theme/app_theme.dart`），**不要硬编码颜色**，否则深色模式会错。
 - **跨端通信**：Flutter ↔ Android 走单通道 `MethodChannel('com.fnthink.notice/notification')`
-  （Dart 侧常量在 `lib/services/platform_channel.dart`）。原生侧按域拆成 7 个 handler
-  （`android/app/src/main/kotlin/com/fnthink/notice/channels/` 下的 Config / Device / File /
-  Permission / Stats / Fnthink / RemoteExec），共 **122** 个方法名（7 个 handler 120 + 2 个 Worker 各 1），由 `test/services/channel_method_parity_test.dart`
+  （Dart 侧常量在 `lib/services/platform_channel.dart`）。原生侧按域拆成 9 个 handler
+  （`android/app/src/main/kotlin/com/fnthink/notice/channels/` 下的 Config / Permission / Device / File /
+  Stats / RemoteAction / Fnthink / RemoteExec / ChannelMirrorInvalidation），共 **154** 个方法名
+  （9 个 handler 149 + 2 个 Worker 各 1 + 常驻服务引擎 3），由 `test/services/channel_method_parity_test.dart`
   钉住双端契约（新增/重命名方法必须同时更新 Dart 调用与该测试的期望总数）。
 - **状态与依赖**：使用 `get_it` 注入的 Service 类（注册于 `lib/di/service_locator.dart`），不要在 Widget 中直接 new 单例。
 - **日志**：`analysis_options.yaml` 启用 `avoid_print`，统一用 `debugPrint`。

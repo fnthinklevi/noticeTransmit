@@ -41,10 +41,13 @@ This document describes the security-support scope, vulnerability-reporting proc
 
 ### 3.1 Client (Flutter + Android)
 
-- **Notification content is processed and forwarded on-device only**: system notifications are matched
-  against rules, keyword-filtered and aggregated locally, then forwarded only to the Webhook / SMTP
-  targets the user configures — **never uploaded to any third-party server**.
-- **Contacts / call log / location / camera are not collected by default**: these four permissions are used only by the remote-execution actions (T124) and must be granted item-by-item on this device. An ungranted action is rejected rather than silently falling back to other data. Results are returned only to the paired device; the server stores no body text. SMS is read only after the user explicitly grants `READ_SMS` / `RECEIVE_SMS`, for verification-code recognition and remote-action search; the normal forwarding path never reads it.
+- **Notification content is processed on-device by default**: system notifications are matched against
+  rules, keyword-filtered and aggregated locally, then forwarded only to the Webhook / self-built app /
+  SMTP targets the user configures, or to paired devices / the user-selected Fnthink server when the user
+  explicitly enables Fnthink Push and consents. Bypass wake (off by default) matches only locally against
+  the source app and keyword, then dismisses the notification without forwarding it, writing history or
+  storing its body.
+- **Contacts / call log / location / camera / recent notification text are not collected by default**: these permissions / reads are used only by paired remote-execution actions after the matching L2 item is granted item by item on this device (and, for call log / contacts / location / camera, after the local read switch and system permission are enabled); camera is also used for pairing QR scanning. An ungranted or disabled action fails with a readable reason rather than silently falling back to other data. Results and receipts are returned only to the paired device (and stored in both sides' message history); the server stores no plaintext body. SMS is read only after the user explicitly grants `READ_SMS` / `RECEIVE_SMS`, for verification-code recognition and remote search (which also requires SMS monitoring to be on); the normal forwarding path never reads it.
 - **Encrypted local storage**: push history and statistics use SQLCipher (`sqflite_sqlcipher`,
   AES-256); channel credentials and sensitive settings use `flutter_secure_storage` / native
   `SecurePrefs` (AndroidKeyStore-backed EncryptedSharedPreferences, with the same master-key source
@@ -161,7 +164,7 @@ Deployment rules:
 
 - Release builds enable R8 obfuscation and resource shrinking (`isMinifyEnabled` / `isShrinkResources` + `proguard-rules.pro`); keep the deobfuscation mapping file for readable crash logs.
 - Notification-listener, battery-optimization whitelist, and auto-start permissions are granted by the user; missing permissions are functional limitations, not security vulnerabilities.
-- The app requests only what its features need. Contacts, location, call log and camera are used only by paired remote-execution actions and require per-item user grants; `QUERY_ALL_PACKAGES` is used only for the "filter by app" rule configuration.
+- The app requests only what its features need. Contacts, location, call log, camera, SMS and recent notification text are used only by paired remote reads after per-item user grants (camera also serves pairing QR scanning); `QUERY_ALL_PACKAGES` is used only on-device for app filtering, rule applicable apps, the remote-trigger app list and choosing the bypass-wake doorbell app, and is never uploaded.
 
 ### 4.4 APK Integrity Verification — sha256 (v1.5.69+)
 
