@@ -8837,6 +8837,54 @@ abstract class AppLocalizations {
   /// **'只比较包名与关键词，不保存通知内容；门铃消息经门铃 App 及其服务器（不含幻念内容）。'**
   String get fnthinkBypassWakePrivacy;
 
+  /// No description provided for @fnthinkBypassWakeStatusUnconfigured.
+  ///
+  /// In zh, this message translates to:
+  /// **'门铃状态：未配置（打开开关并选择门铃应用后开始记录）'**
+  String get fnthinkBypassWakeStatusUnconfigured;
+
+  /// No description provided for @fnthinkBypassWakeStatusUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'门铃状态：这一版读不到叫醒记录'**
+  String get fnthinkBypassWakeStatusUnavailable;
+
+  /// No description provided for @fnthinkBypassWakeStatusNever.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近一次门铃叫醒：还没有记录'**
+  String get fnthinkBypassWakeStatusNever;
+
+  /// No description provided for @fnthinkBypassWakeStatusAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近一次门铃叫醒：{time} · {result}'**
+  String fnthinkBypassWakeStatusAt(String time, String result);
+
+  /// No description provided for @fnthinkBypassWakeResultEnqueued.
+  ///
+  /// In zh, this message translates to:
+  /// **'已排入叫醒'**
+  String get fnthinkBypassWakeResultEnqueued;
+
+  /// No description provided for @fnthinkBypassWakeResultThrottled.
+  ///
+  /// In zh, this message translates to:
+  /// **'5 秒内重复，已节流跳过'**
+  String get fnthinkBypassWakeResultThrottled;
+
+  /// No description provided for @fnthinkBypassWakeResultReceiveOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'幻念接收总开关关着'**
+  String get fnthinkBypassWakeResultReceiveOff;
+
+  /// No description provided for @fnthinkBypassWakeResultFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'排队失败'**
+  String get fnthinkBypassWakeResultFailed;
+
   /// No description provided for @fnthinkDiagScreenLock.
   ///
   /// In zh, this message translates to:

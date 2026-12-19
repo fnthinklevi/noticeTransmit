@@ -93,14 +93,15 @@ object FnthinkDoorbell {
         )
         if (!matched) return false
 
-        val enqueued = FnthinkPresenceWake.enqueueRound(service, "doorbell")
+        val outcome = FnthinkPresenceWake.enqueueRound(service, "doorbell")
+        FnthinkDiag.markDoorbell(service, outcome.wire)
         try {
             service.cancelNotification(sbn.key)
         } catch (_: Exception) {
             // 取消失败只留通知在栏里；命中与叫醒已经完成，不能因为 ROM 拒绝而回退吞掉。
         }
         // 日志隐私：只记包名与 enqueue 结果，不记标题 / 关键词 / 正文。
-        Log.i(TAG, "doorbell matched pkg=${sbn.packageName} enqueue=$enqueued")
+        Log.i(TAG, "doorbell matched pkg=${sbn.packageName} enqueue=${outcome == FnthinkWakeOutcome.ENQUEUED}")
         return true
     }
 }

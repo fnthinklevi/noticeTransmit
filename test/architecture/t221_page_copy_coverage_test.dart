@@ -161,9 +161,11 @@ void main() {
     // 2026-12-18 重置身份（R346）：+4（按钮 / 确认标题 / 确认正文 / 删除失败提示）⇒ 1825。
     // 2026-12-19 配对弹层扫码格自扫入口（R347）：+2（展示自己二维码 / 本机配对二维码弹层标题）⇒ 1827。
     // 2026-12-19 幻念旁路唤醒阶段 1（门铃）：+9（fnthinkBypassWake* 标题/说明/应用/未选/选择/关键词/关键词说明/接收关提示/隐私）⇒ 1836。
+    // 2026-12-19 幻念旁路唤醒阶段 2（门铃状态行）：+8（未配置 / 读不到 / 无记录 / 带时刻与结果 /
+    //   四类结果词）⇒ 1844。
     // 这条守的仍是「T221 自己只改值、不偷偷加 key」：跨任务加词条时在这里同步基线。
-    expect(keys(zh).length, 1836, reason: '本任务只改值，不新增/删除词条');
-    expect(keys(en).length, 1836);
+    expect(keys(zh).length, 1844, reason: '本任务只改值，不新增/删除词条');
+    expect(keys(en).length, 1844);
     expect(keys(zh).difference(keys(en)), isEmpty);
     expect(keys(en).difference(keys(zh)), isEmpty);
   });

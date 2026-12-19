@@ -261,6 +261,8 @@ class FnthinkDiagSnapshot {
     this.lastStreamByteAt = 0,
     this.serviceStartedAt = 0,
     this.processStartedAt = 0,
+    this.lastDoorbellAt = 0,
+    this.lastDoorbellResult = '',
     this.deviceIdle = false,
     this.batteryOptimizationIgnored = false,
     this.powerSaveMode = false,
@@ -282,6 +284,8 @@ class FnthinkDiagSnapshot {
       lastStreamByteAt: ms('lastStreamByteAt'),
       serviceStartedAt: ms('serviceStartedAt'),
       processStartedAt: ms('processStartedAt'),
+      lastDoorbellAt: ms('lastDoorbellAt'),
+      lastDoorbellResult: '${raw['lastDoorbellResult'] ?? ''}',
       deviceIdle: raw['deviceIdle'] == true,
       batteryOptimizationIgnored: raw['batteryOptimizationIgnored'] == true,
       powerSaveMode: raw['powerSaveMode'] == true,
@@ -307,6 +311,11 @@ class FnthinkDiagSnapshot {
   final int lastStreamByteAt;
   final int serviceStartedAt;
   final int processStartedAt;
+
+  /// 阶段 2：最近一次命中门铃的叫醒时刻与细分结果（enqueued / receive_off /
+  /// throttled / enqueue_failed）。旧原生缺格按 0 / 空串落；`diag == null` 才是读不到。
+  final int lastDoorbellAt;
+  final String lastDoorbellResult;
   final bool deviceIdle;
   final bool batteryOptimizationIgnored;
   final bool powerSaveMode;

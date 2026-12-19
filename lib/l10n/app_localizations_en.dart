@@ -5191,6 +5191,36 @@ class AppLocalizationsEn extends AppLocalizations {
       'Only package name and keyword are compared; doorbell notification content is not stored. The ping itself passes through the doorbell app and its servers (it carries no Fnthink content).';
 
   @override
+  String get fnthinkBypassWakeStatusUnconfigured =>
+      'Doorbell status: not configured (turn it on and pick a doorbell app to start recording)';
+
+  @override
+  String get fnthinkBypassWakeStatusUnavailable =>
+      'Doorbell status: wake records unavailable in this build';
+
+  @override
+  String get fnthinkBypassWakeStatusNever =>
+      'Last doorbell wake: no record yet';
+
+  @override
+  String fnthinkBypassWakeStatusAt(String time, String result) {
+    return 'Last doorbell wake: $time · $result';
+  }
+
+  @override
+  String get fnthinkBypassWakeResultEnqueued => 'Wake queued';
+
+  @override
+  String get fnthinkBypassWakeResultThrottled =>
+      'Duplicate within 5s, skipped by throttle';
+
+  @override
+  String get fnthinkBypassWakeResultReceiveOff => 'Fnthink receiving is off';
+
+  @override
+  String get fnthinkBypassWakeResultFailed => 'Failed to queue wake';
+
+  @override
   String fnthinkDiagScreenLock(String enabled, String held) {
     return 'Keep receiving while locked: switch $enabled · wake lock $held';
   }

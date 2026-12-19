@@ -38,6 +38,8 @@ void main() {
         'lastPollAt': 1700000000400,
         'lastPollStatus': 'ok',
         'lastStreamByteAt': 1700000000500,
+        'lastDoorbellAt': 1700000000600,
+        'lastDoorbellResult': 'throttled',
         'deviceIdle': true,
         'batteryOptimizationIgnored': false,
         'powerSaveMode': false,
@@ -49,6 +51,8 @@ void main() {
     expect(diag.lastWorkerResult, 'success');
     expect(diag.lastPollStatus, 'ok');
     expect(diag.lastStreamByteAt, 1700000000500);
+    expect(diag.lastDoorbellAt, 1700000000600);
+    expect(diag.lastDoorbellResult, 'throttled');
     expect(diag.deviceIdle, isTrue);
     expect(diag.batteryOptimizationIgnored, isFalse);
     expect(diag.exactAlarmAllowed, isTrue);

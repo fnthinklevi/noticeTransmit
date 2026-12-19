@@ -71,6 +71,10 @@ class FnthinkDoorbellSourceGuardTest {
             assertFalse("门铃不许自己排 WorkManager：$needle", doorbell.contains(needle))
         }
         assertTrue(
+            "命中后要将细分叫醒结果记入诊断账（否则界面只能看到排上与否）",
+            doorbell.contains("FnthinkDiag.markDoorbell(service, outcome.wire)"),
+        )
+        assertTrue(
             "命中后要尝试取消这一条门铃通知",
             doorbell.contains("service.cancelNotification(sbn.key)"),
         )

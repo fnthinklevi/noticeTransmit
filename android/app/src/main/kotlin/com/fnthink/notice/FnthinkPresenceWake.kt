@@ -44,12 +44,20 @@ object FnthinkPresenceWake {
         nowMs = nowMs,
     )
 
-    /** 返回 true = 真的交给 WorkManager 了；false = 开关关着或在 5 秒窗口内。 */
-    fun enqueueRound(context: Context, reason: String): Boolean {
+    /**
+     * 排一轮叫醒并把结果细分给调用方（门铃诊断账用）：
+     * 开关关着 / 5 秒窗口内 / WorkManager 排队失败 / 真的排上，四种原因不再压成一个布尔。
+     */
+    fun enqueueRound(context: Context, reason: String): FnthinkWakeOutcome {
         val now = System.currentTimeMillis()
-        if (!shouldWake(receiveEnabled(context), lastEnqueueAt, now)) {
-            Log.d(TAG, "skip trigger=$reason (switch off or within 5s)")
-            return false
+        val outcome = FnthinkPresenceWakePolicy.outcome(
+            receiveEnabled = receiveEnabled(context),
+            lastEnqueueAtMs = lastEnqueueAt,
+            nowMs = now,
+        )
+        if (outcome != FnthinkWakeOutcome.ENQUEUED) {
+            Log.d(TAG, "skip trigger=$reason (${outcome.wire})")
+            return outcome
         }
         return try {
             WorkManager.getInstance(context).enqueueUniqueWork(
@@ -59,13 +67,21 @@ object FnthinkPresenceWake {
             )
             lastEnqueueAt = now
             Log.d(TAG, "enqueue trigger=$reason")
-            true
+            FnthinkWakeOutcome.ENQUEUED
         } catch (e: Exception) {
             // 排不上必须留话；下一颗闹钟仍会到点，不能把这一发报成成功。
             Log.e(TAG, "enqueue failed trigger=$reason", e)
-            false
+            FnthinkWakeOutcome.FAILED
         }
     }
+}
+
+/** 叫醒排队的细分结果；`wire` 是落进诊断账的稳定字符串（Dart 侧映射成界面文案）。 */
+enum class FnthinkWakeOutcome(val wire: String) {
+    ENQUEUED("enqueued"),
+    RECEIVE_OFF("receive_off"),
+    THROTTLED("throttled"),
+    FAILED("enqueue_failed"),
 }
 
 /** 纯判据：开关 + 5 秒节流。JVM 可测，不碰 WorkManager。 */
@@ -76,9 +92,20 @@ internal object FnthinkPresenceWakePolicy {
         receiveEnabled: Boolean,
         lastEnqueueAtMs: Long,
         nowMs: Long,
-    ): Boolean {
-        if (!receiveEnabled) return false
-        if (lastEnqueueAtMs <= 0L) return true
-        return nowMs - lastEnqueueAtMs >= THROTTLE_MS
+    ): Boolean = outcome(receiveEnabled, lastEnqueueAtMs, nowMs) == FnthinkWakeOutcome.ENQUEUED
+
+    /** 细分结果：接收总开关关着优先于节流；只有"会真正排队"时才返回 [FnthinkWakeOutcome.ENQUEUED]。 */
+    fun outcome(
+        receiveEnabled: Boolean,
+        lastEnqueueAtMs: Long,
+        nowMs: Long,
+    ): FnthinkWakeOutcome {
+        if (!receiveEnabled) return FnthinkWakeOutcome.RECEIVE_OFF
+        if (lastEnqueueAtMs <= 0L) return FnthinkWakeOutcome.ENQUEUED
+        return if (nowMs - lastEnqueueAtMs >= THROTTLE_MS) {
+            FnthinkWakeOutcome.ENQUEUED
+        } else {
+            FnthinkWakeOutcome.THROTTLED
+        }
     }
 }

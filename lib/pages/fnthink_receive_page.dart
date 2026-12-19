@@ -434,6 +434,38 @@ class _FnthinkReceivePageState extends State<FnthinkReceivePage>
     return l10n.fnthinkDiagWorkerAt(result, _presenceClock(at));
   }
 
+  /// 阶段 2：门铃最近一次叫醒结果的状态行（接收页与自检文本共用同一句话）。
+  ///
+  /// 优先按当前配置说“未配置”，避免用户把“没配门铃”误读成“门铃没收到”；
+  /// 已配置但原生读不到 diag（旧原生 / 状态读失败）时如实说读不到，不伪造“还没有记录”。
+  String _bypassWakeStatusText(AppLocalizations l10n) {
+    if (!_bypassWakeEnabled || _bypassWakePackage.isEmpty) {
+      return l10n.fnthinkBypassWakeStatusUnconfigured;
+    }
+    final diag = _presence?.diag;
+    if (diag == null) return l10n.fnthinkBypassWakeStatusUnavailable;
+    if (diag.lastDoorbellAt <= 0) return l10n.fnthinkBypassWakeStatusNever;
+    return l10n.fnthinkBypassWakeStatusAt(
+      _presenceClock(diag.lastDoorbellAt),
+      _bypassWakeResultText(l10n, diag.lastDoorbellResult),
+    );
+  }
+
+  String _bypassWakeResultText(AppLocalizations l10n, String code) {
+    switch (code) {
+      case 'enqueued':
+        return l10n.fnthinkBypassWakeResultEnqueued;
+      case 'throttled':
+        return l10n.fnthinkBypassWakeResultThrottled;
+      case 'receive_off':
+        return l10n.fnthinkBypassWakeResultReceiveOff;
+      case 'enqueue_failed':
+        return l10n.fnthinkBypassWakeResultFailed;
+      default:
+        return code.isEmpty ? '—' : code;
+    }
+  }
+
   String _diagBool(AppLocalizations l10n, bool value) =>
       value ? l10n.fnthinkDiagYes : l10n.fnthinkDiagNo;
 
@@ -878,6 +910,7 @@ class _FnthinkReceivePageState extends State<FnthinkReceivePage>
           _diagBool(l10n, diag.exactAlarmAllowed),
         ),
       ],
+      _bypassWakeStatusText(l10n),
       if (_presence case final FnthinkPresenceStatus status)
         l10n.fnthinkWorkChain(
           status.presenceWork.isEmpty ? '—' : status.presenceWork,
@@ -1040,6 +1073,10 @@ class _FnthinkReceivePageState extends State<FnthinkReceivePage>
             keyName: 'fnthink-bypass-wake-receive-off',
             text: l10n.fnthinkBypassWakeReceiveOff,
           ),
+        FnthinkNote(
+          keyName: 'fnthink-bypass-wake-status',
+          text: _bypassWakeStatusText(l10n),
+        ),
         FnthinkRowLabel(
           keyName: 'fnthink-bypass-wake-app-title',
           label: l10n.fnthinkBypassWakeAppTitle,

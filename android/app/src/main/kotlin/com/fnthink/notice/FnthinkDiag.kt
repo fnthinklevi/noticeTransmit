@@ -29,6 +29,8 @@ object FnthinkDiag {
     const val KEY_LAST_WORKER_RESULT = "last_worker_result"
     const val KEY_SERVICE_STARTED_AT = "service_started_at"
     const val KEY_PROCESS_STARTED_AT = "process_started_at"
+    const val KEY_LAST_DOORBELL_AT = "last_doorbell_at"
+    const val KEY_LAST_DOORBELL_RESULT = "last_doorbell_result"
 
     // Dart 侧写 FlutterSharedPreferences 时由 shared_preferences 自动加 `flutter.` 前缀。
     // ⚠ 这三对字符串由 `test/architecture/fnthink_presence_guard_test.dart` 与
@@ -89,6 +91,19 @@ object FnthinkDiag {
         Log.d(TAG, "service-started at=$now processStartedAt=$processStartedAt")
     }
 
+    /**
+     * 门铃叫醒账：只落最近一次命中门铃的时刻与结果（enqueued / receive_off / throttled /
+     * enqueue_failed），不落通知标题、正文或关键词。写入失败不影响吞通知与叫醒。
+     */
+    fun markDoorbell(context: Context, result: String) {
+        val now = System.currentTimeMillis()
+        write(context, "doorbell") {
+            it.putLong(KEY_LAST_DOORBELL_AT, now)
+                .putString(KEY_LAST_DOORBELL_RESULT, result)
+        }
+        Log.d(TAG, "doorbell at=$now result=$result")
+    }
+
     /** 只读快照；所有读数失败一律降级成 0 / false，不抛。 */
     fun snapshot(context: Context): Map<String, Any?> {
         val p = prefs(context)
@@ -116,6 +131,8 @@ object FnthinkDiag {
             "lastStreamByteAt" to fp.getLong(DART_KEY_LAST_STREAM_BYTE_AT, 0L),
             "serviceStartedAt" to p.getLong(KEY_SERVICE_STARTED_AT, 0L),
             "processStartedAt" to p.getLong(KEY_PROCESS_STARTED_AT, 0L),
+            "lastDoorbellAt" to p.getLong(KEY_LAST_DOORBELL_AT, 0L),
+            "lastDoorbellResult" to (p.getString(KEY_LAST_DOORBELL_RESULT, "") ?: ""),
             "deviceIdle" to deviceIdle,
             "batteryOptimizationIgnored" to batteryIgnored,
             "powerSaveMode" to powerSave,

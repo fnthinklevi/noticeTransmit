@@ -2931,6 +2931,24 @@
   "fnthinkBypassWakeKeywordDesc": "只有标题或正文含这个词的通知才叫醒；留空 = 该应用任意通知都算门铃",
   "fnthinkBypassWakeReceiveOff": "幻念接收总开关关着，门铃不会触发叫醒。",
   "fnthinkBypassWakePrivacy": "只比较包名与关键词，不保存通知内容；门铃消息经门铃 App 及其服务器（不含幻念内容）。",
+  "fnthinkBypassWakeStatusUnconfigured": "门铃状态：未配置（打开开关并选择门铃应用后开始记录）",
+  "fnthinkBypassWakeStatusUnavailable": "门铃状态：这一版读不到叫醒记录",
+  "fnthinkBypassWakeStatusNever": "最近一次门铃叫醒：还没有记录",
+  "fnthinkBypassWakeStatusAt": "最近一次门铃叫醒：{time} · {result}",
+  "@fnthinkBypassWakeStatusAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "result": {
+        "type": "String"
+      }
+    }
+  },
+  "fnthinkBypassWakeResultEnqueued": "已排入叫醒",
+  "fnthinkBypassWakeResultThrottled": "5 秒内重复，已节流跳过",
+  "fnthinkBypassWakeResultReceiveOff": "幻念接收总开关关着",
+  "fnthinkBypassWakeResultFailed": "排队失败",
   "fnthinkDiagScreenLock": "锁屏持续接收：开关 {enabled} · 唤醒锁 {held}",
   "@fnthinkDiagScreenLock": {
     "placeholders": {

@@ -13,6 +13,8 @@ import 'package:notice_transmit/services/fnthink_settings.dart';
 import 'package:notice_transmit/widgets/app_root.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../test_setup.dart';
+
 /// 幻念旁路唤醒（通知门铃）设置块：默认关、开关只写自己的键、关键词失焦/回车落盘、
 /// 接收总开关关闭时只提示不联动禁用。
 void main() {
@@ -20,7 +22,15 @@ void main() {
 
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  Future<AppLocalizations> pumpPage(WidgetTester tester) async {
+  Future<AppLocalizations> pumpPage(
+    WidgetTester tester, {
+    Map<dynamic, dynamic>? presenceStatus,
+  }) async {
+    stubNativeChannels(
+      onCall: (call) async =>
+          call.method == 'fnthinkPresenceStatus' ? presenceStatus : null,
+    );
+    addTearDown(clearNativeChannelStubs);
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -123,6 +133,86 @@ void main() {
 
     expect(find.text(l10n.fnthinkBypassWakeReceiveOff), findsOneWidget);
     expect(tester.widget<CupertinoSwitch>(sw).onChanged, isNotNull);
+  });
+
+  testWidgets('未配置门铃 ⇒ 状态行显示「未配置」，不冒充无记录', (tester) async {
+    final l10n = await pumpPage(
+      tester,
+      presenceStatus: {
+        'diag': {
+          'lastDoorbellAt': DateTime(
+            2026,
+            12,
+            19,
+            14,
+            5,
+            6,
+          ).millisecondsSinceEpoch,
+          'lastDoorbellResult': 'enqueued',
+        },
+      },
+    );
+    final status = find.byKey(const ValueKey('fnthink-bypass-wake-status'));
+    await revealTo(tester, status);
+    expect(find.text(l10n.fnthinkBypassWakeStatusUnconfigured), findsOneWidget);
+  });
+
+  testWidgets('已配置且无 diag ⇒ 状态行如实说读不到，门铃结果不入账', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      FnthinkBypassWakeSettings.keyBypassWakeEnabled: true,
+      FnthinkBypassWakeSettings.keyBypassWakePackage: 'com.example.doorbell',
+    });
+    final l10n = await pumpPage(tester);
+    final status = find.byKey(const ValueKey('fnthink-bypass-wake-status'));
+    await revealTo(tester, status);
+    expect(find.text(l10n.fnthinkBypassWakeStatusUnavailable), findsOneWidget);
+  });
+
+  testWidgets('已配置但未收到过门铃 ⇒ 状态行显示「还没有记录」', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      FnthinkBypassWakeSettings.keyBypassWakeEnabled: true,
+      FnthinkBypassWakeSettings.keyBypassWakePackage: 'com.example.doorbell',
+    });
+    final l10n = await pumpPage(
+      tester,
+      presenceStatus: {
+        'diag': {'lastDoorbellAt': 0, 'lastDoorbellResult': ''},
+      },
+    );
+    final status = find.byKey(const ValueKey('fnthink-bypass-wake-status'));
+    await revealTo(tester, status);
+    expect(find.text(l10n.fnthinkBypassWakeStatusNever), findsOneWidget);
+  });
+
+  testWidgets('最近一次门铃叫醒显示时刻与四类结果之一', (tester) async {
+    final at = DateTime(2026, 12, 19, 14, 5, 6).millisecondsSinceEpoch;
+    final cases = <String, String Function(AppLocalizations)>{
+      'enqueued': (l) => l.fnthinkBypassWakeResultEnqueued,
+      'throttled': (l) => l.fnthinkBypassWakeResultThrottled,
+      'receive_off': (l) => l.fnthinkBypassWakeResultReceiveOff,
+      'enqueue_failed': (l) => l.fnthinkBypassWakeResultFailed,
+    };
+    for (final entry in cases.entries) {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      SharedPreferences.setMockInitialValues({
+        FnthinkBypassWakeSettings.keyBypassWakeEnabled: true,
+        FnthinkBypassWakeSettings.keyBypassWakePackage: 'com.example.doorbell',
+      });
+      final l10n = await pumpPage(
+        tester,
+        presenceStatus: {
+          'diag': {'lastDoorbellAt': at, 'lastDoorbellResult': entry.key},
+        },
+      );
+      final expected = l10n.fnthinkBypassWakeStatusAt(
+        '14:05:06',
+        entry.value(l10n),
+      );
+      final status = find.byKey(const ValueKey('fnthink-bypass-wake-status'));
+      await revealTo(tester, status);
+      expect(find.text(expected), findsOneWidget, reason: entry.key);
+    }
   });
 }
 

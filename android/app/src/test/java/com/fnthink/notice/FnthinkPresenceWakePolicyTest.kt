@@ -1,5 +1,6 @@
 package com.fnthink.notice
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -49,5 +50,41 @@ class FnthinkPresenceWakePolicyTest {
                 nowMs = 15_000L,
             ),
         )
+    }
+
+    @Test
+    fun outcomeSeparatesReceiveOffFromThrottledAndEnqueued() {
+        assertEquals(
+            FnthinkWakeOutcome.RECEIVE_OFF,
+            FnthinkPresenceWakePolicy.outcome(
+                receiveEnabled = false,
+                lastEnqueueAtMs = 0L,
+                nowMs = 10_000L,
+            ),
+        )
+        assertEquals(
+            FnthinkWakeOutcome.THROTTLED,
+            FnthinkPresenceWakePolicy.outcome(
+                receiveEnabled = true,
+                lastEnqueueAtMs = 10_000L,
+                nowMs = 14_999L,
+            ),
+        )
+        assertEquals(
+            FnthinkWakeOutcome.ENQUEUED,
+            FnthinkPresenceWakePolicy.outcome(
+                receiveEnabled = true,
+                lastEnqueueAtMs = 10_000L,
+                nowMs = 15_000L,
+            ),
+        )
+    }
+
+    @Test
+    fun outcomeWireValuesStayStableForDiagSnapshot() {
+        assertEquals("enqueued", FnthinkWakeOutcome.ENQUEUED.wire)
+        assertEquals("receive_off", FnthinkWakeOutcome.RECEIVE_OFF.wire)
+        assertEquals("throttled", FnthinkWakeOutcome.THROTTLED.wire)
+        assertEquals("enqueue_failed", FnthinkWakeOutcome.FAILED.wire)
     }
 }

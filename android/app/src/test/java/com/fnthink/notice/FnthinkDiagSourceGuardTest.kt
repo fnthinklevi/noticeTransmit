@@ -38,6 +38,9 @@ class FnthinkDiagSourceGuardTest {
     private val scheduler: String by lazy {
         repoFile("lib/services/fnthink_presence_scheduler.dart").readText(Charsets.UTF_8)
     }
+    private val doorbell: String by lazy {
+        stripComments(File(SRC + "FnthinkDoorbell.kt").readText(Charsets.UTF_8))
+    }
 
     @Test
     fun diagReadoutIsWiredIntoTheStatusAndTheFourWritePoints() {
@@ -52,6 +55,18 @@ class FnthinkDiagSourceGuardTest {
             "服务启动要写 serviceStartedAt/processStartedAt",
             service.contains("FnthinkDiag.markServiceStarted(this)"),
         )
+        assertTrue(
+            "门铃命中要向诊断账写细分结果",
+            doorbell.contains("FnthinkDiag.markDoorbell(service, outcome.wire)"),
+        )
+        for (needle in listOf(
+            "KEY_LAST_DOORBELL_AT = \"last_doorbell_at\"",
+            "KEY_LAST_DOORBELL_RESULT = \"last_doorbell_result\"",
+            "\"lastDoorbellAt\" to p.getLong(KEY_LAST_DOORBELL_AT, 0L)",
+            "\"lastDoorbellResult\" to (p.getString(KEY_LAST_DOORBELL_RESULT, \"\") ?: \"\")",
+        )) {
+            assertTrue("FnthinkDiag 缺门铃读数 $needle", diag.contains(needle))
+        }
     }
 
     @Test

@@ -4921,6 +4921,33 @@ class AppLocalizationsZh extends AppLocalizations {
       '只比较包名与关键词，不保存通知内容；门铃消息经门铃 App 及其服务器（不含幻念内容）。';
 
   @override
+  String get fnthinkBypassWakeStatusUnconfigured =>
+      '门铃状态：未配置（打开开关并选择门铃应用后开始记录）';
+
+  @override
+  String get fnthinkBypassWakeStatusUnavailable => '门铃状态：这一版读不到叫醒记录';
+
+  @override
+  String get fnthinkBypassWakeStatusNever => '最近一次门铃叫醒：还没有记录';
+
+  @override
+  String fnthinkBypassWakeStatusAt(String time, String result) {
+    return '最近一次门铃叫醒：$time · $result';
+  }
+
+  @override
+  String get fnthinkBypassWakeResultEnqueued => '已排入叫醒';
+
+  @override
+  String get fnthinkBypassWakeResultThrottled => '5 秒内重复，已节流跳过';
+
+  @override
+  String get fnthinkBypassWakeResultReceiveOff => '幻念接收总开关关着';
+
+  @override
+  String get fnthinkBypassWakeResultFailed => '排队失败';
+
+  @override
   String fnthinkDiagScreenLock(String enabled, String held) {
     return '锁屏持续接收：开关 $enabled · 唤醒锁 $held';
   }
