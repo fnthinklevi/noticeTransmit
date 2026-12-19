@@ -240,18 +240,18 @@ Do not copy numbers by hand, and do not keep a second readings list anywhere els
 | Reading | Value |
 |---|---|
 | Dart unit tests (flutter test) | 4191 <!--k:dart_tests--> |
-| Dart test files (test/) | 366 <!--k:dart_test_files--> |
+| Dart test files (test/) | 377 <!--k:dart_test_files--> |
 | fnthink_push package tests | 614 <!--k:push_tests--> |
-| Kotlin JVM unit tests | 1102 <!--k:kotlin_tests--> |
-| Kotlin test classes | 145 <!--k:kotlin_classes--> |
+| Kotlin JVM unit tests | 1135 <!--k:kotlin_tests--> |
+| Kotlin test classes | 150 <!--k:kotlin_classes--> |
 | Server contract tests (jest) | 1059 <!--k:jest_tests--> |
 | Server test suites | 54 <!--k:jest_suites--> |
-| l10n keys (zh; en locked to same count) | 1962 <!--k:l10n_keys--> |
-| Dart lines (lib/) | 105216 <!--k:dart_loc_lib--> |
-| Dart test lines (test/) | 106185 <!--k:dart_loc_test--> |
-| Kotlin lines (android main) | 29056 <!--k:kotlin_loc_main--> |
-| Kotlin test lines (android test) | 23099 <!--k:kotlin_loc_test--> |
-| App version (pubspec) | 1.6.12+220 <!--k:app_version--> |
+| l10n keys (zh; en locked to same count) | 2115 <!--k:l10n_keys--> |
+| Dart lines (lib/) | 109251 <!--k:dart_loc_lib--> |
+| Dart test lines (test/) | 109320 <!--k:dart_loc_test--> |
+| Kotlin lines (android main) | 29929 <!--k:kotlin_loc_main--> |
+| Kotlin test lines (android test) | 24084 <!--k:kotlin_loc_test--> |
+| App version (pubspec) | 1.6.12+221 <!--k:app_version--> |
 | Database schema version | 31 <!--k:db_version--> |
 | Flutter (CI pin) | 3.47.7 <!--k:flutter_version--> |
 | Dart SDK floor (pubspec) | 3.13.0 <!--k:dart_sdk--> |
