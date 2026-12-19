@@ -1,7 +1,9 @@
 package com.fnthink.notice
 
+import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
+import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import android.view.View
@@ -87,15 +89,19 @@ class NotificationProcessor(private val context: Context) {
             NotificationSourceClassifier.Kind.OTHER -> Unit
         }
 
-        val isOngoing = (notification.flags and android.app.Notification.FLAG_ONGOING_EVENT) != 0
+        // 2026-12-19 补：常驻/静默刷新类通知不再只看 ONGOING flag。
+        // 实测小米蓝牙耳机电量卡片（com.xiaomi.bluetooth, id=10003, tag=BTHeadset64:...）
+        // 的 flags 只有 SHOW_LIGHTS，渠道重要度 MIN；系统每隔几十秒原地刷新一次
+        // （postTime 变、标题正文不变），旧判据 isOngoing=false ⇒ 每次都当新通知转发。
+        // 现在：常驻 flags（ONGOING/NO_CLEAR/FOREGROUND_SERVICE/ONLY_ALERT_ONCE）或
+        // 低重要性静默渠道任一命中都进入常驻去重，再按「同 key + 同内容指纹」抑制刷新；
+        // 内容变化（如电量百分比变化）仍放行。
+        val isOngoing = DedupGate.isPersistentFlags(notification.flags) ||
+            isQuietChannel(sbn)
         val tag = sbn.tag
         // 去重键必须包含 tag：同一应用可能用相同通知 id + 不同 tag 发多条常驻通知，
         // 仅用 包名:id 会把第二条误判为重复而漏读。
         val dedupKey = dedupGate.buildKey(packageName, tag, notificationId)
-
-        if (isOngoing && dedupGate.contains(dedupKey)) {
-            return null
-        }
 
         val extras = notification.extras
         val title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString() ?: ""
@@ -150,8 +156,13 @@ class NotificationProcessor(private val context: Context) {
         // 旧顺序是先记 key 再抽正文：首条纯进度条 / 纯 Custom RemoteViews（标题与正文都空）
         // 会在这里 return null，却把 key 永久留在 notifiedKeys 里 —— 同一个 key 的后续更新
         // 全被当重复拦掉，直到通知被移除或进程重启。这就是"常驻通知只来第一条"的锁死。
+        val fingerprint = dedupGate.buildFingerprint(title, content, subText)
+        if (isOngoing && dedupGate.isUnchanged(dedupKey, fingerprint)) {
+            Log.d(TAG, "Skip unchanged persistent notification: $packageName")
+            return null
+        }
         if (isOngoing) {
-            dedupGate.markNotified(dedupKey)
+            dedupGate.markNotified(dedupKey, fingerprint)
         }
 
         val baseAppName = getAppNameByPackage(packageName)
@@ -292,6 +303,30 @@ class NotificationProcessor(private val context: Context) {
      */
     // 读「收到的通知」的 priority 没有替代 API：渠道重要性只对**自己发的**通知生效，
     // 这里量的是别人发的。API 26 把它标弃用，但没有等价读法 ⇒ 保留并 suppress。
+    /**
+     * 低重要性静默通知：进入常驻去重（与 [DedupGate.isPersistentFlags] 叠加）。
+     * 部分系统常驻卡片（如小米蓝牙耳机电量）不带任何常驻 flag，只挂在 IMPORTANCE_MIN/LOW
+     * 的静默渠道上；同 key 同内容刷新即视为同一状态，不重复通知。
+     *
+     * ⚠ 不能调 `NotificationManager.getNotificationChannel(packageName, channelId)`：
+     * 那个双参重载实际是 (channelId, conversationId)，跨包读渠道在公开 API 里拿不到，
+     * 会恒返回 null。监听服务要走自己回调里的 RankingMap / currentRanking，拿
+     * `Ranking.importance`（系统对这条通知算好的有效重要度，实测小米蓝牙卡片为 MIN）。
+     * 读不到排名（非监听服务 / 通知已被撤 / 抛异常）按非静默处理，退回 flags 判据。
+     */
+    private fun isQuietChannel(sbn: StatusBarNotification): Boolean {
+        return try {
+            val listener = context as? NotificationListenerService ?: return false
+            val rankingMap = listener.currentRanking ?: return false
+            val ranking = NotificationListenerService.Ranking()
+            if (!rankingMap.getRanking(sbn.key, ranking)) return false
+            ranking.importance in NotificationManager.IMPORTANCE_MIN..NotificationManager.IMPORTANCE_LOW
+        } catch (e: Exception) {
+            Log.w(TAG, "Read notification importance failed: ${sbn.packageName}", e)
+            false
+        }
+    }
+
     @Suppress("DEPRECATION")
     private fun extractPriority(notification: android.app.Notification): Int {
         val p = notification.priority

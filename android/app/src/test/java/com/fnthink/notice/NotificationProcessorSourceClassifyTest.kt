@@ -35,6 +35,41 @@ class NotificationProcessorSourceClassifyTest {
     }
 
     @Test
+    fun `常驻与低重要性静默渠道通知按内容指纹去重，内容变化仍放行`() {
+        // 小米蓝牙耳机卡片不带任何常驻 flag，仅靠渠道 MIN 命中；旧判据只看
+        // FLAG_ONGOING_EVENT 会每几十秒转发一次相同卡片。
+        assertTrue(
+            "常驻判定必须走 DedupGate.isPersistentFlags",
+            source.contains("DedupGate.isPersistentFlags(notification.flags)"),
+        )
+        assertTrue(
+            "低重要性静默通知必须叠加进常驻判定",
+            source.contains("isQuietChannel(sbn)"),
+        )
+        assertTrue(
+            "监听服务必须从 RankingMap 读有效重要度（不能误用同签名双参 getNotificationChannel）",
+            source.contains("rankingMap.getRanking(sbn.key, ranking)") &&
+                source.contains("ranking.importance"),
+        )
+        assertFalse(
+            "跨包 getNotificationChannel(packageName, channelId) 实际是 conversationId 重载，恒 null",
+            source.contains("getNotificationChannel(packageName"),
+        )
+        assertTrue(
+            "静默范围应为 IMPORTANCE_MIN..IMPORTANCE_LOW",
+            source.contains("NotificationManager.IMPORTANCE_MIN..NotificationManager.IMPORTANCE_LOW"),
+        )
+        val emptyAt = source.indexOf("dedupGate.isEmptyContent(title, content)")
+        val fpAt = source.indexOf("val fingerprint = dedupGate.buildFingerprint(title, content, subText)")
+        val skipAt = source.indexOf("if (isOngoing && dedupGate.isUnchanged(dedupKey, fingerprint))")
+        val skipReturn = source.indexOf("return null", skipAt)
+        val writeAt = source.indexOf("dedupGate.markNotified(dedupKey, fingerprint)")
+        assertTrue("内容指纹必须在空正文判定之后构造", fpAt > emptyAt && emptyAt >= 0)
+        assertTrue("同 key 同内容必须判为重复并拦截", skipAt > fpAt && skipReturn > skipAt)
+        assertTrue("写入指纹必须在判重之后", writeAt > skipReturn)
+    }
+
+    @Test
     fun `默认短信应用与默认拨号器都读了系统答案`() {
         assertTrue(source.contains("Telephony.Sms.getDefaultSmsPackage(context)"))
         assertTrue(source.contains("TelecomManager"))

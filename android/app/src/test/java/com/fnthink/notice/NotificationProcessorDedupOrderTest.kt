@@ -17,8 +17,9 @@ import java.io.File
  * Bundle 等 Android 类，JVM 单测拿不到；而这条缺陷的判据就是两行的相对顺序。
  *
  * 空正文条件与写 key 各接受两种写法（内联表达式 / 委托 [DedupGate]），但判据不弱化：
- * 空正文分支必须有 `return null`；去重键写入**两种写法合计恰好一处**，且位置在该
- * `return null` 之后。出现第三种写法，或同一种行为写成两处，都会红。
+ * 空正文分支必须有 `return null`；去重键写入**所有写法合计恰好一处**，且位置在该
+ * `return null` 之后。2026-12-19 常驻通知改带内容指纹，写入形式增加
+ * `dedupGate.markNotified(dedupKey, fingerprint)`。出现多处写入都会红。
  */
 class NotificationProcessorDedupOrderTest {
     private val source = stripComments(
@@ -33,6 +34,7 @@ class NotificationProcessorDedupOrderTest {
     private val writeForms = listOf(
         "notifiedKeys.add(dedupKey)",
         "dedupGate.markNotified(dedupKey)",
+        "dedupGate.markNotified(dedupKey, fingerprint)",
     )
 
     private fun firstIndexOf(forms: List<String>, from: Int = 0): Int =
