@@ -185,18 +185,9 @@ class _EmailSettingsPageState extends State<EmailSettingsPage> {
         topInset: topInset,
         onRefresh: _pullToRefresh,
         padding: const EdgeInsets.only(bottom: 88),
-        emptyChild: _channels.isEmpty
-            ? Column(
-                children: [
-                  const ModuleGuideBanner(topic: ModuleGuideTopic.channels),
-                  Expanded(child: _emptyView(l10n)),
-                ],
-              )
-            : null,
-        children: [
-          const ModuleGuideBanner(topic: ModuleGuideTopic.channels),
-          for (final channel in _channels) _buildChannelTile(channel),
-        ],
+        header: const ModuleGuideBanner(topic: ModuleGuideTopic.channels),
+        emptyChild: _channels.isEmpty ? _emptyView(l10n) : null,
+        children: [for (final channel in _channels) _buildChannelTile(channel)],
       ),
       floatingActionButton: _channels.isNotEmpty
           ? FloatingActionButton(

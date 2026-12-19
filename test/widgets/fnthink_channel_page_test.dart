@@ -264,13 +264,13 @@ void main() {
           '这里还留一枚齿轮 ⇒ 设置页有两个入口，改了一处就会忘另一处；'
           '而"从哪进决定看得见什么"正是 #271 那条装配点守卫反对的事',
     );
-    // 除统一的「查看本页使用引导」问号外，这一页不再挂别的 AppBar 按钮
+    // 除统一的「查看本页使用引导」问号与引导条自带的关闭按钮外，这一页不再挂别的 AppBar 按钮
     //（尤其不再有通往设置页的齿轮；设置入口都收在通知引擎那一块）。
-    final otherIcons = find
-        .byType(IconButton)
-        .evaluate()
-        .where((e) => e.widget.key != const ValueKey('module-guide-channels'))
-        .toList();
+    final otherIcons = find.byType(IconButton).evaluate().where((e) {
+      final key = e.widget.key;
+      return key != const ValueKey('module-guide-channels') &&
+          key != const ValueKey('module-guide-close-channels');
+    }).toList();
     expect(
       find.byKey(const ValueKey('module-guide-channels')),
       findsOneWidget,

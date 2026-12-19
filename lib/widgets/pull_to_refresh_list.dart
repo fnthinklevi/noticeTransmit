@@ -13,6 +13,7 @@ class PullToRefreshList extends StatelessWidget {
     super.key,
     required this.onRefresh,
     required this.children,
+    this.header,
     this.emptyChild,
     this.padding = EdgeInsets.zero,
     this.topInset = 0,
@@ -21,6 +22,13 @@ class PullToRefreshList extends StatelessWidget {
   /// 拉下来那一发。返回的 Future 结束之前转圈不退 ⇒ 这一发要把"重探"真的做完，
   /// 而不是起了个头就交回（否则徽标在圈退了之后才变，用户以为没刷新）。
   final Future<void> Function() onRefresh;
+
+  /// 空态与列表态共用的顶部内容（如模块引导条）。
+  ///
+  /// 必须放在 sliver 壳的固定位置，不能分别塞进 `emptyChild` 和 `children`：
+  /// 异步加载从空态切到列表态时，两处是不同元素树位置，引导条会被销毁重建，
+  /// 已读标记已经在首次挂载时消费掉，重建后的新实例就再也不显示了。
+  final Widget? header;
 
   /// 有内容时的每一格（顺序即屏幕顺序）。
   final List<Widget> children;
@@ -48,6 +56,7 @@ class PullToRefreshList extends StatelessWidget {
       slivers: [
         if (topInset > 0) SliverToBoxAdapter(child: SizedBox(height: topInset)),
         CupertinoSliverRefreshControl(onRefresh: onRefresh),
+        if (header != null) SliverToBoxAdapter(child: header),
         if (empty != null)
           SliverFillRemaining(hasScrollBody: false, child: empty)
         else

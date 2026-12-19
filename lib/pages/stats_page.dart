@@ -85,16 +85,7 @@ class _StatsPageState extends State<StatsPage> {
         ],
       ),
       body: _isLoading
-          ? const Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 16),
-                  ModuleGuideBanner(topic: ModuleGuideTopic.stats),
-                ],
-              ),
-            )
+          ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(16, 16 + topInset, 16, 16),
               child: Column(

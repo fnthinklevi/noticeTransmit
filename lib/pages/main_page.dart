@@ -176,6 +176,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     final homeChannels = _getActiveChannels();
     return [
       NotificationPage(
+        guideActive: _currentIndex == 0,
         notificationPermissionGranted:
             _permissionService.notificationListenerGranted,
         foregroundServiceRunning: _notificationService.serviceRunning,
@@ -201,6 +202,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
       // 远程执行开关），所以把那一页的依赖（含 gate 读口）交给它 —— 缺省 null 时那一行
       // 按「还不知道」画，不禁用也不撒谎。
       NotificationEnginePage(
+        guideActive: _currentIndex == 1,
         remoteDeps: _fnthinkRemoteDeps,
         remoteGateOf: _fnthinkRemoteDeps.gate,
         channelProbe: _fnthinkChannelProbe,

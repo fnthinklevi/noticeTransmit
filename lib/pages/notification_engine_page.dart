@@ -61,7 +61,11 @@ class NotificationEnginePage extends StatefulWidget {
     this.remoteDeps,
     this.remoteGateOf,
     this.channelProbe,
+    this.guideActive = true,
   });
+
+  /// 本 tab 当前是否可见（MainPage 用 IndexedStack 预构建全部 tab）。
+  final bool guideActive;
 
   /// 「设备配对」那一行的依赖（T94）。
   ///
@@ -188,7 +192,10 @@ class _NotificationEnginePageState extends State<NotificationEnginePage> {
         // 末尾 126 = 原 24 + 浮底栏 102；底栏是 overlay，不留 inset 最后一行会压在胶囊下。
         padding: EdgeInsets.fromLTRB(16, 8 + topInset, 16, 126),
         children: [
-          const ModuleGuideBanner(topic: ModuleGuideTopic.engineHub),
+          ModuleGuideBanner(
+            topic: ModuleGuideTopic.engineHub,
+            active: widget.guideActive,
+          ),
           HelpNoteRow(
             noteKey: 'engine-page-desc',
             helpKey: 'engine-page-help',

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart' show Icons, IconButton;
+import 'package:flutter/material.dart' show Icons, IconButton, TickerMode;
 
 import '../l10n/app_localizations.dart';
 import '../services/module_guide.dart';
@@ -336,11 +336,18 @@ class ModuleGuideBanner extends StatefulWidget {
   const ModuleGuideBanner({
     super.key,
     required this.topic,
+    this.active = true,
     this.margin = const EdgeInsets.only(bottom: 12),
     this.helpKeyName,
   });
 
   final ModuleGuideTopic topic;
+
+  /// 所在页当前是否可见。IndexedStack 的预构建子页不是可见页（Flutter 的
+  /// IndexedStack 不切 TickerMode），必须由外层按当前 tab 传入 false，
+  /// 否则应用一启动就会在后台把没打开过的模块记成已读。
+  final bool active;
+
   final EdgeInsetsGeometry margin;
 
   /// 兼容既有测试/页面锚点：点开引导的按钮 key 可覆盖。
@@ -352,10 +359,30 @@ class ModuleGuideBanner extends StatefulWidget {
 
 class _ModuleGuideBannerState extends State<ModuleGuideBanner> {
   bool _show = false;
+  bool _requested = false;
+  bool _tickerActive = false;
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // 被其它路由盖住时 TickerMode 会置 false；不可见时不消费 seen。
+    _tickerActive = TickerMode.valuesOf(context).enabled;
+    _tryRequest();
+  }
+
+  @override
+  void didUpdateWidget(covariant ModuleGuideBanner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.topic != widget.topic) {
+      _show = false;
+      _requested = false;
+    }
+    _tryRequest();
+  }
+
+  void _tryRequest() {
+    if (_requested || !widget.active || !_tickerActive) return;
+    _requested = true;
     unawaited(_decide());
   }
 

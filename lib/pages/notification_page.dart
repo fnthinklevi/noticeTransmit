@@ -50,6 +50,9 @@ class NotificationPage extends StatelessWidget {
   /// 这一格的去处（打开历史页的收件档）。没接上时**整格不画** —— 见 build 里那段注释。
   final VoidCallback? onOpenInbox;
 
+  /// 首页当前是否为底部 tab 的可见页（MainPage 的 IndexedStack 会预构建所有 tab）。
+  final bool guideActive;
+
   const NotificationPage({
     super.key,
     required this.notificationPermissionGranted,
@@ -59,6 +62,7 @@ class NotificationPage extends StatelessWidget {
     this.activeChannels = const [],
     this.hiddenChannelCount = 0,
     this.callSmsForwarding = false,
+    this.guideActive = true,
     required this.onStartService,
     required this.onStopService,
     required this.onResumePush,
@@ -198,7 +202,7 @@ class NotificationPage extends StatelessWidget {
           // 「配了哪些通道、最近探到过不通」与"服务此刻在不在跑"是两件事，
           // 服务停着的时候反而更需要看到这两行；入口也才稳定可点。
           const SizedBox(height: 16),
-          const ModuleGuideBanner(topic: ModuleGuideTopic.home),
+          ModuleGuideBanner(topic: ModuleGuideTopic.home, active: guideActive),
           // 整张卡可点 → 通道状态页（T10）。卡片本身只做"有几条、大致怎样"，
           // 明细与主备设置都在那一页；不铺开的理由是首页要留给监听状态与快捷入口。
           InkWell(

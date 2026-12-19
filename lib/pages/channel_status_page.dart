@@ -416,33 +416,26 @@ class _ChannelStatusPageState extends State<ChannelStatusPage> {
       body: PullToRefreshList(
         topInset: topInset,
         onRefresh: _pullToRefresh,
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-        emptyChild: channels.isEmpty
-            ? Column(
-                children: [
-                  const ModuleGuideBanner(
-                    topic: ModuleGuideTopic.channels,
-                    helpKeyName: 'channel-status-guide-help',
-                  ),
-                  Expanded(
-                    child: Center(
-                      child: Text(
-                        l10n.noChannels,
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: AppColors.tertiaryLabel(context),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              )
-            : null,
-        children: [
-          const ModuleGuideBanner(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        header: const Padding(
+          padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: ModuleGuideBanner(
             topic: ModuleGuideTopic.channels,
             helpKeyName: 'channel-status-guide-help',
           ),
+        ),
+        emptyChild: channels.isEmpty
+            ? Center(
+                child: Text(
+                  l10n.noChannels,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: AppColors.tertiaryLabel(context),
+                  ),
+                ),
+              )
+            : null,
+        children: [
           if (_backup?.engaged == true) _backupBanner(context, l10n),
           // 切回之后那一行（T135）：没有锁存、但有一段"刚回到主通道"的事实要说。
           if (_backup?.engaged == false && _backup?.releasedAt != null)

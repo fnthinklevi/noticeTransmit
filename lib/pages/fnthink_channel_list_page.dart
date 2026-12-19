@@ -218,16 +218,11 @@ class _FnthinkChannelListPageState extends State<FnthinkChannelListPage> {
         topInset: topInset,
         onRefresh: _reload,
         padding: const EdgeInsets.only(bottom: 88),
+        header: const ModuleGuideBanner(topic: ModuleGuideTopic.channels),
         emptyChild: rows != null && rows.isEmpty && _error == null
-            ? Column(
-                children: [
-                  const ModuleGuideBanner(topic: ModuleGuideTopic.channels),
-                  Expanded(child: _emptyView(l10n)),
-                ],
-              )
+            ? _emptyView(l10n)
             : null,
         children: [
-          const ModuleGuideBanner(topic: ModuleGuideTopic.channels),
           if (_error != null)
             Padding(
               // key 与另两族同一口径：「读不到」与「还没有」必须是两个可被用例点名的东西。

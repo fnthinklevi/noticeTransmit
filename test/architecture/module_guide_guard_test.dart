@@ -6,6 +6,7 @@ import 'package:notice_transmit/l10n/app_localizations.dart';
 import 'package:notice_transmit/services/module_guide.dart';
 import 'package:notice_transmit/widgets/app_root.dart';
 import 'package:notice_transmit/widgets/module_guide.dart';
+import 'package:notice_transmit/widgets/pull_to_refresh_list.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -264,6 +265,116 @@ void main() {
       );
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString(topic.seenKey), topic.contentVersion);
+    });
+
+    testWidgets('IndexedStack 非当前 tab 不消费引导，切过去才展示并落版本', (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      const topic = ModuleGuideTopic.engineHub;
+      var index = 0;
+      late StateSetter setIndex;
+
+      await tester.pumpWidget(
+        wrap(
+          StatefulBuilder(
+            builder: (context, setState) {
+              setIndex = setState;
+              return IndexedStack(
+                index: index,
+                children: [
+                  const Center(child: Text('tab-home')),
+                  Center(
+                    child: ModuleGuideBanner(topic: topic, active: index == 1),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(ValueKey('module-guide-banner-${topic.id}')),
+        findsNothing,
+      );
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(topic.seenKey), isNull);
+
+      setIndex(() => index = 1);
+      await tester.pumpAndSettle();
+      expect(find.byKey(ValueKey('module-guide-banner-${topic.id}')), findsOne);
+      expect(prefs.getString(topic.seenKey), topic.contentVersion);
+    });
+
+    testWidgets('PullToRefreshList 空态切列表时 header 引导条不销毁重建', (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      const topic = ModuleGuideTopic.channels;
+      var hasData = false;
+      late StateSetter setData;
+
+      await tester.pumpWidget(
+        wrap(
+          StatefulBuilder(
+            builder: (context, setState) {
+              setData = setState;
+              return PullToRefreshList(
+                onRefresh: () async {},
+                header: const ModuleGuideBanner(topic: topic),
+                emptyChild: hasData ? null : const Center(child: Text('empty')),
+                children: const [Text('row')],
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(ValueKey('module-guide-banner-${topic.id}')), findsOne);
+      expect(find.text('empty'), findsOne);
+
+      setData(() => hasData = true);
+      await tester.pumpAndSettle();
+      expect(find.byKey(ValueKey('module-guide-banner-${topic.id}')), findsOne);
+      expect(find.text('row'), findsOne);
+    });
+  });
+
+  group('加载态与空态切换守卫', () {
+    test('引导条不得在互斥加载/空态分支重复实例化', () {
+      final stats = File('lib/pages/stats_page.dart').readAsStringSync();
+      final loadingStart = stats.indexOf('body: _isLoading');
+      final loadedStart = stats.indexOf('SingleChildScrollView');
+      expect(loadingStart, greaterThanOrEqualTo(0));
+      expect(loadedStart, greaterThan(loadingStart));
+      expect(
+        stats
+            .substring(loadingStart, loadedStart)
+            .contains('ModuleGuideBanner'),
+        isFalse,
+        reason: '统计页加载占位不得渲染引导条，否则加载完成前就消费掉 seen',
+      );
+
+      for (final name in const [
+        'webhook_channel_list_page.dart',
+        'app_channel_list_page.dart',
+        'email_settings_page.dart',
+        'fnthink_channel_list_page.dart',
+        'channel_status_page.dart',
+      ]) {
+        final source = File('lib/pages/$name').readAsStringSync();
+        expect(
+          'ModuleGuideBanner('.allMatches(source).length,
+          1,
+          reason: '$name 应只在 PullToRefreshList.header 挂一份引导条',
+        );
+        expect(
+          source.contains('header:'),
+          isTrue,
+          reason: '$name 的引导条必须放在稳定的 header 位置',
+        );
+      }
+
+      final mainPage = File('lib/pages/main_page.dart').readAsStringSync();
+      expect(mainPage.contains('guideActive: _currentIndex == 0'), isTrue);
+      expect(mainPage.contains('guideActive: _currentIndex == 1'), isTrue);
     });
   });
 
