@@ -455,7 +455,7 @@ committed back (`--fix`), while PR / fork runs fail the build and ask for a loca
 <!-- readings:v1 (generated & checked by tools/gen_readings.py; CI --check blocks manual edits)
 | Reading | Value |
 |---|---|
-| Dart unit tests (flutter test) | 4299 <!--k:dart_tests--> |
+| Dart unit tests (flutter test) | 4301 <!--k:dart_tests--> |
 | Dart test files (test/) | 378 <!--k:dart_test_files--> |
 | fnthink_push package tests | 614 <!--k:push_tests--> |
 | Kotlin JVM unit tests | 1135 <!--k:kotlin_tests--> |
@@ -464,7 +464,7 @@ committed back (`--fix`), while PR / fork runs fail the build and ask for a loca
 | Server test suites | 54 <!--k:jest_suites--> |
 | l10n keys (zh; en locked to same count) | 2115 <!--k:l10n_keys--> |
 | Dart lines (lib/) | 109326 <!--k:dart_loc_lib--> |
-| Dart test lines (test/) | 109496 <!--k:dart_loc_test--> |
+| Dart test lines (test/) | 109593 <!--k:dart_loc_test--> |
 | Kotlin lines (android main) | 29929 <!--k:kotlin_loc_main--> |
 | Kotlin test lines (android test) | 24084 <!--k:kotlin_loc_test--> |
 | App version (pubspec) | 1.6.12+222 <!--k:app_version--> |

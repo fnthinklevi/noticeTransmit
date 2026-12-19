@@ -259,6 +259,103 @@ void main() {
     );
   });
 
+  test('隐私政策同步 L1/L2/L3 远程控制、旁路唤醒、最近通知原文与已安装应用列表权限（两语言）', () {
+    for (final fact in [
+      'L1 消息与只读基础状态查询',
+      '电池温度',
+      'L2 应用动作',
+      'L3 系统设置',
+      '最近的通知原文',
+      '旁路唤醒',
+      '远程触发的应用筛选',
+      '读取已安装应用列表',
+    ]) {
+      expect(zhBody, contains(fact), reason: '中文隐私政策漏了「$fact」');
+    }
+    for (final fact in [
+      'L2 app actions',
+      'L3 system settings',
+      'recent notification text',
+      'Bypass wake',
+      'remote-trigger app filtering',
+      'allow access to installed apps',
+    ]) {
+      expect(
+        enBody,
+        contains(fact),
+        reason: 'English privacy policy is missing "$fact"',
+      );
+    }
+    for (final fact in [
+      'L1 基础状态查询',
+      '旁路唤醒',
+      'QUERY_ALL_PACKAGES',
+      'POST_PROMOTED_NOTIFICATIONS',
+      'SCHEDULE_EXACT_ALARM',
+      '按关键词搜索短信',
+    ]) {
+      expect(
+        zh['privacyPermContent'] as String,
+        contains(fact),
+        reason: '中文权限清单漏了「$fact」',
+      );
+    }
+    for (final fact in [
+      'QUERY_ALL_PACKAGES',
+      'POST_PROMOTED_NOTIFICATIONS',
+      'SCHEDULE_EXACT_ALARM',
+      'Search SMS by keyword',
+      'L1 basic status queries',
+    ]) {
+      expect(
+        en['privacyPermContent'] as String,
+        contains(fact),
+        reason: 'English permission list is missing "$fact"',
+      );
+    }
+    expect(zhGate, contains('L1 基础状态查询'));
+    expect(zhGate, contains('最近通知原文'));
+    expect(zhGate, contains('旁路唤醒'));
+    expect(enGate, contains('L1 basic status queries'));
+    expect(enGate, contains('recent notification text'));
+    expect(enGate, contains('Bypass wake'));
+    expect(zh['lastUpdate'], '最后更新：2026年12月19日');
+    expect(en['lastUpdate'], 'Last updated: December 19, 2026');
+  });
+
+  test('「默认不收集」不再做绝对承诺，逐项说明远程读取与本地范围（两语言）', () {
+    final zhNo = zh['privacyNoCollectContent'] as String;
+    final enNo = en['privacyNoCollectContent'] as String;
+    expect(zh['privacyNoCollectTitle'], '默认不收集的信息');
+    expect(en['privacyNoCollectTitle'], 'Information Not Collected by Default');
+    for (final fact in [
+      '仅在对应功能中逐项开启并授予系统权限后',
+      '位置信息',
+      '通话记录',
+      '最近的通知原文',
+      '麦克风',
+      '不要求您填写姓名、身份证号、手机号',
+    ]) {
+      expect(zhNo, contains(fact), reason: '中文「不收集」说明漏了「$fact」');
+    }
+    for (final fact in [
+      'only after you enable the corresponding feature item by item',
+      'Location',
+      'Call logs',
+      'Recent notification text',
+      'microphone',
+      'does not ask you to provide your name',
+    ]) {
+      expect(
+        enNo,
+        contains(fact),
+        reason: 'English non-collection section is missing "$fact"',
+      );
+    }
+    expect(zhNo, isNot(contains('本应用不会收集以下个人隐私信息')));
+    expect(enNo, isNot(contains('does NOT collect the following')));
+  });
+
   test('main.dart 里那个链接真的通向全文页（同一函数体内 onOpenPolicy ⇒ push 全文页）', () {
     final src = File('lib/main.dart').readAsStringSync();
     // 先验主语在场：否则下面每条都是空转（"文件里根本没有这个东西"不能当成"它是对的"）。
