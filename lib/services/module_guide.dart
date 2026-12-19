@@ -27,7 +27,8 @@ enum ModuleGuideTopic {
   temperature('temperature', '1'),
   battery('battery', '1'),
   deviceState('device_state', '1'),
-  notificationForwarding('notification_forwarding', '1');
+  notificationForwarding('notification_forwarding', '1'),
+  bypassWake('bypass_wake', '1');
 
   const ModuleGuideTopic(
     this.id,

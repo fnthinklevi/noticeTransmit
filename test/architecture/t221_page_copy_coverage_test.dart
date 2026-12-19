@@ -82,11 +82,13 @@ void main() {
     'lib/pages/webhook_settings_page.dart': 'reviewed',
     // 2026-12-18 扫码配对（todo §2）：新页自带词条即书面语，无改写 ⇒ reviewed-noop。
     'lib/pages/fnthink_qr_scan_page.dart': 'reviewed-noop',
+    // 2026-12-19 旁路唤醒独立设置页：新页自带词条即书面语，无改写 ⇒ reviewed-noop。
+    'lib/pages/fnthink_bypass_wake_page.dart': 'reviewed-noop',
   };
 
-  test('T221 覆盖台账 49 页齐全，状态与复核清单互相对得上', () {
-    expect(coverage.length, 49);
-    expect(coverage.keys.toSet().length, 49, reason: '台账里同一页只许出现一次');
+  test('T221 覆盖台账 50 页齐全，状态与复核清单互相对得上', () {
+    expect(coverage.length, 50);
+    expect(coverage.keys.toSet().length, 50, reason: '台账里同一页只许出现一次');
     for (final entry in coverage.entries) {
       expect(
         File('$root/${entry.key}').existsSync(),
@@ -174,9 +176,10 @@ void main() {
     //   −2（首页「短信监听」卡片搬家后不再用的 smsMonitorDesc / smsMonitorSettings）⇒ 1997。
     // 2026-12-19 1.7 各模块初次使用引导：+83（共享 8 / rules 1 / channels 2 /
     //   其余 18 主题各 4）⇒ 2080。
+    // 2026-12-19 旁路唤醒独立页：+12（设置入口 1 / 应用类型说明与举例 7 / 模块引导 4）⇒ 2092。
     // 这条守的仍是「T221 自己只改值、不偷偷加 key」：跨任务加词条时在这里同步基线。
-    expect(keys(zh).length, 2080, reason: '本任务只改值，不新增/删除词条');
-    expect(keys(en).length, 2080);
+    expect(keys(zh).length, 2092, reason: '本任务只改值，不新增/删除词条');
+    expect(keys(en).length, 2092);
     expect(keys(zh).difference(keys(en)), isEmpty);
     expect(keys(en).difference(keys(zh)), isEmpty);
   });

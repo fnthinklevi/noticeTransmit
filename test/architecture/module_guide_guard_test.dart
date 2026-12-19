@@ -33,10 +33,11 @@ void main() {
     'battery',
     'device_state',
     'notification_forwarding',
+    'bypass_wake',
   ];
 
   group('主题与版本契约', () {
-    test('20 个模块主题 id 唯一、键名带前缀、版本非空', () {
+    test('21 个模块主题 id 唯一、键名带前缀、版本非空', () {
       expect(
         ModuleGuideTopic.values.map((t) => t.id).toSet(),
         expectedIds.toSet(),

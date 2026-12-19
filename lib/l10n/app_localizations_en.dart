@@ -5234,6 +5234,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fnthinkBypassWakeTitle => 'Bypass wake (notification doorbell)';
 
   @override
+  String get fnthinkBypassWakeEntryAction => 'Bypass wake settings';
+
+  @override
   String get fnthinkBypassWakeDesc =>
       'Pick a reliable app as a \"doorbell\": a matching new notification only wakes Fnthink to fetch real messages; it is not forwarded or logged. Matched notifications are dismissed silently.';
 
@@ -5245,6 +5248,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fnthinkBypassWakePickApp => 'Choose app';
+
+  @override
+  String get fnthinkBypassWakeAppGuideTitle =>
+      'Doorbell app types and examples';
+
+  @override
+  String get fnthinkBypassWakeAppGuideDesc =>
+      'Choose an app whose notifications arrive reliably and are not bundled or muted by the system. Common options:';
+
+  @override
+  String get fnthinkBypassWakeAppTypeMessaging =>
+      'Messaging / group bots: WeCom, DingTalk, Feishu, Telegram; use a dedicated group or bot.';
+
+  @override
+  String get fnthinkBypassWakeAppTypeMail =>
+      'Email: QQ Mail, NetEase Mail Master, Gmail; new-mail notifications are reliable and work well with forwarding rules.';
+
+  @override
+  String get fnthinkBypassWakeAppTypePush =>
+      'Dedicated push tools: Bark, ntfy; receive only doorbell messages with minimal noise.';
+
+  @override
+  String get fnthinkBypassWakeAppTypeAvoid =>
+      'Avoid: personal chats, system SMS or Phone, and apps that bundle multiple messages into one notification; they may not alert or match the keyword reliably.';
+
+  @override
+  String get fnthinkBypassWakeAppTypeCaveat =>
+      'Some messaging apps do not put message text in standard notification fields. If the keyword never matches, leave it empty (match by package name) or switch to email or a group bot notification.';
 
   @override
   String get fnthinkBypassWakeKeywordTitle => 'Doorbell keyword (optional)';
@@ -7552,4 +7583,19 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get moduleGuideNotificationForwardingNote =>
       'Calls and SMS use a separate path and ignore the unlocked-screen switch; dual-SIM users can restrict sources with the SIM filter.';
+
+  @override
+  String get moduleGuideBypassWakeTitle => 'Bypass Wake Guide';
+
+  @override
+  String get moduleGuideBypassWakeWhat =>
+      'Use notifications from a chosen app as a doorbell: a matching notification wakes Fnthink to fetch real messages from the server; the doorbell notification is not forwarded or logged and is dismissed silently when matched.';
+
+  @override
+  String get moduleGuideBypassWakeSteps =>
+      '1. Turn on Bypass wake and make sure the Receive master switch is on.\n2. Pick an app whose notifications arrive reliably, preferably a dedicated group bot, mailbox or push tool.\n3. Enter a fixed keyword if needed, send a test message to the doorbell app and check the last doorbell wake record.\n4. If the keyword never matches, leave it empty to match by package name or switch to email or a group bot.';
+
+  @override
+  String get moduleGuideBypassWakeNote =>
+      'Only package name and keyword are compared; notification text is not stored. Use a dedicated bot or mailbox, and avoid personal chats, system SMS or Phone as the doorbell app.';
 }

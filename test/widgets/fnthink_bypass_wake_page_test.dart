@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notice_transmit/l10n/app_localizations.dart';
+import 'package:notice_transmit/pages/fnthink_bypass_wake_page.dart';
 import 'package:notice_transmit/pages/fnthink_receive_page.dart';
 import 'package:notice_transmit/services/fnthink_bypass_wake_settings.dart';
 import 'package:notice_transmit/services/fnthink_contract_loader.dart';
@@ -22,7 +23,7 @@ void main() {
 
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  Future<AppLocalizations> pumpPage(
+  Future<AppLocalizations> pumpReceivePage(
     WidgetTester tester, {
     Map<dynamic, dynamic>? presenceStatus,
   }) async {
@@ -74,6 +75,69 @@ void main() {
     }
     await tester.pumpAndSettle();
   }
+
+  /// 从接收页「锁屏持续接收」下方的入口点进独立旁路唤醒设置页。
+  Future<AppLocalizations> pumpPage(
+    WidgetTester tester, {
+    Map<dynamic, dynamic>? presenceStatus,
+  }) async {
+    await pumpReceivePage(tester, presenceStatus: presenceStatus);
+    final entry = find.byKey(const ValueKey('fnthink-bypass-wake-entry'));
+    await revealTo(tester, entry);
+    await tester.tap(entry);
+    await tester.pumpAndSettle();
+    expect(find.byType(FnthinkBypassWakePage), findsOneWidget);
+    return AppLocalizations.of(
+      tester.element(find.byType(FnthinkBypassWakePage)),
+    );
+  }
+
+  testWidgets('接收页锁屏开关下方只有设置入口，旧设置块不再堆在接收页', (tester) async {
+    final l10n = await pumpReceivePage(tester);
+    final entry = find.byKey(const ValueKey('fnthink-bypass-wake-entry'));
+    await revealTo(tester, entry);
+
+    expect(entry, findsOneWidget);
+    expect(find.text(l10n.fnthinkBypassWakeEntryAction), findsOneWidget);
+    // 旧块的四个核心控件均不再出现在接收页。
+    expect(
+      find.byKey(const ValueKey('fnthink-bypass-wake-switch')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('fnthink-bypass-wake-pick-app')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('fnthink-bypass-wake-keyword')),
+      findsNothing,
+    );
+    expect(find.text(l10n.fnthinkBypassWakePrivacy), findsNothing);
+
+    // 入口紧跟在锁屏持续接收开关之后。
+    final keepalive = find.byKey(
+      const ValueKey('fnthink-screen-keepalive-switch'),
+    );
+    expect(
+      tester.getTopLeft(entry).dy,
+      greaterThan(tester.getBottomLeft(keepalive).dy),
+    );
+
+    await tester.tap(entry);
+    await tester.pumpAndSettle();
+    expect(find.byType(FnthinkBypassWakePage), findsOneWidget);
+    // 进页先给新手引导条，再给可选项的应用类型说明与举例。
+    expect(
+      find.byKey(const ValueKey('module-guide-banner-bypass_wake')),
+      findsOneWidget,
+    );
+    expect(find.text(l10n.fnthinkBypassWakeAppGuideTitle), findsOneWidget);
+    expect(find.text(l10n.fnthinkBypassWakeAppTypeMessaging), findsOneWidget);
+    expect(find.text(l10n.fnthinkBypassWakeAppTypeMail), findsOneWidget);
+    expect(find.text(l10n.fnthinkBypassWakeAppTypePush), findsOneWidget);
+    expect(find.text(l10n.fnthinkBypassWakeAppTypeAvoid), findsOneWidget);
+    expect(find.text(l10n.fnthinkBypassWakeAppTypeCaveat), findsOneWidget);
+  });
 
   testWidgets('默认关、应用未选择、关键词为空，三个控件都在', (tester) async {
     final l10n = await pumpPage(tester);

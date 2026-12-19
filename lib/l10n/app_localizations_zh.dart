@@ -4958,6 +4958,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fnthinkBypassWakeTitle => '旁路唤醒（通知门铃）';
 
   @override
+  String get fnthinkBypassWakeEntryAction => '旁路唤醒设置';
+
+  @override
   String get fnthinkBypassWakeDesc =>
       '选一个能稳定收到消息的应用当「门铃」：它来了符合条件的新通知，只叫醒幻念去服务器取真消息，不转发、不记历史；命中通知会被静默消掉。建议用专用机器人 / 专用主题并填固定关键词。';
 
@@ -4969,6 +4972,32 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get fnthinkBypassWakePickApp => '选择应用';
+
+  @override
+  String get fnthinkBypassWakeAppGuideTitle => '门铃应用类型与举例';
+
+  @override
+  String get fnthinkBypassWakeAppGuideDesc =>
+      '应选择能稳定弹出通知、且不会被系统折叠或静音的应用。常见可选类型如下：';
+
+  @override
+  String get fnthinkBypassWakeAppTypeMessaging =>
+      '即时通讯 / 群机器人：企业微信、钉钉、飞书、Telegram；建议使用专用群或专用机器人。';
+
+  @override
+  String get fnthinkBypassWakeAppTypeMail =>
+      '邮箱：QQ 邮箱、网易邮箱大师、Gmail；新邮件通知稳定，适合配合转发规则使用。';
+
+  @override
+  String get fnthinkBypassWakeAppTypePush => '专用推送工具：Bark、ntfy；仅接收门铃消息，干扰最少。';
+
+  @override
+  String get fnthinkBypassWakeAppTypeAvoid =>
+      '不建议选择：私人聊天、系统短信或电话、会把多条消息合并成一条通知的应用，容易漏弹通知或无法命中关键词。';
+
+  @override
+  String get fnthinkBypassWakeAppTypeCaveat =>
+      '部分聊天应用不会把消息正文放入标准通知字段。若关键词始终无法命中，可将关键词留空（按包名唤醒），或改用邮件、群机器人通知。';
 
   @override
   String get fnthinkBypassWakeKeywordTitle => '门铃关键词（可选）';
@@ -7073,4 +7102,19 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get moduleGuideNotificationForwardingNote =>
       '来电与短信是独立链路，不受普通通知的亮屏开关影响；双卡用户可在 SIM 卡过滤里限定来源。';
+
+  @override
+  String get moduleGuideBypassWakeTitle => '旁路唤醒导览';
+
+  @override
+  String get moduleGuideBypassWakeWhat =>
+      '以指定应用的通知作为门铃，收到匹配通知时叫醒幻念从服务器收取真实消息；门铃通知不转发、不记历史，并在匹配后静默消除。';
+
+  @override
+  String get moduleGuideBypassWakeSteps =>
+      '1. 打开旁路唤醒开关，并确认「接收推送」总开关已开启。\n2. 选择能够稳定送达通知的应用，建议使用专用群机器人、专用邮箱或推送工具。\n3. 按需填写固定关键词，再向门铃应用发送一条测试消息，核对最近一次门铃叫醒记录。\n4. 若关键词无法命中，可留空关键词按包名唤醒，或改用邮件、群机器人通知。';
+
+  @override
+  String get moduleGuideBypassWakeNote =>
+      '仅比较包名与关键词，不保存通知正文；建议使用专用机器人或专用邮箱，避免使用私人聊天、系统短信或电话作为门铃应用。';
 }

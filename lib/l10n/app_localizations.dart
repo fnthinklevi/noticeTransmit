@@ -8903,6 +8903,12 @@ abstract class AppLocalizations {
   /// **'旁路唤醒（通知门铃）'**
   String get fnthinkBypassWakeTitle;
 
+  /// No description provided for @fnthinkBypassWakeEntryAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'旁路唤醒设置'**
+  String get fnthinkBypassWakeEntryAction;
+
   /// No description provided for @fnthinkBypassWakeDesc.
   ///
   /// In zh, this message translates to:
@@ -8926,6 +8932,48 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'选择应用'**
   String get fnthinkBypassWakePickApp;
+
+  /// No description provided for @fnthinkBypassWakeAppGuideTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'门铃应用类型与举例'**
+  String get fnthinkBypassWakeAppGuideTitle;
+
+  /// No description provided for @fnthinkBypassWakeAppGuideDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'应选择能稳定弹出通知、且不会被系统折叠或静音的应用。常见可选类型如下：'**
+  String get fnthinkBypassWakeAppGuideDesc;
+
+  /// No description provided for @fnthinkBypassWakeAppTypeMessaging.
+  ///
+  /// In zh, this message translates to:
+  /// **'即时通讯 / 群机器人：企业微信、钉钉、飞书、Telegram；建议使用专用群或专用机器人。'**
+  String get fnthinkBypassWakeAppTypeMessaging;
+
+  /// No description provided for @fnthinkBypassWakeAppTypeMail.
+  ///
+  /// In zh, this message translates to:
+  /// **'邮箱：QQ 邮箱、网易邮箱大师、Gmail；新邮件通知稳定，适合配合转发规则使用。'**
+  String get fnthinkBypassWakeAppTypeMail;
+
+  /// No description provided for @fnthinkBypassWakeAppTypePush.
+  ///
+  /// In zh, this message translates to:
+  /// **'专用推送工具：Bark、ntfy；仅接收门铃消息，干扰最少。'**
+  String get fnthinkBypassWakeAppTypePush;
+
+  /// No description provided for @fnthinkBypassWakeAppTypeAvoid.
+  ///
+  /// In zh, this message translates to:
+  /// **'不建议选择：私人聊天、系统短信或电话、会把多条消息合并成一条通知的应用，容易漏弹通知或无法命中关键词。'**
+  String get fnthinkBypassWakeAppTypeAvoid;
+
+  /// No description provided for @fnthinkBypassWakeAppTypeCaveat.
+  ///
+  /// In zh, this message translates to:
+  /// **'部分聊天应用不会把消息正文放入标准通知字段。若关键词始终无法命中，可将关键词留空（按包名唤醒），或改用邮件、群机器人通知。'**
+  String get fnthinkBypassWakeAppTypeCaveat;
 
   /// No description provided for @fnthinkBypassWakeKeywordTitle.
   ///
@@ -12598,6 +12646,30 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'来电与短信是独立链路，不受普通通知的亮屏开关影响；双卡用户可在 SIM 卡过滤里限定来源。'**
   String get moduleGuideNotificationForwardingNote;
+
+  /// No description provided for @moduleGuideBypassWakeTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'旁路唤醒导览'**
+  String get moduleGuideBypassWakeTitle;
+
+  /// No description provided for @moduleGuideBypassWakeWhat.
+  ///
+  /// In zh, this message translates to:
+  /// **'以指定应用的通知作为门铃，收到匹配通知时叫醒幻念从服务器收取真实消息；门铃通知不转发、不记历史，并在匹配后静默消除。'**
+  String get moduleGuideBypassWakeWhat;
+
+  /// No description provided for @moduleGuideBypassWakeSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'1. 打开旁路唤醒开关，并确认「接收推送」总开关已开启。\n2. 选择能够稳定送达通知的应用，建议使用专用群机器人、专用邮箱或推送工具。\n3. 按需填写固定关键词，再向门铃应用发送一条测试消息，核对最近一次门铃叫醒记录。\n4. 若关键词无法命中，可留空关键词按包名唤醒，或改用邮件、群机器人通知。'**
+  String get moduleGuideBypassWakeSteps;
+
+  /// No description provided for @moduleGuideBypassWakeNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅比较包名与关键词，不保存通知正文；建议使用专用机器人或专用邮箱，避免使用私人聊天、系统短信或电话作为门铃应用。'**
+  String get moduleGuideBypassWakeNote;
 }
 
 class _AppLocalizationsDelegate

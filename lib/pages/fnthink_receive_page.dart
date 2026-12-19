@@ -10,6 +10,7 @@ import '../l10n/app_localizations.dart';
 import '../services/channel_display.dart';
 import '../services/channel_health_store.dart';
 import '../models/fnthink_peer.dart';
+import '../services/fnthink_bypass_wake_display.dart';
 import '../services/fnthink_bypass_wake_settings.dart';
 import '../services/fnthink_contract_loader.dart';
 import '../services/fnthink_inbox_channel_check.dart';
@@ -20,19 +21,19 @@ import '../services/fnthink_receive_coordinator.dart';
 import '../services/fnthink_relay_consent.dart';
 import '../services/fnthink_settings.dart';
 import '../services/fnthink_start_failure_display.dart';
-import '../services/installed_apps_service.dart';
 import '../services/module_guide.dart';
 import '../services/fnthink_network_status.dart';
 import '../services/permission_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_glass.dart';
 import '../widgets/app_info_note_box.dart';
-import '../widgets/app_pick_body.dart';
+import '../widgets/app_page_route.dart';
 import '../widgets/fnthink_card.dart';
 import '../widgets/help_note_button.dart';
 import '../widgets/ios_dialog_actions.dart';
 import '../widgets/module_guide.dart';
 import '../widgets/primary_action_button.dart';
+import 'fnthink_bypass_wake_page.dart';
 
 /// 这一页要碰的四样依赖。
 ///
@@ -127,15 +128,12 @@ class _FnthinkReceivePageState extends State<FnthinkReceivePage>
   bool _screenKeepalive = true;
 
   /// 幻念旁路唤醒（通知门铃）三把新键，默认全关 / 全空。
+  ///
+  /// 设置已迁到独立页；这一页只读 enabled / package 供「一键自检」拼门铃状态行，
+  /// 不渲染任何门铃设置控件。
   final _bypassWake = const FnthinkBypassWakeSettings();
   bool _bypassWakeEnabled = false;
   String _bypassWakePackage = '';
-  String _bypassWakeAppName = '';
-
-  /// 关键词输入框与焦点：失焦 / 回车时写回 `fnthink.bypass_wake.keyword`。
-  final TextEditingController _bypassWakeKeywordController =
-      TextEditingController();
-  late final FocusNode _bypassWakeKeywordFocus;
 
   /// 撤销那一发的结论（T119）。null = 这一页还没撤销过 —— 撤销之后"已同意"那行字会消失，
   /// 用户需要一句"那刚才发生了什么、什么没被删"，否则他分不清"我撤销成功了"与"页面坏了"。
@@ -200,25 +198,13 @@ class _FnthinkReceivePageState extends State<FnthinkReceivePage>
     WidgetsBinding.instance.addObserver(this);
     _deps = widget.deps ?? FnthinkReceiveDeps.fromLocator();
     _coordinator = _deps.coordinator;
-    _bypassWakeKeywordFocus = FocusNode()
-      ..addListener(_onBypassWakeKeywordFocusChange);
     unawaited(_load());
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _bypassWakeKeywordFocus
-      ..removeListener(_onBypassWakeKeywordFocusChange)
-      ..dispose();
-    _bypassWakeKeywordController.dispose();
     super.dispose();
-  }
-
-  void _onBypassWakeKeywordFocusChange() {
-    if (!_bypassWakeKeywordFocus.hasFocus) {
-      unawaited(_saveBypassWakeKeyword());
-    }
   }
 
   @override
@@ -436,38 +422,6 @@ class _FnthinkReceivePageState extends State<FnthinkReceivePage>
     return l10n.fnthinkDiagWorkerAt(result, _presenceClock(at));
   }
 
-  /// 阶段 2：门铃最近一次叫醒结果的状态行（接收页与自检文本共用同一句话）。
-  ///
-  /// 优先按当前配置说“未配置”，避免用户把“没配门铃”误读成“门铃没收到”；
-  /// 已配置但原生读不到 diag（旧原生 / 状态读失败）时如实说读不到，不伪造“还没有记录”。
-  String _bypassWakeStatusText(AppLocalizations l10n) {
-    if (!_bypassWakeEnabled || _bypassWakePackage.isEmpty) {
-      return l10n.fnthinkBypassWakeStatusUnconfigured;
-    }
-    final diag = _presence?.diag;
-    if (diag == null) return l10n.fnthinkBypassWakeStatusUnavailable;
-    if (diag.lastDoorbellAt <= 0) return l10n.fnthinkBypassWakeStatusNever;
-    return l10n.fnthinkBypassWakeStatusAt(
-      _presenceClock(diag.lastDoorbellAt),
-      _bypassWakeResultText(l10n, diag.lastDoorbellResult),
-    );
-  }
-
-  String _bypassWakeResultText(AppLocalizations l10n, String code) {
-    switch (code) {
-      case 'enqueued':
-        return l10n.fnthinkBypassWakeResultEnqueued;
-      case 'throttled':
-        return l10n.fnthinkBypassWakeResultThrottled;
-      case 'receive_off':
-        return l10n.fnthinkBypassWakeResultReceiveOff;
-      case 'enqueue_failed':
-        return l10n.fnthinkBypassWakeResultFailed;
-      default:
-        return code.isEmpty ? '—' : code;
-    }
-  }
-
   String _diagBool(AppLocalizations l10n, bool value) =>
       value ? l10n.fnthinkDiagYes : l10n.fnthinkDiagNo;
 
@@ -557,11 +511,7 @@ class _FnthinkReceivePageState extends State<FnthinkReceivePage>
     ]);
     final bypassEnabled = await _bypassWake.enabled;
     final bypassPackage = await _bypassWake.package;
-    final bypassKeyword = await _bypassWake.keyword;
     if (!mounted) return;
-    if (_bypassWakeKeywordController.text != bypassKeyword) {
-      _bypassWakeKeywordController.text = bypassKeyword;
-    }
     setState(() {
       _enabled = values[0];
       _consented = values[1];
@@ -569,66 +519,23 @@ class _FnthinkReceivePageState extends State<FnthinkReceivePage>
       _bypassWakeEnabled = bypassEnabled;
       _bypassWakePackage = bypassPackage;
     });
-    unawaited(_resolveBypassWakeAppName(bypassPackage));
     await _readServerHealth();
   }
 
-  /// 门铃应用显示名：只读已缓存清单，查不到就退回包名；不主动扫应用。
-  Future<void> _resolveBypassWakeAppName(String packageName) async {
-    if (packageName.isEmpty) return;
-    try {
-      if (!GetIt.instance.isRegistered<InstalledAppsService>()) return;
-      final apps = await GetIt.instance<InstalledAppsService>().loadCached();
-      String? name;
-      for (final app in apps) {
-        if (app['packageName']?.toString() == packageName) {
-          name = app['appName']?.toString();
-          break;
-        }
-      }
-      if (!mounted || name == null || name.isEmpty) return;
-      setState(() => _bypassWakeAppName = name!);
-    } catch (_) {
-      // 读不到列表不是错误：界面退回显示包名。
-    }
-  }
-
-  /// 翻门铃开关：只写 `fnthink.bypass_wake.enabled`，不碰接收总开关、不调原生
-  /// （原生每次通知到来现读 prefs）。
-  Future<void> _toggleBypassWake(bool value) async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      await _bypassWake.setEnabled(value);
-      if (!mounted) return;
-      setState(() => _bypassWakeEnabled = value);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _pickBypassWakeApp() async {
-    final l10n = AppLocalizations.of(context);
-    final selected = await IosDialogActions.showExplainer<Map<String, dynamic>>(
-      context,
-      title: l10n.fnthinkBypassWakePickApp,
-      gotItText: l10n.cancel,
-      bodyHeight: 420,
-      body: const AppPickBody(),
+  /// 进入旁路唤醒独立设置页；返回后重读接收状态、门铃状态与排程诊断，
+  /// 让本页「一键自检」拼出的门铃状态行保持最新。
+  Future<void> _openBypassWakePage() async {
+    await Navigator.of(context).push(
+      AppPageRoute<void>(
+        builder: (_) => FnthinkBypassWakePage(
+          receiveEnabled: _enabled,
+          diag: _presence?.diag,
+        ),
+      ),
     );
-    if (selected == null || !mounted) return;
-    final packageName = selected['packageName'] as String? ?? '';
-    if (packageName.isEmpty) return;
-    await _bypassWake.setPackage(packageName);
     if (!mounted) return;
-    setState(() {
-      _bypassWakePackage = packageName;
-      _bypassWakeAppName = selected['appName'] as String? ?? packageName;
-    });
-  }
-
-  Future<void> _saveBypassWakeKeyword() async {
-    await _bypassWake.setKeyword(_bypassWakeKeywordController.text.trim());
+    unawaited(_readEnabled());
+    unawaited(_readPresence());
   }
 
   /// 服务器健康度那一行（T60 approach B）。只在**同意之后**才有意义 ——
@@ -912,7 +819,12 @@ class _FnthinkReceivePageState extends State<FnthinkReceivePage>
           _diagBool(l10n, diag.exactAlarmAllowed),
         ),
       ],
-      _bypassWakeStatusText(l10n),
+      fnthinkBypassWakeStatusText(
+        l10n,
+        enabled: _bypassWakeEnabled,
+        packageName: _bypassWakePackage,
+        diag: _presence?.diag,
+      ),
       if (_presence case final FnthinkPresenceStatus status)
         l10n.fnthinkWorkChain(
           status.presenceWork.isEmpty ? '—' : status.presenceWork,
@@ -1044,147 +956,6 @@ class _FnthinkReceivePageState extends State<FnthinkReceivePage>
     );
   }
 
-  /// 幻念旁路唤醒（通知门铃）块：开关 / 门铃应用 / 关键词 / 接收关提示 / 隐私说明。
-  ///
-  /// 三把新键与接收总开关、转发应用名单互不派生：关转发不影响门铃；关接收时
-  /// 只给灰字提示、不禁用门铃开关，是否真的叫醒由原生 enqueueRound 的接收闸判。
-  Widget _buildBypassWakeBlock(AppLocalizations l10n) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        FnthinkRowLabel(
-          keyName: 'fnthink-bypass-wake-title',
-          label: l10n.fnthinkBypassWakeTitle,
-        ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: AppInfoNoteBox(
-                text: l10n.fnthinkBypassWakeDesc,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            CupertinoSwitch(
-              key: const ValueKey('fnthink-bypass-wake-switch'),
-              value: _bypassWakeEnabled,
-              onChanged: _busy ? null : _toggleBypassWake,
-            ),
-          ],
-        ),
-        if (!_enabled)
-          FnthinkNote(
-            keyName: 'fnthink-bypass-wake-receive-off',
-            text: l10n.fnthinkBypassWakeReceiveOff,
-          ),
-        FnthinkNote(
-          keyName: 'fnthink-bypass-wake-status',
-          text: _bypassWakeStatusText(l10n),
-        ),
-        FnthinkRowLabel(
-          keyName: 'fnthink-bypass-wake-app-title',
-          label: l10n.fnthinkBypassWakeAppTitle,
-        ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: AppColors.inputBg(context),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AppColors.separator(context)),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.android, color: AppColors.blue, size: 22),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _bypassWakePackage.isEmpty
-                          ? l10n.fnthinkBypassWakeAppUnset
-                          : (_bypassWakeAppName.isNotEmpty
-                                ? _bypassWakeAppName
-                                : _bypassWakePackage),
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: _bypassWakePackage.isEmpty
-                            ? AppColors.secondaryLabel(context)
-                            : AppColors.primaryLabel(context),
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    if (_bypassWakePackage.isNotEmpty)
-                      Text(
-                        _bypassWakePackage,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: AppColors.secondaryLabel(context),
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 6),
-        SecondaryActionButton(
-          keyName: 'fnthink-bypass-wake-pick-app',
-          label: l10n.fnthinkBypassWakePickApp,
-          onPressed: _busy ? null : _pickBypassWakeApp,
-        ),
-        FnthinkRowLabel(
-          keyName: 'fnthink-bypass-wake-keyword-title',
-          label: l10n.fnthinkBypassWakeKeywordTitle,
-        ),
-        FnthinkNote(
-          keyName: 'fnthink-bypass-wake-keyword-desc',
-          text: l10n.fnthinkBypassWakeKeywordDesc,
-        ),
-        TextField(
-          key: const ValueKey('fnthink-bypass-wake-keyword'),
-          controller: _bypassWakeKeywordController,
-          focusNode: _bypassWakeKeywordFocus,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => unawaited(_saveBypassWakeKeyword()),
-          onTapOutside: (_) => _bypassWakeKeywordFocus.unfocus(),
-          style: TextStyle(
-            fontSize: 14,
-            color: AppColors.primaryLabel(context),
-          ),
-          decoration: InputDecoration(
-            hintText: l10n.fnthinkBypassWakeKeywordTitle,
-            hintStyle: TextStyle(
-              fontSize: 13,
-              color: AppColors.secondaryLabel(context),
-            ),
-            filled: true,
-            fillColor: AppColors.inputBg(context),
-            isDense: true,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: AppColors.separator(context)),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: AppColors.blue),
-            ),
-          ),
-        ),
-        FnthinkNote(
-          keyName: 'fnthink-bypass-wake-privacy',
-          text: l10n.fnthinkBypassWakePrivacy,
-        ),
-      ],
-    );
-  }
-
   Widget _buildReceiveCard(AppLocalizations l10n) {
     return FnthinkCard(
       title: l10n.fnthinkReceive,
@@ -1242,7 +1013,17 @@ class _FnthinkReceivePageState extends State<FnthinkReceivePage>
             ),
           ],
         ),
-        _buildBypassWakeBlock(l10n),
+        const SizedBox(height: 8),
+        // 旁路唤醒设置独立成页：入口紧贴「锁屏持续接收」下方，点进去再配置
+        // 开关 / 门铃应用 / 关键词，页内带首次引导与应用类型举例。
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SecondaryActionButton(
+            keyName: 'fnthink-bypass-wake-entry',
+            label: l10n.fnthinkBypassWakeEntryAction,
+            onPressed: _busy ? null : _openBypassWakePage,
+          ),
+        ),
         // T137 验收③：只报**我们自己那侧** + 一键跳系统。
         // 厂商（MIUI 等）的悬浮/锁屏/声音开关不在任何 APK 可读的 API 里（六厂商官方
         // 口径一致），所以这里没有"读回来告诉你哪一档被关了"的那一半 —— 写得出"我们

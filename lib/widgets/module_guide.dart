@@ -184,6 +184,13 @@ ModuleGuideCopy moduleGuideCopyOf(
         steps: _splitSteps(l10n.moduleGuideNotificationForwardingSteps),
         note: l10n.moduleGuideNotificationForwardingNote,
       );
+    case ModuleGuideTopic.bypassWake:
+      return ModuleGuideCopy(
+        title: l10n.moduleGuideBypassWakeTitle,
+        what: l10n.moduleGuideBypassWakeWhat,
+        steps: _splitSteps(l10n.moduleGuideBypassWakeSteps),
+        note: l10n.moduleGuideBypassWakeNote,
+      );
   }
 }
 
