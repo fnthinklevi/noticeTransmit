@@ -467,7 +467,7 @@ committed back (`--fix`), while PR / fork runs fail the build and ask for a loca
 | Dart test lines (test/) | 106185 <!--k:dart_loc_test--> |
 | Kotlin lines (android main) | 29056 <!--k:kotlin_loc_main--> |
 | Kotlin test lines (android test) | 23099 <!--k:kotlin_loc_test--> |
-| App version (pubspec) | 1.6.12+218 <!--k:app_version--> |
+| App version (pubspec) | 1.6.12+219 <!--k:app_version--> |
 | Database schema version | 31 <!--k:db_version--> |
 | Flutter (CI pin) | 3.47.7 <!--k:flutter_version--> |
 | Dart SDK floor (pubspec) | 3.13.0 <!--k:dart_sdk--> |
