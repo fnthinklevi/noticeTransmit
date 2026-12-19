@@ -8,7 +8,9 @@
 # 用法：bash .github/scripts/release_matrix.sh [APK 路径]
 #   - 不传 APK：优先取 build/app/outputs/flutter-apk/v*/notice_all_*.apk，
 #     其次取 x86_64 包；都没有时构建 debug x64 包（只验逻辑，不代表 release 包）。
-#   - release_local.sh 的阶段 6.5 会带着本版通用包路径调用本脚本。
+#   - AVD 选择：MATRIX_AVD → ANDROID_AVD_NAME → 默认 ci_api34_pixel6；
+#     找不到就报错退出，不再回落到列表第一个 AVD。
+#   - release_local.sh 的阶段 6.5 会显式传入五台 AVD（API 24/31/34/36/37）逐台调用本脚本。
 #
 # 只做四件事：起模拟器 → 装包 → 按场景制造状态 → 断言「首帧/进程/前台/无崩溃」。
 # 过夜锁屏、真实弱网、厂商杀后台等自动化替代不了的项见 docs/release_regression_matrix.md。
@@ -64,20 +66,12 @@ for c in "$ADB" "$ADB.exe"; do [ -x "$c" ] && ADB="$c" && break; done
 [ -x "$ADB" ] || { fail "找不到 adb（SDK=$SDK）"; exit 1; }
 
 # ── 选 AVD ────────────────────────────────────────────────────────────────
-AVD="${MATRIX_AVD:-${ANDROID_AVD_NAME:-}}"
+AVD="${MATRIX_AVD:-${ANDROID_AVD_NAME:-ci_api34_pixel6}}"
 AVD_LIST=$("$EMULATOR" -list-avds 2>/dev/null | tr -d '\r')
 [ -n "$AVD_LIST" ] || {
     fail "本机没有可用 AVD。先建一个（示例）：flutter emulators --create --name flutter_emulator"
     exit 1
 }
-if [ -z "$AVD" ]; then
-    if printf '%s\n' "$AVD_LIST" | grep -qx "flutter_emulator"; then
-        AVD=flutter_emulator
-    else
-        AVD=$(printf '%s\n' "$AVD_LIST" | head -1)
-        warn "未指定 AVD，回落到第一个：$AVD"
-    fi
-fi
 printf '%s\n' "$AVD_LIST" | grep -qx "$AVD" || {
     fail "AVD '$AVD' 不存在。可用：$(printf '%s ' $AVD_LIST)"
     exit 1

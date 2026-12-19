@@ -259,6 +259,10 @@ PR / fork 场景判红、要求本地 `--fix`。不要再手抄数字，也不�
   ```
 - 同一工作流还会在存活的模拟器上跑仪表测试：`cd android && ./gradlew connectedDebugAndroidTest`
   （7 个类：签名校验 / 描述符 codec / 应用列表权限 / 幻念身份 / 幻念收件 / 渲染快照 / 前置服务类型）。
+- 本地发版脚本会按顺序在五台 AVD 上逐台验证：`api24_pixel6`（API 24 / minSdk）、`api31_pixel6`（API 31 边界）、
+  `ci_api34_pixel6`（API 34 / CI 基线，也是单脚本默认 AVD）、`flutter_emulator`（API 36 / Android 16）、
+  `api37_pixel6`（API 37 / targetSdk）。每台都跑阶段 6 全功能点击、阶段 6.2 `connectedDebugAndroidTest`、
+  阶段 6.5 稳定性矩阵；CI 只跑 API 34 + API 37.0 双版本矩阵。
 - 若改动导致启动入口结构变化，参见 6.2 关于 MAIN/LAUNCHER overlay 的说明。
 
 ### 8.3 静态源码守卫与双份 golden fixture（改行为前必读）

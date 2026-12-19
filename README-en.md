@@ -445,7 +445,7 @@ Fnthink Push deployment (two regions, where to upload the contract file, reverse
 - **Shared protocol package tests** — `packages/fnthink_push`: contract validation and vector assertions, run on both ends
 - **Kotlin JVM unit tests** (`android/app/src/test/`): Dart/Kotlin rule-matching parity is locked by 66 golden cases in `rule_engine_golden.json`, and channel behaviour by byte-exact snapshots in `channel_behavior_golden.json` (50 payloads + 36 response parses)
 - **Server contract tests** (`server/test/`, jest + supertest): login / TOTP enable & recovery-code consumption / session invalidation / IP blocking, plus the 18 Fnthink protocol routes (14 protocol routes + 4 intake forms)
-- **On-device tests** — `integration_test/smoke_test.dart` runs the main-path smoke test (launch -> inject -> notification page -> delivery status -> history -> service start/stop -> export), plus the `android/app/src/androidTest` instrumented tests, driven by `integration_test.yml` on an API 34 / x86_64 / Pixel 6 emulator
+- **On-device tests** — `integration_test/smoke_test.dart` runs the main-path smoke test (launch -> inject -> notification page -> delivery status -> history -> service start/stop -> export), plus the `android/app/src/androidTest` instrumented tests, driven by `integration_test.yml` on API 34 and API 37.0 / x86_64 / Pixel 6 emulators
 
 **Readings table (single source).** The block below is generated and checked by `tools/gen_readings.py` (T182) —
 counts / file numbers / LOC / versions are no longer copied by hand: the last step of CI (analyze.yml) runs
@@ -455,7 +455,7 @@ committed back (`--fix`), while PR / fork runs fail the build and ask for a loca
 <!-- readings:v1 (generated & checked by tools/gen_readings.py; CI --check blocks manual edits)
 | Reading | Value |
 |---|---|
-| Dart unit tests (flutter test) | 4171 <!--k:dart_tests--> |
+| Dart unit tests (flutter test) | 4175 <!--k:dart_tests--> |
 | Dart test files (test/) | 365 <!--k:dart_test_files--> |
 | fnthink_push package tests | 610 <!--k:push_tests--> |
 | Kotlin JVM unit tests | 1102 <!--k:kotlin_tests--> |
@@ -464,7 +464,7 @@ committed back (`--fix`), while PR / fork runs fail the build and ask for a loca
 | Server test suites | 54 <!--k:jest_suites--> |
 | l10n keys (zh; en locked to same count) | 1857 <!--k:l10n_keys--> |
 | Dart lines (lib/) | 102485 <!--k:dart_loc_lib--> |
-| Dart test lines (test/) | 105429 <!--k:dart_loc_test--> |
+| Dart test lines (test/) | 105556 <!--k:dart_loc_test--> |
 | Kotlin lines (android main) | 29014 <!--k:kotlin_loc_main--> |
 | Kotlin test lines (android test) | 23093 <!--k:kotlin_loc_test--> |
 | App version (pubspec) | 1.6.12+214 <!--k:app_version--> |

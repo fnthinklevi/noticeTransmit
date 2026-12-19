@@ -443,7 +443,7 @@ flutter test integration_test/smoke_test.dart
 - **共享协议包测试** —— `packages/fnthink_push`：契约校验与向量断言，两端各跑一遍
 - **Kotlin JVM 单元测试**（`android/app/src/test/`）：双端规则匹配一致性由 `rule_engine_golden.json` 66 条黄金用例锁定，通道行为由 `channel_behavior_golden.json` 逐字节快照锁定
 - **服务端契约测试**（`server/test/`，jest + supertest）：登录 / TOTP 启用与恢复码消费 / 会话失效 / IP 封锁，以及幻念协议面 20 条路由（16 条协议路由 + 4 条接入入口）
-- **设备侧测试** —— `integration_test/smoke_test.dart` 主链路冒烟（启动 → 注入 → 通知页 → 送达状态 → 历史 → 服务启停 → 导出），加 `android/app/src/androidTest` 仪器测试，由 `integration_test.yml` 在 API 34 / x86_64 / Pixel 6 模拟器上触发
+- **设备侧测试** —— `integration_test/smoke_test.dart` 主链路冒烟（启动 → 注入 → 通知页 → 送达状态 → 历史 → 服务启停 → 导出），加 `android/app/src/androidTest` 仪器测试，由 `integration_test.yml` 在 API 34 与 API 37.0 / x86_64 / Pixel 6 模拟器上触发
 
 **读数表（单一来源）**：下面这块由 `tools/gen_readings.py` 生成与校验（T182）——
 例数 / 文件数 / LOC / 版本号不再手抄：CI（analyze.yml）末步 `--check --strict` 对四份公开文档对账，
@@ -452,7 +452,7 @@ push 到仓库本体时漂移由 CI 自动校平并回写（`--fix`），PR / fo
 <!-- readings:v1（tools/gen_readings.py 生成与校验；手改会被 CI --check 拦下）
 | 读数 | 值 |
 |---|---|
-| App 全量测试（flutter test） | 4171 例 <!--k:dart_tests--> |
+| App 全量测试（flutter test） | 4175 例 <!--k:dart_tests--> |
 | App 测试文件数（test/） | 365 个 <!--k:dart_test_files--> |
 | 幻念推送包测试（fnthink_push） | 610 例 <!--k:push_tests--> |
 | Kotlin JVM 单元测试 | 1102 例 <!--k:kotlin_tests--> |
@@ -461,7 +461,7 @@ push 到仓库本体时漂移由 CI 自动校平并回写（`--fix`），PR / fo
 | 服务端测试套件数 | 54 套件 <!--k:jest_suites--> |
 | l10n 词条（zh；en 同数锁定） | 1857 条 <!--k:l10n_keys--> |
 | Dart 源码行数（lib/） | 102485 行 <!--k:dart_loc_lib--> |
-| Dart 测试行数（test/） | 105429 行 <!--k:dart_loc_test--> |
+| Dart 测试行数（test/） | 105556 行 <!--k:dart_loc_test--> |
 | Kotlin 源码行数（android main） | 29014 行 <!--k:kotlin_loc_main--> |
 | Kotlin 测试行数（android test） | 23093 行 <!--k:kotlin_loc_test--> |
 | 应用版本（pubspec） | 1.6.12+214 <!--k:app_version--> |

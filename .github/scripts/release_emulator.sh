@@ -2,7 +2,9 @@
 # ㊻ 发版硬闸门：在模拟器上跑「全功能点击 + 备份导入导出往返」集成测试。
 #
 # 用法：bash .github/scripts/release_emulator.sh [AVD 名]
-#   不带参数时按顺序自动挑选：ANDROID_AVD_NAME 环境变量 → flutter_emulator → 第一个可用 AVD
+#   不带参数时按顺序选：ANDROID_AVD_NAME 环境变量 → 默认 ci_api34_pixel6（CI 基线）；
+#   找不到就报错退出，不再回落到列表第一个 AVD（避免多 AVD 时跑错版本）。
+#   正式发版由 release_local.sh 显式传入五台 AVD（API 24/31/34/36/37）逐台执行。
 #
 # 为什么必须有它：base.md §10.2 的发版流程此前只跑到「单元测试 + 构建 4 包 + 一致性自检」，
 # 而集成冒烟（smoke_test）只有主链路那几步（㊼ 起是 4 条独立用例），覆盖不到设置页的逐个入口。
@@ -28,7 +30,7 @@ warn() { echo -e "${YELLOW}⚠️  $*${NC}"; }
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT" || exit 2
 
-AVD="${1:-${ANDROID_AVD_NAME:-}}"
+AVD="${1:-${ANDROID_AVD_NAME:-ci_api34_pixel6}}"
 # SDK 位置优先级：android/local.properties（本仓库权威，实测装在 D:\fnthinklevi\Android\sdk，
 # 且 emulator.exe 不在 PATH 上）→ ANDROID_SDK_ROOT → ANDROID_HOME → 默认用户目录。
 sdk_from_local_props() {
@@ -58,14 +60,6 @@ AVD_LIST=$("$EMULATOR" -list-avds 2>/dev/null | tr -d '\r')
 if [ -z "$AVD_LIST" ]; then
     fail "本机没有可用 AVD。先建一个（示例）：flutter emulators --create --name flutter_emulator"
     exit 1
-fi
-if [ -z "$AVD" ]; then
-    if printf '%s\n' "$AVD_LIST" | grep -qx "flutter_emulator"; then
-        AVD=flutter_emulator
-    else
-        AVD=$(printf '%s\n' "$AVD_LIST" | head -1)
-        warn "未指定 AVD，回落到第一个：$AVD"
-    fi
 fi
 printf '%s\n' "$AVD_LIST" | grep -qx "$AVD" || {
     fail "AVD '$AVD' 不存在。可用：$(printf '%s ' $AVD_LIST)"
@@ -169,7 +163,7 @@ unset HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy 2>/dev/null || tru
 # ⇒ 这道闸门覆盖的是"功能与页面在所有入口都点得动、导入导出真跑得通"，
 #   release 包特有的问题（混淆、tree-shaking、签名、kReleaseMode 分支）仍靠
 #   base.md 步骤 6.6 与 ㉚ 的真机人工自检，别把本闸门当成 release 验证。
-LOG=/tmp/release_emulator_test.log
+LOG="${GATE_LOG:-/tmp/release_emulator_test.log}"
 # ── 三层时间口径必须成序（2026-09-26 一天四轮 GATE_RC=124 逼出来的）──────────
 #   节内预算 3′ ×2 ≤ 每条用例超时（walkthrough 四条：6/6/12/6 ⇒ Σ=30′）
 #   ≤ 单次调用回退上限 GATE_CASE_TIMEOUT（最重的 12′ + 装机/splash 4′ = 960s，取 17′=1020s）

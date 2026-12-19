@@ -167,6 +167,25 @@ void main() {
       );
     });
 
+    test('自启动模拟器后按 AVD 名匹配真实 serial，不写死 emulator-5554', () {
+      final src = script();
+      expect(
+        src.contains('running_serial_for'),
+        isTrue,
+        reason: '多 AVD 环境下必须用 adb emu avd name 找回刚启动的 serial',
+      );
+      expect(
+        src.contains('emu avd name'),
+        isTrue,
+        reason: 'serial 不包含 AVD 名，必须实际查询设备上的 AVD 名',
+      );
+      expect(
+        src.contains('emulator-5554'),
+        isFalse,
+        reason: '写死 emulator-5554 在多模拟器/非 5554 端口时会等错设备甚至挂死',
+      );
+    });
+
     test('模拟器由 trap 收尾，boot 失败也不许留在后台', () {
       final src = script();
       expect(

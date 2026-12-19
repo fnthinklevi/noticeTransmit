@@ -273,6 +273,7 @@ Entry-point commands are in the Section 7 checklist; run `flutter pub get` befor
   ```
 - The same workflow also runs the instrumented tests while the emulator is alive:
   `cd android && ./gradlew connectedDebugAndroidTest` (7 classes: signature check / descriptor codec / app-list permission / Fnthink identity / Fnthink inbox / render snapshot / foreground service type).
+- The local release script validates all five AVDs sequentially: `api24_pixel6` (API 24 / minSdk), `api31_pixel6` (API 31 boundary), `ci_api34_pixel6` (API 34 / CI baseline and single-script default AVD), `flutter_emulator` (API 36 / Android 16), and `api37_pixel6` (API 37 / targetSdk). Each AVD runs stage 6 full-feature click gate, stage 6.2 `connectedDebugAndroidTest`, and stage 6.5 stability matrix; CI still runs only the API 34 + API 37.0 matrix.
 - If your change affects the launch-entry structure, see the MAIN/LAUNCHER overlay note in 6.2.
 
 ### 8.3 Static source guards and duplicated golden fixtures (read before changing behavior)

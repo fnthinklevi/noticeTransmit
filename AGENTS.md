@@ -110,6 +110,7 @@ python tools/gen_readings.py --collect
 - 服务端只能在本地/CI 跑 stamp / manifest；服务器上没有 `server/tools/` 与 `.git`。
 - 公开文档里的读数（例数 / 文件数 / LOC）由 `python tools/gen_readings.py --collect` 现算，别手抄旧数。
 - 单架构 APK 必须纯净：`FLUTTER_TARGET_PLATFORM` 与 `--target-platform` 同时给；融合包要先置空变量 + `gradlew --stop` 再显式传三平台。
+- **本地发版模拟器五版本全覆盖**：`release_local.sh` 阶段 6 / 6.2 / 6.5 固定逐台跑 `api24_pixel6`、`api31_pixel6`、`ci_api34_pixel6`、`flutter_emulator`（API 36）、`api37_pixel6`；单跑 `release_emulator.sh` / `release_matrix.sh` / `release_androidtest.sh` 默认 `ci_api34_pixel6`，指定 AVD 不存在直接报错、不回落第一个 AVD。`tools/t22_overlay_upgrade.sh` 启动模拟器后按 `adb emu avd name` 对齐 serial（不再写死 `emulator-5554`）；涉及迁移/配置/密钥改动的发版五台 AVD 全跑，纯业务改动按原约定只在默认 AVD 留档；`tools/t09_stamp.dart` 真实盖章固定 `ci_api34_pixel6` 一次。
 
 ---
 
@@ -156,7 +157,7 @@ python tools/gen_readings.py --collect
 1. 版本号/构建号同步（`pubspec.yaml` / `lib/update_manager.dart` / `MainActivity.kt` / 两站清单 `server/data/version.cn.json` + `version.global.json`；构建号取发版前最后一次构建的号，由发版阶段 3 自动回填，旧 `version.json` 只剩兜底身份），README 徽章同批。
 2. 若动了 `server/`：`server:stamp` + `server:manifest` + `server:verify` 与代码同批提交。
 3. `check_format.sh` 三路绿、`flutter analyze --fatal-infos` 零问题。
-4. 六套测试/闸门：`flutter test`、`gradlew :app:testDebugUnitTest`、`check_version_consistency.sh`、`npm test`、`server:verify`、模拟器全功能闸门（`release_emulator.sh`，4 包构建后跑）。
+4. 六套测试/闸门：`flutter test`、`gradlew :app:testDebugUnitTest`、`check_version_consistency.sh`、`npm test`、`server:verify`、模拟器全功能闸门（`release_local.sh` 阶段 6/6.2/6.5 在 5 台 AVD 上逐台跑）。
 5. APK 纯净度 + `aapt` 版本号逐个核对；两站清单回填真实 fileSize / sha256（旧 `version.json` 同步兜底）。
 6. `update.md` 中英条目（中文在前、`---` 分隔、英文逐条对应）；「更新内容」弹窗的发版前确认（§10.2 步骤 8.1）。
 7. **更新 `docs/base/base.md` 与 `docs/base/base_audit.md`**（§10.2 步骤 12）：主册改版本号/文档版本/技术栈新增项；审计分册追加本批条目 + 索引一行。

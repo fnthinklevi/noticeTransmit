@@ -21,6 +21,7 @@
 ///   dart tools/t09_stamp.dart send    [--types=dingtalk,email] [--device=emulator-5554]
 ///                                     [--avd=ci_api34_pixel6] [--keep-emulator]
 ///   dart tools/t09_stamp.dart confirm [--manifest=outputs/t09_stamp_manifest.json]
+///   发版盖章固定使用 ci_api34_pixel6 一次（真实发消息，不按五个 AVD 重复发送）。
 library;
 
 import 'dart:convert';

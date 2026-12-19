@@ -360,31 +360,53 @@ else
 fi
 
 # ── 阶段 6：模拟器全功能点击 + 导入导出往返（步骤 6.7，硬闸门）────────────
-hr; echo "── 阶段 6：模拟器全功能点击 + 备份导入导出往返 ──"
+hr; echo "── 阶段 6：模拟器全功能点击 + 备份导入导出往返（5 个 AVD）──"
 # 为什么不可跳过：1.5.74 上线后"备份导入后打不开 webhook 设置页"是维护者手点撞出来的，
 # 而当时前 5 个阶段全绿。单测/构建/一致性自检都覆盖不到"每个页面进去一次、导入导出真做一次"。
+# 本地发版固定五版本全跑：API 24（minSdk）/ 31（Android 12 边界）/ 34（CI 基线）/
+# 36（Android 16 本地主力）/ 37（targetSdk）；缺任何一台或任一 AVD 失败都不允许发布。
 # GATE_ALLOW_FAIL=1 是**显式**的临时放行口子（调试本闸门自身时用）；正式发版不得设置。
-if bash .github/scripts/release_emulator.sh; then
-    ok "模拟器全功能闸门通过"
-elif [ "${GATE_ALLOW_FAIL:-0}" = "1" ]; then
-    warn "模拟器闸门失败，但 GATE_ALLOW_FAIL=1 ⇒ 本项被显式放行（**这不是发布许可**）"
-else
-    fail "模拟器全功能闸门失败 —— 按 base.md §10.2，任何一步失败都不允许发布"
-fi
+RELEASE_AVDS=(api24_pixel6 api31_pixel6 ci_api34_pixel6 flutter_emulator api37_pixel6)
+for RELEASE_AVD in "${RELEASE_AVDS[@]}"; do
+    echo "── 阶段 6：$RELEASE_AVD ──"
+    if GATE_LOG="/tmp/release_emulator_test_${RELEASE_AVD}.log" bash .github/scripts/release_emulator.sh "$RELEASE_AVD"; then
+        ok "模拟器全功能闸门通过（$RELEASE_AVD）"
+    elif [ "${GATE_ALLOW_FAIL:-0}" = "1" ]; then
+        warn "模拟器闸门失败（$RELEASE_AVD），但 GATE_ALLOW_FAIL=1 ⇒ 本项被显式放行（**这不是发布许可**）"
+    else
+        fail "模拟器全功能闸门失败（$RELEASE_AVD）—— 按 base.md §10.2，任何一步失败都不允许发布"
+    fi
+done
 
-# ── 阶段 6.5：四类稳定性场景回归（P1-1，硬闸门）─────────────────────────
-hr; echo "── 阶段 6.5：四类稳定性场景回归 ──"
+# ── 阶段 6.2：Android 仪器测试（5 个 AVD，硬闸门）────────────────────────
+hr; echo "── 阶段 6.2：Android 仪器测试（5 个 AVD）──"
+# connectedDebugAndroidTest 覆盖 7 个 androidTest 类；API 24/31 验 API 33 以下包裹身份等旧分支，
+# API 34/36/37 验原生身份与高版本权限/前台服务分支。只允许目标模拟器在线（脚本内部强制检查）。
+for RELEASE_AVD in "${RELEASE_AVDS[@]}"; do
+    echo "── 阶段 6.2：$RELEASE_AVD ──"
+    if bash .github/scripts/release_androidtest.sh "$RELEASE_AVD"; then
+        ok "Android 仪器测试通过（$RELEASE_AVD）"
+    else
+        fail "Android 仪器测试失败（$RELEASE_AVD）—— 任何一台 AVD 的仪器测试红都不允许发布"
+    fi
+done
+
+# ── 阶段 6.5：四类稳定性场景回归（P1-1，硬闸门，5 个 AVD）───────────────
+hr; echo "── 阶段 6.5：四类稳定性场景回归（5 个 AVD）──"
 # 长锁屏 / 弱网 / 低内存 / 进程被杀：1.6.3～1.6.7 那一族回归只在特定设备状态下出现。
-# 自动化部分跑模拟器；过夜锁屏、真实弱网、厂商杀后台等人工项见
+# 自动化部分跑全部五个 AVD；过夜锁屏、真实弱网、厂商杀后台等人工项见
 # docs/release_regression_matrix.md（脚本末尾会把它们重打一遍）。
 # 传本版通用包：矩阵验的是**要发出去的那个包**，不是另一份 debug 构建。
-if bash .github/scripts/release_matrix.sh "$APKDIR/v$VER/notice_all_$VER.apk"; then
-    ok "稳定性回归矩阵（自动化部分）通过"
-elif [ "${MATRIX_ALLOW_FAIL:-0}" = "1" ]; then
-    warn "稳定性矩阵失败，但 MATRIX_ALLOW_FAIL=1 ⇒ 本项被显式放行（**这不是发布许可**）"
-else
-    fail "稳定性矩阵失败 —— 任何一类场景红都不允许发布（文档：docs/release_regression_matrix.md）"
-fi
+for RELEASE_AVD in "${RELEASE_AVDS[@]}"; do
+    echo "── 阶段 6.5：$RELEASE_AVD ──"
+    if MATRIX_AVD="$RELEASE_AVD" bash .github/scripts/release_matrix.sh "$APKDIR/v$VER/notice_all_$VER.apk"; then
+        ok "稳定性回归矩阵通过（$RELEASE_AVD）"
+    elif [ "${MATRIX_ALLOW_FAIL:-0}" = "1" ]; then
+        warn "稳定性矩阵失败（$RELEASE_AVD），但 MATRIX_ALLOW_FAIL=1 ⇒ 本项被显式放行（**这不是发布许可**）"
+    else
+        fail "稳定性矩阵失败（$RELEASE_AVD）—— 任何一类场景红都不允许发布（文档：docs/release_regression_matrix.md）"
+    fi
+done
 
 # ── 汇总 ──────────────────────────────────────────────────────────────────
 hr

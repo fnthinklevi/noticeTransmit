@@ -14,7 +14,11 @@
 # 用法：
 #   bash tools/t22_overlay_upgrade.sh                 # 需要时自己起 AVD，跑完关掉
 #   bash tools/t22_overlay_upgrade.sh --device=emulator-5554
+#   ANDROID_AVD_NAME=api24_pixel6 bash tools/t22_overlay_upgrade.sh   # 指定要跑的 AVD
 #   OLD_APK=/path/app-debug.apk bash tools/t22_overlay_upgrade.sh
+#   发版涉及迁移/配置/密钥改动时，五个 AVD（api24/api31/ci_api34/flutter_emulator/api37）各跑一次；
+#   纯业务改动按发版约定只在默认 ci_api34_pixel6 跑。
+#   默认 AVD 为 ci_api34_pixel6；启动后通过 adb emu avd name 对齐真实 serial，不写死 emulator-5554。
 #
 # 旧构建 APK 怎么来（T20 之前那版才有"原生也写同一把键"的形状）：
 #   git worktree add outputs/_t22_pre cf21deb
@@ -30,14 +34,27 @@ set -uo pipefail
 
 APP_ID=com.fnthink.notice
 AVD="${ANDROID_AVD_NAME:-ci_api34_pixel6}"
-SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
-ADB="${SDK:+$SDK/platform-tools/adb}"
-ADB="${ADB:-adb}"
-EMULATOR="${SDK:+$SDK/emulator/emulator}"
-EMULATOR="${EMULATOR:-emulator}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OLD_APK="${OLD_APK:-$ROOT/outputs/_t22_pre/build/app/outputs/flutter-apk/app-debug.apk}"
 GPU="${GATE_GPU:-swiftshader_indirect}"
+sdk_from_local_props() {
+  [ -f "$ROOT/android/local.properties" ] || return 0
+  local raw
+  raw=$(grep -E '^sdk\.dir=' "$ROOT/android/local.properties" | head -1 | cut -d= -f2-)
+  raw=${raw//\\\\//}
+  if printf '%s' "$raw" | grep -qE '^[A-Za-z]:/'; then
+    printf '/%s/%s' "$(printf '%s' "${raw:0:1}" | tr 'A-Z' 'a-z')" "${raw:3}"
+  else
+    printf '%s' "$raw"
+  fi
+}
+SDK="$(sdk_from_local_props || true)"
+HOME_DIR="${HOME:-}"
+[ -n "$SDK" ] && [ -d "$SDK" ] || SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME_DIR/AppData/Local/Android/Sdk}}"
+ADB="$SDK/platform-tools/adb"
+EMULATOR="$SDK/emulator/emulator"
+for c in "$ADB" "$ADB.exe"; do [ -x "$c" ] && ADB="$c" && break; done
+for c in "$EMULATOR" "$EMULATOR.exe"; do [ -x "$c" ] && EMULATOR="$c" && break; done
 # flutter 可执行文件在入口归一次，后面统一走 run_flutter()：混着写 `"${FLUTTER:-flutter}"`
 # 与裸 `"$FLUTTER"` 时，后者在 set -u 下会表现成"脚本半路退出"（架构守卫扫裸用变量钉住这条）。
 FLUTTER_BIN="${FLUTTER:-}"
@@ -70,19 +87,37 @@ for a in "$@"; do
 done
 
 booted_here=0
+avd_of_serial() {
+  "$ADB" -s "$1" emu avd name 2>/dev/null | tr -d '\r' | head -1
+}
+running_serial_for() {
+  local serial
+  for serial in $("$ADB" devices | awk '/^emulator-[0-9]+[[:space:]]+device$/ {print $1}'); do
+    [ "$(avd_of_serial "$serial")" = "$1" ] && { printf '%s' "$serial"; return 0; }
+  done
+  return 1
+}
 start_emulator() {
   command -v "$EMULATOR" >/dev/null 2>&1 || { fail "找不到 emulator 可执行文件"; exit 1; }
+  if ! "$EMULATOR" -list-avds 2>/dev/null | tr -d '\r' | grep -qx "$AVD"; then
+    fail "AVD '$AVD' 不存在，无法启动（先确认 AVD 名）"
+    exit 1
+  fi
   warn "没有 emulator-* 设备，启动 AVD $AVD（跑完由本脚本关闭）"
-  "$EMULATOR" -avd "$AVD" -no-audio -no-boot-anim -gpu "$GPU" >/dev/null 2>&1 &
+  "$EMULATOR" -avd "$AVD" -no-audio -no-boot-anim -gpu "$GPU" >/tmp/t22_emulator.log 2>&1 &
   booted_here=1
   for _ in $(seq 1 60); do
-    if [ "$("$ADB" -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
-      SERIAL=emulator-5554
-      return 0
+    local serial
+    serial=$(running_serial_for "$AVD" || true)
+    if [ -n "$serial" ]; then
+      SERIAL="$serial"
+      if [ "$("$ADB" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+        return 0
+      fi
     fi
     sleep 4
   done
-  fail "模拟器 240s 内没起来"
+  fail "模拟器 240s 内没起来（见 /tmp/t22_emulator.log）"
   exit 1
 }
 

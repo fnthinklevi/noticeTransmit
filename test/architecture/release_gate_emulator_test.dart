@@ -38,6 +38,112 @@ void main() {
       );
     });
 
+    test('release_local.sh 固定逐台跑完五台 AVD（24/31/34/36/37）', () {
+      final src = stripShellComments(read('.github/scripts/release_local.sh'));
+      expect(
+        src,
+        contains(
+          'RELEASE_AVDS=(api24_pixel6 api31_pixel6 ci_api34_pixel6 flutter_emulator api37_pixel6)',
+        ),
+        reason: '本地发版必须覆盖五台 AVD，缺一台就失去该 API 版本的发版验证',
+      );
+      expect(
+        RegExp(r'for RELEASE_AVD in "\$\{RELEASE_AVDS\[@\]\}"; do')
+            .allMatches(src)
+            .length,
+        greaterThanOrEqualTo(3),
+        reason: '阶段 6 / 6.2 / 6.5 都必须循环五台 AVD，不能只跑单台',
+      );
+      expect(
+        RegExp(r'bash \.github/scripts/release_emulator\.sh "\$RELEASE_AVD"')
+            .hasMatch(src),
+        isTrue,
+        reason: 'release_local.sh 必须把每个 AVD 显式传给 release_emulator.sh',
+      );
+      expect(
+        RegExp(
+          r'MATRIX_AVD="\$RELEASE_AVD" bash \.github/scripts/release_matrix\.sh',
+        ).hasMatch(src),
+        isTrue,
+        reason: '稳定性矩阵必须逐个 AVD 指定 MATRIX_AVD，不能只靠默认 AVD',
+      );
+      expect(
+        RegExp(r'bash \.github/scripts/release_androidtest\.sh "\$RELEASE_AVD"')
+            .hasMatch(src),
+        isTrue,
+        reason: '阶段 6.2 必须逐台 AVD 跑 Android 仪器测试',
+      );
+      expect(
+        RegExp(
+          r"bash \.github/scripts/release_emulator\.sh.*?\n.*?ok .*?\n.*?fail ",
+          dotAll: true,
+        ).hasMatch(src),
+        isTrue,
+        reason: '闸门结果没有 ok/fail 两个分支 ⇒ 可能出现"红了但发版继续"',
+      );
+    });
+
+    test('阶段 6.2 androidTest 脚本只认模拟器、单设备、由 trap 收尾且真跑仪器测试', () {
+      final src = stripShellComments(
+        read('.github/scripts/release_androidtest.sh'),
+      );
+      expect(src, contains('connectedDebugAndroidTest'));
+      expect(
+        src.contains('emulator-*)'),
+        isTrue,
+        reason: '缺少"设备必须是 emulator-*"的判定 = 有误清真机的风险',
+      );
+      expect(src.contains('目标设备不是模拟器'), isTrue, reason: '非模拟器 serial 必须显式失败');
+      expect(
+        src.contains('检测到非模拟器设备在线'),
+        isTrue,
+        reason: 'connectedDebugAndroidTest 会跑到所有在线设备，必须拒绝真机在线',
+      );
+      expect(
+        src.contains('检测到目标之外的在线设备'),
+        isTrue,
+        reason: '其它在线模拟器会让仪器测试跑到非目标版本，必须拒绝',
+      );
+      expect(
+        RegExp(
+          r'^trap\s+cleanup_emulator\s+EXIT',
+          multiLine: true,
+        ).hasMatch(src),
+        isTrue,
+        reason: '失败或中断也不许把模拟器留在后台',
+      );
+      expect(
+        RegExp(r'emu kill').allMatches(src).length,
+        1,
+        reason: '关闭动作只允许一处，且必须在 trap 里',
+      );
+      expect(
+        src.contains('running_serial_for'),
+        isTrue,
+        reason: 'AVD 与 adb serial 的对应必须走 adb emu avd name',
+      );
+    });
+
+    test('单脚本默认 AVD 统一为 ci_api34_pixel6，不再随机回落第一个 AVD', () {
+      for (final path in const [
+        '.github/scripts/release_emulator.sh',
+        '.github/scripts/release_matrix.sh',
+        '.github/scripts/release_androidtest.sh',
+      ]) {
+        final src = stripShellComments(read(path));
+        expect(
+          src.contains('ci_api34_pixel6'),
+          isTrue,
+          reason: '$path 的默认 AVD 必须明确为 ci_api34_pixel6',
+        );
+        expect(
+          src.contains('回落到第一个'),
+          isFalse,
+          reason: '$path 不能再随机回落到列表第一个 AVD（多版本并存会跑错版本）',
+        );
+      }
+    });
+
     test('发版脚本必须重打 T09 证据矩阵的欠账（绿了也要看得见缺什么）', () {
       final src = stripShellComments(read('.github/scripts/release_local.sh'));
       expect(

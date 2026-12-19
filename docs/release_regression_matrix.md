@@ -6,16 +6,32 @@
 
 ## 执行方式
 
-- 发版脚本已内置：`bash .github/scripts/release_local.sh <A.B.C>` 的**阶段 6.5** 会调用
-  `bash .github/scripts/release_matrix.sh`；任一类场景红 ⇒ 本轮发版失败。
+- 本地发版固定五台 AVD 全覆盖（缺一台或任一版本失败都禁止发布）：
+
+| AVD | API | 定位 |
+| --- | --- | --- |
+| `api24_pixel6` | 24 | minSdk 底线（包裹身份等旧分支） |
+| `api31_pixel6` | 31 | Android 12 边界 |
+| `ci_api34_pixel6` | 34 | CI 基线 / 单脚本默认 AVD |
+| `flutter_emulator` | 36 | Android 16 本地主力（模拟摄像头） |
+| `api37_pixel6` | 37 | targetSdk 37 |
+
+- 发版脚本已内置：`bash .github/scripts/release_local.sh <A.B.C>` 会在 **阶段 6**（全功能点击）、
+  **阶段 6.2**（`connectedDebugAndroidTest`）、**阶段 6.5**（稳定性矩阵）分别逐台跑完上述五个 AVD；
+  任一版本、任一类场景红 ⇒ 本轮发版失败。
 - 单独复跑：`bash .github/scripts/release_matrix.sh [APK 路径]`
+  - AVD 选择：`MATRIX_AVD` → `ANDROID_AVD_NAME` → 默认 `ci_api34_pixel6`；找不到即报错退出，不再回落列表第一个 AVD。
   - 不传 APK 时优先取 `build/app/outputs/flutter-apk/v*/notice_all_*.apk`，其次取 x86_64 包；
     都没有时构建 debug x64 包（只验逻辑，不代表 release 包）。
   - 脚本会启动一个 headless 模拟器，装包、跑四类场景，结束后关闭自己启动的模拟器。
   - 脚本只允许操作 `emulator-*`；发现真机 serial 会直接停下，不会清任何数据。
-- 脚本用完就关模拟器，不会挂在后台；四个场景合计约 2～4 分钟（`MATRIX_LOCK_SECONDS` 默认 30s）。
+- 脚本用完就关模拟器，不会挂在后台；单个 AVD 四类场景合计约 2～4 分钟（`MATRIX_LOCK_SECONDS` 默认 30s），
+  五台 AVD 串行执行；发版时不要并行开多台模拟器，避免 adb/资源互相干扰。
+- 覆盖升级专项（`tools/t22_overlay_upgrade.sh`）默认 `ci_api34_pixel6`；涉及数据库 / 配置 / 密钥迁移
+  的发版在五个 AVD 上各跑一次，纯业务改动按原约定只在默认 AVD 留档。真实发消息盖章（`tools/t09_stamp.dart`）
+  固定 `ci_api34_pixel6` 一次，不按五个版本重复发送。
 
-## 自动化覆盖（每次发版必跑）
+## 自动化覆盖（每次发版五个 AVD 都必跑）
 
 | 场景 | 模拟方式 | 通过判据 | 证据 |
 | --- | --- | --- | --- |
