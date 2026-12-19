@@ -647,13 +647,18 @@ void main() {
   // （首页/通道状态页只认那一份）。此前只有"保存后自动测试"一条路，而且测出的
   // 失败只活在弹条里 ⇒ 配置异常的通道在首页永远是 unknown。
   group('AppChannelSettingsPage – 仅测试 / 测试并保存（T04）', () {
-    void stubTest({required bool success, required List<String> calls}) {
+    void stubTest({
+      required bool success,
+      required List<String> calls,
+      List<Map<String, Object?>>? testArgs,
+    }) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(const MethodChannel(channelName), (
             call,
           ) async {
             calls.add(call.method);
             if (call.method == 'testAppChannel') {
+              testArgs?.add(Map<String, Object?>.from(call.arguments as Map));
               return {'success': success, 'message': success ? 'ok' : '凭据无效'};
             }
             if (call.method == 'getChannelDescriptors') {
@@ -684,7 +689,8 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
       final calls = <String>[];
-      stubTest(success: true, calls: calls);
+      final testArgs = <Map<String, Object?>>[];
+      stubTest(success: true, calls: calls, testArgs: testArgs);
       await seedOneChannel();
       await tester.pumpWidget(buildApp());
       await tester.pumpAndSettle();
@@ -697,6 +703,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(calls, contains('testAppChannel'));
+      expect(
+        testArgs.single['channelId'],
+        'app-1',
+        reason: 'R374：测试成功要按 app:app-1 清原生连续失败计数',
+      );
       expect(
         calls,
         isNot(contains('setAppChannels')),
@@ -715,7 +726,8 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
       final calls = <String>[];
-      stubTest(success: false, calls: calls);
+      final testArgs = <Map<String, Object?>>[];
+      stubTest(success: false, calls: calls, testArgs: testArgs);
       await seedOneChannel();
       await tester.pumpWidget(buildApp());
       await tester.pumpAndSettle();
@@ -724,6 +736,11 @@ void main() {
       await tester.tap(find.widgetWithText(FnthinkInlineAction, '测试并保存'));
       await tester.pumpAndSettle();
 
+      expect(
+        testArgs.single['channelId'],
+        'app-1',
+        reason: 'R374：「测试并保存」同样要带 channelId（失败不清计数由原生把门）',
+      );
       expect(
         store.rows.first['name'],
         '改好的名字',

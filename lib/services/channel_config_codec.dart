@@ -277,13 +277,19 @@ class ChannelConfigCodec {
   /// 两套键并存的风险是"探测说通、实发失败"这类分裂没人发现 ⇒ 原生实际读的键集合
   /// 由 `channel_config_codec_test` 的跨语言守卫钉住（它去解析
   /// `MainActivity.appChannelTarget` 里的 `configMap["…"]`），键名一漂移就红。
-  static Map<String, dynamic> appProbePayload(Map<String, dynamic> ui) => {
-    'appType': ui['appType'],
-    'name': ui['name'] ?? '',
-    'baseUrl': ui['baseUrl']?.toString() ?? '',
-    'secret': ui['secret'],
-    'config': ui['config'] ?? <String, dynamic>{},
-  };
+  static Map<String, dynamic> appProbePayload(Map<String, dynamic> ui) {
+    final channelId = nullableText(ui['id'])?.trim() ?? '';
+    return {
+      'appType': ui['appType'],
+      'name': ui['name'] ?? '',
+      'baseUrl': ui['baseUrl']?.toString() ?? '',
+      'secret': ui['secret'],
+      'config': ui['config'] ?? <String, dynamic>{},
+      // R374：测试/探测成功时原生按 `app:<channelId>` 清连续失败计数；
+      // 未保存且没有 id 的草稿不带这一格，原生不会误清别的通道。
+      if (channelId.isNotEmpty) 'channelId': channelId,
+    };
+  }
 
   static Map<String, dynamic> _decodeOrEmpty(String raw) {
     try {

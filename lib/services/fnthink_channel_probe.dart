@@ -5,6 +5,7 @@ import 'package:get_it/get_it.dart';
 
 import '../models/fnthink_channel.dart';
 import 'channel_display.dart';
+import 'channel_failure_reset.dart';
 import 'channel_health_store.dart';
 import 'fnthink_channel_service.dart';
 import 'fnthink_contract_loader.dart';
@@ -223,6 +224,13 @@ Future<int> probeFnthinkChannels({
           reachable: ready,
           latencyMs: watch.elapsedMilliseconds,
         );
+        // R374：幻念探针是纯 Dart 发出的，探到「通」（ready:true = 这条入口收得进一条
+        // 默认形状通知，也就是发送侧证据）时回调原生按 `fnthink:<id>` 清连续失败计数。
+        if (ready) {
+          unawaited(
+            resetNativeChannelFailures(kFnthinkChannelSlug, channel.id),
+          );
+        }
         probed++;
         onUpdated?.call();
       } finally {

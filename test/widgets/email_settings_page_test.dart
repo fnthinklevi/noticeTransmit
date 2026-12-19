@@ -84,6 +84,7 @@ void main() {
 
   final calls = <String>[];
   var testSucceeds = true;
+  Map<String, Object?>? lastTestEmailArgs;
 
   /// `verifySmtp`（6e 非侵入探测）的答复；null = 原生没这个方法/缺桩
   Map<String, Object?>? probeReply = {
@@ -125,6 +126,7 @@ void main() {
     testSucceeds = true;
     probeReply = {'reachable': true, 'latencyMs': 21, 'reason': ''};
     calls.clear();
+    lastTestEmailArgs = null;
     // ⚠ 两个原生通道都要桩（secure storage 缺桩会让 await 永远不返回）
     stubNativeChannels(
       onCall: (call) async {
@@ -133,6 +135,7 @@ void main() {
           return serveDescriptors ? descriptorCallResponse(call) : null;
         }
         if (call.method == 'testEmail') {
+          lastTestEmailArgs = Map<String, Object?>.from(call.arguments as Map);
           return {
             'success': testSucceeds,
             'message': testSucceeds ? '已送达' : '535 认证失败',
@@ -174,6 +177,11 @@ void main() {
 
       expect(calls, contains('testEmail'));
       expect(
+        lastTestEmailArgs?['channelId'],
+        'em-1',
+        reason: 'R374：邮件测试成功要按 email:em-1 清原生连续失败计数',
+      );
+      expect(
         store.snapshot(),
         before,
         reason: '「测试」按定义不落库：写了库就等于偷偷保存了用户没确认的半成品',
@@ -203,6 +211,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(calls, contains('testEmail'));
+      expect(lastTestEmailArgs?['channelId'], 'em-1');
       expect(store.snapshot(), before, reason: '弹窗里改到一半的授权码不该被写进加密库');
       expect(health.of('email', 'em-1')?.reachable, isFalse);
     });
@@ -242,6 +251,11 @@ void main() {
       await tester.tap(find.widgetWithText(FnthinkInlineAction, '测试并保存'));
       await tester.pumpAndSettle();
 
+      expect(
+        lastTestEmailArgs?['channelId'],
+        'em-1',
+        reason: 'R374：「测试并保存」同样带 channelId',
+      );
       expect(store.rows, hasLength(2));
       expect(
         store.rows.firstWhere((r) => r['id'] == 'em-1')['name'],

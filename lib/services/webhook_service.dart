@@ -37,7 +37,11 @@ class WebhookService {
           id: ChannelConfigCodec.nullableText(c['id']) ?? '',
           enabled: c['enabled'] == true,
           method: 'probeChannelHealth',
-          args: {'url': c['url'].toString()},
+          args: {
+            'url': c['url'].toString(),
+            // R374：探测成功后原生按 `webhook:<channelId>` 清连续失败计数。
+            'channelId': ChannelConfigCodec.nullableText(c['id']) ?? '',
+          },
         ),
   ];
 

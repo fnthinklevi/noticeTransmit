@@ -665,6 +665,15 @@ class MainActivity : FlutterActivity() {
     }
 
     /**
+     * R374：测试/探测载荷里的通道归属 id。
+     *
+     * 空/缺省 = 未保存的新配置或老调用方：此时**不许**清任何连续失败计数（更不能按 URL 猜），
+     * 否则在新建表单里「仅测试」一个和已存通道同 URL 的草稿会把那条通道的计数清零。
+     */
+    private fun channelIdOf(configMap: Map<String, Any?>): String =
+        configMap["channelId"]?.toString()?.trim().orEmpty()
+
+    /**
      * 6e 自建应用通道的**非侵入**健康探测：只走第一阶段（换 token），
      * 不向消息端点发任何东西。这样"进页面自动刷新通道状态"才不需要
      * 每次给全公司群发一条测试消息。
@@ -680,6 +689,7 @@ class MainActivity : FlutterActivity() {
     ) {
         requestScope.launch(Dispatchers.IO) {
             val start = System.currentTimeMillis()
+            val channelId = channelIdOf(configMap)
             val target = appChannelTarget(configMap)
             // 空串 = 探测通过；非空 = 失败原因（与 verifySmtp 同一口径）
             val reason = if (target == null) {
@@ -694,6 +704,10 @@ class MainActivity : FlutterActivity() {
                 } catch (e: Exception) {
                     e.message ?: e.javaClass.simpleName
                 }
+            }
+            // 换 token 成功（countsAsSendEvidence=true）⇒ 按 family:id 清发送侧连续失败计数。
+            if (reason.isEmpty() && channelId.isNotEmpty()) {
+                ChannelAvailability.clearFailures(applicationContext, "app", channelId)
             }
             withContext(Dispatchers.Main) {
                 result.success(
@@ -720,6 +734,7 @@ class MainActivity : FlutterActivity() {
      */
     internal fun testAppChannel(configMap: Map<String, Any?>, result: MethodChannel.Result) {
         requestScope.launch(Dispatchers.IO) {
+            val channelId = channelIdOf(configMap)
             val outcome = try {
                 val target = appChannelTarget(configMap)
                 if (target == null) {
@@ -762,6 +777,10 @@ class MainActivity : FlutterActivity() {
                 false to (e.message ?: I18n.msg("err.tokenFetch"))
             } catch (e: Exception) {
                 false to I18n.msgf("test.exception", e.message)
+            }
+            // 测试发送成功 = 这条通道当前确实通 ⇒ 按 family:id 重置原生连续失败计数。
+            if (outcome.first && channelId.isNotEmpty()) {
+                ChannelAvailability.clearFailures(applicationContext, "app", channelId)
             }
             withContext(Dispatchers.Main) {
                 result.success(
@@ -2011,7 +2030,11 @@ class MainActivity : FlutterActivity() {
      * 不可达）；幻念端点 URL 由 [ChannelHealthProbe] 改打非侵入 `/probe`（POST + Bearer），
      * 避免 POST-only 端点上 HEAD 永远 405、清不掉发送侧失败计数。
      */
-    internal fun probeChannelHealth(url: String, result: MethodChannel.Result) {
+    internal fun probeChannelHealth(
+        url: String,
+        result: MethodChannel.Result,
+        channelId: String? = null,
+    ) {
         requestScope.launch(Dispatchers.IO) {
             val probe = ChannelHealthProbe.probe(url)
             // 探测能不能当**发送侧**的救免证据，判据在 `ProbeResult.countsAsSendEvidence()`
@@ -2019,8 +2042,13 @@ class MainActivity : FlutterActivity() {
             // 「端点活着、这一发过不去」也算成功 ⇒ 凭据填错的通道每次自动探测都被救回主通道：
             // 主备锁存失效、推送继续失败、徽标却显示正常。
             // 徽标仍然用 `reachable`（那是"连不连得上"，与"这一发过不过得了"是两个问题）。
+            // R374：按通道 `family:id` 精确清计数，不再按 URL 扫。未保存的新配置没有
+            // channelId（空）⇒ 不清，免得拿同一个 URL 的测试把已保存通道的计数清掉。
             if (probe.countsAsSendEvidence()) {
-                ChannelAvailability.resetWebhookFailuresForUrl(applicationContext, url)
+                val id = channelId?.trim().orEmpty()
+                if (id.isNotEmpty()) {
+                    ChannelAvailability.clearFailures(applicationContext, "webhook", id)
+                }
             }
             withContext(Dispatchers.Main) {
                 result.success(
@@ -2073,6 +2101,8 @@ class MainActivity : FlutterActivity() {
         httpMethod: String? = null,
         /** T188 片1 第②刀：通道上存着的自定义请求头（同样按描述符与白名单裁决）。 */
         headers: Map<String, String>? = null,
+        /** R374：通道归属 id；空/缺省（未保存的新配置）不清任何连续失败计数。 */
+        channelId: String? = null,
     ) {
         requestScope.launch(Dispatchers.IO) {
             val (success, message, signed) = try {
@@ -2236,10 +2266,14 @@ class MainActivity : FlutterActivity() {
                 )
             }
 
-            // 手动测试成功是"这条通道现在确实通"的直接证据：同步清掉原生失败计数，
-            // 让下一次自动转发重新参与路由（否则失败累计到 3 次会被永久跳过）。
+            // 手动测试成功是"这条通道现在确实通"的直接证据：按 family:id 精确清掉原生
+            // 连续失败计数，让下一次自动转发重新参与路由。没有 channelId（未保存的草稿）
+            // 不清 —— 不能按 URL 猜，同 URL 的另一条已存通道不该被草稿的测试救回来。
             if (success) {
-                ChannelAvailability.resetWebhookFailuresForUrl(applicationContext, url)
+                val id = channelId?.trim().orEmpty()
+                if (id.isNotEmpty()) {
+                    ChannelAvailability.clearFailures(applicationContext, "webhook", id)
+                }
             }
 
             withContext(Dispatchers.Main) {
@@ -2286,6 +2320,11 @@ class MainActivity : FlutterActivity() {
             val config = emailConfigOf(configMap)
             val start = System.currentTimeMillis()
             val outcome = EmailSender.verifyConnection(config)
+            // SMTP 握手 + 认证成功（countsAsSendEvidence=true）⇒ 按 family:id 清计数。
+            val channelId = channelIdOf(configMap)
+            if (outcome.ok && channelId.isNotEmpty()) {
+                ChannelAvailability.clearFailures(applicationContext, "email", channelId)
+            }
             withContext(Dispatchers.Main) {
                 result.success(
                     mapOf(
@@ -2305,10 +2344,15 @@ class MainActivity : FlutterActivity() {
 
     internal fun testEmail(configMap: Map<String, Any?>, result: MethodChannel.Result) {
         requestScope.launch(Dispatchers.IO) {
+            val channelId = channelIdOf(configMap)
             try {
                 val config = emailConfigOf(configMap)
 
                 val (success, message) = EmailSender.sendTestEmail(config)
+                // 测试邮件成功 ⇒ 按 family:id 清掉原生连续失败计数。
+                if (success && channelId.isNotEmpty()) {
+                    ChannelAvailability.clearFailures(applicationContext, "email", channelId)
+                }
                 withContext(Dispatchers.Main) {
                     result.success(mapOf("success" to success, "message" to message))
                 }

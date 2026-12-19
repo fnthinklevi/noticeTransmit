@@ -50,7 +50,8 @@ class EmailService {
           enabled: c.enabled,
           method: 'verifySmtp',
           // 与 testEmail 同一份载荷（模型自己序列化，含密码）：两条路必须读同一组凭据
-          args: c.toMap(includePassword: true),
+          // R374：channelId 供原生在探测成功时按 `email:<id>` 清连续失败计数。
+          args: {...c.toMap(includePassword: true), 'channelId': c.id},
         ),
   ];
 
@@ -220,7 +221,11 @@ class EmailService {
   Future<Map<String, dynamic>?> testEmail(EmailChannel channel) async {
     try {
       final result = await AppChannels.notification
-          .invokeMethod('testEmail', channel.toMap(includePassword: true))
+          .invokeMethod('testEmail', {
+            ...channel.toMap(includePassword: true),
+            // R374：原生测试成功时按 `email:<id>` 清连续失败计数；空 id 不传。
+            if (channel.id.trim().isNotEmpty) 'channelId': channel.id.trim(),
+          })
           .timeout(kChannelTestBudget);
       if (result is Map) {
         final message = result['message']?.toString();

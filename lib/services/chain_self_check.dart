@@ -20,6 +20,7 @@ import '../models/webhook_channel.dart';
 import 'active_channels.dart';
 import 'app_channel_service.dart';
 import 'channel_config_codec.dart';
+import 'channel_failure_reset.dart';
 import 'channel_health_store.dart';
 import 'email_service.dart';
 import 'fnthink_channel_probe.dart';
@@ -182,6 +183,8 @@ Future<({bool ok, String message})> _checkWebhook(ActiveChannel channel) async {
         'POST',
     // 与真发同一形状：库里存着的头一起带上，否则"按头路由"的网关自检永远假失败。
     'headers': WebhookChannel.webhookHeadersFrom(row['headers']),
+    // R374：全链路自检成功时原生按 `webhook:<id>` 清连续失败计数。
+    if (channel.id.isNotEmpty) 'channelId': channel.id,
   });
   return _outcomeOf(result);
 }
@@ -197,10 +200,10 @@ Future<({bool ok, String message})> _checkAppChannel(
   if (row.isEmpty) {
     return (ok: false, message: 'channel-missing');
   }
-  final result = await AppChannels.notification.invokeMethod(
-    'testAppChannel',
-    ChannelConfigCodec.appProbePayload(row),
-  );
+  final result = await AppChannels.notification.invokeMethod('testAppChannel', {
+    ...ChannelConfigCodec.appProbePayload(row),
+    if (channel.id.isNotEmpty) 'channelId': channel.id,
+  });
   return _outcomeOf(result);
 }
 
@@ -248,6 +251,12 @@ Future<({bool ok, String message})> _checkFnthink(ActiveChannel channel) async {
   if (health == null || !fresh) {
     // 探针这一轮没写这条（未启用/未装配/两档都没有）：如实说"没问到"，不编绿灯。
     return (ok: false, message: 'no-probe-result');
+  }
+  if (health.reachable && channel.id.isNotEmpty) {
+    // R374：自检结论为通时必须清原生连续失败计数（幻念探针已在内部清过一次；
+    // 这里再按本格结论兜一次，覆盖结论来自窗口内新鲜读数的情形，按 id 幂等）。
+    // 不 await：辅助清零不该把自检这一行卡在缺失/慢回的原生通道上。
+    unawaited(resetNativeChannelFailures('fnthink', channel.id));
   }
   return (ok: health.reachable, message: health.latencyMs.toString());
 }

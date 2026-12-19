@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notice_transmit/l10n/app_localizations.dart';
 import 'package:notice_transmit/models/fnthink_channel.dart';
@@ -553,6 +554,78 @@ void main() {
     expect(
       find.byKey(const ValueKey('fnthink-channel-probe-note')),
       findsOneWidget,
+    );
+  });
+
+  testWidgets('R374：设备档测试成功 ⇒ 按 fnthink:fc_9 回调原生清连续失败计数', (tester) async {
+    const channelName = 'com.fnthink.notice/notification';
+    final nativeCalls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel(channelName), (
+          call,
+        ) async {
+          nativeCalls.add(call);
+          if (call.method == 'clearChannelFailures') return true;
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel(channelName), null),
+    );
+    final store = _MemoryStore();
+    final health = ChannelHealthStore();
+    final spy = _ProbeSpy();
+    await pump(
+      tester,
+      FnthinkChannelSettingsPage(
+        channel: _deviceChannel(),
+        service: store,
+        probe: FnthinkChannelProbeDeps(send: spy.send, health: health),
+      ),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('fnthink-channel-probe')));
+    await tester.pumpAndSettle();
+
+    final clear = nativeCalls
+        .where((c) => c.method == 'clearChannelFailures')
+        .toList();
+    expect(clear, hasLength(1));
+    expect(clear.single.arguments, {'family': 'fnthink', 'channelId': 'fc_9'});
+  });
+
+  testWidgets('R374：设备档测试失败 ⇒ 不回调原生清计数', (tester) async {
+    const channelName = 'com.fnthink.notice/notification';
+    final nativeCalls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel(channelName), (
+          call,
+        ) async {
+          nativeCalls.add(call);
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel(channelName), null),
+    );
+    final store = _MemoryStore();
+    final health = ChannelHealthStore();
+    final spy = _ProbeSpy()..ok = false;
+    await pump(
+      tester,
+      FnthinkChannelSettingsPage(
+        channel: _deviceChannel(),
+        service: store,
+        probe: FnthinkChannelProbeDeps(send: spy.send, health: health),
+      ),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('fnthink-channel-probe')));
+    await tester.pumpAndSettle();
+
+    expect(
+      nativeCalls.where((c) => c.method == 'clearChannelFailures'),
+      isEmpty,
     );
   });
 

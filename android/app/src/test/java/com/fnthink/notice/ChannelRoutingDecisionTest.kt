@@ -101,6 +101,42 @@ class ChannelRoutingDecisionTest {
     }
 
     @Test
+    fun `清除连续失败计数后下一轮路由重新选中原主通道（R374）`() {
+        val before = ChannelAvailability.readOf(
+            fails = ChannelAvailability.FAILURE_THRESHOLD,
+            record = fresh,
+            nowMs = now,
+            lastFailAtMs = now,
+        )
+        assertFalse("前置：连续失败达阈值时原主通道不可用", before.available)
+        val degraded = ChannelRouting.route(
+            listOf(
+                m("app:a", ChannelRole.PRIMARY, before.available),
+                m("webhook:w", ChannelRole.BACKUP, true),
+            ),
+            backupEngaged = false,
+        )
+        assertEquals("被连续拒绝时下一轮路由只能走备用", listOf("webhook:w"), degraded.keys)
+
+        // 手动验证成功后 `clearFailures` 删掉 fails_/fail_at_ ⇒ failsOf=0、lastFailAt=0。
+        val after = ChannelAvailability.readOf(
+            fails = 0,
+            record = fresh,
+            nowMs = now,
+            lastFailAtMs = 0L,
+        )
+        assertTrue("清零后原主通道必须重新可用", after.available)
+        val restored = ChannelRouting.route(
+            listOf(
+                m("app:a", ChannelRole.PRIMARY, after.available),
+                m("webhook:w", ChannelRole.BACKUP, true),
+            ),
+            backupEngaged = false,
+        )
+        assertEquals("清零后下一轮路由不再被连续拒绝，重新选主通道", listOf("app:a"), restored.keys)
+    }
+
+    @Test
     fun `主通道全不可用且有可用备用时降级并锁存`() {
         val d = ChannelRouting.route(
             listOf(

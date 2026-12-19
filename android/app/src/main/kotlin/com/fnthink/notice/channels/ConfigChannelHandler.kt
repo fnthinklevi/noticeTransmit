@@ -2,6 +2,7 @@ package com.fnthink.notice.channels
 
 import com.fnthink.notice.AppChannelRegistry
 import com.fnthink.notice.BackupModeStore
+import com.fnthink.notice.ChannelAvailability
 import com.fnthink.notice.ChannelRegistry
 import com.fnthink.notice.ChannelRouting
 import com.fnthink.notice.DiagLog
@@ -92,9 +93,10 @@ internal class ConfigChannelHandler(activity: MainActivity) : ChannelHandler(act
                 val headers = call.argument<Map<*, *>>("headers")
                     ?.entries
                     ?.associate { (k, v) -> k.toString() to (v?.toString() ?: "") }
+                val channelId = call.argument<String>("channelId")
                 activity.testWebhook(
                     url, secret, result, channelType = channelType, httpMethod = httpMethod,
-                    headers = headers,
+                    headers = headers, channelId = channelId,
                 )
             }
             "getChannelDescriptors" -> {
@@ -106,7 +108,22 @@ internal class ConfigChannelHandler(activity: MainActivity) : ChannelHandler(act
                 // 通道健康探测（P2）：普通 webhook 轻量 HEAD，幻念端点走非侵入 /probe；
                 // 由 Dart 触发并持久化结果（每次进入 Webhook 设置页时刷新）
                 val url = call.argument<String>("url") ?: ""
-                activity.probeChannelHealth(url, result)
+                val channelId = call.argument<String>("channelId")
+                activity.probeChannelHealth(url, result, channelId)
+            }
+            "clearChannelFailures" -> {
+                // R374：幻念族的探测/测试是纯 Dart 发出的，成功后由 Dart 回调这一发，
+                // 按 `family:id` 精确清原生 `channel_send_fails`（不删历史送达日志）。
+                val family = call.argument<String>("family") ?: ""
+                val channelId = call.argument<String>("channelId") ?: ""
+                if (family.isNotEmpty() && channelId.isNotEmpty()) {
+                    ChannelAvailability.clearFailures(
+                        activity.applicationContext, family, channelId
+                    )
+                    result.success(true)
+                } else {
+                    result.success(false)
+                }
             }
             "probeAppChannelToken" -> {
                 // 6e 非侵入探测（自建应用族）：只换 token，**不发消息**。

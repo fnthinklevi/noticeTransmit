@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:fnthink_push/fnthink_push.dart';
@@ -8,6 +10,7 @@ import '../models/fnthink_channel.dart';
 import '../models/fnthink_peer.dart';
 import '../services/channel_config_codec.dart';
 import '../services/channel_display.dart';
+import '../services/channel_failure_reset.dart';
 import '../services/channel_health_store.dart';
 import '../services/fnthink_channel_service.dart';
 import '../services/fnthink_receive_coordinator.dart';
@@ -365,6 +368,12 @@ class _FnthinkChannelSettingsPageState
       reachable: failure == null && ok,
       latencyMs: ms,
     );
+    // R374：设备档「仅探测 / 探测并保存」成功即这条通道当前确实通 ⇒ 按
+    // `fnthink:<id>` 清原生连续失败计数（失败/抛异常不清）。
+    // 不 await：辅助清零不阻塞结果提示与页面刷新。
+    if (failure == null && ok) {
+      unawaited(resetNativeChannelFailures(kFnthinkChannelSlug, channel.id));
+    }
     if (!mounted) return;
     setState(() {
       _busy = false;

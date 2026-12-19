@@ -142,7 +142,9 @@ void main() {
     // 立刻交接给服务引擎；服务通道加 `getUiReceiveActive`，引擎晚启动时读回当前归属。
     // 151 → 152（2026-12-11，`f974422b` 在途轮看门狗）：服务通道加 `roundStuck` ——
     // Dart 侧那一轮超预算无进展时上报，原生作废心跳并立刻重建引擎。
-    test('原生方法总数 == 153（防止分支被静默删除/新增未登记）', () {
+    // 152 → 153（2026-12-19，R374）：`clearChannelFailures` —— 幻念族探针/手动测试成功
+    // 后由 Dart 回调原生，按 `family:id` 清 `channel_send_fails` 连续失败计数。
+    test('原生方法总数 == 154（防止分支被静默删除/新增未登记）', () {
       // 131 → 148（2026-11-21）：T198 锁屏三项厂商跳转骨架在 Permission 域 +15；
       // T189 回复通知在 RemoteExec 域 +2（listReplyableNotifications / fnthinkReplyNotification）。
       // 两批都是**有意**改动，不是分支被删。
@@ -150,7 +152,7 @@ void main() {
       // 重算前台身份（收件与通知监听共用同一条常驻通知，只开收件时也要有前台身份）。
       expect(
         native.length,
-        153,
+        154,
         reason:
             '原生 ChannelHandler 方法数发生变化。\n'
             '当前分布：${_distribution(native).entries.map((e) => '${e.key}=${e.value}').join(', ')}\n'
@@ -161,7 +163,7 @@ void main() {
     test('每个 handler 的方法数固定（按域分布守卫）', () {
       final dist = _distribution(native);
       expect(dist, {
-        'ConfigChannelHandler': 34,
+        'ConfigChannelHandler': 35,
         'ChannelMirrorInvalidationHandler': 1,
         // T55：提升/悬浮通知那一族 +3；T124 片C-1：通话记录那两发（读权限 + 申请）+2；
         // 片C-2：定位那两发（FINE||COARSE 的读权限 + 一次'精确／大致'申请）+2。

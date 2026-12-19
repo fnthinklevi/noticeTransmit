@@ -428,6 +428,7 @@ class _WebhookSettingsPageState extends State<WebhookSettingsPage> {
   Future<void> _testThis() async {
     final l10n = AppLocalizations.of(context);
     final url = _urlController.text.trim();
+    final channelId = _channelId?.trim() ?? '';
     if (url.isEmpty) {
       setState(() {
         _testSuccess = false;
@@ -458,6 +459,9 @@ class _WebhookSettingsPageState extends State<WebhookSettingsPage> {
           // 掐太紧会把"其实还在发"的通道判成失败，那是拿一个新谎换掉旧谎。
           .invokeMethod('testWebhook', {
             'url': url,
+            // R374：已保存/已发号的通道带 channelId，原生只在成功时按 `webhook:<id>`
+            // 清连续失败计数；未保存的新草稿没有 id ⇒ 不带，绝不按 URL 误清别的通道。
+            if (channelId.isNotEmpty) 'channelId': channelId,
             if (secret.isNotEmpty) 'secret': secret,
             'channelType': _channelType,
             // 测试那一发必须按"真发时会用的方法"打：不带上就是 PUT 建档 / POST 追加

@@ -861,6 +861,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(calls, contains('testWebhook'));
+      expect(
+        lastTestArgs?['channelId'],
+        'dt',
+        reason: 'R374：已保存通道测试成功要按 webhook:dt 清原生连续失败计数',
+      );
       expect(store.savedBatches, isEmpty, reason: '「仅测试」按定义不落库');
       expect(
         health.of('webhook', 'dt')?.reachable,
@@ -888,6 +893,11 @@ void main() {
         prefs.getKeys().where((k) => k.startsWith('channel_health_')).toList(),
         isEmpty,
         reason: '没有归属的记账比不记更糟：空 id 写进去，下一条复用该位置的通道会继承这枚徽标',
+      );
+      expect(
+        lastTestArgs?.containsKey('channelId'),
+        isFalse,
+        reason: 'R374：未保存的草稿没有 id ⇒ 不带 channelId，原生不能按 URL 误清别的已存通道',
       );
     });
 

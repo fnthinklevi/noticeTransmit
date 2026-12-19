@@ -7,7 +7,9 @@ import org.junit.Test
 import java.io.File
 
 /**
- * B15：自动探测**清不清**发送侧的连续失败计数，不许再看 `probe.reachable`。
+ * B15 + R374：自动探测**清不清**发送侧的连续失败计数，不许再看 `probe.reachable`；
+ * 清的时候必须按 `webhook:<channelId>` 精确清，不能按 URL 猜（同 URL 的未保存草稿
+ * 测试不该把已保存通道的计数清掉）。
  *
  * 病根不在 `ChannelHealthProbe`（它一直老实写着"任何 HTTP 响应都算连通"），而在
  * `MainActivity.probeChannelHealth` 拿"连得上"去当"这一发过得了"：401（凭据填错）、
@@ -29,11 +31,19 @@ class ProbeSendEvidenceContractTest {
         val body = bodyOf(activitySource, "internal fun probeChannelHealth(")
         assertTrue(
             "没取到 probeChannelHealth 的正文 ⇒ 这条守卫变瞎（$body）",
-            body.contains("resetWebhookFailuresForUrl"),
+            body.contains("""ChannelAvailability.clearFailures(applicationContext, "webhook", id)"""),
         )
         assertTrue(
             "探测这一处必须改用 countsAsSendEvidence() 再清失败计数（B15）",
             body.contains("countsAsSendEvidence()"),
+        )
+        assertTrue(
+            "R374：探测接口必须带 channelId，按 family:id 精确清计数",
+            body.contains("channelId: String?"),
+        )
+        assertFalse(
+            "R374：探测这一处不许再退回按 URL 清（同 URL 的未保存草稿会误清别的通道）",
+            body.contains("resetWebhookFailuresForUrl"),
         )
         // 回包那一行本来就要带 `probe.reachable` 当徽标读数 —— 所以不能简单禁掉这个词，
         // 只禁「拿它当分支条件」这个形状（B15 之前正是 `if (probe.reachable)`）。
@@ -83,9 +93,10 @@ class ProbeSendEvidenceContractTest {
     }
 
     private fun passesSample(body: String): Boolean =
-        body.contains("resetWebhookFailuresForUrl") &&
+        body.contains("""ChannelAvailability.clearFailures(applicationContext, "webhook", id)""") &&
             body.contains("countsAsSendEvidence()") &&
-            !body.contains("if (probe.reachable)")
+            !body.contains("if (probe.reachable)") &&
+            !body.contains("resetWebhookFailuresForUrl")
 
     /** gradle 跑测试时的 cwd 可能是模块根，也可能是仓库根的上一层：向上找。 */
     private fun appFile(rel: String): File {

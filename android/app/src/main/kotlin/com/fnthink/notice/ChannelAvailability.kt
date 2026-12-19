@@ -270,7 +270,7 @@ object ChannelAvailability {
      * 用户在通道页点测试只能看到成功，自动转发却一直不发 —— 这条口子就是那个死结。
      */
     fun clearFailures(context: Context, family: String, id: String) {
-        if (id.isEmpty()) return
+        if (family.isEmpty() || id.isEmpty()) return
         val key = keyOf(family, id)
         failsPrefs(context).edit()
             .remove(FAILS_KEY_PREFIX + key)
