@@ -1,54 +1,44 @@
-/// 「读本机最近一次定位」那段正文的组装（T124 片C 的 `location:get`）。
-///
-/// 纯函数：输入是原生交回来的一条定位
-/// （`{lat, lon, accuracyMeters, provider, timeMillis}`），输出是**一条消息的正文**。
-/// 与另两份回传报告同一族：形状与读口分开，两边各自可测。
-///
-/// 口径：
-///  - **方位中立**：坐标六位小数 ＋ 精度（米）＋ 来源 ＋ 时间，**不带一种语言的词** ——
-///    这段正文组装在"被查那台"上、读的人在另一台（与通话记录的 ↙／↗ 同一理由）；
-///  - **缺失不编**：某一格取不到就那一格空着（不写"刚刚""附近"这类猜出来的话）；
-///  - **不做批量截断**：这一条**只有一条**，没有"另有 N 条"可言；读不到由 reason 说
-///    （`location-unavailable`），不在这里拿一个空串冒充。
+// 「收到指令后立刻定位」回传载荷的组装（T124 片C 的 `location:get`）。
+//
+// 纯函数：输入是原生交回来的一条当前定位
+// （`{lat, lon, altitudeMeters, accuracyMeters, provider, timeMillis, address, live}`），
+// 输出是**结构化 JSON 正文**。发送端拿到后按当前语言格式化成可读文本
+// （见 `fnthink_report_display.dart`），原始载荷仍按消息正文入库，便于追溯。
+//
+// 口径：
+//  - 坐标必须是数值；缺 lat/lon 回空串（调用方读成 `location-failed`），不编；
+//  - 缺失的可选字段不写（高度/精度/地址取不到就不出现，发送端按缺省处理）；
+//  - `live=false` 表示实时定位没拿到、回退到了最近一次已知定位，由发送端明确标注。
 library;
 
-/// [fix] 必须至少有 lat/lon（调用方保证）；两者都没有时回空串（调用方读成"没成"）。
-///
-/// 输出形如：`31.230416,121.473701 ±25m gps 07-12 09:31`
+import 'dart:convert';
+
+/// [fix] 必须至少有数值型 lat/lon；两者缺一或非数时回空串。
 String formatFnthinkLocationReport(Map<String, Object?> fix) {
-  final lat = _coord(fix['lat']);
-  final lon = _coord(fix['lon']);
-  if (lat.isEmpty || lon.isEmpty) return '';
-  final parts = <String>['$lat,$lon'];
-  final accuracy = _accuracy(fix['accuracyMeters']);
-  if (accuracy.isNotEmpty) parts.add(accuracy);
-  final provider = _cut('${fix['provider'] ?? ''}'.trim(), 16);
-  if (provider.isNotEmpty) parts.add(provider);
-  final stamp = _stamp(fix['timeMillis']);
-  if (stamp.isNotEmpty) parts.add(stamp);
-  return parts.join(' ');
+  final lat = _number(fix['lat']);
+  final lon = _number(fix['lon']);
+  if (lat == null || lon == null) return '';
+  final payload = <String, Object?>{
+    'lat': lat,
+    'lon': lon,
+    if (_number(fix['altitudeMeters']) != null)
+      'altitudeMeters': _number(fix['altitudeMeters']),
+    if (_number(fix['accuracyMeters']) != null &&
+        _number(fix['accuracyMeters'])! > 0)
+      'accuracyMeters': _number(fix['accuracyMeters']),
+    if ('${fix['provider'] ?? ''}'.trim().isNotEmpty)
+      'provider': '${fix['provider']}'.trim(),
+    if (_number(fix['timeMillis']) != null && _number(fix['timeMillis'])! > 0)
+      'timeMillis': _number(fix['timeMillis'])!.round(),
+    if ('${fix['address'] ?? ''}'.trim().isNotEmpty)
+      'address': '${fix['address']}'.trim(),
+    if (fix['live'] is bool) 'live': fix['live'],
+  };
+  return jsonEncode(payload);
 }
 
-/// 六位小数（把"够不够精度"写死在这里，而不是让每个读的人各自四舍五入）。
-String _coord(Object? v) {
-  if (v is num) return v.toStringAsFixed(6);
-  return '';
-}
-
-/// `±25m`；精度取不到或非正就空着。
-String _accuracy(Object? v) {
-  if (v is num && v > 0) return '±${v.round()}m';
-  return '';
-}
-
-String _cut(String s, int cap) {
-  if (s.length <= cap) return s;
-  return '${s.substring(0, cap)}…';
-}
-
-String _stamp(Object? millis) {
-  if (millis is! int || millis <= 0) return '';
-  final t = DateTime.fromMillisecondsSinceEpoch(millis);
-  String two(int v) => v < 10 ? '0$v' : '$v';
-  return '${two(t.month)}-${two(t.day)} ${two(t.hour)}:${two(t.minute)}';
+num? _number(Object? v) {
+  if (v is num) return v;
+  if (v is String) return num.tryParse(v.trim());
+  return null;
 }

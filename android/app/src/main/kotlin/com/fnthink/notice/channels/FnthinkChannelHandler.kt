@@ -171,8 +171,8 @@ internal class FnthinkChannelHandler(context: Context) : ChannelScope(context) {
                     postSuccess(result, rows)
                 }
             }
-            // ── T124 片C：读本机最近一次定位（`location:get`）──
-            // 同上：回 null = 没查成（没权限/抛了），回空表 = 有权限但没有任何"最近一次"。
+            // ── T124 片C：收到指令后立刻定位（`location:get`）──
+            // 回 null = 没查成（没权限/抛了），回空表 = 有权限但实时与最近定位都拿不到。
             "getFnthinkLocation" -> {
                 ioScope.launch {
                     postSuccess(result, LocationFix.get(context))

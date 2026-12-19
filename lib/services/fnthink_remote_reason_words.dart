@@ -236,6 +236,7 @@ String remoteReasonHelpBody(AppLocalizations l10n, String reason) {
 /// 守卫 `test/architecture/remote_reason_words_guard_test.dart` 按双向差集钉。
 final Map<String, String Function(AppLocalizations)> _exact = {
   'switch-off': (l) => l.remoteReasonSwitchOff,
+  'message-level-only': (l) => l.remoteReasonMessageLevelOnly,
   'local-trigger-off': (l) => l.remoteReasonLocalTriggerOff,
   'app-not-allowed': (l) => l.remoteReasonAppNotAllowed,
   'missing-item': (l) => l.remoteReasonMissingItem,
@@ -355,6 +356,10 @@ const Map<String, _ReasonMeta> _exactMeta = {
   'switch-off': _ReasonMeta(
     RemoteReasonStage.receive,
     RemoteReasonAdvice.remoteSettings,
+  ),
+  'message-level-only': _ReasonMeta(
+    RemoteReasonStage.receive,
+    RemoteReasonAdvice.pairing,
   ),
   'local-trigger-off': _ReasonMeta(
     RemoteReasonStage.receive,

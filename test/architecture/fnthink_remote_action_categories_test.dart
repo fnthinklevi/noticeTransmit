@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:notice_transmit/l10n/app_localizations.dart';
 import 'package:notice_transmit/services/fnthink_grant_items.dart';
 import 'package:notice_transmit/services/fnthink_remote_action_categories.dart';
+import 'package:notice_transmit/services/fnthink_tier_catalog.dart';
 
 import '../support/source_guards.dart';
 
@@ -82,9 +83,9 @@ void main() {
   });
 
   group('分组这件事本身', () {
-    test('L1 那一档（18 枚平铺）分成几栏，栏栏非空、一项不丢', () {
+    test('可执行项（L2 可见动作 + L3 设置）分成几栏，栏栏非空、一项不丢', () {
       final actions = <String>[
-        ...contract.l2Actions,
+        ...fnthinkVisibleL2Actions(contract),
         ...contract.l3Settings.keys,
       ];
       final groups = fnthinkRemoteActionGroups(actions);
@@ -188,23 +189,31 @@ void main() {
   });
 
   group('两张清单页同形（T146 片2 的最后一格：同意屏那 18 行也分栏）', () {
-    test('同意屏那一格吃的是那张表，不自己归组也不自己排第二把序', () {
+    test('权限编辑器按 L1/L2/L3 档位分组，不再按主题分栏（2026-12-19 补）', () {
       final src = peersPage();
       expect(
         src,
-        contains('fnthinkRemoteItemGroups('),
-        reason:
-            '行的归组走表的作者。页面自己 `groupBy`／自己写 map ⇒ 两张页会对同一个动作'
-            '给出两个组名，而用户是连着看这两页的',
+        contains('pairItemRows(widget.contract)'),
+        reason: '行集仍从契约派生，不自己抄名单',
       );
       expect(
         src,
-        contains('fnthinkRemoteCategoryTitle('),
-        reason: '标题从那张表取；自己拼一句就是第三套人话（差异③ 那个形状）',
+        contains('kFnthinkActionLevel'),
+        reason: '权限按档位分组：L2 应用动作单独一组',
+      );
+      expect(
+        src,
+        contains('kFnthinkSettingLevel'),
+        reason: '权限按档位分组：L3 系统设置单独一组',
+      );
+      expect(
+        src,
+        isNot(contains('fnthinkRemoteItemGroups(')),
+        reason: '权限编辑器的分组维已改为档位，不再走按主题分类',
       );
     });
 
-    test('分栏不许变成截断：两张页画的都是**整组**的行', () {
+    test('分栏不许变成截断：发送页按主题组、权限编辑器按档位组都画整组', () {
       expect(
         page(),
         contains('for (final action in group.actions)'),
@@ -212,10 +221,10 @@ void main() {
       );
       expect(
         peersPage(),
-        contains('for (final row in group.items)'),
+        contains('for (final row in items)'),
         reason:
-            '同意屏那张表少画一项 ＝ 替用户少给一项授权（`fnthink_settings_page_test.dart` '
-            '里"画的是契约派生的全量"那条钉的就是这件事，分栏之后仍要成立）',
+            '权限编辑器少画一项 ＝ 替用户少给一项授权（`fnthink_settings_page_test.dart` '
+            '里"画的是契约派生的全量"那条钉的就是这件事，改按档位分组之后仍要成立）',
       );
     });
 

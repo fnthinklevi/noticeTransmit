@@ -5,8 +5,8 @@ import '../l10n/app_localizations.dart';
 import '../services/channel_display.dart';
 import '../services/fnthink_grant_items.dart';
 import '../services/fnthink_l2_actions.dart';
-import '../services/fnthink_remote_action_categories.dart';
 import '../services/fnthink_remote_action_labels.dart';
+import '../services/fnthink_tier_catalog.dart';
 import '../theme/app_colors.dart';
 import 'app_input_style.dart';
 import 'fnthink_card.dart';
@@ -14,7 +14,8 @@ import 'fnthink_card.dart';
 /// 逐项授权编辑器（T174）：设备详情 → 权限那一页用的那一张表。
 ///
 /// 与同意屏当初那张表是**同一份行集**（`pairItemRows` 从契约两张表现取），
-/// 区别只在交互：这里改成「允许 / 不允许」两档，并把「高级项」那几组默认收起。
+/// 权限按**档位**分组展示（L1 消息基线说明 / L2 应用动作 / L3 系统设置），
+/// 不再按主题把 L2/L3 混排在一起：用户要先看懂“这一档能做什么”，再决定勾不勾。
 /// 行集、参数形状、拼串与判据都不在这里另写一份 —— 抄一份名单的下场是
 /// "契约加了一项而某一页没加"，而那一格的缺席长得和"用户没兴趣"一模一样。
 class FnthinkGrantEditor extends StatefulWidget {
@@ -46,25 +47,16 @@ class _FnthinkGrantEditorState extends State<FnthinkGrantEditor> {
   late Set<String> _checked;
   final Map<String, _GrantArgumentDraft> _drafts = {};
 
-  /// 展开的组。高级项那几组默认收起（见 `kFnthinkGrantCollapsedGroups`）：
-  /// 高级项一屏铺开正是维护者反馈⑥说的"太抽象"。
-  final Set<String> _expanded = {};
+  /// 展开的档位组。L2 与 L3 都默认展开：权限不再藏在“高级项”折叠里，
+  /// 分组本身就是权限按档位收拢后的第一层结构。
+  final Set<String> _expanded = {kFnthinkActionLevel, kFnthinkSettingLevel};
 
   @override
   void initState() {
     super.initState();
     _rows = pairItemRows(widget.contract);
     _checked = Set<String>.of(widget.initialItems);
-    _expandDefaults();
     _prefillDrafts();
-  }
-
-  void _expandDefaults() {
-    for (final group in fnthinkRemoteItemGroups(_rows, (r) => r.base)) {
-      if (!kFnthinkGrantCollapsedGroups.contains(group.slug)) {
-        _expanded.add(group.slug);
-      }
-    }
   }
 
   void _prefillDrafts() {
@@ -146,35 +138,60 @@ class _FnthinkGrantEditorState extends State<FnthinkGrantEditor> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final l2 = _rows.where((r) => r.level == kFnthinkActionLevel).toList();
+    final l3 = _rows.where((r) => r.level == kFnthinkSettingLevel).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final group in fnthinkRemoteItemGroups(_rows, (r) => r.base))
-          ..._group(l10n, group),
+        // L1 随配对即有、没有逐项开关：用一行基线说明固定在最上面，
+        // 避免用户以为消息也需要逐条授权。
+        FnthinkRowLabel(
+          keyName: 'fnthink-grant-group-title-L1',
+          label: l10n.fnthinkGrantLevelL1Title,
+        ),
+        FnthinkNote(
+          keyName: 'fnthink-grant-group-L1',
+          text: l10n.fnthinkGrantLevelL1Desc,
+        ),
+        const SizedBox(height: 4),
+        ..._levelGroup(
+          l10n,
+          kFnthinkActionLevel,
+          title: l10n.fnthinkGrantLevelL2Title,
+          desc: l10n.fnthinkGrantLevelL2Desc,
+          items: l2,
+        ),
+        ..._levelGroup(
+          l10n,
+          kFnthinkSettingLevel,
+          title: l10n.fnthinkGrantLevelL3Title,
+          desc: l10n.fnthinkGrantLevelL3Desc,
+          items: l3,
+        ),
       ],
     );
   }
 
-  List<Widget> _group(
+  List<Widget> _levelGroup(
     AppLocalizations l10n,
-    FnthinkRemoteItemGroup<FnthinkGrantItemRow> group,
-  ) {
-    final advanced = kFnthinkGrantCollapsedGroups.contains(group.slug);
-    final expanded = _expanded.contains(group.slug);
-    final allowed = group.items
+    String level, {
+    required String title,
+    required String desc,
+    required List<FnthinkGrantItemRow> items,
+  }) {
+    final expanded = _expanded.contains(level);
+    final allowed = items
         .where((row) => _checked.contains(_itemFor(row)))
         .length;
     return [
       CupertinoButton(
-        key: ValueKey(
-          'fnthink-grant-group-${group.slug.isEmpty ? 'uncategorized' : group.slug}',
-        ),
+        key: ValueKey('fnthink-grant-group-$level'),
         padding: const EdgeInsets.symmetric(vertical: 6),
         minimumSize: Size.zero,
         onPressed: widget.busy
             ? null
             : () => setState(() {
-                if (!_expanded.remove(group.slug)) _expanded.add(group.slug);
+                if (!_expanded.remove(level)) _expanded.add(level);
               }),
         child: Row(
           children: [
@@ -188,15 +205,12 @@ class _FnthinkGrantEditorState extends State<FnthinkGrantEditor> {
             const SizedBox(width: 6),
             Expanded(
               child: FnthinkRowLabel(
-                keyName:
-                    'fnthink-grant-group-title-${group.slug.isEmpty ? 'uncategorized' : group.slug}',
-                label: advanced
-                    ? '${fnthinkRemoteCategoryTitle(l10n, group.slug)} · ${l10n.fnthinkPeerGrantAdvanced}'
-                    : fnthinkRemoteCategoryTitle(l10n, group.slug),
+                keyName: 'fnthink-grant-group-title-$level',
+                label: title,
               ),
             ),
             Text(
-              '$allowed/${group.items.length}',
+              '$allowed/${items.length}',
               style: TextStyle(
                 fontSize: 12,
                 color: AppColors.secondaryLabel(context),
@@ -205,8 +219,9 @@ class _FnthinkGrantEditorState extends State<FnthinkGrantEditor> {
           ],
         ),
       ),
+      FnthinkNote(keyName: 'fnthink-grant-group-desc-$level', text: desc),
       if (expanded)
-        for (final row in group.items) ..._row(l10n, row),
+        for (final row in items) ..._row(l10n, row),
     ];
   }
 

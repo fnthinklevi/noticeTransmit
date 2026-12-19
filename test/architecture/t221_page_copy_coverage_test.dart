@@ -168,9 +168,11 @@ void main() {
     //   1.6 远程控制失败原因细化 + 发送前自检：删 1 加 89 ⇒ 1945。
     // 2026-12-19 远程执行失败码补全 + 权限页参数提示改写：+15 条失败原因 /
     //   +2 条参数提示 ⇒ 1962。
+    // 2026-12-19 远程控制四项补充：删 1（fnthinkPeerGrantAdvanced）加 34
+    //   （L1 消息档拒绝原因 1 / 权限按档位分组 6 / 回传可读化 27）⇒ 1995。
     // 这条守的仍是「T221 自己只改值、不偷偷加 key」：跨任务加词条时在这里同步基线。
-    expect(keys(zh).length, 1962, reason: '本任务只改值，不新增/删除词条');
-    expect(keys(en).length, 1962);
+    expect(keys(zh).length, 1995, reason: '本任务只改值，不新增/删除词条');
+    expect(keys(en).length, 1995);
     expect(keys(zh).difference(keys(en)), isEmpty);
     expect(keys(en).difference(keys(zh)), isEmpty);
   });

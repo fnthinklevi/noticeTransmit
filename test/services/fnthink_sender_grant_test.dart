@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:notice_transmit/services/fnthink_grant_items.dart';
 import 'package:notice_transmit/services/fnthink_l2_actions.dart';
 import 'package:notice_transmit/services/fnthink_sender_grant.dart';
+import 'package:notice_transmit/services/fnthink_tier_catalog.dart';
 
 /// 发送方那份**本机授权**准不准这一条（T128 片2 的唯一判据作者；
 /// 逐条那一半自 T134 片4 起按**整串**吃，粒度＝参数级）。
@@ -212,8 +213,8 @@ void main() {
       // 而勾上的那一串必须过判据 —— 少一行（契约加了项而派生漏了）或多一行都会在这里红。
       expect(
         rows.length,
-        contract.l2Actions.length + contract.l3Settings.length,
-        reason: '这张表画的是两张词表的**全量**，不再做"要参数就减掉"那种减法',
+        fnthinkVisibleL2Actions(contract).length + contract.l3Settings.length,
+        reason: '这张表画的是可见 L2 动作与 L3 设置的**全量**（与 L3 monitoring 重叠的旧监听项不再出现），不再做"要参数就减掉"那种减法',
       );
       for (final row in rows) {
         final item = sampleItem(row);

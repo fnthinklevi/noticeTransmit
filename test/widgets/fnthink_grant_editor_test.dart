@@ -2,7 +2,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fnthink_push/fnthink_push.dart';
 import 'package:notice_transmit/l10n/app_localizations.dart';
-import 'package:notice_transmit/services/fnthink_remote_action_categories.dart';
 import 'package:notice_transmit/widgets/app_root.dart';
 import 'package:notice_transmit/widgets/fnthink_grant_editor.dart';
 
@@ -42,29 +41,56 @@ void main() {
     return AppLocalizations.of(tester.element(find.byType(FnthinkGrantEditor)));
   }
 
-  testWidgets('非高级组默认展开；高级组默认收起，标题上写着「高级」', (tester) async {
+  testWidgets('权限按 L1 / L2 / L3 分组，L2 与 L3 默认展开，L1 是只读基线说明', (tester) async {
     final l10n = await pump(tester);
-    // alert:ring 属于「设备动作」那组（默认展开）。
+    expect(
+      find.byKey(const ValueKey('fnthink-grant-group-L1')),
+      findsOneWidget,
+    );
+    expect(find.text(l10n.fnthinkGrantLevelL1Title), findsOneWidget);
+    expect(find.text(l10n.fnthinkGrantLevelL2Title), findsOneWidget);
+    expect(find.text(l10n.fnthinkGrantLevelL3Title), findsOneWidget);
+    // L2 应用动作与 L3 系统设置默认展开，各自的行都直接出现。
     expect(
       find.byKey(const ValueKey('fnthink-grant-item-alert:ring')),
       findsOneWidget,
     );
-    // 手机号 / 联系人这些读本机隐私的项在 search 组，默认收起。
     expect(
       find.byKey(const ValueKey('fnthink-grant-item-sms:search')),
-      findsNothing,
-      reason: '高级项默认收起：一屏铺开十几项正是维护者反馈⑥说的"太抽象"',
+      findsOneWidget,
     );
-    final advanced = find.byKey(
-      const ValueKey('fnthink-grant-group-${'search'}'),
-    );
-    expect(advanced, findsOneWidget);
     expect(
-      find.textContaining(l10n.fnthinkPeerGrantAdvanced),
-      findsWidgets,
-      reason: '收起了却不说，用户会以为这一族没有权限项',
+      find.byKey(const ValueKey('fnthink-grant-item-monitoring')),
+      findsOneWidget,
     );
-    expect(kFnthinkGrantCollapsedGroups.contains('search'), isTrue);
+    // 与 L3 monitoring 重叠的旧 L2 监听启停不再出现在权限表里。
+    expect(
+      find.byKey(const ValueKey('fnthink-grant-item-listener:start')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('fnthink-grant-item-listener:stop')),
+      findsNothing,
+    );
+    // 旧的按主题分组不再出现。
+    expect(
+      find.byKey(const ValueKey('fnthink-grant-group-search')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('收起 L3 组 ⇒ 只隐藏 L3 行，L2 仍可见', (tester) async {
+    await pump(tester);
+    await tester.tap(find.byKey(const ValueKey('fnthink-grant-group-L3')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('fnthink-grant-item-monitoring')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('fnthink-grant-item-alert:ring')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('要参数的项空着时画人话提示，不直出内部拒绝码', (tester) async {
@@ -76,10 +102,9 @@ void main() {
     expect(find.text(l10n.fnthinkPeerGrantArgumentRequired), findsWidgets);
     expect(find.textContaining('item-argument-required'), findsNothing);
   });
-  testWidgets('展开高级组 ⇒ 那一项出现，开关默认是「不允许」', (tester) async {
+
+  testWidgets('要参数的 L2 项默认未允许，开关不可点', (tester) async {
     await pump(tester);
-    await tester.tap(find.byKey(const ValueKey('fnthink-grant-group-search')));
-    await tester.pumpAndSettle();
     final sw = find.byKey(const ValueKey('fnthink-grant-item-sms:search'));
     expect(sw, findsOneWidget);
     expect(tester.widget<CupertinoSwitch>(sw).value, isFalse);
@@ -153,9 +178,7 @@ void main() {
       initialItems: const ['sms:search/abc'],
       onChanged: (v) => last = v,
     );
-    // search 组默认收起 ⇒ 先展开。
-    await tester.tap(find.byKey(const ValueKey('fnthink-grant-group-search')));
-    await tester.pumpAndSettle();
+    // sms:search 在 L2 组里默认展开，不需要再点开折叠组。
     final field = find.byKey(const ValueKey('fnthink-grant-arg-sms:search'));
     await tester.ensureVisible(field);
     await tester.enterText(field, 'abd');

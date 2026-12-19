@@ -157,9 +157,9 @@ void main() {
       );
       expect(find.byKey(const ValueKey('fnthink-send-title')), findsOneWidget);
       // 指令档的那些格没被画出来 —— 不是"藏在小屏后面"，是这一档根本用不上它们。
-      expect(find.byKey(const ValueKey('remote-send-level-L1')), findsNothing);
+      expect(find.byKey(const ValueKey('remote-send-level-L2')), findsNothing);
       expect(
-        find.byKey(const ValueKey('remote-send-action-listener:start')),
+        find.byKey(const ValueKey('remote-send-action-alert:ring')),
         findsNothing,
       );
     });
@@ -168,24 +168,44 @@ void main() {
       await pump(tester);
       await tester.tap(find.byKey(const ValueKey('fnthink-send-tier-command')));
       await tester.pumpAndSettle();
+      // 指令档只列可执行档位 L2 / L3：L1 是纯文本消息档，不再混进动作档位里。
+      expect(find.byKey(const ValueKey('remote-send-level-L1')), findsNothing);
       expect(
-        find.byKey(const ValueKey('remote-send-level-L1')),
+        find.byKey(const ValueKey('remote-send-level-L2')),
         findsOneWidget,
       );
       expect(
-        find.byKey(const ValueKey('remote-send-action-listener:start')),
+        find.byKey(const ValueKey('remote-send-level-L3')),
         findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('remote-send-action-alert:ring')),
+        findsOneWidget,
+      );
+      // L2 列应用动作、不列 L3 设置；与 L3 monitoring 重叠的旧监听动作也不出现。
+      expect(
+        find.byKey(const ValueKey('remote-send-action-location:get')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('remote-send-action-monitoring')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('remote-send-action-listener:start')),
+        findsNothing,
       );
       // 换档之后纯文本那两格撤掉：留着它们，用户会以为发出去的一条同时带着正文。
       expect(find.byKey(const ValueKey('fnthink-send-body')), findsNothing);
     });
 
-    testWidgets('远程执行那一格进来时停在指令档', (tester) async {
+    testWidgets('远程执行那一格进来时停在指令档（默认 L2 应用动作）', (tester) async {
       await pump(tester, initialTier: FnthinkSendTier.command);
       expect(
-        find.byKey(const ValueKey('remote-send-level-L1')),
+        find.byKey(const ValueKey('remote-send-level-L2')),
         findsOneWidget,
       );
+      expect(find.byKey(const ValueKey('remote-send-level-L1')), findsNothing);
       expect(find.byKey(const ValueKey('fnthink-send-body')), findsNothing);
     });
   });
@@ -217,7 +237,7 @@ void main() {
       contractOf: () async => throw const FnthinkContractUnavailable('missing'),
     );
     expect(find.byKey(const ValueKey('fnthink-send-body')), findsOneWidget);
-    expect(find.byKey(const ValueKey('remote-send-level-L1')), findsNothing);
+    expect(find.byKey(const ValueKey('remote-send-level-L2')), findsNothing);
   });
 
   group('名单那三种"没有"分开说', () {
@@ -341,16 +361,14 @@ void main() {
   testWidgets('指令档：档位与动作收在同一张 FnthinkCard（T204 ②）', (tester) async {
     await pump(tester, initialTier: FnthinkSendTier.command);
     final card = find.ancestor(
-      of: find.byKey(const ValueKey('remote-send-level-L1')),
+      of: find.byKey(const ValueKey('remote-send-level-L2')),
       matching: find.byType(FnthinkCard),
     );
     expect(card, findsOneWidget);
     expect(
       find.descendant(
         of: card,
-        matching: find.byKey(
-          const ValueKey('remote-send-action-listener:start'),
-        ),
+        matching: find.byKey(const ValueKey('remote-send-action-alert:ring')),
       ),
       findsOneWidget,
       reason: '档位与动作各占一张卡 ⇒ "选哪档"与"选哪项"又被拆成两件事',
@@ -419,10 +437,10 @@ void main() {
       initialTier: FnthinkSendTier.command,
       loadPeers: () async => const [],
     );
-    await tester.tap(find.byKey(const ValueKey('remote-send-level-L1')));
+    await tester.tap(find.byKey(const ValueKey('remote-send-level-L2')));
     await tester.pumpAndSettle();
     await tester.tap(
-      find.byKey(const ValueKey('remote-send-action-listener:start')),
+      find.byKey(const ValueKey('remote-send-action-alert:ring')),
     );
     await tester.pumpAndSettle();
     // ⚠ 动作一多（T124 片B 陆续加了三个）这张卡就越长：提交键可能**还没被 build**

@@ -192,8 +192,9 @@ class RemoteCommandWiring {
       //   的人点出来的，不能从一条通知的正文里继承。
       //   这里显式给契约的 `grantDefaults`（L1 + 空清单）而不是省略参数：`grant` 一旦有个
       //   "全给"的默认值，这道收窄就静默消失了（T128 片2 把它从可选形参改成必填的同一理由）。
-      //   它只放行 L1 也够这一路用：来源渠道那一道按契约 `sources` 已经把 L2/L3 拒了
-      //   （`sources.L1` 是唯一含本机来源的那一档）。
+      //   它只放行本机来源这一路（契约 `sources` 只有 L1 含本机来源）。
+      //   判定层对 `localNotificationWhitelist` 只认 L2 应用动作，L3 设置不走这条
+      //   （见 `RemoteCommandRecognizer._rejectItem`）。
       grant: FnthinkGrant(maxLevel: contract.grantDefaultMaxLevel),
     );
     switch (parsed) {

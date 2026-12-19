@@ -24,7 +24,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// 「远程可查通话记录」那一枚（`calls:search`）。
 const String kFnthinkReadCallsKey = 'fnthink.read.calls';
 
-/// 「远程可读最近一次定位」那一枚（`location:get`，T124 片C-2）。
+/// 「远程可让本机收到指令后立刻定位并回传」那一枚（`location:get`，T124 片C-2）。
 const String kFnthinkReadLocationKey = 'fnthink.read.location';
 
 /// 「远程可让这台拍一张」那一枚（`camera:snap`，T124 片C-3）。

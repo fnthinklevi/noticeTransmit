@@ -2251,7 +2251,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get privacyInfoContent =>
-      '本应用遵循“最小必要”原则，仅收集实现核心功能所必需的信息：\n\n1. 通知内容（本地处理）\n   - 应用通过系统通知监听服务读取通知内容\n   - 通知内容在设备本地完成规则匹配与关键词过滤，仅按您自行配置的目标转发：Webhook、邮件地址或幻念设备\n   - 除您指定的上述目标外，通知内容不会上传至任何其他服务器；其中「幻念设备」路径经您选定的中转服务器投递，详见第 7 项\n\n2. 崩溃统计信息（腾讯 Bugly，默认关闭）\n   - 仅在您于「更多 → 崩溃上报」主动开启后，才收集应用崩溃时的堆栈信息、设备型号、系统版本、应用版本号、CPU 架构\n   - 未开启时 SDK 不初始化，数据不离开设备；开启后仅用于定位和修复崩溃问题，提升应用稳定性\n\n3. 推送统计与历史记录（本地存储）\n   - 通知记录、推送状态、每日统计等数据使用 AES-256 加密存储在本地数据库\n   - 这些数据仅保存在您的设备上，不会对外发送\n\n4. 延迟推送队列（本地存储）\n   - 规则约束产生的延迟/定时推送任务持久化保存在本机，重启后不丢失\n\n5. 电池状态（本地监控）\n   - 电量及充电状态监控仅在本机采集，用于首页展示，不对外发送\n\n6. 已安装应用列表（本地使用）\n   - 用于规则约束的条件配置与应用过滤，仅在本机使用\n\n7. 幻念推送（设备互推 / 第三方经接入端点推给手机，需您显式同意）\n   - 仅在您使用「幻念推送」并在应用内一次性显式同意后，消息才会经您选定的服务器中转送达目标设备；不使用或不同意时，通知内容始终不离开本机\n   - 未送达期间，消息正文在服务器端加密暂存，最长保留 7 天，送达或到期后立即删除\n   - 配对口令与身份私钥不上传，服务器与审计日志只保存投递所需的元数据（不含正文）\n   - 若您选择自行部署幻念推送服务器，上述中转与保留规则由您自己的服务器执行，数据处于您掌控的基础设施内\n   - 远程读取（默认关、单独开启）：您在「可被远程读取的内容」中为某一项单独开启开关并授予系统权限后，已配对设备方可经同一条中转链路读回该项数据（例如按关键词检索到的通话记录、最近一次定位、让这台拍的一张照片、按姓名或号码检索到的联系人）；关闭后即失效\n   - 拍照回传：照片文件保存在拍摄设备上（Android 10 及以上保存至相册，9 及以下保存至本应用图片目录）；图像随回传消息经您选定的服务器中转发回发起设备，并保存在双方的消息历史中。该项与其他远程读取项一样默认关闭、单独开启，关闭后不再执行\n   - 「搜索短信」还可检索本机已监听的留存内容（默认关闭）：该留存保存的是监听短信时写入本机数据库的正文，此开关仅决定对端能否检索；关闭时仅查询系统短信库\n   - ⚠ 若您选择的实例属于别人运营的实例：该服务器使用其自身密钥进行落盘加密，「服务器不落明文正文」描述的是存储形态，并不等于运营方无法读取；投递元数据与运维日志亦由其掌握。这与配置 Webhook 转发目标属于同一类决定，请仅连接您信得过的实例';
+      '本应用遵循“最小必要”原则，仅收集实现核心功能所必需的信息：\n\n1. 通知内容（本地处理）\n   - 应用通过系统通知监听服务读取通知内容\n   - 通知内容在设备本地完成规则匹配与关键词过滤，仅按您自行配置的目标转发：Webhook、邮件地址或幻念设备\n   - 除您指定的上述目标外，通知内容不会上传至任何其他服务器；其中「幻念设备」路径经您选定的中转服务器投递，详见第 7 项\n\n2. 崩溃统计信息（腾讯 Bugly，默认关闭）\n   - 仅在您于「更多 → 崩溃上报」主动开启后，才收集应用崩溃时的堆栈信息、设备型号、系统版本、应用版本号、CPU 架构\n   - 未开启时 SDK 不初始化，数据不离开设备；开启后仅用于定位和修复崩溃问题，提升应用稳定性\n\n3. 推送统计与历史记录（本地存储）\n   - 通知记录、推送状态、每日统计等数据使用 AES-256 加密存储在本地数据库\n   - 这些数据仅保存在您的设备上，不会对外发送\n\n4. 延迟推送队列（本地存储）\n   - 规则约束产生的延迟/定时推送任务持久化保存在本机，重启后不丢失\n\n5. 电池状态（本地监控）\n   - 电量及充电状态监控仅在本机采集，用于首页展示，不对外发送\n\n6. 已安装应用列表（本地使用）\n   - 用于规则约束的条件配置与应用过滤，仅在本机使用\n\n7. 幻念推送（设备互推 / 第三方经接入端点推给手机，需您显式同意）\n   - 仅在您使用「幻念推送」并在应用内一次性显式同意后，消息才会经您选定的服务器中转送达目标设备；不使用或不同意时，通知内容始终不离开本机\n   - 未送达期间，消息正文在服务器端加密暂存，最长保留 7 天，送达或到期后立即删除\n   - 配对口令与身份私钥不上传，服务器与审计日志只保存投递所需的元数据（不含正文）\n   - 若您选择自行部署幻念推送服务器，上述中转与保留规则由您自己的服务器执行，数据处于您掌控的基础设施内\n   - 远程读取（默认关、单独开启）：您在「可被远程读取的内容」中为某一项单独开启开关并授予系统权限后，已配对设备方可经同一条中转链路读回该项数据（例如按关键词检索到的通话记录、收到指令后立刻获取的当前位置（经纬度、高度、精度与地址）、让这台拍的一张照片、按姓名或号码检索到的联系人）；关闭后即失效\n   - 拍照回传：照片文件保存在拍摄设备上（Android 10 及以上保存至相册，9 及以下保存至本应用图片目录）；图像随回传消息经您选定的服务器中转发回发起设备，并保存在双方的消息历史中。该项与其他远程读取项一样默认关闭、单独开启，关闭后不再执行\n   - 「搜索短信」还可检索本机已监听的留存内容（默认关闭）：该留存保存的是监听短信时写入本机数据库的正文，此开关仅决定对端能否检索；关闭时仅查询系统短信库\n   - ⚠ 若您选择的实例属于别人运营的实例：该服务器使用其自身密钥进行落盘加密，「服务器不落明文正文」描述的是存储形态，并不等于运营方无法读取；投递元数据与运维日志亦由其掌握。这与配置 Webhook 转发目标属于同一类决定，请仅连接您信得过的实例';
 
   @override
   String get privacyNoCollectTitle => '我们不收集的信息';
@@ -2286,7 +2286,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get privacyPermContent =>
-      '本应用遵循最小权限原则，以下为完整权限清单及用途说明：\n\n核心权限（必需）：\n• 通知使用权（Notification Listener）：读取通知内容，实现转发与规则约束功能\n• 网络访问（INTERNET）：Webhook/邮件推送与版本更新检查\n• 前台服务（FOREGROUND_SERVICE 等）：保持通知监听服务常驻，确保消息及时推送\n• 开机自启动（RECEIVE_BOOT_COMPLETED）：设备重启后自动恢复通知监听服务\n• 通知发送（POST_NOTIFICATIONS）：发送本地通知提示\n• 唤醒锁（WAKE_LOCK）：延迟/定时推送到点唤醒设备\n\n辅助权限（可选）：\n• 电量优化白名单（REQUEST_IGNORE_BATTERY_OPTIMIZATIONS）：避免系统限制后台服务\n• 短信（RECEIVE_SMS/READ_SMS）：可选，用于短信通知识别与转发\n• 本机短信留存（通知监听写入数据库的部分）：无需额外系统权限；仅在「可被远程读取的内容」中开启此项后，允许已配对设备按关键词检索该留存（关闭时不会查询该留存）\n• 电话状态（READ_PHONE_STATE）：可选，用于来电通知识别\n• 通话记录（READ_CALL_LOG）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备按关键词检索本机通话记录\n• 位置（ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备读取本机最近一次定位（只读，不发起新的定位）\n• 相机（CAMERA）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备让本机拍一张照片（照片文件保存在本机，图像随回传消息经服务器中转发回发起设备，双方消息历史各保存一份；且要求本应用界面处于开启状态）\n• 通讯录（READ_CONTACTS）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备按姓名或号码检索本机通讯录（只读，不写入）\n• 存储（READ/WRITE_EXTERNAL_STORAGE）：导出推送历史 JSON、保存更新 APK\n• 安装未知应用（REQUEST_INSTALL_PACKAGES）：应用内在线更新时安装 APK\n• 查询已安装应用（QUERY_ALL_PACKAGES）：规则约束的条件配置与应用过滤\n• 振动（VIBRATE）：推送提示振动\n• 网络状态（ACCESS_NETWORK_STATE）：检测网络连接状态\n\n以上辅助权限均在您主动授权后使用，可随时在系统设置中关闭。';
+      '本应用遵循最小权限原则，以下为完整权限清单及用途说明：\n\n核心权限（必需）：\n• 通知使用权（Notification Listener）：读取通知内容，实现转发与规则约束功能\n• 网络访问（INTERNET）：Webhook/邮件推送与版本更新检查\n• 前台服务（FOREGROUND_SERVICE 等）：保持通知监听服务常驻，确保消息及时推送\n• 开机自启动（RECEIVE_BOOT_COMPLETED）：设备重启后自动恢复通知监听服务\n• 通知发送（POST_NOTIFICATIONS）：发送本地通知提示\n• 唤醒锁（WAKE_LOCK）：延迟/定时推送到点唤醒设备\n\n辅助权限（可选）：\n• 电量优化白名单（REQUEST_IGNORE_BATTERY_OPTIMIZATIONS）：避免系统限制后台服务\n• 短信（RECEIVE_SMS/READ_SMS）：可选，用于短信通知识别与转发\n• 本机短信留存（通知监听写入数据库的部分）：无需额外系统权限；仅在「可被远程读取的内容」中开启此项后，允许已配对设备按关键词检索该留存（关闭时不会查询该留存）\n• 电话状态（READ_PHONE_STATE）：可选，用于来电通知识别\n• 通话记录（READ_CALL_LOG）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备按关键词检索本机通话记录\n• 位置（ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备在收到指令时立刻获取并回传本机当前位置（经纬度、高度、精度与地址）\n• 相机（CAMERA）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备让本机拍一张照片（照片文件保存在本机，图像随回传消息经服务器中转发回发起设备，双方消息历史各保存一份；且要求本应用界面处于开启状态）\n• 通讯录（READ_CONTACTS）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备按姓名或号码检索本机通讯录（只读，不写入）\n• 存储（READ/WRITE_EXTERNAL_STORAGE）：导出推送历史 JSON、保存更新 APK\n• 安装未知应用（REQUEST_INSTALL_PACKAGES）：应用内在线更新时安装 APK\n• 查询已安装应用（QUERY_ALL_PACKAGES）：规则约束的条件配置与应用过滤\n• 振动（VIBRATE）：推送提示振动\n• 网络状态（ACCESS_NETWORK_STATE）：检测网络连接状态\n\n以上辅助权限均在您主动授权后使用，可随时在系统设置中关闭。';
 
   @override
   String get privacyChildTitle => '儿童隐私';
@@ -4386,9 +4386,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fnthinkPeerGrantArgumentInvalid => '参数格式或范围不对，请按提示修改后再开启。';
 
   @override
-  String get fnthinkPeerGrantAdvanced => '高级项（默认收起）';
-
-  @override
   String fnthinkPeerGrantLevelNote(String level) {
     return '档位仍为 $level；本页仅修改逐项清单。';
   }
@@ -5300,7 +5297,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get remoteExecLocalTriggerWhy =>
-      '此路径不携带凭据：它读取通知栏正文，因此任何能向自身通知写入文本的应用都可能成为指令来源。开启后，来自下方所选应用且命中白名单关键词的通知，若正文以指令信封开头，将在本机执行（仅限 L1）。默认关闭；关闭不影响已配对设备经幻念推送发来的指令。⚠ 此处「可触发的应用」与「需转发的应用」是两份独立清单：前者决定哪些应用的通知可操作本机，后者决定哪些应用的通知需要转发。';
+      '此路径不携带凭据：它读取通知栏正文，因此任何能向自身通知写入文本的应用都可能成为指令来源。开启后，来自下方所选应用且命中白名单关键词的通知，若正文以指令信封开头，将在本机执行（仅限 L2 应用动作，不能执行 L3 系统设置）。默认关闭；关闭不影响已配对设备经幻念推送发来的指令。⚠ 此处「可触发的应用」与「需转发的应用」是两份独立清单：前者决定哪些应用的通知可操作本机，后者决定哪些应用的通知需要转发。';
 
   @override
   String get remoteExecLocalTriggerOn => '已开启：仍仅限所选应用且命中关键词的通知才可能触发';
@@ -5515,7 +5512,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get remoteActionCallsSearch => '让对面按关键词搜通话记录';
 
   @override
-  String get remoteActionLocationGet => '让对面回一份最近定位';
+  String get remoteActionLocationGet => '让对面立刻定位并回传当前位置';
 
   @override
   String get remoteActionCameraSnap => '让对面拍一张照片';
@@ -5560,14 +5557,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fnthinkPhotoBroken => '这张照片没能显示出来';
 
   @override
-  String get fnthinkPhotoOmitted => '照片太大，没有随这条消息发出';
+  String get fnthinkPhotoOmitted => '照片未随本条回传';
 
   @override
   String get fnthinkReadLocationTitle => '位置';
 
   @override
   String get fnthinkReadLocationSubtitle =>
-      '允许已配对设备读取本机最近一次定位（仅读取已有结果，不会主动启动 GPS 定位）';
+      '允许已配对设备在收到指令时立刻获取本机当前位置（经纬度、高度、精度与地址）并回传';
 
   @override
   String get fnthinkReadLocationDenied =>
@@ -5721,13 +5718,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get remoteSendLevel => '选择发送档位';
 
   @override
-  String get remoteSendLevelL1 => '低风险：可直接执行，也可由指定应用的通知触发';
+  String get remoteSendLevelL1 => '消息档：只发纯文本通知，不执行动作、不改设置';
 
   @override
-  String get remoteSendLevelL2 => '中风险：仅允许经幻念推送，凭据可选';
+  String get remoteSendLevelL2 => '应用动作：仅经幻念推送，凭据可选；只列 L2 应用动作，逐项授权后执行';
 
   @override
-  String get remoteSendLevelL3 => '高风险：必须经幻念推送，且必须携带密钥或二步验证码';
+  String get remoteSendLevelL3 => '系统设置：仅经幻念推送，必须携带密钥或二步验证码；默认全关、每次执行需本机确认';
 
   @override
   String get remoteSendAction => '选择动作';
@@ -6006,7 +6003,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get remoteReasonLocationRefused => '定位读取被拒（对端没给定位权限）';
 
   @override
-  String get remoteReasonLocationUnavailable => '对端现在没有可读的最近定位（可能在后台被系统限制）';
+  String get remoteReasonLocationUnavailable => '对端此刻无法取得定位（未授权、定位服务关闭或位置暂不可用）';
 
   @override
   String get remoteReasonLocationFailed => '定位没拿到';
@@ -6683,4 +6680,103 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get remoteSelfCheckFixPeerDetail => '查看对端详情';
+
+  @override
+  String get remoteReasonMessageLevelOnly => 'L1 只支持纯文本消息，不能执行动作或修改设置';
+
+  @override
+  String get fnthinkGrantLevelL1Title => 'L1 · 消息通知';
+
+  @override
+  String get fnthinkGrantLevelL1Desc => '配对即有：只接收纯文本通知，不执行动作、不修改设置。';
+
+  @override
+  String get fnthinkGrantLevelL2Title => 'L2 · 应用动作';
+
+  @override
+  String get fnthinkGrantLevelL2Desc => '逐项开启；只有勾选并保存的项才会被允许执行。';
+
+  @override
+  String get fnthinkGrantLevelL3Title => 'L3 · 系统设置';
+
+  @override
+  String get fnthinkGrantLevelL3Desc => '默认全关、逐项开启；每次执行都需要本机确认，并携带凭据。';
+
+  @override
+  String get fnthinkReportTitleDeviceState => '设备信息回传';
+
+  @override
+  String get fnthinkReportTitleNotifications => '通知记录回传';
+
+  @override
+  String get fnthinkReportTitleSms => '短信搜索回传';
+
+  @override
+  String get fnthinkReportTitleCalls => '通话记录回传';
+
+  @override
+  String get fnthinkReportTitleContacts => '通讯录搜索回传';
+
+  @override
+  String get fnthinkReportTitleLocation => '当前位置回传';
+
+  @override
+  String get fnthinkReportTitleCamera => '拍照回传';
+
+  @override
+  String fnthinkReportLine(String label, String value) {
+    return '$label：$value';
+  }
+
+  @override
+  String get fnthinkReportLocationLat => '纬度';
+
+  @override
+  String get fnthinkReportLocationLon => '经度';
+
+  @override
+  String get fnthinkReportLocationAltitude => '高度';
+
+  @override
+  String fnthinkReportLocationAltitudeValue(String value) {
+    return '$value 米';
+  }
+
+  @override
+  String get fnthinkReportLocationAccuracy => '精度';
+
+  @override
+  String fnthinkReportLocationAccuracyValue(String value) {
+    return '±$value 米';
+  }
+
+  @override
+  String get fnthinkReportLocationAddress => '地址';
+
+  @override
+  String get fnthinkReportLocationProvider => '定位来源';
+
+  @override
+  String get fnthinkReportLocationProviderNetwork => '网络定位';
+
+  @override
+  String get fnthinkReportLocationProviderPassive => '被动定位';
+
+  @override
+  String get fnthinkReportLocationProviderFused => '融合定位';
+
+  @override
+  String get fnthinkReportLocationTime => '定位时间';
+
+  @override
+  String get fnthinkReportLocationLive => '定位方式';
+
+  @override
+  String get fnthinkReportLocationLiveCurrent => '收到指令后实时定位';
+
+  @override
+  String get fnthinkReportLocationLiveLastKnown => '最近一次已知定位（实时定位未取得）';
+
+  @override
+  String get fnthinkReportLocationUnavailableValue => '未提供';
 }

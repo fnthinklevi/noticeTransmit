@@ -160,7 +160,9 @@ extension _HistoryPageRows on _HistoryPageState {
       keyNamespace: 'fnthink-inbox',
       identity: m.messageId,
       title: command == null
-          ? (m.title.isEmpty ? m.body : m.title)
+          ? (m.title.isEmpty
+                ? m.body
+                : fnthinkReportTitle(l10n, _reportContract(), m.title))
           : '${l10n.fnthinkRemoteCommandRowTitle}'
                 ' · ${fnthinkRemoteActionLabel(l10n, command.item)}',
       // 时间此前混在那串散文里（`发件人 · 备用 · 03-01 12:00`），拆成自己的格子才有对齐的右列

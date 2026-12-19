@@ -67,18 +67,37 @@ class LocationFixTest {
             source.contains("fine || coarse"),
         )
         assertTrue(
-            "只读最近一次、不主动发起定位（不出现主动采集那类调用）",
-            !source.contains("requestLocationUpdates") &&
-                !source.contains("getCurrentLocation"),
+            "收到指令必须主动请求当前定位（2026-12-19 补）",
+            source.contains("LocationManagerCompat.getCurrentLocation"),
+        )
+        assertTrue(
+            "实时定位失败时回退到最近一次已知定位，且用 live=false 标明不冒充实时",
+            source.contains("lastKnown(lm)") && source.contains("\"live\" to live"),
+        )
+        assertTrue(
+            "回传要包含经纬度、高度与地址信息",
+            source.contains("\"lat\" to") &&
+                source.contains("\"lon\" to") &&
+                source.contains("\"altitudeMeters\" to") &&
+                source.contains("reverseGeocode(") &&
+                source.contains("\"address\" to"),
+        )
+        assertTrue(
+            "高度只在系统提供时才带，不编 0",
+            source.contains("if (loc.hasAltitude()) loc.altitude else null"),
+        )
+        assertTrue(
+            "地址反查用 Geocoder.getFromLocation 且失败不丢坐标（日志不写中文，CJK 棘轮守卫）",
+            source.contains("geocoder.getFromLocation") &&
+                source.contains("\"reverseGeocode failed\""),
         )
     }
 
     @Test
-    fun `没权限回 null 没有最近定位回空表 两件事不许混`() {
+    fun `没权限回 null 没有定位回空表 两件事不许混`() {
         // Dart 侧据此分两档：null ⇒ location-refused（该去给权限），空表 ⇒ location-unavailable
-        // （这台现在没有可读的定位）。两档对读的人完全不同 —— 混了就是把"你没给权限"
+        // （这台现在实时与最近定位都拿不到）。两档对读的人完全不同 —— 混了就是把"你没给权限"
         // 说成"这台没有定位"，而这两件事的修法完全不一样。
-        // ⚠ 上面那条只钉了"两枚权限名都在、且是 ||"，没钉"判完之后各自回什么"。
         val source = stripComments(
             appFile("src/main/kotlin/com/fnthink/notice/LocationFix.kt").readText(),
         )
@@ -87,8 +106,8 @@ class LocationFixTest {
             source.contains("if (!isGranted(context)) return null"),
         )
         assertTrue(
-            "有权限但没有任何最近定位必须回空表（不是 null）",
-            source.contains("if (best < 0) return emptyMap()"),
+            "有权限但实时与最近定位都没有必须回空表（不是 null）",
+            source.contains("lastKnown(lm) ?: return emptyMap()"),
         )
     }
 

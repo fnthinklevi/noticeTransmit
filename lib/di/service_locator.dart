@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui' show Locale;
 
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
@@ -6,6 +7,7 @@ import 'package:fnthink_push/fnthink_push.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../database/database_helper.dart';
+import '../l10n/app_localizations.dart';
 import '../services/history_paging.dart';
 import '../services/webhook_service.dart';
 import '../services/battery_service.dart';
@@ -43,6 +45,7 @@ import '../services/fnthink_location_report.dart';
 import '../services/fnthink_contacts_report.dart';
 import '../services/fnthink_photo_report.dart';
 import '../services/fnthink_read_settings.dart';
+import '../services/fnthink_report_display.dart';
 import '../services/fnthink_sms_retention.dart';
 import '../services/fnthink_shortcut_registry.dart';
 import '../services/fnthink_sms_search_report.dart';
@@ -223,10 +226,24 @@ void setupLocator() {
         final displayBody = payload == null
             ? message.body
             : (payload.text.isNotEmpty ? payload.text : message.title);
+        // 2026-12-19 补：发送端收到回传后做可读化（标题 + 设备/定位/JSON 正文）。
+        // 只在展示层转换，数据库里的原始标题与正文不动，旧消息/坏载荷回退原文。
+        final locale = getIt.isRegistered<LocaleService>()
+            ? getIt<LocaleService>().currentLocale
+            : const Locale('zh');
+        final l10n = lookupAppLocalizations(locale);
+        final displayTitle = fnthinkReportTitle(l10n, contract, message.title);
+        final readableBody = fnthinkReportDisplayBody(
+          l10n: l10n,
+          contract: contract,
+          title: message.title,
+          body: displayBody,
+        );
         return FnthinkInboxDisplay().show(
           message,
           unreadCount: unread,
-          displayBody: displayBody,
+          displayTitle: displayTitle,
+          displayBody: readableBody.isNotEmpty ? readableBody : displayBody,
         );
       },
       // 回执那一列的作者。缺它 ⇒ `ack_result`/`acked_at` 永远空着，而 T48 的收件详情
@@ -783,15 +800,15 @@ Future<({String? payload, String? reason})> _fnthinkSearchCallsOnce(
   }
 }
 
-/// 「读本机最近一次定位」那一发（T124 片C-2 的 `location:get`）。
+/// 「收到指令后立刻定位并回传」那一发（T124 片C-2 的 `location:get`）。
 ///
 /// ⚠ 与另两条同一纪律：**先本机开关、后系统权限**，两格的失败理由分开：
 ///  ① 开关（`fnthink.read.location`，默认关）关着 ⇒ `location-disabled`（连系统都不碰）；
 ///  ② 原生那格（没给 FINE/COARSE）⇒ `location-refused`；
-///  ③ 有权限但**一条最近定位都没有** ⇒ `location-unavailable`（不是失败，也不是空话 ——
-///     对面要能分辨"这台现在没有可读的定位"与"读这一步没做成"）。
-/// ⚠ **只读"最近一次"**：这一发不主动去点 GPS（那是制造新采集，不是"读"）——
-/// 详见原生 `LocationFix` 文件头。
+///  ③ 有权限但**实时定位与最近已知定位都拿不到** ⇒ `location-unavailable`（不是失败，
+///     也不是空话 —— 对面要能分辨"这台现在没有可读的定位"与"读这一步没做成"）。
+/// 原生 `LocationFix` 会先并发请求一次当前定位（带超时），拿不到才回退最近已知并标
+/// `live=false`；这里是结构化 JSON 正文（经纬度、高度、精度、地址等）。
 Future<({String? payload, String? reason})> _fnthinkGetLocationOnce() async {
   try {
     if (!await fnthinkReadLocationEnabled()) {

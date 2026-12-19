@@ -63,7 +63,8 @@ class DeviceL2Executor implements FnthinkL2Executor {
   final Future<({String? payload, String? reason})> Function(String keyword)
   searchCallsNow;
 
-  /// 读本机最近一次定位，组装成要回传的那段正文（T124 片C 的 `location:get`；无参数）。
+  /// 收到指令后立刻获取当前位置（取不到实时则回退最近已知并标 `live=false`），
+  /// 组装成回传正文（T124 片C 的 `location:get`；无参数）。
   final Future<({String? payload, String? reason})> Function() getLocationNow;
 
   /// 让这台现在拍一张（T124 片C-3 的 `camera:snap`；无参数）。

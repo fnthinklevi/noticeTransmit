@@ -314,7 +314,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.tap(
-        find.byKey(const ValueKey('remote-send-action-listener:start')),
+        find.byKey(const ValueKey('remote-send-action-alert:ring')),
       );
       await tester.pumpAndSettle();
       await revealSubmit(tester);
@@ -347,7 +347,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.tap(
-        find.byKey(const ValueKey('remote-send-action-listener:start')),
+        find.byKey(const ValueKey('remote-send-action-alert:ring')),
       );
       await tester.pumpAndSettle();
       await revealSubmit(tester);
@@ -912,7 +912,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.tap(
-        find.byKey(const ValueKey('remote-send-action-listener:start')),
+        find.byKey(const ValueKey('remote-send-action-alert:ring')),
       );
       await tester.pumpAndSettle();
       await revealSubmit(tester);
@@ -938,7 +938,7 @@ void main() {
       expect(events, contains('send'));
       expect(saved.first.direction, kFnthinkRemoteDirectionOut);
       expect(saved.first.peerAddress, '8K3FJ6QPTM9WZ4VHNS');
-      expect(saved.first.item, 'listener:start');
+      expect(saved.first.item, 'alert:ring');
       expect(saved.first.source, kFnthinkRemoteOutSource);
       expect(
         events.where((e) => e.startsWith('save:')),
@@ -1670,7 +1670,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.tap(
-        find.byKey(const ValueKey('remote-send-action-listener:start')),
+        find.byKey(const ValueKey('remote-send-action-alert:ring')),
       );
       await tester.pumpAndSettle();
       await revealSubmit(tester);
@@ -1925,7 +1925,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.text(zhL10n.remoteSelfCheckPairingOk(peer.whoLabel, 'L1')),
+        find.text(zhL10n.remoteSelfCheckPairingOk(peer.whoLabel, 'L2')),
         findsOneWidget,
       );
       expect(
@@ -1997,7 +1997,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('remote-send-level-L2')));
       await tester.pumpAndSettle();
       await tester.tap(
-        find.byKey(const ValueKey('remote-send-action-listener:start')),
+        find.byKey(const ValueKey('remote-send-action-alert:ring')),
       );
       await tester.pumpAndSettle();
       await revealSelfCheckRun(tester);

@@ -1,50 +1,57 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notice_transmit/services/fnthink_location_report.dart';
 
-/// 「读最近一次定位」那段正文的组装（T124 片C-2 的 `location:get`）。
+/// 「收到指令后立刻定位」回传载荷的组装（T124 片C-2 的 `location:get`）。
 ///
-/// 钉四件：
-///  ① 六位小数 + 精度 + 来源 + 时间都在（六个小数位是这一份的口径，不靠读的人四舍五入）；
-///  ② **方位中立**：不带中文（这段正文组装在被查那台上、读的人在另一台 —— 与通话记录的
-///     ↙／↗ 同一理由）；
-///  ③ 缺失不编：精度缺/来源缺/时间缺，各格各自空着（不写"刚刚"这类猜出来的话）；
-///  ④ 连坐标都没有 ⇒ 回空串（调用方读成"没成"，不拿空话冒充读数）。
+/// 2026-12-19 起回传的是**结构化 JSON 正文**（发送端再按界面语言格式化）：
+///  ① 经纬度、高度、精度、来源、时间、地址、是否实时定位都要如实带上；
+///  ② 缺失的可选字段不写（不编 0、不编"刚刚"）；
+///  ③ 连坐标都没有 ⇒ 回空串（调用方读成 `location-failed`）；
+///  ④ 这一层不含界面语言（纯 JSON 机器字段，读的人在另一台上由发送端翻译）。
 void main() {
-  group('定位回传正文', () {
-    test('六位小数 + 精度 + 来源 + 时间都在', () {
+  group('定位回传结构化载荷', () {
+    test('经纬度 + 高度 + 精度 + 来源 + 时间 + 地址 + live 都在', () {
       final text = formatFnthinkLocationReport({
         'lat': 31.2304161,
         'lon': 121.4737014,
+        'altitudeMeters': 12.5,
         'accuracyMeters': 25.0,
         'provider': 'gps',
         'timeMillis': 1752205200000,
+        'address': '上海市黄浦区人民大道',
+        'live': true,
       });
-      expect(text, startsWith('31.230416,121.473701'));
-      expect(text, contains('±25m'));
-      expect(text, contains('gps'));
-      // 时间那一格：MM-DD HH:mm（与另两份报告同形）
-      expect(RegExp(r'\d{2}-\d{2} \d{2}:\d{2}').hasMatch(text), isTrue);
+      final map = jsonDecode(text) as Map<String, dynamic>;
+      expect(map['lat'], 31.2304161);
+      expect(map['lon'], 121.4737014);
+      expect(map['altitudeMeters'], 12.5);
+      expect(map['accuracyMeters'], 25.0);
+      expect(map['provider'], 'gps');
+      expect(map['timeMillis'], 1752205200000);
+      expect(map['address'], '上海市黄浦区人民大道');
+      expect(map['live'], true);
     });
 
-    test('六位小数是**四舍五入后写死的**（读的人不用自己再舍一次）', () {
-      final text = formatFnthinkLocationReport({'lat': 1.23456789, 'lon': 2.0});
-      expect(text, '1.234568,2.000000');
+    test('实时定位失败回退的标记原样带上（live=false）', () {
+      final map = jsonDecode(
+        formatFnthinkLocationReport({'lat': 1.0, 'lon': 2.0, 'live': false}),
+      ) as Map<String, dynamic>;
+      expect(map['live'], false);
     });
 
-    test('方位中立：这段正文里一个汉字都不带', () {
-      final text = formatFnthinkLocationReport({
-        'lat': 1.0,
-        'lon': 2.0,
-        'accuracyMeters': 3.0,
-        'provider': 'network',
-        'timeMillis': 1752205200000,
-      });
-      expect(RegExp(r'[\u4e00-\u9fff]').hasMatch(text), isFalse);
-    });
-
-    test('缺失不编：精度/来源/时间缺了就各自空着', () {
-      final text = formatFnthinkLocationReport({'lat': 1.5, 'lon': 2.5});
-      expect(text, '1.500000,2.500000');
+    test('缺失不编：高度/精度/来源/时间/地址缺了就各自不写', () {
+      final map = jsonDecode(
+        formatFnthinkLocationReport({'lat': 1.5, 'lon': 2.5}),
+      ) as Map<String, dynamic>;
+      expect(map, {'lat': 1.5, 'lon': 2.5});
+      expect(map.containsKey('altitudeMeters'), isFalse);
+      expect(map.containsKey('accuracyMeters'), isFalse);
+      expect(map.containsKey('provider'), isFalse);
+      expect(map.containsKey('timeMillis'), isFalse);
+      expect(map.containsKey('address'), isFalse);
+      expect(map.containsKey('live'), isFalse);
     });
 
     test('连坐标都没有 ⇒ 空串（调用方读成没成，不许拿空话冒充）', () {
@@ -55,15 +62,29 @@ void main() {
       expect(formatFnthinkLocationReport(const {'lon': 2.0}), '');
     });
 
-    test('精度非正/来源超长：前者不带那格，后者截断', () {
+    test('精度非正不带那格；空字符串的可选字段不写', () {
+      final map = jsonDecode(
+        formatFnthinkLocationReport({
+          'lat': 1.0,
+          'lon': 2.0,
+          'accuracyMeters': 0.0,
+          'provider': '  ',
+          'address': '',
+        }),
+      ) as Map<String, dynamic>;
+      expect(map.containsKey('accuracyMeters'), isFalse);
+      expect(map.containsKey('provider'), isFalse);
+      expect(map.containsKey('address'), isFalse);
+    });
+
+    test('这一层是机器字段，不带界面语言', () {
       final text = formatFnthinkLocationReport({
         'lat': 1.0,
         'lon': 2.0,
-        'accuracyMeters': 0.0,
-        'provider': 'a' * 40,
+        'provider': 'network',
+        'timeMillis': 1752205200000,
       });
-      expect(text, isNot(contains('±')));
-      expect(text, contains('${'a' * 16}…'));
+      expect(RegExp(r'[\u4e00-\u9fff]').hasMatch(text), isFalse);
     });
   });
 }

@@ -50,7 +50,7 @@ class _MemStorage implements SecureStorageService {
 ///  ① 开关关着 ⇒ 回「不是指令」而不是「拒」—— 回拒会把那条消息吃掉且不显示，
 ///     用户唯一看到的是"对方说发了，我这儿什么也没有"；
 ///  ② 凭据错 / 渠道不对 / item 不认得 ⇒ 那一档**拒**，而 L2 不带凭据放行；
-///  ③ item **分档判**：L2 走动作表、L3 走设置表、L1 走两者并集（不共用一张表）；
+///  ③ item **分档判**：L2 走动作表、L3 走设置表、远端 L1 只承载纯文本消息（带动作一律拒）；
 ///  ④ 来源渠道按**契约那一档**判（`remoteExecutionSourcesFor`），不写死。
 /// 本机通知那一路的替身包名（T145：这一路的「哪些应用才允许」只认它）。
 const _localPkg = 'com.example.trigger';
@@ -114,7 +114,7 @@ void main() {
 
   String wire({
     String level = 'L2',
-    String item = 'listener:start',
+    String item = 'alert:ring',
     String argument = '',
     String? key,
     String? totp,
@@ -154,7 +154,7 @@ void main() {
       final r = await recognizer();
       final parsed = await r.parse(msg(wire()));
       expect(parsed, isA<RemoteCommandAccepted>());
-      expect((parsed as RemoteCommandAccepted).command.item, 'listener:start');
+      expect((parsed as RemoteCommandAccepted).command.item, 'alert:ring');
     });
 
     test('带凭据的那一条也认得（L2 可选）', () async {
@@ -348,7 +348,7 @@ void main() {
       final r = await recognizer();
       prefs(local: false, packages: const []);
       final parsed = await r.judge(
-        command: RemoteCommandEnvelope.decode(wire(level: 'L1'))!,
+        command: RemoteCommandEnvelope.decode(wire(level: 'L2'))!,
         sender: 'PEER1',
         sourcePackage: '',
         grant: FnthinkGrant(
@@ -364,7 +364,7 @@ void main() {
     test('L2 认得一个 L2 动作', () async {
       final r = await recognizer();
       expect(
-        await r.parse(msg(wire(level: 'L2', item: 'listener:start'))),
+        await r.parse(msg(wire(level: 'L2', item: 'alert:ring'))),
         isA<RemoteCommandAccepted>(),
       );
     });
@@ -376,18 +376,13 @@ void main() {
       expect((parsed as RemoteCommandRejected).reason, startsWith('item:'));
     });
 
-    test('L1 认得 L2 动作 ∪ L3 设置（并集那张表）', () async {
+    test('远端 L1 是纯消息档：带 L2 动作或 L3 设置一律拒 message-level-only', () async {
       final r = await recognizer();
-      // L1 动作（L2 表里的）
-      expect(
-        await r.parse(msg(wire(level: 'L1', item: 'listener:start'))),
-        isA<RemoteCommandAccepted>(),
-      );
-      // L1 设置（L3 表里的）
-      expect(
-        await r.parse(msg(wire(level: 'L1', item: 'exact_alarm'))),
-        isA<RemoteCommandAccepted>(),
-      );
+      for (final item in const ['alert:ring', 'exact_alarm']) {
+        final parsed = await r.parse(msg(wire(level: 'L1', item: item)));
+        expect(parsed, isA<RemoteCommandRejected>());
+        expect((parsed as RemoteCommandRejected).reason, 'message-level-only');
+      }
     });
 
     test('三档都不认得的 item ⇒ 拒', () async {
@@ -711,29 +706,24 @@ void main() {
       }
     });
 
-    test('⚠ L1 也要判参数形状（L1 的 item 是 L2∪L3 那张并集表）', () async {
-      // 只把形状判据写进 `case 'L2'` 的话，L1 那条路会直接放行 ——
-      // 而 L1 **不需要任何凭据**，那等于任何人配对过就能启停本机的投递通道。
+    test('⚠ 远端 L1 带任何动作（含 channel:toggle）都先被挡在消息档之外', () async {
+      // 旧实现让 L1 走 L2∪L3 并集且无凭据；现在 L1 只发纯文本消息，
+      // 带动作的 L1 指令在词表档位这一步就拒，不再进入参数形状判定。
       final r = await recognizer();
-      expect(
-        await r.parse(
-          msg(wire(level: 'L1', item: 'channel:toggle/webhook:acme')),
-        ),
-        isA<RemoteCommandRejected>(),
-        reason: 'L1 无凭据 ⇒ 参数形状更不能放过',
-      );
-      expect(
-        await r.parse(
-          msg(wire(level: 'L1', item: 'channel:toggle/webhook:acme:off')),
-        ),
-        isA<RemoteCommandAccepted>(),
-      );
+      for (final item in const [
+        'channel:toggle/webhook:acme',
+        'channel:toggle/webhook:acme:off',
+      ]) {
+        final parsed = await r.parse(msg(wire(level: 'L1', item: item)));
+        expect(parsed, isA<RemoteCommandRejected>());
+        expect((parsed as RemoteCommandRejected).reason, 'message-level-only');
+      }
     });
 
     test('参数形状这一格对没有参数的动作是 no-op', () async {
       final r = await recognizer();
       expect(
-        await r.parse(msg(wire(item: 'listener:start'))),
+        await r.parse(msg(wire(item: 'alert:ring'))),
         isA<RemoteCommandAccepted>(),
       );
       expect(

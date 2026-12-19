@@ -2,6 +2,7 @@ import 'package:fnthink_push/fnthink_push.dart';
 
 import 'fnthink_l2_actions.dart';
 import 'fnthink_pair_items.dart';
+import 'fnthink_tier_catalog.dart';
 
 // 勾选项那一串的**语法**（T134 片4，粒度＝参数级）。
 //
@@ -48,19 +49,26 @@ enum FnthinkGrantArgumentKind {
   toggle,
 }
 
-/// 同意屏那一行：契约里的名字 + 它要的参数种类。
+/// 权限编辑器那一行：契约里的名字 + 所属档位 + 它要的参数种类。
 class FnthinkGrantItemRow {
-  const FnthinkGrantItemRow({required this.base, required this.kind});
+  const FnthinkGrantItemRow({
+    required this.base,
+    required this.kind,
+    required this.level,
+  });
 
   /// 契约词表里的那个名字（L2 动作名或 L3 设置键）。
   final String base;
 
   final FnthinkGrantArgumentKind kind;
 
+  /// 所属档位：`L2` 应用动作 / `L3` 系统设置（L1 消息无需逐项授权）。
+  final String level;
+
   bool get needsArgument => kind != FnthinkGrantArgumentKind.none;
 
   @override
-  String toString() => 'FnthinkGrantItemRow($base,$kind)';
+  String toString() => 'FnthinkGrantItemRow($level,$base,$kind)';
 }
 
 /// 同意屏要画的行：契约那两张表的**全量**，每项按契约声明的参数形状定 kind。
@@ -71,7 +79,7 @@ class FnthinkGrantItemRow {
 List<FnthinkGrantItemRow> pairItemRows(FnthinkContract contract) {
   final needsArgument = contract.l2ActionsRequiringArgument.toSet();
   final rows = <FnthinkGrantItemRow>[];
-  for (final action in contract.l2Actions) {
+  for (final action in fnthinkVisibleL2Actions(contract)) {
     // 参数形状的作者只有 `l2.reports` 那一格（kind 与上下界都写在那儿）。
     final declared = switch (contract.l2ReportKind(action)) {
       null => FnthinkGrantArgumentKind.none,
@@ -95,7 +103,13 @@ List<FnthinkGrantItemRow> pairItemRows(FnthinkContract contract) {
         '同意屏与逐条判据会各按一种读法拼串',
       );
     }
-    rows.add(FnthinkGrantItemRow(base: action, kind: declared));
+    rows.add(
+      FnthinkGrantItemRow(
+        base: action,
+        kind: declared,
+        level: kFnthinkActionLevel,
+      ),
+    );
   }
   for (final entry in contract.l3Settings.entries) {
     rows.add(
@@ -105,6 +119,7 @@ List<FnthinkGrantItemRow> pairItemRows(FnthinkContract contract) {
         kind: entry.value.isToggle
             ? FnthinkGrantArgumentKind.toggle
             : FnthinkGrantArgumentKind.none,
+        level: kFnthinkSettingLevel,
       ),
     );
   }
@@ -123,8 +138,12 @@ List<FnthinkGrantItemRow> pairItemRows(FnthinkContract contract) {
 }
 
 /// 词表里那些名字（逐条判据用它决定"这一串该不该由清单管"）。
+///
+/// 注意：这里取的是**协议词表全量**（含已从界面隐藏的旧 L2 动作 `listener:start/stop`）。
+/// 逐条判据必须继续管它们，否则旧的存量授权会被判成"词表外 ⇒ 不看清单"而静默放行；
+/// 界面层不提供勾选由 `pairItemRows` 过滤，`grantItemProblem` 会判成未知项。
 Set<String> grantItemBases(FnthinkContract contract) =>
-    pairItemRows(contract).map((r) => r.base).toSet();
+    pairItemVocabulary(contract).toSet();
 
 /// 这一串能不能写进授权表。回 null = 能；回一句 = 理由（形状与服务端那一份同一）。
 ///
@@ -140,6 +159,13 @@ String? grantItemProblem(FnthinkContract contract, String item) {
   final argument = contract.grantItemArgument(item);
   final rows = pairItemRows(contract);
   final matching = rows.where((r) => r.base == base).toList();
+  if (matching.isEmpty && contract.l2Actions.contains(base)) {
+    // 与 L3 `monitoring` 重叠、已从界面隐藏的旧 L2 动作仍按无参数项兼容校验，
+    // 让旧版本留下的授权串能原样读回；新授权表不再提供勾选入口。
+    return item.contains(contract.grantItemSeparator)
+        ? 'unexpected-argument:$base'
+        : null;
+  }
   if (matching.isEmpty) return 'unknown-item:$base';
   final row = matching.first;
   // ⚠ 这里判的是"**有没有**那枚分隔符"，不是"参数段空不空"：`listener:start/` 的参数段

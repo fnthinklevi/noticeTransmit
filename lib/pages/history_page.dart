@@ -17,6 +17,7 @@ import '../services/fnthink_inbox_service.dart';
 import '../services/fnthink_out_status.dart';
 import '../services/fnthink_peer_service.dart';
 import '../services/fnthink_receive_coordinator.dart';
+import '../services/fnthink_report_display.dart';
 import '../services/fnthink_sender_display.dart';
 import '../services/notification_service.dart';
 import '../services/platform_channel.dart';

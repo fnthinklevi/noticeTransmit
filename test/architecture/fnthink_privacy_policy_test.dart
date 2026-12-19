@@ -143,14 +143,23 @@ void main() {
   /// 片C-2 把定位一并扩进来（同一条披露句 + 权限清单各加一条）；
   /// 片C-3 拍照、片C-4 通讯录同样两处各加一条。
   test('说明页披露远程读取（默认关、单独开）与通话记录/定位那两条权限（两个语言）', () {
-    for (final fact in ['远程读取', '默认关', '通话记录', '最近一次定位', '一张照片', '联系人']) {
+    for (final fact in [
+      '远程读取',
+      '默认关',
+      '通话记录',
+      '收到指令后立刻获取的当前位置',
+      '经纬度、高度、精度与地址',
+      '一张照片',
+      '联系人',
+    ]) {
       expect(zhBody, contains(fact), reason: '中文隐私政策漏了「$fact」');
     }
     for (final fact in [
       'Remote reading',
       'off by default',
       'call-log',
-      'last known location',
+      'fetched immediately on request',
+      'latitude, longitude, altitude, accuracy and address',
       'photo taken',
       'contacts matching',
     ]) {

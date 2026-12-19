@@ -338,7 +338,7 @@ void main() {
         type: 'notice',
         item: '',
         title: '',
-        body: wire(level: 'L2'),
+        body: wire(level: 'L2', item: 'alert:ring'),
         receivedAt: 1700000000000,
       );
       await w.onCommand(msg);

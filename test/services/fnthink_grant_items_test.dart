@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:notice_transmit/services/fnthink_grant_items.dart';
 import 'package:notice_transmit/services/fnthink_l2_actions.dart';
 import 'package:notice_transmit/services/fnthink_remote_action_labels.dart';
+import 'package:notice_transmit/services/fnthink_tier_catalog.dart';
 
 /// T134 片4：勾选项的**整串语法**（粒度＝参数级）。
 ///
@@ -63,12 +64,27 @@ void main() {
       };
 
   group('行集（pairItemRows）', () {
-    test('画的是两张词表的全量，顺序照契约', () {
+    test('画的是两张词表的可见全量（旧监听启停已隐藏），顺序照契约', () {
       final rows = pairItemRows(contract);
       expect(rows.map((r) => r.base), [
-        ...contract.l2Actions,
+        ...fnthinkVisibleL2Actions(contract),
         ...contract.l3Settings.keys,
       ], reason: '次序也是判据：那张表按契约的顺序画，界面不重排一遍（重排就是第二个作者）');
+      for (final hidden in kFnthinkLegacyHiddenL2Actions) {
+        expect(rows.map((r) => r.base), isNot(contains(hidden)));
+      }
+      expect(
+        rows
+            .where((r) => contract.l3Settings.containsKey(r.base))
+            .every((r) => r.level == kFnthinkSettingLevel),
+        isTrue,
+      );
+      expect(
+        rows
+            .where((r) => !contract.l3Settings.containsKey(r.base))
+            .every((r) => r.level == kFnthinkActionLevel),
+        isTrue,
+      );
     });
 
     test('每行的参数种类都由契约那一格说，界面不自己认', () {
@@ -96,7 +112,15 @@ void main() {
 
     test('每一项都在契约声明的取值域里，且配了人话标签', () {
       final rows = pairItemRows(contract);
-      expect(rows.map((r) => r.base), grantItemBases(contract));
+      // 逐条判据的基名集合仍是协议全量（含隐藏的旧监听动作，防止旧授权绕过清单）。
+      expect(
+        rows.map((r) => r.base).toSet(),
+        grantItemBases(contract).difference(kFnthinkLegacyHiddenL2Actions),
+      );
+      expect(
+        grantItemBases(contract),
+        containsAll(kFnthinkLegacyHiddenL2Actions),
+      );
       for (final row in rows) {
         expect(
           hasFnthinkRemoteActionLabel(row.base),
@@ -171,6 +195,7 @@ void main() {
       const plain = FnthinkGrantItemRow(
         base: 'listener:start',
         kind: FnthinkGrantArgumentKind.none,
+        level: 'L2',
       );
       expect(contract.grantItemWire(base: plain.base), 'listener:start');
       expect(contract.grantItemBase('listener:start'), 'listener:start');

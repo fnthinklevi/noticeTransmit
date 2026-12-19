@@ -2348,7 +2348,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyInfoContent =>
-      'This App follows the principle of \"minimum necessary\" and only collects information required for core functionality:\n\n1. Notification Content (Local Processing)\n   - The app reads notification content through the system notification listener service\n   - Notification content is matched against rules and filtered by keywords on-device, then forwarded only to the targets you configure: a Webhook, an email address, or an Fnthink device\n   - Apart from those targets you specify, notification content is never uploaded to any other server; the Fnthink device route is delivered through a relay server you choose - see section 7\n\n2. Crash Statistics (Tencent Bugly, off by default)\n   - Collected only after you explicitly enable \"Crash Reporting\" under More → settings\n   - The SDK is not initialized and no data leaves the device until enabled; used solely to locate and fix crash issues and improve app stability\n\n3. Push Statistics & History (Local Storage)\n   - Notification records, delivery status, and daily statistics are AES-256 encrypted and stored in a local database\n   - These data stay on your device and are never transmitted externally\n\n4. Delayed Push Queue (Local Storage)\n   - Delay/scheduled push tasks from the rule constraints are persisted locally and survive reboots\n\n5. Battery Status (Local Monitoring)\n   - Battery level and charging status are monitored locally for the home page display only\n\n6. Installed App List (Local Use)\n   - Used for rule constraint condition configuration and app filtering, on-device only\n\n7. Fnthink Push (device-to-device, or a third party pushing to your phone via an endpoint — requires your explicit consent)\n   - Only after you use Fnthink Push and give a one-time, explicit in-app consent are messages relayed through the server you choose to reach the target device; if you do not use it or do not consent, notification content never leaves this device\n   - While undelivered, the message body is encrypted and stored on the server for at most 7 days, then deleted immediately upon delivery or expiry\n   - Pairing codes and the identity private key are never uploaded; the server and audit logs keep only the metadata needed for delivery (no message bodies)\n   - If you self-host the Fnthink Push server, the above relay and retention rules are enforced by your own server, and the data stays within infrastructure you control\n   - Remote reading (off by default, one item at a time): only after you turn on a switch under \"Readable remotely\" for that item and grant the system permission can a paired device read that item back through the same relay (e.g. the call-log entries matching a keyword, the last known location, a photo taken on this device, or the contacts matching a name or number); turning the switch off takes effect immediately\n   - Photo capture: the photo file stays on the device that took it (the gallery on Android 10+, the app\'s pictures directory on 9 and below); the image is relayed with the reply message through the server you choose to the device that asked for it, and is stored in both sides\' message history. Like the other remote reads, it is off by default and enabled one item at a time; turning it off stops it immediately\n   - Searching SMS may also include the retention this device already holds (off by default): that store holds the bodies the SMS listener put into the local database, and this switch only decides whether a peer may search it; off, only the system SMS database is queried\n   - ⚠ If the instance is run by someone else: that server encrypts stored bodies with its own key, so \'no plaintext body on the server\' describes the storage form, not what its operator can read — delivery metadata and operations logs are in their hands too. This is the same kind of decision as configuring a webhook target: only connect to instances you trust';
+      'This App follows the principle of \"minimum necessary\" and only collects information required for core functionality:\n\n1. Notification Content (Local Processing)\n   - The app reads notification content through the system notification listener service\n   - Notification content is matched against rules and filtered by keywords on-device, then forwarded only to the targets you configure: a Webhook, an email address, or an Fnthink device\n   - Apart from those targets you specify, notification content is never uploaded to any other server; the Fnthink device route is delivered through a relay server you choose - see section 7\n\n2. Crash Statistics (Tencent Bugly, off by default)\n   - Collected only after you explicitly enable \"Crash Reporting\" under More → settings\n   - The SDK is not initialized and no data leaves the device until enabled; used solely to locate and fix crash issues and improve app stability\n\n3. Push Statistics & History (Local Storage)\n   - Notification records, delivery status, and daily statistics are AES-256 encrypted and stored in a local database\n   - These data stay on your device and are never transmitted externally\n\n4. Delayed Push Queue (Local Storage)\n   - Delay/scheduled push tasks from the rule constraints are persisted locally and survive reboots\n\n5. Battery Status (Local Monitoring)\n   - Battery level and charging status are monitored locally for the home page display only\n\n6. Installed App List (Local Use)\n   - Used for rule constraint condition configuration and app filtering, on-device only\n\n7. Fnthink Push (device-to-device, or a third party pushing to your phone via an endpoint — requires your explicit consent)\n   - Only after you use Fnthink Push and give a one-time, explicit in-app consent are messages relayed through the server you choose to reach the target device; if you do not use it or do not consent, notification content never leaves this device\n   - While undelivered, the message body is encrypted and stored on the server for at most 7 days, then deleted immediately upon delivery or expiry\n   - Pairing codes and the identity private key are never uploaded; the server and audit logs keep only the metadata needed for delivery (no message bodies)\n   - If you self-host the Fnthink Push server, the above relay and retention rules are enforced by your own server, and the data stays within infrastructure you control\n   - Remote reading (off by default, one item at a time): only after you turn on a switch under \"Readable remotely\" for that item and grant the system permission can a paired device read that item back through the same relay (e.g. the call-log entries matching a keyword, the current location (latitude, longitude, altitude, accuracy and address) fetched immediately on request, a photo taken on this device, or the contacts matching a name or number); turning the switch off takes effect immediately\n   - Photo capture: the photo file stays on the device that took it (the gallery on Android 10+, the app\'s pictures directory on 9 and below); the image is relayed with the reply message through the server you choose to the device that asked for it, and is stored in both sides\' message history. Like the other remote reads, it is off by default and enabled one item at a time; turning it off stops it immediately\n   - Searching SMS may also include the retention this device already holds (off by default): that store holds the bodies the SMS listener put into the local database, and this switch only decides whether a peer may search it; off, only the system SMS database is queried\n   - ⚠ If the instance is run by someone else: that server encrypts stored bodies with its own key, so \'no plaintext body on the server\' describes the storage form, not what its operator can read — delivery metadata and operations logs are in their hands too. This is the same kind of decision as configuring a webhook target: only connect to instances you trust';
 
   @override
   String get privacyNoCollectTitle => 'Information We Do Not Collect';
@@ -2383,7 +2383,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyPermContent =>
-      'This App follows the principle of least privilege. The complete permission list and purposes are as follows:\n\nCore Permissions (Required):\n• Notification Listener: Read notification content for forwarding and the rule constraints\n• Internet (INTERNET): Webhook/email push and update checks\n• Foreground Service (FOREGROUND_SERVICE, etc.): Keeps the notification listener alive for timely delivery\n• Boot Completed (RECEIVE_BOOT_COMPLETED): Automatically restores the listener after reboot\n• Post Notifications (POST_NOTIFICATIONS): Sends local notification prompts\n• Wake Lock (WAKE_LOCK): Wakes the device for delayed/scheduled pushes\n\nAuxiliary Permissions (Optional):\n• Battery Optimization Whitelist (REQUEST_IGNORE_BATTERY_OPTIMIZATIONS): Prevents the system from restricting background services\n• SMS (RECEIVE_SMS/READ_SMS): Optional, for SMS notification recognition and forwarding\n• SMS retained on this device (the copy the notification listener stored): needs no extra system permission; only after you turn this switch on under \"Readable remotely\" may a paired device search that store by keyword (off means that store is never queried)\n• Phone State (READ_PHONE_STATE): Optional, for incoming call notification recognition\n• Call Log (READ_CALL_LOG): Optional; only after you enable it under \"Readable remotely\" and grant it may paired devices search this device\'s call log by keyword\n• Location (ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION): Optional; only after you enable it under \"Readable remotely\" and grant it may a paired device read this device’s last known location (read-only; no new fix is started)\n• Camera (CAMERA): Optional; only after you enable it under \"Readable remotely\" and grant it may a paired device take one photo on this device (the photo file stays on this device, and the image is relayed with the reply message through the server to the device that asked for it, stored in both sides\' message history; the app must be open on screen)\n• Contacts (READ_CONTACTS): Optional; only after you enable it under \"Readable remotely\" and grant it may a paired device search this device’s contacts by name or number (read-only)\n• Storage (READ/WRITE_EXTERNAL_STORAGE): Export push history JSON and save update APKs\n• Install Unknown Apps (REQUEST_INSTALL_PACKAGES): Installs APKs for in-app updates\n• Query All Packages (QUERY_ALL_PACKAGES): Rule constraint condition configuration and app filtering\n• Vibrate (VIBRATE): Vibration for push prompts\n• Network State (ACCESS_NETWORK_STATE): Detects network connectivity\n\nAuxiliary permissions are only used after your explicit authorization and can be revoked anytime in system settings.';
+      'This App follows the principle of least privilege. The complete permission list and purposes are as follows:\n\nCore Permissions (Required):\n• Notification Listener: Read notification content for forwarding and the rule constraints\n• Internet (INTERNET): Webhook/email push and update checks\n• Foreground Service (FOREGROUND_SERVICE, etc.): Keeps the notification listener alive for timely delivery\n• Boot Completed (RECEIVE_BOOT_COMPLETED): Automatically restores the listener after reboot\n• Post Notifications (POST_NOTIFICATIONS): Sends local notification prompts\n• Wake Lock (WAKE_LOCK): Wakes the device for delayed/scheduled pushes\n\nAuxiliary Permissions (Optional):\n• Battery Optimization Whitelist (REQUEST_IGNORE_BATTERY_OPTIMIZATIONS): Prevents the system from restricting background services\n• SMS (RECEIVE_SMS/READ_SMS): Optional, for SMS notification recognition and forwarding\n• SMS retained on this device (the copy the notification listener stored): needs no extra system permission; only after you turn this switch on under \"Readable remotely\" may a paired device search that store by keyword (off means that store is never queried)\n• Phone State (READ_PHONE_STATE): Optional, for incoming call notification recognition\n• Call Log (READ_CALL_LOG): Optional; only after you enable it under \"Readable remotely\" and grant it may paired devices search this device\'s call log by keyword\n• Location (ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION): Optional; only after you enable it under \"Readable remotely\" and grant it may a paired device get and report this device\'s current location immediately on request (latitude, longitude, altitude, accuracy and address)\n• Camera (CAMERA): Optional; only after you enable it under \"Readable remotely\" and grant it may a paired device take one photo on this device (the photo file stays on this device, and the image is relayed with the reply message through the server to the device that asked for it, stored in both sides\' message history; the app must be open on screen)\n• Contacts (READ_CONTACTS): Optional; only after you enable it under \"Readable remotely\" and grant it may a paired device search this device’s contacts by name or number (read-only)\n• Storage (READ/WRITE_EXTERNAL_STORAGE): Export push history JSON and save update APKs\n• Install Unknown Apps (REQUEST_INSTALL_PACKAGES): Installs APKs for in-app updates\n• Query All Packages (QUERY_ALL_PACKAGES): Rule constraint condition configuration and app filtering\n• Vibrate (VIBRATE): Vibration for push prompts\n• Network State (ACCESS_NETWORK_STATE): Detects network connectivity\n\nAuxiliary permissions are only used after your explicit authorization and can be revoked anytime in system settings.';
 
   @override
   String get privacyChildTitle => 'Children\'s Privacy';
@@ -4618,9 +4618,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'The argument format or range is not valid; fix it as prompted before turning this item on.';
 
   @override
-  String get fnthinkPeerGrantAdvanced => 'Advanced (collapsed by default)';
-
-  @override
   String fnthinkPeerGrantLevelNote(String level) {
     return 'The level remains $level; this page only changes individual items.';
   }
@@ -5607,7 +5604,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get remoteExecLocalTriggerWhy =>
-      'This path carries no credential: it reads the body of a notification, so any app that can write text into its own notification is a potential command source. While enabled, a notification from one of the selected apps below that matches a whitelist keyword and starts with the command envelope will run on this device (L1 only). Off by default; disabling it does not affect commands from paired devices over Fnthink Push. Note that the trigger app list and the forwarding list are separate: one decides whose notifications may act on this device, the other decides whose notifications are forwarded.';
+      'This path carries no credential: it reads the body of a notification, so any app that can write text into its own notification is a potential command source. While enabled, a notification from one of the selected apps below that matches a whitelist keyword and starts with the command envelope will run on this device (L2 app actions only; L3 system settings cannot run this way). Off by default; disabling it does not affect commands from paired devices over Fnthink Push. Note that the trigger app list and the forwarding list are separate: one decides whose notifications may act on this device, the other decides whose notifications are forwarded.';
 
   @override
   String get remoteExecLocalTriggerOn =>
@@ -5843,7 +5840,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get remoteActionLocationGet =>
-      'Have the other device report its last known location';
+      'Have the other device get and report its current location now';
 
   @override
   String get remoteActionCameraSnap => 'Have the other device take a photo';
@@ -5892,15 +5889,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fnthinkPhotoBroken => 'This photo could not be displayed';
 
   @override
-  String get fnthinkPhotoOmitted =>
-      'The photo was too large and was not sent with this message';
+  String get fnthinkPhotoOmitted => 'Photo not included';
 
   @override
   String get fnthinkReadLocationTitle => 'Location';
 
   @override
   String get fnthinkReadLocationSubtitle =>
-      'Let paired devices read this device\'s last known location (read-only; it never starts a fix)';
+      'Let paired devices get this device\'s current location on demand (latitude, longitude, altitude, accuracy and address) and report it back';
 
   @override
   String get fnthinkReadLocationDenied =>
@@ -6071,15 +6067,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get remoteSendLevelL1 =>
-      'Low risk: runs directly, or can be triggered by a chosen app\'s notification';
+      'Message tier: plain-text notices only; no actions or setting changes';
 
   @override
   String get remoteSendLevelL2 =>
-      'Medium risk: push only; a credential is optional';
+      'App actions: relayed through Fnthink only; credential optional. L2 app actions only, each requires its own grant';
 
   @override
   String get remoteSendLevelL3 =>
-      'High risk: push only, and it must carry a key or a two-step code';
+      'System settings: relayed through Fnthink only, and must carry a key or two-step code; off by default and each run needs local confirmation';
 
   @override
   String get remoteSendAction => 'Action to run';
@@ -6381,7 +6377,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get remoteReasonLocationUnavailable =>
-      'No recent location is readable on that device right now (background restrictions can block it)';
+      'The other device cannot get a location right now (permission missing, location services off, or no fix available)';
 
   @override
   String get remoteReasonLocationFailed => 'No location came back';
@@ -7137,4 +7133,108 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get remoteSelfCheckFixPeerDetail => 'View peer details';
+
+  @override
+  String get remoteReasonMessageLevelOnly =>
+      'L1 carries plain-text notices only; it cannot run actions or change settings';
+
+  @override
+  String get fnthinkGrantLevelL1Title => 'L1 · Notices';
+
+  @override
+  String get fnthinkGrantLevelL1Desc =>
+      'Included with pairing: plain-text notices only; no actions or setting changes.';
+
+  @override
+  String get fnthinkGrantLevelL2Title => 'L2 · App actions';
+
+  @override
+  String get fnthinkGrantLevelL2Desc =>
+      'Enable each action individually; only checked and saved items are allowed.';
+
+  @override
+  String get fnthinkGrantLevelL3Title => 'L3 · System settings';
+
+  @override
+  String get fnthinkGrantLevelL3Desc =>
+      'Off by default and enabled per item; each run needs local confirmation and a credential.';
+
+  @override
+  String get fnthinkReportTitleDeviceState => 'Device info';
+
+  @override
+  String get fnthinkReportTitleNotifications => 'Notification report';
+
+  @override
+  String get fnthinkReportTitleSms => 'SMS search report';
+
+  @override
+  String get fnthinkReportTitleCalls => 'Call log report';
+
+  @override
+  String get fnthinkReportTitleContacts => 'Contacts search report';
+
+  @override
+  String get fnthinkReportTitleLocation => 'Current location';
+
+  @override
+  String get fnthinkReportTitleCamera => 'Photo';
+
+  @override
+  String fnthinkReportLine(String label, String value) {
+    return '$label: $value';
+  }
+
+  @override
+  String get fnthinkReportLocationLat => 'Latitude';
+
+  @override
+  String get fnthinkReportLocationLon => 'Longitude';
+
+  @override
+  String get fnthinkReportLocationAltitude => 'Altitude';
+
+  @override
+  String fnthinkReportLocationAltitudeValue(String value) {
+    return '$value m';
+  }
+
+  @override
+  String get fnthinkReportLocationAccuracy => 'Accuracy';
+
+  @override
+  String fnthinkReportLocationAccuracyValue(String value) {
+    return '±$value m';
+  }
+
+  @override
+  String get fnthinkReportLocationAddress => 'Address';
+
+  @override
+  String get fnthinkReportLocationProvider => 'Location source';
+
+  @override
+  String get fnthinkReportLocationProviderNetwork => 'Network';
+
+  @override
+  String get fnthinkReportLocationProviderPassive => 'Passive';
+
+  @override
+  String get fnthinkReportLocationProviderFused => 'Fused';
+
+  @override
+  String get fnthinkReportLocationTime => 'Fix time';
+
+  @override
+  String get fnthinkReportLocationLive => 'Fix type';
+
+  @override
+  String get fnthinkReportLocationLiveCurrent => 'Live fix on request';
+
+  @override
+  String get fnthinkReportLocationLiveLastKnown =>
+      'Last known location (live fix unavailable)';
+
+  @override
+  String get fnthinkReportLocationUnavailableValue => 'Not available';
 }

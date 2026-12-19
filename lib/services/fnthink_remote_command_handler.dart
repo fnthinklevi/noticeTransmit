@@ -29,10 +29,9 @@ import 'remote_credential_store.dart';
 /// 再开一个类型就是让那条判据有两个读者。
 ///
 /// ## item 的判据**分档**（与 T50/T51 同一纪律，不共用一张表）
-/// - L2 → `parseL2Item`；L3 → `parseL3Item`（**只判"认不认得"**）；
-/// - L1 → `L2 动作 ∪ L3 设置` 那张并集：L1 无凭据、无逐条勾选（契约
-///   `itemRequiredFromLevel = L2`），但**能做的事**与 L2 同源，对面那台按自己的清单再判一次。
-///   把它做成"只能 L1 自己那张表"等于凭空发明一份协议里没有的 L1 词表。
+/// - 远端 L1 → **纯消息档**：带任何动作 item 一律拒 `message-level-only`；
+/// - 本机白名单通知触发 → 仍借 L1 信封，但只按 L2 动作表判（不改 L3 设置）；
+/// - L2 → `parseL2Item`；L3 → `parseL3Item`（**只判"认不认得"**）。
 ///
 /// ## ⚠ 「这一条是 L3、动的是哪一项」只在这台设备上被读过（T128 片2）
 /// 一条远程指令在线上是**一条 L1 通知**（发送侧只有 `sendNotice(peer,title,text)` 那个口，
@@ -200,9 +199,11 @@ class RemoteCommandRecognizer {
       );
     }
     // ⑤ item 在不在那一档的词表里。
-    final bad = await _rejectItem(command);
+    final bad = await _rejectItem(command, source: source);
     if (bad != null) {
-      return RemoteCommandRejected(command, sender, 'item:$bad', source);
+      // L1 消息档的拒绝是「档位只能发消息」，不是「这一项不认识」，不套 item: 包装。
+      final reason = bad == 'message-level-only' ? bad : 'item:$bad';
+      return RemoteCommandRejected(command, sender, reason, source);
     }
     return RemoteCommandAccepted(
       command: command,
@@ -215,16 +216,26 @@ class RemoteCommandRecognizer {
 
   /// 回 null = 认得；回一句 = 拒的理由。
   ///
-  /// ⚠ 判据**分两段**：先按档判"这个词认不认得"，再判"参数成不成形"。
-  /// 参数那一段放在 switch **之后**是因为 L1 也能做 L2 的事（`itemRequiredFromLevel`
-  /// 使 L1 的 item 就是 L2∪L3 那张并集表）—— 只写进 `case 'L2'` 的话，
-  /// L1 那条路会绕过形状判据直接放行。而 switch 里每一档若都 return，
-  /// 后面那段就成了死代码，所以三档各归一个小函数、由这一段统一收口。
-  Future<String?> _rejectItem(RemoteCommand command) async {
+  /// 档位边界（维护者 2026-12-19 补）：
+  /// - 来自幻念推送（远端）的 **L1 只承载纯文本消息**，带任何动作 item 一律拒
+  ///   `message-level-only`（L1 不再当作“能发一切”的万能档）；
+  /// - 本机白名单通知触发复用同一个 L1 信封，但它**不是远端指令**、没有凭据入口，
+  ///   只在来源闸 + 白名单开关都放行后执行 **L2 应用动作**，不能改 L3 设置；
+  /// - L2 只认 L2 动作，L3 只认 L3 设置（L3 的逐项前置由 `_rejectL3Item` 判）。
+  ///
+  /// ⚠ 参数形状判据统一按 `parseL2Item` 的结果分派（L2 与本地触发才走得到）。
+  Future<String?> _rejectItem(
+    RemoteCommand command, {
+    required String source,
+  }) async {
     final word = switch (command.level) {
       'L3' => await _rejectL3Item(command),
       'L2' => _rejectL2Item(command.item),
-      _ => _rejectL1Item(command.item),
+      _ =>
+        source == contract.remoteExecutionLocalTriggerSource
+            // 本机白名单触发仍借用 L1 信封：只放 L2 应用动作，不再放 L3 设置。
+            ? _rejectL2Item(command.item)
+            : 'message-level-only',
     };
     if (word != null) return word;
     // ⚠⚠ 动作名与参数**都**从 `parseL2Item` 的结果取，不要直接碰 `command.item`：
@@ -267,17 +278,6 @@ class RemoteCommandRecognizer {
   String? _rejectL2Item(String item) {
     final parsed = parseL2Item(contract, item);
     return parsed is FnthinkL2Rejected ? parsed.reason : null;
-  }
-
-  String? _rejectL1Item(String item) {
-    if (parseL2Item(contract, item) is FnthinkL2Ok) return null;
-    // ⚠ 同上（`_rejectL3Item` 那条）：这里问的是"这个词在不在 L3 那张表上"，
-    //   而 L1 的 item 也可以是带目标值的整串 ⇒ 先切回名字再查，只查词表，
-    //   不走 parseL3Item（那会把 confirm-required 一起带出来）。
-    if (contract.l3Settings.containsKey(contract.grantItemBase(item))) {
-      return null;
-    }
-    return 'unknown-action:$item';
   }
 }
 

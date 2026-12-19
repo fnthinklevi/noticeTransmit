@@ -33,6 +33,7 @@ class FnthinkInboxDisplay {
     FnthinkInboxMessage message, {
     int unreadCount = 0,
     String? displayBody,
+    String? displayTitle,
   }) async {
     if (message.messageId.isEmpty) return false;
     try {
@@ -41,7 +42,7 @@ class FnthinkInboxDisplay {
         'sender': message.sender,
         // T172：通知栏标题用来源应用名；标题/正文仍在下面两格。
         'appName': message.appName,
-        'title': message.title,
+        'title': displayTitle ?? message.title,
         'body': displayBody ?? message.body,
         'unreadCount': unreadCount < 0 ? 0 : unreadCount,
       });

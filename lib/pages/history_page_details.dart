@@ -460,7 +460,16 @@ extension _HistoryPageDetails on _HistoryPageState {
             title: message.title,
             body: message.body,
           );
-    final displayText = reportPayload?.text ?? message.body;
+    final rawText = reportPayload?.text ?? message.body;
+    // 2026-12-19 补：发送端把回传的机器词标题与 JSON/坐标正文整理成人话；
+    // 库里原文不动，解析不了就回退 rawText。
+    final displayText = fnthinkReportDisplayBody(
+      l10n: l10n,
+      contract: contract,
+      title: message.title,
+      body: rawText,
+    );
+    final displayTitle = fnthinkReportTitle(l10n, contract, message.title);
     final imageBytes = reportPayload?.imageBytes;
     // 「回复 / 重发」只在**这条的发送方还在本机名单里**时给入口：名单是本机唯一一本"同意过谁"的
     // 账（服务端投递时也按 grantsBy 判），不在册的那台给入口就是一个必然 403 的按钮。
@@ -491,7 +500,7 @@ extension _HistoryPageDetails on _HistoryPageState {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    message.title.isEmpty ? displayText : message.title,
+                    message.title.isEmpty ? displayText : displayTitle,
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w600,

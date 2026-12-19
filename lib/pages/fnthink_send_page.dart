@@ -18,6 +18,7 @@ import '../services/fnthink_remote_out_record.dart';
 import '../services/fnthink_remote_reason_words.dart';
 import '../services/fnthink_send_failure_reason.dart';
 import '../services/fnthink_send_selfcheck.dart';
+import '../services/fnthink_tier_catalog.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_glass.dart';
 import '../widgets/app_input_style.dart';
@@ -232,10 +233,15 @@ class _FnthinkSendPageState extends State<FnthinkSendPage> {
     final contract = await _loadContract();
     if (!mounted) return;
     setState(() {
-      if (contract != null && contract.capabilityLevels.isNotEmpty) {
-        // 默认那一档 = 词表里**最低**的那一档（不是写死 L1）：契约改了级别序，
-        // 写死 L1 会让用户第一次进来就落在一个也许已经不存在的那一档上。
-        _level = contract.capabilityLevels.first;
+      if (contract != null) {
+        // 指令档默认落在第一个可用指令档（L2 应用动作）：L1 只承载纯文本通知，
+        // 不再是可执行动作的档位。
+        final commandLevels = fnthinkCommandLevels(contract);
+        if (commandLevels.isNotEmpty) {
+          _level = commandLevels.first;
+        } else if (contract.capabilityLevels.isNotEmpty) {
+          _level = contract.capabilityLevels.first;
+        }
       }
       // 指令档没有契约就进不去 ⇒ 停在纯文本档，而不是画一张填不动的表单。
       if (_tier == FnthinkSendTier.command && contract == null) {
@@ -279,14 +285,11 @@ class _FnthinkSendPageState extends State<FnthinkSendPage> {
   }
 
   /// 这一档**能发**的动作（词表从契约来，页面不写死任何一个动作名）。
-  List<String> _actionsFor(FnthinkContract contract, String level) {
-    if (level == 'L1') {
-      // L1 无凭据、无逐条勾选：可做的与 L2 同源（执行时对面那台按自己的清单判）。
-      return [...contract.l2Actions, ...contract.l3Settings.keys];
-    }
-    if (level == 'L2') return contract.l2Actions;
-    return contract.l3Settings.keys.toList();
-  }
+  ///
+  /// 三档边界互斥：L1 消息档无动作，L2 只列应用动作（已剔除与 L3 `monitoring`
+  /// 重叠的旧监听启停动作），L3 只列系统设置。
+  List<String> _actionsFor(FnthinkContract contract, String level) =>
+      fnthinkActionsForLevel(contract, level);
 
   bool _needsArgument(FnthinkContract contract, String level) {
     if (level == 'L3') return false;
@@ -358,7 +361,8 @@ class _FnthinkSendPageState extends State<FnthinkSendPage> {
   String? _commandBlocked(FnthinkContract contract) {
     final l10n = AppLocalizations.of(context);
     if (_peerAddress == null) return l10n.fnthinkSendNeedsPeer;
-    if (!contract.capabilityLevels.contains(_level)) {
+    if (!contract.capabilityLevels.contains(_level) ||
+        !fnthinkLevelIsCommand(_level)) {
       return l10n.remoteSendLevelUnknown(_level);
     }
     if (_item.isEmpty) return l10n.remoteSendAction;
@@ -1128,6 +1132,8 @@ class _FnthinkSendPageState extends State<FnthinkSendPage> {
 
   /// 档位那一组（T204 ②：收进「这一档要做什么」同一张卡，不再单开一张卡）。
   ///
+  /// 指令档只列可执行档位：L1 是纯文本消息档（已在页面顶部的两档选择里），
+  /// 混进来会让 L1/L2/L3 看起来都能发动作 —— 正是档位重叠的来源。
   /// 换档时把那一档用不上的动作摘掉：留着上一个档的动作名，用户会发出一条对方那边
   /// 压根没有的项。
   List<Widget> _levelRows(AppLocalizations l10n) {
@@ -1140,7 +1146,7 @@ class _FnthinkSendPageState extends State<FnthinkSendPage> {
       Wrap(
         spacing: 8,
         children: [
-          for (final level in contract.capabilityLevels)
+          for (final level in fnthinkCommandLevels(contract))
             FnthinkChoiceChip(
               keyName: 'remote-send-level-$level',
               label: level,

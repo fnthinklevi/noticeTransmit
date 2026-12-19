@@ -2,6 +2,7 @@ import 'package:fnthink_push/fnthink_push.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notice_transmit/services/fnthink_grant_items.dart';
 import 'package:notice_transmit/services/fnthink_pair_items.dart';
+import 'package:notice_transmit/services/fnthink_tier_catalog.dart';
 
 import '../support/source_guards.dart';
 
@@ -132,18 +133,39 @@ void main() {
     );
   });
 
-  test('派生结果覆盖两张词表的全量，每一项的来路都说得清', () {
-    // 这条不是"数个数"，是**登记**：片4 之后这张表不再做减法，
-    // 那么"少一项"就只能是缺陷，而"多一项"意味着界面在画契约不认识的东西。
+  test('派生结果覆盖两张词表除旧兼容项外的可见全量，每一项的来路都说得清', () {
+    // 2026-12-19 补：与 L3 `monitoring` 重叠的旧 L2 监听启停动作不再进界面，
+    // 但仍在协议词表与逐条判据里（旧授权兼容）。除这两项外，少一项就是缺陷。
+    const hidden = kFnthinkLegacyHiddenL2Actions;
+    expect(contract.l2Actions, containsAll(hidden));
+    expect(
+      pairItemVocabulary(contract),
+      containsAll(hidden),
+      reason: '隐藏项必须仍在协议词表里，否则旧授权会被判成词表外而绕过清单',
+    );
+    final visibleL2 = contract.l2Actions
+        .where((a) => !hidden.contains(a))
+        .toList();
     final rows = pairItemRows(contract);
-    expect(rows.length, contract.l2Actions.length + contract.l3Settings.length);
+    expect(rows.length, visibleL2.length + contract.l3Settings.length);
+    expect(rows.map((r) => r.base).toSet(), {
+      ...visibleL2,
+      ...contract.l3Settings.keys,
+    });
+    expect(rows.where((r) => r.base == 'listener:start'), isEmpty);
+    expect(rows.where((r) => r.base == 'listener:stop'), isEmpty);
+    expect(rows.where((r) => r.level == 'L2').length, visibleL2.length);
+    expect(
+      rows.where((r) => r.level == 'L3').length,
+      contract.l3Settings.length,
+    );
     final byKind = <String, int>{};
     for (final row in rows) {
       byKind[row.kind.name] = (byKind[row.kind.name] ?? 0) + 1;
     }
     expect(
       byKind['none'],
-      contract.l2Actions.length -
+      visibleL2.length -
           contract.l2ActionsRequiringArgument.length +
           contract.l3Settings.values.where((s) => !s.isToggle).length,
     );
