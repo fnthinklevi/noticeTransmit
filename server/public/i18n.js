@@ -409,6 +409,7 @@ D['通知推送助手'] = 'NoticeTransmit';
   D['不在表内的一律拒收'] = 'and anything outside is rejected';
   D['，不做「认不出就先跳过」—— 那等于让对端拿编出来的名字试探这台设备的边界。第三方平台接入端点最高只到 L1。'] = ' — never “skip what we do not recognize”, which would let a peer probe this device’s boundaries with invented names. Third-party platform endpoints cap at L1.';
   D['熔断与留痕'] = 'Circuit Breaker & Audit';
+  D['每分钟失败 5 次自动降级到 L1；每次执行都写留痕。服务端只保存元数据，指令正文与凭据都不进审计。'] = 'Five failures per minute downgrade to L1; every execution is recorded. The server stores metadata only; neither instruction bodies nor credentials enter the audit log.';
   D['每分钟失败 5 次自动降级到 L1；每次执行都写留痕。服务端只保存元数据，'] = 'Five failures per minute downgrade to L1; every execution is recorded. The server stores metadata only,';
   D['指令正文与凭据都不进审计'] = 'neither instruction bodies nor credentials enter the audit log';
   D['两件事要分清：'] = 'Two different keys:';

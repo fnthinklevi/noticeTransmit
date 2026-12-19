@@ -429,11 +429,11 @@ void main() {
 
       expect(
         await manager.readWhatsNewChangelog(locale: zh),
-        '修复了一些影响稳定性的bug。',
+        '新增 L1/L2/L3 远程控制与旁路唤醒，并修复通知转发稳定性问题。',
       );
       expect(
         await manager.readWhatsNewChangelog(locale: en),
-        'Fixed some bugs affecting stability.',
+        'Added L1/L2/L3 remote control and bypass wake, with notification forwarding stability fixes.',
       );
       expect(await manager.readWhatsNewEntry(locale: zh), '完整中文更新内容');
       expect(
