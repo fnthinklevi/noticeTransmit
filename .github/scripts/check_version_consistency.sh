@@ -1,8 +1,17 @@
 #!/bin/bash
 # 检查项目中所有版本号常量是否一致
 # 在 CI 中运行，不一致则失败阻止合入
+#
+# 开发期构建号每构建一次 +1，会领先站点清单（清单记录的是已上架包）；
+# CI analyze 显式传 --allow-build-ahead 放行「pubspec build > 清单 build」，
+# 发版闸门 release_local.sh 不带此参数，四处版本/构建号仍必须完全一致。
 
 set -euo pipefail
+
+ALLOW_BUILD_AHEAD=0
+if [ "${1:-}" = "--allow-build-ahead" ]; then
+    ALLOW_BUILD_AHEAD=1
+fi
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -46,8 +55,12 @@ for vf in "${VERSION_FILES[@]}"; do
         errors=$((errors+1))
     fi
     if [ "$PUBSPEC_BUILD" != "$b" ]; then
-        echo -e "${RED}❌ pubspec.yaml build ($PUBSPEC_BUILD) != $vf ($b)${NC}"
-        errors=$((errors+1))
+        if [ "$ALLOW_BUILD_AHEAD" = "1" ] && { [ "$PUBSPEC_BUILD" -gt "$b" ] 2>/dev/null; }; then
+            echo "ℹ pubspec.yaml build ($PUBSPEC_BUILD) > $vf ($b)（开发期允许领先，发版闸门要求回齐）"
+        else
+            echo -e "${RED}❌ pubspec.yaml build ($PUBSPEC_BUILD) != $vf ($b)${NC}"
+            errors=$((errors+1))
+        fi
     fi
 done
 

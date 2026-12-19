@@ -70,7 +70,9 @@ jobs:
           # 同上：计数交给末步的 --push-log，这里不再另写一份 grep。
 
       - name: Version consistency check
-        run: bash .github/scripts/check_version_consistency.sh
+        # 开发期构建号每构建一次 +1，会领先站点清单（已上架包）；CI 放行 ahead，
+        # 发版闸门 release_local.sh 仍不带参数，要求版本与构建号完全回齐。
+        run: bash .github/scripts/check_version_consistency.sh --allow-build-ahead
 
       # 发版闸门（update.md 按构件号 / version.json 回填）的行为测试：不跑整个发版脚本，
       # 只把它里面那两段按标记提取出来跑正反用例。放 PR 门禁是因为这两个闸门一旦退化，

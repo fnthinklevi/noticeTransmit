@@ -105,7 +105,7 @@ python tools/gen_readings.py --collect
 
 口径要点：
 - **构建号是「第几次构建」，每次构建都 +1**：`pubspec.yaml` 的 `+N` 不跟版本号走 —— 不论构建原因（本地调试、真机验证、CI、发版包、`flutter run` 装机包），**每次构建前把 `+N` 加 1**，构建出的包就带这个号；只增不减，不因版本号重置（`1.6.10` 之下可以是 `+190`、`+191`……）。**但同一轮出包只加一次**：一次发版要打 4 个架构包，四个包必须带同一个 `versionCode`（`latestBuild` 只有一个数，四个包号不同会让装不同架构的用户互相「永远差一版」）；调试 / 真机装机包每构建一次各 +1。同批改两处回退常量 `lib/update_manager.dart` 的 `_fallbackBuild`、`MainActivity.kt` 的 `FALLBACK_BUILD`（`getAppVersion` 失败时界面读它们）。发版就发最后一轮构建出的那个号，**不再单独「为发版 +1」**。
-- **构建号与站点清单允许暂时脱节**：`server/data/version.cn.json` / `version.global.json` 的 `latestBuild` 是「已上架的最新包」，不随本地构建走，由 `release_local.sh` 发版阶段 3 按 pubspec 现值自动回填（旧 `version.json` 同理）。所以开发期 pubspec 比清单大若干是**正常状态**，`check_version_consistency.sh` 里这条断言此刻会红（CI `analyze` 同）——**只有发版闸门要求回齐**，别为了让检查变绿去手改清单。
+- **构建号与站点清单允许暂时脱节**：`server/data/version.cn.json` / `version.global.json` 的 `latestBuild` 是「已上架的最新包」，不随本地构建走，由 `release_local.sh` 发版阶段 3 按 pubspec 现值自动回填（旧 `version.json` 同理）。所以开发期 pubspec 比清单大若干是**正常状态**；CI `analyze` 的 Version consistency check 传 `--allow-build-ahead` 放行「pubspec build > 清单 build」但仍拦截版本/回退常量不一致，**只有发版闸门要求完全回齐**（`release_local.sh` 调脚本时不带此参数），别为了让检查变绿去手改清单。
 - `server/` 头块里的 `@version` / `@fileVersion` **禁止手改**，由 `server:stamp` 生成；`server:verify` 只判红、不自动改。
 - 服务端只能在本地/CI 跑 stamp / manifest；服务器上没有 `server/tools/` 与 `.git`。
 - 公开文档里的读数（例数 / 文件数 / LOC）由 `python tools/gen_readings.py --collect` 现算，别手抄旧数。
