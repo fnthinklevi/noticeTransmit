@@ -26,6 +26,12 @@ final Map<String, String> kFnthinkRemoteActionCategories = {
   'collect_inbox': 'listening',
   // 通道与状态：改的是"往哪儿发、发什么回去"。
   'channel:toggle': 'channels',
+  'battery:get': 'channels',
+  'temperature:get': 'channels',
+  'signal:get': 'channels',
+  'network:get': 'channels',
+  'device:info': 'channels',
+  'storage:get': 'channels',
   'device_state:push': 'channels',
   'notifications:report': 'channels',
   // T189：回复一条系统通知 —— 与「回传通知原文」同属"往哪儿发、发什么回去"那一组。

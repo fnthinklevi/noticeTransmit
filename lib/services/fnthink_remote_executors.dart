@@ -1,5 +1,9 @@
+import 'dart:convert';
+
 import 'package:fnthink_push/fnthink_push.dart';
 
+import '../models/device_snapshot.dart';
+import 'fnthink_l1_actions.dart';
 import 'fnthink_l2_actions.dart';
 import 'fnthink_l3_settings.dart';
 
@@ -18,6 +22,95 @@ import 'fnthink_l3_settings.dart';
 /// 「厂商那一项没接」这几支都必须能在 `flutter test` 里跑一遍；绑在具体服务上就只能靠
 /// MethodChannel mock，而 mock 的"调用过没有"分不出「原生回了 false」与「原生没这个方法」。
 /// 取服务那一格在装配处（`service_locator.dart`）：它把服务的方法接成这里的回调。
+/// L1 只读基础状态查询的设备侧执行器：每次查询读一次设备快照，只挑本项相关字段回传。
+///
+/// 刻意**不把整份快照塞给每一项**：`battery:get` 就只回电量/充电状态，
+/// `signal:get` 就只回网络类型与信号读数 —— 查询粒度与用户选的那一项对齐。
+class DeviceL1Executor implements FnthinkL1Executor {
+  const DeviceL1Executor({required this.readSnapshot});
+
+  final Future<DeviceSnapshot?> Function() readSnapshot;
+
+  Future<FnthinkL1Result> _report(
+    String Function(DeviceSnapshot snapshot) build,
+  ) async {
+    try {
+      final snapshot = await readSnapshot();
+      if (snapshot == null)
+        return const FnthinkL1Result.failed('report-failed');
+      return FnthinkL1Result.ok(build(snapshot));
+    } catch (_) {
+      return const FnthinkL1Result.failed('report-failed');
+    }
+  }
+
+  String _encode(DeviceSnapshot s, Map<String, Object?> fields) {
+    final out = <String, Object?>{...fields};
+    if (s.capturedAtMs > 0) out['capturedAtMs'] = s.capturedAtMs;
+    out.removeWhere((_, value) => value == null);
+    return jsonEncode(out);
+  }
+
+  @override
+  Future<FnthinkL1Result> queryBattery() => _report(
+    (s) => _encode(s, {
+      'batteryLevel': s.batteryLevel,
+      'batteryCharging': s.batteryCharging,
+      'batteryChargingState': s.batteryChargingState,
+    }),
+  );
+
+  @override
+  Future<FnthinkL1Result> queryTemperature() => _report(
+    (s) => _encode(s, {'batteryTemperatureC': s.batteryTemperatureC}),
+  );
+
+  @override
+  Future<FnthinkL1Result> querySignal() => _report(
+    (s) => _encode(s, {
+      'network': s.network,
+      'cellularSignalDbm': s.cellularSignalDbm,
+      'cellularSignalLevel': s.cellularSignalLevel,
+      'wifiRssiDbm': s.wifiRssiDbm,
+    }),
+  );
+
+  @override
+  Future<FnthinkL1Result> queryNetwork() => _report(
+    (s) => _encode(s, {
+      'network': s.network,
+      'networkValidated': s.networkValidated,
+      'networkMetered': s.networkMetered,
+      'networkDownKbps': s.networkDownKbps,
+      'networkUpKbps': s.networkUpKbps,
+    }),
+  );
+
+  @override
+  Future<FnthinkL1Result> queryDeviceInfo() => _report(
+    (s) => _encode(s, {
+      'model': s.model,
+      'brand': s.brand,
+      'manufacturer': s.manufacturer,
+      'osVersion': s.osVersion,
+      'sdkInt': s.sdkInt,
+      'uptimeSeconds': s.uptimeSeconds,
+      'brightnessPercent': s.brightnessPercent,
+      'brightnessMode': s.brightnessMode,
+    }),
+  );
+
+  @override
+  Future<FnthinkL1Result> queryStorage() => _report(
+    (s) => _encode(s, {
+      'storageTotalMb': s.storageTotalMb,
+      'storageFreeMb': s.storageFreeMb,
+      'memoryTotalMb': s.memoryTotalMb,
+      'memoryAvailableMb': s.memoryAvailableMb,
+    }),
+  );
+}
+
 class DeviceL2Executor implements FnthinkL2Executor {
   const DeviceL2Executor({
     required this.setListenerEnabled,

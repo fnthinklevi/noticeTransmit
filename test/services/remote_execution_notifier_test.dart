@@ -10,6 +10,8 @@ import 'package:notice_transmit/services/fnthink_remote_execution.dart';
 import 'package:notice_transmit/services/fnthink_remote_runner.dart';
 import 'package:notice_transmit/services/remote_execution_notifier.dart';
 
+import '../support/noop_l1_executor.dart';
+
 /// 远程执行 片3c-5：**状态栏那一枚通知**与「到点前问原生那一句」。
 ///
 /// 这一组钉的是**撤销入口其二那条独有的路径**：用户在状态栏按了「撤销」，
@@ -143,6 +145,7 @@ void main() {
   RemoteCommandRunner runner() => RemoteCommandRunner(
     contract: contract,
     windowSeconds: () async => 10,
+    l1: const NoopL1Executor(),
     l2: l2,
     l3: _NoopL3(),
     l3InPlace: (_) async => true,
@@ -179,6 +182,7 @@ void main() {
       final r = RemoteCommandRunner(
         contract: contract,
         windowSeconds: () async => 0,
+        l1: const NoopL1Executor(),
         l2: l2,
         l3: _NoopL3(),
         l3InPlace: (_) async => true,
@@ -243,6 +247,7 @@ void main() {
       final withSpy = RemoteCommandRunner(
         contract: contract,
         windowSeconds: () async => 10,
+        l1: const NoopL1Executor(),
         l2: l2,
         l3: _NoopL3(),
         l3InPlace: (_) async => true,

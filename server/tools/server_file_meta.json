@@ -328,11 +328,11 @@
     "date": "2026-10-19"
   },
   "protocol/fnthink-v1.json": {
-    "fileVersion": 8,
-    "hash": "131a0b1626f304ba16516fd0508c60f6afadcdf860c574db91e41eff6f0a318a",
+    "fileVersion": 9,
+    "hash": "e2639c1c20a8eb603684e6c34bcdac7c28fe53a68db1b8436493eb7eefa5a4ba",
     "version": "v1.6.12",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-12-13"
+    "date": "2026-12-19"
   }
 }

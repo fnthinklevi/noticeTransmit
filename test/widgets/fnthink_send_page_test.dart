@@ -168,8 +168,11 @@ void main() {
       await pump(tester);
       await tester.tap(find.byKey(const ValueKey('fnthink-send-tier-command')));
       await tester.pumpAndSettle();
-      // 指令档只列可执行档位 L2 / L3：L1 是纯文本消息档，不再混进动作档位里。
-      expect(find.byKey(const ValueKey('remote-send-level-L1')), findsNothing);
+      // 指令档列三个互斥档位 L1 只读基础状态 / L2 应用动作 / L3 系统设置。
+      expect(
+        find.byKey(const ValueKey('remote-send-level-L1')),
+        findsOneWidget,
+      );
       expect(
         find.byKey(const ValueKey('remote-send-level-L2')),
         findsOneWidget,
@@ -205,8 +208,56 @@ void main() {
         find.byKey(const ValueKey('remote-send-level-L2')),
         findsOneWidget,
       );
-      expect(find.byKey(const ValueKey('remote-send-level-L1')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('remote-send-level-L1')),
+        findsOneWidget,
+        reason: 'L1 只读基础状态查询与 L2/L3 同为可选档位',
+      );
       expect(find.byKey(const ValueKey('fnthink-send-body')), findsNothing);
+    });
+
+    testWidgets('切到 L1 只看只读状态查询，选中电量后发出 L1 指令', (tester) async {
+      final asked = <({String peer, String title, String text})>[];
+      await pump(
+        tester,
+        preselectedPeer: peerAddress,
+        initialTier: FnthinkSendTier.command,
+        onSend: (p, t, x) => asked.add((peer: p, title: t, text: x)),
+      );
+      await tester.tap(find.byKey(const ValueKey('remote-send-level-L1')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('remote-send-action-battery:get')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('remote-send-action-alert:ring')),
+        findsNothing,
+        reason: 'L1 档不能混入 L2 动作',
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('remote-send-action-battery:get')),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('remote-send-submit')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('remote-send-submit')));
+      await tester.pumpAndSettle();
+      // 指令那一档要过二次确认弹层（与既有发送页用例同一手法）。
+      final confirm = find.byType(CupertinoDialogAction);
+      if (confirm.evaluate().isNotEmpty) {
+        await tester.tap(confirm.last);
+      }
+      await tester.pumpAndSettle();
+      expect(asked, hasLength(1));
+      final command = RemoteCommandEnvelope.decode(asked.single.text);
+      expect(command, isNotNull);
+      expect(command!.level, 'L1');
+      expect(command.item, 'battery:get');
     });
   });
 

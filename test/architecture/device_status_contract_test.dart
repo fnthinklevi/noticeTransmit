@@ -71,6 +71,14 @@ void main() {
     /// 所以"登记一下就不显示"混不过去 —— 要么有人读并显示在别处，要么本页建行。
     const consumedElsewhere = {
       'batteryChargingState': 'lib/pages/rule_tester_page.dart',
+      // L1 只读状态查询（signal:get / network:get）按查询项各取所需字段回传。
+      'networkValidated': 'lib/services/fnthink_remote_executors.dart',
+      'networkMetered': 'lib/services/fnthink_remote_executors.dart',
+      'networkDownKbps': 'lib/services/fnthink_remote_executors.dart',
+      'networkUpKbps': 'lib/services/fnthink_remote_executors.dart',
+      'cellularSignalDbm': 'lib/services/fnthink_remote_executors.dart',
+      'cellularSignalLevel': 'lib/services/fnthink_remote_executors.dart',
+      'wifiRssiDbm': 'lib/services/fnthink_remote_executors.dart',
     };
 
     test('原生回的每一个键，页面要么有自己的行，要么写明并进哪一行', () {

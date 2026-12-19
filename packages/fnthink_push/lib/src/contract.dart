@@ -410,6 +410,42 @@ class FnthinkContract {
   /// "级别不存在" 判成最窄那档 —— 表现是配好的一条动作静默退化成通知。
   String? typeTableLevelsFor(String type) => messageTypeLevels[type];
 
+  /// L1 只读基础状态查询的封闭词表（契约 `capabilities.l1.actions`）。
+  ///
+  /// 空表同样抛：L1 一旦缺少查询词表，远端 L1 指令会退化成「什么都不能问」，
+  /// 而那不是可接受的降级。
+  List<String> get l1Actions {
+    final value = strings(const ['capabilities', 'l1', 'actions']);
+    if (value.isEmpty) {
+      throw StateError('契约缺 capabilities.l1.actions（或它是空表）');
+    }
+    return value;
+  }
+
+  /// L1 查询对应的回传声明（契约 `capabilities.l1.reports`）。
+  Map<String, Map<String, Object?>> get l1Reports {
+    final raw = map(const ['capabilities', 'l1', 'reports']) ?? const {};
+    final out = <String, Map<String, Object?>>{};
+    for (final entry in raw.entries) {
+      final value = entry.value;
+      if (value is Map) out[entry.key] = value.cast<String, Object?>();
+    }
+    return out;
+  }
+
+  String? l1ReportTitle(String action) {
+    final value = l1Reports[action]?['title'];
+    return value is String && value.isNotEmpty ? value : null;
+  }
+
+  String? l1ReportActionByTitle(String title) {
+    if (title.isEmpty) return null;
+    for (final entry in l1Reports.entries) {
+      if (entry.value['title'] == title) return entry.key;
+    }
+    return null;
+  }
+
   /// L2 应用动作的**封闭词表**（契约 `capabilities.l2.actions`）。
   ///
   /// 两端各持一份枚举映射，这张表是它们共同的唯一出处。空表抛而不返回 `[]`：
@@ -2505,6 +2541,60 @@ class FnthinkContract {
       '留痕不是「顺便把正文也存一份」的新入口',
     );
 
+    // ── L1 只读基础状态查询词表 ──
+    final l1Actions = strings(const ['capabilities', 'l1', 'actions']);
+    need(
+      l1Actions.isNotEmpty,
+      'capabilities.l1.actions 不能为空：L1 只读基础状态查询需要封闭词表',
+    );
+    need(
+      l1Actions.toSet().length == l1Actions.length,
+      'capabilities.l1.actions 里有重复项：$l1Actions',
+    );
+    need(
+      l1Actions.every((a) => a.contains(':')),
+      'capabilities.l1.actions 每项都要写成 <family>:<verb>：$l1Actions',
+    );
+    need(
+      str(const ['capabilities', 'l1', 'unknownAction']) == 'reject',
+      'capabilities.l1.unknownAction 必须是 reject',
+    );
+    need(
+      str(const ['capabilities', 'l1', 'itemFormat']) == '<family>:<verb>',
+      'capabilities.l1.itemFormat 必须是 <family>:<verb>',
+    );
+    final l1Reports = map(const ['capabilities', 'l1', 'reports']) ?? const {};
+    // 收件端按 title 反查动作：L1 与 L2 的回传标题必须全局唯一（device-state 是
+    // 合成设备状态推送的保留标题，也不得被占用）。
+    final reportTitles = <String>{'device-state'};
+    for (final action in l1Actions) {
+      need(
+        l1Reports.containsKey(action),
+        'capabilities.l1.reports 缺少 $action：L1 查询必须声明回传标题',
+      );
+    }
+    for (final entry in l1Reports.entries) {
+      final spec = entry.value;
+      need(
+        l1Actions.contains(entry.key),
+        'capabilities.l1.reports 里有不在 actions 里的动作：${entry.key}',
+      );
+      need(
+        spec is Map && spec['argumentKind'] == 'none',
+        'capabilities.l1.reports.${entry.key}.argumentKind 必须是 none：L1 查询不接受参数',
+      );
+      final title = spec is Map ? spec['title'] : null;
+      need(
+        title is String && title.isNotEmpty && !title.contains('/'),
+        'capabilities.l1.reports.${entry.key}.title 必须是非空且不含 / 的机器词',
+      );
+      if (title is String) {
+        need(
+          reportTitles.add(title),
+          'capabilities.l1.reports.${entry.key}.title 与别的回传标题重复：$title',
+        );
+      }
+    }
     // ── L2 动作词表（T50）──
     // 这张表是「L2 到底有哪几个动作」的**唯一出处**：设备侧与服务端各持一份枚举映射，
     // 而它们之间的漂移不会报错 —— 表现是对面新加一个动作只有自己认得，
@@ -2549,7 +2639,7 @@ class FnthinkContract {
     final l2Reports = map(const ['capabilities', 'l2', 'reports']) ?? const {};
     // 收件端按 title 反查动作（T124②）：两个动作共用一个 title 时，反查只能取到
     // 先声明的那一条 —— 另一条的字段名永远读不到，而两边的用例各自都绿。
-    final reportTitles = <String>{};
+    // reportTitles 已在 L1 那一节声明并预置保留标题，L1/L2 共用这一把唯一性检查。
     for (final entry in l2Reports.entries) {
       final spec = entry.value;
       need(

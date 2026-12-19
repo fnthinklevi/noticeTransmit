@@ -30,6 +30,7 @@ void main() {
   });
 
   final vocabulary = <String>{
+    ...contract.l1Actions,
     ...contract.l2Actions,
     ...contract.l3Settings.keys,
   };

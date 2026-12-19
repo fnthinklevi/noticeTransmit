@@ -10,6 +10,8 @@ import 'package:notice_transmit/services/fnthink_remote_runner.dart';
 import 'package:notice_transmit/widgets/app_root.dart';
 import 'package:notice_transmit/widgets/remote_execution_banner.dart';
 
+import '../support/noop_l1_executor.dart';
+
 /// 远程执行 片3c-4：**界面顶端横幅**（契约 `delay.cancelChannels` 的 `inAppBanner`）。
 ///
 /// 这一组钉的是"用户真的看得见、也真的按得动"：
@@ -89,6 +91,7 @@ void main() {
     runner = RemoteCommandRunner(
       contract: contract,
       windowSeconds: () async => 10,
+      l1: const NoopL1Executor(),
       l2: _NoopL2(),
       l3: _NoopL3(),
       l3InPlace: (_) async => true,

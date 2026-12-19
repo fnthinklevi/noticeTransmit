@@ -28,6 +28,7 @@ void main() {
 
   test('人话标签的键集 == 契约那两份动作表（双向差集，不多不少）', () {
     final contractActions = {
+      ...contract.l1Actions,
       ...contract.l2Actions,
       ...contract.l3Settings.keys,
     };

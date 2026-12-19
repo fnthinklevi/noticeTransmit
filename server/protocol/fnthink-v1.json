@@ -1,11 +1,11 @@
 {
   "_file": {
     "file": "server/protocol/fnthink-v1.json",
-    "fileVersion": 8,
+    "fileVersion": 9,
     "version": "v1.6.12",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-12-13",
+    "date": "2026-12-19",
     "note": "属于服务端版本清单（server/tools/server_file_set.json）；由 npm run server:stamp 维护"
   },
   "protocol": "fnthink-v1",
@@ -545,14 +545,14 @@
       "L3"
     ],
     "levelMeaning": {
-      "L1": "消息（配对即有）",
+      "L1": "消息与基础状态查询（配对即有）",
       "L2": "应用动作（逐条勾选）",
       "L3": "系统设置（默认全关、逐条单独开、每次必须确认）"
     },
     "messageTypes": {
       "notice": {
         "minLevel": "L1",
-        "_comment": "纯文本通知：配对即有，不逐条勾选"
+        "_comment": "纯文本通知与 L1 只读基础状态查询：配对即有，不逐条勾选"
       },
       "action": {
         "minLevel": "L2",
@@ -636,6 +636,48 @@
       "localTriggerSource": "localNotificationWhitelist",
       "localTriggerSourceWhy": "「哪一条来源不回执」必须能读到，否则代码只有两条路：写死那个字符串（第二份字面量，改了来源名这一处不回执逻辑静默失配），或者按「这个来源在 sources 里吗」来判（而 sources.L1 恰好**包含**它，于是本机那一路被判成有远端发送方，回执发到一个不存在的地址）。这一条只回答是谁，回不回是 localTriggerReceipt 那一条 —— 两者分开，加第三条渠道时不必回来看这一段。validate 钉住它必须在 sources.L1 里：写一个不在词表里的来源名，这一条会**永远不成立**（判据绿着，而那一路照发回执）",
       "localTriggerReceiptWhy": "本机白名单应用的通知触发的是**本机**指令：这条路上没有远端发送方，**没有任何人可以回** ⇒ 不回执，只进本地远程执行历史。⚠ 这一条是维护者未明确确认时的**中性写法**（契约不为它定义回执；若他改主意要回给谁，改这一处即可）"
+    },
+    "l1": {
+      "actions": [
+        "battery:get",
+        "temperature:get",
+        "signal:get",
+        "network:get",
+        "device:info",
+        "storage:get"
+      ],
+      "actionsWhy": "L1 只读基础状态查询的封闭词表：每一项只读取本机一项低敏感基础状态并回传，不改设置、不读通知/短信/通讯录/位置/照片等私人内容。L1 配对即有、不逐项勾选、无需凭据；这些查询也不与 L2 动作或 L3 设置重叠。",
+      "unknownAction": "reject",
+      "unknownActionWhy": "认不出的 L1 查询一律拒：L1 不是「什么都能问」的万能档，只允许本表列出的只读查询。",
+      "itemFormat": "<family>:<verb>",
+      "itemFormatWhy": "与 L2 动作同一形状，但不允许带 /<参数>：L1 的六项查询都不接收参数。",
+      "reports": {
+        "battery:get": {
+          "argumentKind": "none",
+          "title": "battery-report"
+        },
+        "temperature:get": {
+          "argumentKind": "none",
+          "title": "temperature-report"
+        },
+        "signal:get": {
+          "argumentKind": "none",
+          "title": "signal-report"
+        },
+        "network:get": {
+          "argumentKind": "none",
+          "title": "network-report"
+        },
+        "device:info": {
+          "argumentKind": "none",
+          "title": "device-info"
+        },
+        "storage:get": {
+          "argumentKind": "none",
+          "title": "storage-report"
+        }
+      },
+      "reportsWhy": "L1 每一项查询都必须产出一段可读回传，因此六项一一对应一个回传标题；标题与 L2 回传共享唯一性约束，避免收件端反查动作时产生两个答案。"
     },
     "l2": {
       "actions": [

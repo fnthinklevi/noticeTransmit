@@ -3,7 +3,8 @@ import '../l10n/app_localizations.dart';
 /// 契约里那些动作与设置项，**给人看的那一句**只有一个作者 = 这个文件。
 ///
 /// ## 为什么名单不在这里
-/// 词表的唯一出处仍是契约（`capabilities.l2.actions` 与 `capabilities.l3.settings`）。
+/// 词表的唯一出处仍是契约（`capabilities.l1.actions` / `capabilities.l2.actions` /
+/// `capabilities.l3.settings`）。
 /// 这里只回答"这个动作对面上的人话说成什么"，**不回答"有没有这个动作"**：
 /// 那份名单在这里再抄一遍的下场，就是本仓反复在治的第二份实现 ——
 /// 契约加一项而这里没加，界面上那一格就永远不出现，而对面已经能收了。
@@ -18,6 +19,12 @@ kFnthinkRemoteActionLabels = {
   'listener:start': (l) => l.remoteActionListenerStart,
   'listener:stop': (l) => l.remoteActionListenerStop,
   'channel:toggle': (l) => l.remoteActionChannelToggle,
+  'battery:get': (l) => l.remoteActionBatteryGet,
+  'temperature:get': (l) => l.remoteActionTemperatureGet,
+  'signal:get': (l) => l.remoteActionSignalGet,
+  'network:get': (l) => l.remoteActionNetworkGet,
+  'device:info': (l) => l.remoteActionDeviceInfo,
+  'storage:get': (l) => l.remoteActionStorageGet,
   'device_state:push': (l) => l.remoteActionDeviceStatePush,
   'notifications:report': (l) => l.remoteActionNotificationsReport,
   'notification:reply': (l) => l.remoteActionNotificationReply,

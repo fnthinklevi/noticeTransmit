@@ -1236,7 +1236,7 @@
   "privacyThirdPartyTitle": "第三方服务",
   "privacyThirdPartyContent": "本应用使用以下第三方服务：\n\n腾讯 Bugly（崩溃统计，默认关闭）\n• 服务商：深圳市腾讯计算机系统有限公司\n• 用途：需您在「更多 → 崩溃上报」主动开启后才收集应用崩溃信息，帮助定位和修复问题；关闭后下次启动不再初始化\n• 隐私政策：https://privacy.qq.com/\n• 采集数据：崩溃堆栈、设备型号、系统版本、应用版本、CPU 架构\n\n用户主动配置的推送目标（非 SDK）\n• 企业微信、钉钉、飞书、Telegram、Bark、Server酱、PushPlus、SMTP 邮件服务器\n• 本应用仅向您自行配置的地址发送您选择转发的通知内容，不对第三方平台的数据处理行为负责\n• 涉及上述平台的隐私政策，请查阅对应平台官方文档",
   "privacyPermTitle": "权限说明",
-  "privacyPermContent": "本应用遵循最小权限原则，以下为完整权限清单及用途说明：\n\n核心权限（必需）：\n• 通知使用权（Notification Listener）：读取通知内容，实现转发与规则约束功能\n• 网络访问（INTERNET）：Webhook/邮件推送与版本更新检查\n• 前台服务（FOREGROUND_SERVICE 等）：保持通知监听服务常驻，确保消息及时推送\n• 开机自启动（RECEIVE_BOOT_COMPLETED）：设备重启后自动恢复通知监听服务\n• 通知发送（POST_NOTIFICATIONS）：发送本地通知提示\n• 唤醒锁（WAKE_LOCK）：延迟/定时推送到点唤醒设备\n\n辅助权限（可选）：\n• 电量优化白名单（REQUEST_IGNORE_BATTERY_OPTIMIZATIONS）：避免系统限制后台服务\n• 短信（RECEIVE_SMS/READ_SMS）：可选，用于短信通知识别与转发\n• 本机短信留存（通知监听写入数据库的部分）：无需额外系统权限；仅在「可被远程读取的内容」中开启此项后，允许已配对设备按关键词检索该留存（关闭时不会查询该留存）\n• 电话状态（READ_PHONE_STATE）：可选，用于来电通知识别\n• 通话记录（READ_CALL_LOG）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备按关键词检索本机通话记录\n• 位置（ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备在收到指令时立刻获取并回传本机当前位置（经纬度、高度、精度与地址）\n• 相机（CAMERA）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备让本机拍一张照片（照片文件保存在本机，图像随回传消息经服务器中转发回发起设备，双方消息历史各保存一份；且要求本应用界面处于开启状态）\n• 通讯录（READ_CONTACTS）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备按姓名或号码检索本机通讯录（只读，不写入）\n• 存储（READ/WRITE_EXTERNAL_STORAGE）：导出推送历史 JSON、保存更新 APK\n• 安装未知应用（REQUEST_INSTALL_PACKAGES）：应用内在线更新时安装 APK\n• 查询已安装应用（QUERY_ALL_PACKAGES）：规则约束的条件配置与应用过滤\n• 振动（VIBRATE）：推送提示振动\n• 网络状态（ACCESS_NETWORK_STATE）：检测网络连接状态\n\n以上辅助权限均在您主动授权后使用，可随时在系统设置中关闭。",
+  "privacyPermContent": "本应用遵循最小权限原则，以下为完整权限清单及用途说明：\n\n核心权限（必需）：\n• 通知使用权（Notification Listener）：读取通知内容，实现转发与规则约束功能\n• 网络访问（INTERNET）：Webhook/邮件推送与版本更新检查\n• 前台服务（FOREGROUND_SERVICE 等）：保持通知监听服务常驻，确保消息及时推送\n• 开机自启动（RECEIVE_BOOT_COMPLETED）：设备重启后自动恢复通知监听服务\n• 通知发送（POST_NOTIFICATIONS）：发送本地通知提示\n• 唤醒锁（WAKE_LOCK）：延迟/定时推送到点唤醒设备\n\n辅助权限（可选）：\n• L1 基础状态查询（配对即有）：已配对设备可只读查询本电量、温度、信号、网络、设备信息、存储与内存，不读取通知/短信/通讯录/位置/照片等私人内容\n• 电量优化白名单（REQUEST_IGNORE_BATTERY_OPTIMIZATIONS）：避免系统限制后台服务\n• 短信（RECEIVE_SMS/READ_SMS）：可选，用于短信通知识别与转发\n• 本机短信留存（通知监听写入数据库的部分）：无需额外系统权限；仅在「可被远程读取的内容」中开启此项后，允许已配对设备按关键词检索该留存（关闭时不会查询该留存）\n• 电话状态（READ_PHONE_STATE）：可选，用于来电通知识别；已配对设备也可在 L1 基础状态查询中读取蜂窝信号强度\n• 通话记录（READ_CALL_LOG）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备按关键词检索本机通话记录\n• 位置（ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备在收到指令时立刻获取并回传本机当前位置（经纬度、高度、精度与地址）\n• 相机（CAMERA）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备让本机拍一张照片（照片文件保存在本机，图像随回传消息经服务器中转发回发起设备，双方消息历史各保存一份；且要求本应用界面处于开启状态）\n• 通讯录（READ_CONTACTS）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备按姓名或号码检索本机通讯录（只读，不写入）\n• 存储（READ/WRITE_EXTERNAL_STORAGE）：导出推送历史 JSON、保存更新 APK\n• 安装未知应用（REQUEST_INSTALL_PACKAGES）：应用内在线更新时安装 APK\n• 查询已安装应用（QUERY_ALL_PACKAGES）：规则约束的条件配置与应用过滤\n• 振动（VIBRATE）：推送提示振动\n• 网络状态（ACCESS_NETWORK_STATE）：检测网络连接状态\n• Wi-Fi 状态（ACCESS_WIFI_STATE）：读取当前 Wi-Fi 信号强度，用于 L1 基础状态查询\n\n以上辅助权限均在您主动授权后使用，可随时在系统设置中关闭。",
   "privacyChildTitle": "儿童隐私",
   "privacyChildContent": "本应用面向一般用户，不针对 14 周岁以下儿童设计，也不会故意收集儿童的个人信息。若您是未成年人，请在监护人陪同下阅读本政策，并在监护人同意后使用本应用。",
   "privacyRightsTitle": "您的权利",
@@ -3308,6 +3308,12 @@
   "remoteActionListenerStart": "让对面开始监听通知",
   "remoteActionListenerStop": "让对面停止监听通知",
   "remoteActionChannelToggle": "启停对面某一条推送通道",
+  "remoteActionBatteryGet": "查询对面设备电量",
+  "remoteActionTemperatureGet": "查询对面设备温度",
+  "remoteActionSignalGet": "查询对面设备信号状态",
+  "remoteActionNetworkGet": "查询对面设备网络状态",
+  "remoteActionDeviceInfo": "查询对面设备信息",
+  "remoteActionStorageGet": "查询对面存储与内存",
   "remoteActionDeviceStatePush": "让对面立刻回一份设备状态",
   "remoteActionNotificationsReport": "让对面回传最近的通知原文",
   "remoteActionNotificationReply": "让对面回复一条通知",
@@ -3392,7 +3398,7 @@
   "remoteSendNeedsFamily": "尚未选择通道族。",
   "remoteSendNeedsWant": "尚未选择目标开关状态；仅指定「切换」而不指定目标状态时，重复投递会恢复原状。",
   "remoteSendLevel": "选择发送档位",
-  "remoteSendLevelL1": "消息档：只发纯文本通知，不执行动作、不改设置",
+  "remoteSendLevelL1": "基础状态：只读查询对方电量、温度、信号、网络、设备信息与存储；配对即有、无需逐项授权，不执行动作或修改设置",
   "remoteSendLevelL2": "应用动作：仅经幻念推送，凭据可选；只列 L2 应用动作，逐项授权后执行",
   "remoteSendLevelL3": "系统设置：仅经幻念推送，必须携带密钥或二步验证码；默认全关、每次执行需本机确认",
   "remoteSendAction": "选择动作",
@@ -4143,14 +4149,55 @@
       }
     }
   },
-  "remoteReasonMessageLevelOnly": "L1 只支持纯文本消息，不能执行动作或修改设置",
-  "fnthinkGrantLevelL1Title": "L1 · 消息通知",
-  "fnthinkGrantLevelL1Desc": "配对即有：只接收纯文本通知，不执行动作、不修改设置。",
+  "fnthinkGrantLevelL1Title": "L1 · 消息与基础状态",
+  "fnthinkGrantLevelL1Desc": "配对即有：可接收纯文本通知，并只读查询电量、温度、信号、网络、设备信息与存储；不执行动作、不修改设置。",
+  "fnthinkGrantLevelL1Items": "包含：{items}",
+  "@fnthinkGrantLevelL1Items": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
   "fnthinkGrantLevelL2Title": "L2 · 应用动作",
   "fnthinkGrantLevelL2Desc": "逐项开启；只有勾选并保存的项才会被允许执行。",
   "fnthinkGrantLevelL3Title": "L3 · 系统设置",
   "fnthinkGrantLevelL3Desc": "默认全关、逐项开启；每次执行都需要本机确认，并携带凭据。",
   "fnthinkReportTitleDeviceState": "设备信息回传",
+  "fnthinkReportTitleBattery": "电量回传",
+  "fnthinkReportTitleTemperature": "温度回传",
+  "fnthinkReportTitleSignal": "信号状态回传",
+  "fnthinkReportTitleNetwork": "网络状态回传",
+  "fnthinkReportTitleStorage": "存储与内存回传",
+  "fnthinkReportSignalCellular": "蜂窝信号",
+  "fnthinkReportSignalWifi": "Wi-Fi 信号",
+  "fnthinkReportSignalValue": "{dbm} dBm（{level} 格）",
+  "@fnthinkReportSignalValue": {
+    "placeholders": {
+      "dbm": {
+        "type": "int"
+      },
+      "level": {
+        "type": "int"
+      }
+    }
+  },
+  "fnthinkReportNetworkValidated": "互联网连通验证",
+  "fnthinkReportNetworkYes": "通过",
+  "fnthinkReportNetworkNo": "未通过",
+  "fnthinkReportNetworkMetered": "按流量计费",
+  "fnthinkReportNetworkMeteredYes": "是",
+  "fnthinkReportNetworkMeteredNo": "否",
+  "fnthinkReportNetworkDown": "下行带宽",
+  "fnthinkReportNetworkUp": "上行带宽",
+  "fnthinkReportKbps": "{kbps} kbps",
+  "@fnthinkReportKbps": {
+    "placeholders": {
+      "kbps": {
+        "type": "int"
+      }
+    }
+  },
   "fnthinkReportTitleNotifications": "通知记录回传",
   "fnthinkReportTitleSms": "短信搜索回传",
   "fnthinkReportTitleCalls": "通话记录回传",

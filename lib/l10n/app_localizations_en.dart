@@ -2391,7 +2391,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyPermContent =>
-      'This App follows the principle of least privilege. The complete permission list and purposes are as follows:\n\nCore Permissions (Required):\n• Notification Listener: Read notification content for forwarding and the rule constraints\n• Internet (INTERNET): Webhook/email push and update checks\n• Foreground Service (FOREGROUND_SERVICE, etc.): Keeps the notification listener alive for timely delivery\n• Boot Completed (RECEIVE_BOOT_COMPLETED): Automatically restores the listener after reboot\n• Post Notifications (POST_NOTIFICATIONS): Sends local notification prompts\n• Wake Lock (WAKE_LOCK): Wakes the device for delayed/scheduled pushes\n\nAuxiliary Permissions (Optional):\n• Battery Optimization Whitelist (REQUEST_IGNORE_BATTERY_OPTIMIZATIONS): Prevents the system from restricting background services\n• SMS (RECEIVE_SMS/READ_SMS): Optional, for SMS notification recognition and forwarding\n• SMS retained on this device (the copy the notification listener stored): needs no extra system permission; only after you turn this switch on under \"Readable remotely\" may a paired device search that store by keyword (off means that store is never queried)\n• Phone State (READ_PHONE_STATE): Optional, for incoming call notification recognition\n• Call Log (READ_CALL_LOG): Optional; only after you enable it under \"Readable remotely\" and grant it may paired devices search this device\'s call log by keyword\n• Location (ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION): Optional; only after you enable it under \"Readable remotely\" and grant it may a paired device get and report this device\'s current location immediately on request (latitude, longitude, altitude, accuracy and address)\n• Camera (CAMERA): Optional; only after you enable it under \"Readable remotely\" and grant it may a paired device take one photo on this device (the photo file stays on this device, and the image is relayed with the reply message through the server to the device that asked for it, stored in both sides\' message history; the app must be open on screen)\n• Contacts (READ_CONTACTS): Optional; only after you enable it under \"Readable remotely\" and grant it may a paired device search this device’s contacts by name or number (read-only)\n• Storage (READ/WRITE_EXTERNAL_STORAGE): Export push history JSON and save update APKs\n• Install Unknown Apps (REQUEST_INSTALL_PACKAGES): Installs APKs for in-app updates\n• Query All Packages (QUERY_ALL_PACKAGES): Rule constraint condition configuration and app filtering\n• Vibrate (VIBRATE): Vibration for push prompts\n• Network State (ACCESS_NETWORK_STATE): Detects network connectivity\n\nAuxiliary permissions are only used after your explicit authorization and can be revoked anytime in system settings.';
+      'This App follows the principle of least privilege. The complete permission list and purposes are as follows:\n\nCore Permissions (Required):\n• Notification Listener: Read notification content for forwarding and the rule constraints\n• Internet (INTERNET): Webhook/email push and update checks\n• Foreground Service (FOREGROUND_SERVICE, etc.): Keeps the notification listener alive for timely delivery\n• Boot Completed (RECEIVE_BOOT_COMPLETED): Automatically restores the listener after reboot\n• Post Notifications (POST_NOTIFICATIONS): Sends local notification prompts\n• Wake Lock (WAKE_LOCK): Wakes the device for delayed/scheduled pushes\n\nAuxiliary Permissions (Optional):\n• L1 basic status queries (available after pairing): a paired device may read this device\'s battery, temperature, signal, network, device info, storage and memory; it never reads notifications, SMS, contacts, location, photos or other private content\n• Battery Optimization Whitelist (REQUEST_IGNORE_BATTERY_OPTIMIZATIONS): Prevents the system from restricting background services\n• SMS (RECEIVE_SMS/READ_SMS): Optional, for SMS notification recognition and forwarding\n• SMS retained on this device (the copy the notification listener stored): needs no extra system permission; only after you turn this switch on under \"Readable remotely\" may a paired device search that store by keyword (off means that store is never queried)\n• Phone State (READ_PHONE_STATE): Optional, for incoming call notification recognition; a paired device may also read cellular signal strength for L1 basic status queries\n• Call Log (READ_CALL_LOG): Optional; only after you enable it under \"Readable remotely\" and grant it may paired devices search this device\'s call log by keyword\n• Location (ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION): Optional; only after you enable it under \"Readable remotely\" and grant it may a paired device get and report this device\'s current location immediately on request (latitude, longitude, altitude, accuracy and address)\n• Camera (CAMERA): Optional; only after you enable it under \"Readable remotely\" and grant it may a paired device take one photo on this device (the photo file stays on this device, and the image is relayed with the reply message through the server to the device that asked for it, stored in both sides\' message history; the app must be open on screen)\n• Contacts (READ_CONTACTS): Optional; only after you enable it under \"Readable remotely\" and grant it may a paired device search this device’s contacts by name or number (read-only)\n• Storage (READ/WRITE_EXTERNAL_STORAGE): Export push history JSON and save update APKs\n• Install Unknown Apps (REQUEST_INSTALL_PACKAGES): Installs APKs for in-app updates\n• Query All Packages (QUERY_ALL_PACKAGES): Rule constraint condition configuration and app filtering\n• Vibrate (VIBRATE): Vibration for push prompts\n• Network State (ACCESS_NETWORK_STATE): Detects network connectivity\n• Wi-Fi State (ACCESS_WIFI_STATE): Reads the current Wi-Fi signal strength for L1 basic status queries\n\nAuxiliary permissions are only used after your explicit authorization and can be revoked anytime in system settings.';
 
   @override
   String get privacyChildTitle => 'Children\'s Privacy';
@@ -5851,6 +5851,27 @@ class AppLocalizationsEn extends AppLocalizations {
       'Enable or disable one push channel over there';
 
   @override
+  String get remoteActionBatteryGet => 'Check the other device\'s battery';
+
+  @override
+  String get remoteActionTemperatureGet =>
+      'Check the other device\'s temperature';
+
+  @override
+  String get remoteActionSignalGet => 'Check the other device\'s signal status';
+
+  @override
+  String get remoteActionNetworkGet =>
+      'Check the other device\'s network status';
+
+  @override
+  String get remoteActionDeviceInfo => 'Check the other device\'s device info';
+
+  @override
+  String get remoteActionStorageGet =>
+      'Check the other device\'s storage and memory';
+
+  @override
   String get remoteActionDeviceStatePush =>
       'Have the other device report its device state now';
 
@@ -6106,7 +6127,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get remoteSendLevelL1 =>
-      'Message tier: plain-text notices only; no actions or setting changes';
+      'Basic status: read-only queries for the other device\'s battery, temperature, signal, network, device info, storage and memory; available after pairing without per-item grants, and cannot run actions or change settings';
 
   @override
   String get remoteSendLevelL2 =>
@@ -7174,15 +7195,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get remoteSelfCheckFixPeerDetail => 'View peer details';
 
   @override
-  String get remoteReasonMessageLevelOnly =>
-      'L1 carries plain-text notices only; it cannot run actions or change settings';
-
-  @override
-  String get fnthinkGrantLevelL1Title => 'L1 · Notices';
+  String get fnthinkGrantLevelL1Title => 'L1 · Messages & basic status';
 
   @override
   String get fnthinkGrantLevelL1Desc =>
-      'Included with pairing: plain-text notices only; no actions or setting changes.';
+      'Included with pairing: plain-text notices plus read-only queries for battery, temperature, signal, network, device info, storage and memory; no actions or setting changes.';
+
+  @override
+  String fnthinkGrantLevelL1Items(String items) {
+    return 'Includes: $items';
+  }
 
   @override
   String get fnthinkGrantLevelL2Title => 'L2 · App actions';
@@ -7200,6 +7222,61 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fnthinkReportTitleDeviceState => 'Device info';
+
+  @override
+  String get fnthinkReportTitleBattery => 'Battery report';
+
+  @override
+  String get fnthinkReportTitleTemperature => 'Temperature report';
+
+  @override
+  String get fnthinkReportTitleSignal => 'Signal report';
+
+  @override
+  String get fnthinkReportTitleNetwork => 'Network report';
+
+  @override
+  String get fnthinkReportTitleStorage => 'Storage & memory report';
+
+  @override
+  String get fnthinkReportSignalCellular => 'Cellular signal';
+
+  @override
+  String get fnthinkReportSignalWifi => 'Wi-Fi signal';
+
+  @override
+  String fnthinkReportSignalValue(int dbm, int level) {
+    return '$dbm dBm ($level bars)';
+  }
+
+  @override
+  String get fnthinkReportNetworkValidated => 'Internet validation';
+
+  @override
+  String get fnthinkReportNetworkYes => 'Passed';
+
+  @override
+  String get fnthinkReportNetworkNo => 'Not passed';
+
+  @override
+  String get fnthinkReportNetworkMetered => 'Metered network';
+
+  @override
+  String get fnthinkReportNetworkMeteredYes => 'Yes';
+
+  @override
+  String get fnthinkReportNetworkMeteredNo => 'No';
+
+  @override
+  String get fnthinkReportNetworkDown => 'Downlink bandwidth';
+
+  @override
+  String get fnthinkReportNetworkUp => 'Uplink bandwidth';
+
+  @override
+  String fnthinkReportKbps(int kbps) {
+    return '$kbps kbps';
+  }
 
   @override
   String get fnthinkReportTitleNotifications => 'Notification report';

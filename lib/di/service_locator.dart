@@ -438,7 +438,12 @@ void setupLocator() {
       l3InPlace: (key) => getIt<FnthinkL3LocalState>().inPlace(key),
     ),
   );
-  // 两个执行器。
+  // 三个执行器（L1 只读基础状态查询、L2 应用动作、L3 系统设置）。
+  getIt.registerLazySingleton<DeviceL1Executor>(
+    () => DeviceL1Executor(
+      readSnapshot: () => getIt<DeviceInfoService>().getDeviceSnapshot(),
+    ),
+  );
   getIt.registerLazySingleton<DeviceL2Executor>(
     () => DeviceL2Executor(
       setListenerEnabled: ({required bool enabled}) async => enabled
@@ -560,6 +565,7 @@ void setupLocator() {
           getIt<FnthinkContractLoader>()
               .cached!
               .remoteExecutionDelayDefaultSeconds,
+      l1: getIt<DeviceL1Executor>(),
       l2: getIt<DeviceL2Executor>(),
       l3: getIt<DeviceL3Executor>(),
       // T134 尾巴：L3 两枚 toggle 的「本机能力在位」读口（唯一作者 FnthinkL3LocalState）。
@@ -572,12 +578,12 @@ void setupLocator() {
           DatabaseHelper().saveRemoteExecutionRecord(record),
       sendReceipt: (peer, receipt) => _sendRemoteReceipt(getIt, peer, receipt),
       // 回传（T124 片B）：产出那段正文，走**同一条消息路**发给发起的那一台。
-      // ⚠ 标题取契约声明的那一枚（`l2.reports[*].title`）—— 契约没声明就不发：
+      // ⚠ 标题取契约声明的那一枚（L2 / L1 reports[*].title）—— 契约没声明就不发：
       //   没有标题就发出去，收件端把一次回传读成一条普通通知。
       sendReport: (peer, action, payload) async {
-        final title = getIt<FnthinkContractLoader>().cached!.l2ReportTitle(
-          action,
-        );
+        final contract = getIt<FnthinkContractLoader>().cached!;
+        final title =
+            contract.l2ReportTitle(action) ?? contract.l1ReportTitle(action);
         if (title == null) return false;
         final result = await getIt<FnthinkReceiveCoordinator>().sendNotice(
           peer: peer,

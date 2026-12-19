@@ -153,6 +153,21 @@ class _FnthinkGrantEditorState extends State<FnthinkGrantEditor> {
           keyName: 'fnthink-grant-group-L1',
           text: l10n.fnthinkGrantLevelL1Desc,
         ),
+        Padding(
+          key: const ValueKey('fnthink-grant-L1-items'),
+          padding: const EdgeInsets.only(left: 2, bottom: 6),
+          child: Text(
+            l10n.fnthinkGrantLevelL1Items(
+              widget.contract.l1Actions
+                  .map((action) => fnthinkRemoteActionLabel(l10n, action))
+                  .join(' · '),
+            ),
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColors.secondaryLabel(context),
+            ),
+          ),
+        ),
         const SizedBox(height: 4),
         ..._levelGroup(
           l10n,

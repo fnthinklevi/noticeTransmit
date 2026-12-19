@@ -4,6 +4,7 @@ import 'package:fnthink_push/fnthink_push.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notice_transmit/models/delivery_status.dart';
 import 'package:notice_transmit/models/fnthink_remote_execution_record.dart';
+import 'package:notice_transmit/services/fnthink_l1_actions.dart';
 import 'package:notice_transmit/services/fnthink_l2_actions.dart';
 import 'package:notice_transmit/services/fnthink_l3_settings.dart';
 import 'package:notice_transmit/services/fnthink_remote_command_handler.dart';
@@ -21,6 +22,37 @@ import 'package:notice_transmit/services/remote_execution_notifier.dart';
 ///     而撤销那一下点下去毫无反应（撤销靠的就是那个已经随进程死掉的 Timer）。
 ///
 /// 时钟与延时都注入：这里不睡真表。
+class _RecordingL1 implements FnthinkL1Executor {
+  final List<String> calls = [];
+  String payload = '{"capturedAtMs":1}';
+  String? failReason;
+
+  Future<FnthinkL1Result> _record(String call) async {
+    calls.add(call);
+    final reason = failReason;
+    if (reason != null) return FnthinkL1Result.failed(reason);
+    return FnthinkL1Result.ok(payload);
+  }
+
+  @override
+  Future<FnthinkL1Result> queryBattery() => _record('queryBattery');
+
+  @override
+  Future<FnthinkL1Result> queryTemperature() => _record('queryTemperature');
+
+  @override
+  Future<FnthinkL1Result> querySignal() => _record('querySignal');
+
+  @override
+  Future<FnthinkL1Result> queryNetwork() => _record('queryNetwork');
+
+  @override
+  Future<FnthinkL1Result> queryDeviceInfo() => _record('queryDeviceInfo');
+
+  @override
+  Future<FnthinkL1Result> queryStorage() => _record('queryStorage');
+}
+
 class _RecordingL2 implements FnthinkL2Executor {
   final List<String> calls = [];
   bool ok = true;
@@ -171,6 +203,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final contract = FnthinkContract.readFile();
 
+  late _RecordingL1 l1Exec;
   late _RecordingL2 l2;
   late _RecordingL3 l3;
   late List<FnthinkRemoteExecutionRecord> saved;
@@ -183,6 +216,7 @@ void main() {
   var clock = DateTime.utc(2026, 10, 4, 9);
 
   setUp(() {
+    l1Exec = _RecordingL1();
     l2 = _RecordingL2()..gate = null;
     l3 = _RecordingL3();
     saved = [];
@@ -199,9 +233,11 @@ void main() {
   RemoteCommandRunner runner({
     RemoteExecutionNotifier? statusBar,
     bool l3Ok = true,
+    FnthinkL1Executor? l1,
   }) => RemoteCommandRunner(
     contract: contract,
     windowSeconds: () async => windowSeconds,
+    l1: l1 ?? l1Exec,
     l2: l2,
     l3: l3,
     l3InPlace: (_) async => l3Ok,
@@ -500,13 +536,44 @@ void main() {
     //   `T134 尾巴：执行前那一格改读本机状态` 那一组 ——
     //   读口从对端清单换成 FnthinkL3LocalState，行为用例跟判据走。）
 
-    test('L1 的 item 落在 L3 那张表上 ⇒ 照样走设置表（并集表）', () async {
+    test('远端 L1 的 item 落在 L3 表上 ⇒ 拒 unknown-action，不落设置表', () async {
       windowSeconds = 0;
       await runner().run(
         accepted(level: 'L1', item: 'exact_alarm'),
         messageId: '',
       );
-      expect(l3.calls, ['grant(exact_alarm)']);
+      expect(l3.calls, isEmpty);
+      expect(saved.last.state, RemoteExecutionStates.failed);
+      expect(saved.last.reason, 'unknown-action:exact_alarm');
+    });
+
+    test('远端 L1 只读状态查询 ⇒ 调 L1 执行器并回传，不碰 L2/L3', () async {
+      windowSeconds = 0;
+      l1Exec.payload = '{"batteryLevel":88,"batteryCharging":true}';
+      await runner().run(
+        accepted(level: 'L1', item: 'battery:get'),
+        messageId: '',
+      );
+      expect(l1Exec.calls, ['queryBattery']);
+      expect(l2.calls, isEmpty);
+      expect(l3.calls, isEmpty);
+      expect(reports, [
+        '8K3FJ6QPTM9WZ4VHNS|battery:get|{"batteryLevel":88,"batteryCharging":true}',
+      ]);
+      expect(saved.last.state, RemoteExecutionStates.done);
+      expect(saved.last.result, kFnthinkRemoteOutcomeReported);
+    });
+
+    test('远端 L1 回传发不出去 ⇒ failed report-not-sent', () async {
+      windowSeconds = 0;
+      reportOk = false;
+      await runner().run(
+        accepted(level: 'L1', item: 'signal:get'),
+        messageId: '',
+      );
+      expect(l1Exec.calls, ['querySignal']);
+      expect(saved.last.state, RemoteExecutionStates.failed);
+      expect(saved.last.reason, 'report-not-sent');
     });
 
     test('执行器说做不成 ⇒ failed，理由是它给的机器词', () async {

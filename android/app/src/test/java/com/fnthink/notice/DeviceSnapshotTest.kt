@@ -144,6 +144,8 @@ class DeviceSnapshotTest {
         assertTrue("全空快照必须记账，不能静默", unavailable.isNotEmpty())
         for (key in listOf(
             "model", "brand", "manufacturer", "osVersion", "sdkInt", "network",
+            "networkValidated", "networkMetered", "networkDownKbps", "networkUpKbps",
+            "cellularSignalDbm", "cellularSignalLevel", "wifiRssiDbm",
             "batteryLevel", "batteryCharging", "batteryChargingState",
             "batteryTemperatureC",
             "storageTotalMb", "storageFreeMb", "memoryTotalMb", "memoryAvailableMb",
@@ -166,6 +168,10 @@ class DeviceSnapshotTest {
             mapOf(
                 "model" to "M", "brand" to "B", "manufacturer" to "MF",
                 "osVersion" to "14", "sdkInt" to 34, "network" to "wifi",
+                "networkValidated" to true, "networkMetered" to false,
+                "networkDownKbps" to 15000, "networkUpKbps" to 3000,
+                "cellularSignalDbm" to -75, "cellularSignalLevel" to 3,
+                "wifiRssiDbm" to -58,
                 "batteryLevel" to 50, "batteryCharging" to true,
                 "batteryChargingState" to "charging",
                 "batteryTemperatureC" to 300, "storageTotalMb" to 1_000_000_000L,
@@ -177,6 +183,8 @@ class DeviceSnapshotTest {
         assertEquals(
             setOf(
                 "model", "brand", "manufacturer", "osVersion", "sdkInt", "network",
+                "networkValidated", "networkMetered", "networkDownKbps", "networkUpKbps",
+                "cellularSignalDbm", "cellularSignalLevel", "wifiRssiDbm",
                 "batteryLevel", "batteryCharging", "batteryChargingState",
                 "batteryTemperatureC",
                 "storageTotalMb", "storageFreeMb", "memoryTotalMb", "memoryAvailableMb",
@@ -197,6 +205,13 @@ class DeviceSnapshotTest {
                 "osVersion" to "14",
                 "sdkInt" to 34,
                 "network" to "wifi",
+                "networkValidated" to true,
+                "networkMetered" to false,
+                "networkDownKbps" to 15000,
+                "networkUpKbps" to 3000,
+                "cellularSignalDbm" to -75,
+                "cellularSignalLevel" to 3,
+                "wifiRssiDbm" to -58,
                 "batteryLevel" to 82,
                 "batteryCharging" to false,
                 "batteryChargingState" to "not_charging",
@@ -215,6 +230,13 @@ class DeviceSnapshotTest {
         assertEquals("MEIZU 21", out["model"])
         assertEquals(34, out["sdkInt"])
         assertEquals(82, out["batteryLevel"])
+        assertEquals(true, out["networkValidated"])
+        assertEquals(false, out["networkMetered"])
+        assertEquals(15000, out["networkDownKbps"])
+        assertEquals(3000, out["networkUpKbps"])
+        assertEquals(-75, out["cellularSignalDbm"])
+        assertEquals(3, out["cellularSignalLevel"])
+        assertEquals(-58, out["wifiRssiDbm"])
         assertEquals(false, out["batteryCharging"])
         // T186 片1：规则条件吃的是这一枚（三档），不是上面那枚布尔
         assertEquals("not_charging", out["batteryChargingState"])

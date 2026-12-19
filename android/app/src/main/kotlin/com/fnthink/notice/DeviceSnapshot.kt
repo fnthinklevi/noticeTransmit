@@ -6,11 +6,14 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.StatFs
 import android.os.SystemClock
 import android.provider.Settings
+import android.telephony.CellInfo
+import android.telephony.TelephonyManager
 import kotlin.math.roundToInt
 
 /**
@@ -37,6 +40,13 @@ object DeviceSnapshot {
     private const val KEY_OS_VERSION = "osVersion"
     private const val KEY_SDK_INT = "sdkInt"
     private const val KEY_NETWORK = "network"
+    private const val KEY_NETWORK_VALIDATED = "networkValidated"
+    private const val KEY_NETWORK_METERED = "networkMetered"
+    private const val KEY_NETWORK_DOWN_KBPS = "networkDownKbps"
+    private const val KEY_NETWORK_UP_KBPS = "networkUpKbps"
+    private const val KEY_CELLULAR_DBM = "cellularSignalDbm"
+    private const val KEY_CELLULAR_LEVEL = "cellularSignalLevel"
+    private const val KEY_WIFI_RSSI = "wifiRssiDbm"
     private const val KEY_BATTERY_LEVEL = "batteryLevel"
     private const val KEY_BATTERY_CHARGING = "batteryCharging"
     private const val KEY_BATTERY_CHARGING_STATE = "batteryChargingState"
@@ -69,6 +79,33 @@ object DeviceSnapshot {
         put(out, KEY_OS_VERSION, nonBlank(raw[KEY_OS_VERSION] as? String))
         put(out, KEY_SDK_INT, (raw[KEY_SDK_INT] as? Int)?.takeIf { it > 0 })
         put(out, KEY_NETWORK, nonBlank(raw[KEY_NETWORK] as? String))
+        put(out, KEY_NETWORK_VALIDATED, raw[KEY_NETWORK_VALIDATED] as? Boolean)
+        put(out, KEY_NETWORK_METERED, raw[KEY_NETWORK_METERED] as? Boolean)
+        put(
+            out,
+            KEY_NETWORK_DOWN_KBPS,
+            (raw[KEY_NETWORK_DOWN_KBPS] as? Int)?.takeIf { it > 0 },
+        )
+        put(
+            out,
+            KEY_NETWORK_UP_KBPS,
+            (raw[KEY_NETWORK_UP_KBPS] as? Int)?.takeIf { it > 0 },
+        )
+        put(
+            out,
+            KEY_CELLULAR_DBM,
+            (raw[KEY_CELLULAR_DBM] as? Int)?.takeIf { it in -140..-20 },
+        )
+        put(
+            out,
+            KEY_CELLULAR_LEVEL,
+            (raw[KEY_CELLULAR_LEVEL] as? Int)?.takeIf { it in 0..4 },
+        )
+        put(
+            out,
+            KEY_WIFI_RSSI,
+            (raw[KEY_WIFI_RSSI] as? Int)?.takeIf { it in -120..-1 },
+        )
 
         put(out, KEY_BATTERY_LEVEL, (raw[KEY_BATTERY_LEVEL] as? Int)?.takeIf { it in 0..100 })
         put(out, KEY_BATTERY_CHARGING, raw[KEY_BATTERY_CHARGING] as? Boolean)
@@ -165,6 +202,23 @@ object DeviceSnapshot {
         grab(KEY_OS_VERSION) { Build.VERSION.RELEASE }
         grab(KEY_SDK_INT) { Build.VERSION.SDK_INT }
         grab(KEY_NETWORK) { readNetworkType(context) }
+        val net = try {
+            readNetworkDetails(context)
+        } catch (e: Exception) {
+            null
+        }
+        grab(KEY_NETWORK_VALIDATED) { net?.validated }
+        grab(KEY_NETWORK_METERED) { net?.metered }
+        grab(KEY_NETWORK_DOWN_KBPS) { net?.downKbps }
+        grab(KEY_NETWORK_UP_KBPS) { net?.upKbps }
+        val cellular = try {
+            readCellularSignal(context)
+        } catch (e: Exception) {
+            null
+        }
+        grab(KEY_CELLULAR_DBM) { cellular?.first }
+        grab(KEY_CELLULAR_LEVEL) { cellular?.second }
+        grab(KEY_WIFI_RSSI) { readWifiRssi(context) }
 
         val sticky = try {
             context.registerReceiver(
@@ -257,6 +311,70 @@ object DeviceSnapshot {
             NetworkCapabilities.TRANSPORT_CELLULAR,
         ).filter { caps.hasTransport(it) }.toSet()
         return networkTypeOf(true, transports)
+    }
+
+    /** 当前活动网络的验证/计费/带宽详情；读不到或没有活动网络返回 null，不猜默认值。 */
+    private data class NetworkDetails(
+        val validated: Boolean?,
+        val metered: Boolean?,
+        val downKbps: Int?,
+        val upKbps: Int?,
+    )
+
+    private fun readNetworkDetails(context: Context): NetworkDetails? {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return null
+        val network = cm.activeNetwork ?: return null
+        val caps = cm.getNetworkCapabilities(network) ?: return null
+        return NetworkDetails(
+            validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+            metered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
+            downKbps = caps.linkDownstreamBandwidthKbps.takeIf { it > 0 },
+            upKbps = caps.linkUpstreamBandwidthKbps.takeIf { it > 0 },
+        )
+    }
+
+    /**
+     * 蜂窝信号强度：`TelephonyManager.signalStrength` 需 API 28+，dBm 从 API 29 的
+     * `cellSignalStrengths` 读第一枚有效值；读不到（无 SIM / 权限 / 旧系统）返回 null。
+     * 每个字段各自保持 null 语义 —— 不拿 0 格伪装成「信号极差」。
+     */
+    private fun readCellularSignal(context: Context): Pair<Int?, Int?>? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
+        val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
+            ?: return null
+        val ss = try {
+            tm.signalStrength
+        } catch (_: Exception) {
+            null
+        } ?: return null
+        val level = ss.level.takeIf { it in 0..4 }
+        var dbm: Int? = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            dbm = try {
+                ss.cellSignalStrengths
+                    .firstOrNull { it.dbm != CellInfo.UNAVAILABLE && it.dbm in -140..-20 }
+                    ?.dbm
+            } catch (_: Exception) {
+                null
+            }
+        }
+        if (dbm == null && level == null) return null
+        return dbm to level
+    }
+
+    /** Wi-Fi 当前连接 RSSI（dBm）；无 Wi-Fi 或读不到返回 null。 */
+    private fun readWifiRssi(context: Context): Int? {
+        val wm = context.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return null
+        val info = try {
+            @Suppress("DEPRECATION")
+            wm.connectionInfo
+        } catch (_: Exception) {
+            null
+        } ?: return null
+        @Suppress("DEPRECATION")
+        val rssi = info.rssi
+        return rssi.takeIf { it in -120..-1 }
     }
 
     /**

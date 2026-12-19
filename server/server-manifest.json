@@ -1,8 +1,8 @@
 {
   "_why": "服务端版本清单（构建产物）。由 npm run server:manifest 生成；运行时由 lib/serverVersion.js 逐文件 sha256 自检，/health 报 match/drift/unknown。不要手改：改文件请重跑 stamp + manifest。",
   "version": "v1.6.12",
-  "commit": "6c79db04",
-  "generatedAt": "2026-12-16T14:25:00.137Z",
+  "commit": "8edaf371",
+  "generatedAt": "2026-12-19T13:03:32.255Z",
   "algorithm": "sha256",
   "fileCount": 42,
   "files": {
@@ -46,7 +46,7 @@
     "lib/token_compare.js": "9d55862443b8bb27f86634ddaf6d9dad87b03542caccb9ad82783ff8ff1cf9ad",
     "package-lock.json": "0d6214789c7dfa75f69d5f7adda867675871b68ab42207360c86faa99d98d361",
     "package.json": "285725e3d13516c4a677d29708509ca6804c4e687a2d02810545cb7c789a7198",
-    "protocol/fnthink-v1.json": "e072ced2036ff50c47e77b2fe0df40ed653d9a2bae51d0b6f0a9bc872b04c340",
+    "protocol/fnthink-v1.json": "e8f1d7767e4209215819a02264c3869271df2e74dec993c4790763025edd9f2e",
     "server.js": "a278680e0d711f82caca3badc5afca50736ba7437f953eb8138ee30ef330dee4"
   }
 }

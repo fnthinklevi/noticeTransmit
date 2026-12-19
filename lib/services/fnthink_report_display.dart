@@ -15,6 +15,29 @@ import 'package:fnthink_push/fnthink_push.dart';
 import '../l10n/app_localizations.dart';
 import '../models/device_snapshot.dart';
 
+const Map<String, String> _machineReportActions = {
+  'battery-report': 'battery:get',
+  'temperature-report': 'temperature:get',
+  'signal-report': 'signal:get',
+  'network-report': 'network:get',
+  'device-info': 'device:info',
+  'storage-report': 'storage:get',
+  'notif-report': 'notifications:report',
+  'sms-search': 'sms:search',
+  'call-log-search': 'calls:search',
+  'contacts-search': 'contacts:search',
+  'location-report': 'location:get',
+  'camera-snap': 'camera:snap',
+};
+
+String? _reportAction(FnthinkContract? contract, String title) {
+  if (title.isEmpty) return null;
+  if (title == 'device-state') return 'device_state:push';
+  return contract?.l2ReportActionByTitle(title) ??
+      contract?.l1ReportActionByTitle(title) ??
+      _machineReportActions[title];
+}
+
 /// 把协议里的回传标题翻成当前语言的可读标题；不认识的标题原样返回。
 String fnthinkReportTitle(
   AppLocalizations l10n,
@@ -22,27 +45,22 @@ String fnthinkReportTitle(
   String title,
 ) {
   if (title.isEmpty) return title;
-  final action = title == 'device-state'
-      ? 'device_state:push'
-      : contract?.l2ReportActionByTitle(title);
+  final action = _reportAction(contract, title);
   return switch (action) {
     'device_state:push' => l10n.fnthinkReportTitleDeviceState,
+    'battery:get' => l10n.fnthinkReportTitleBattery,
+    'temperature:get' => l10n.fnthinkReportTitleTemperature,
+    'signal:get' => l10n.fnthinkReportTitleSignal,
+    'network:get' => l10n.fnthinkReportTitleNetwork,
+    'device:info' => l10n.fnthinkReportTitleDeviceState,
+    'storage:get' => l10n.fnthinkReportTitleStorage,
     'notifications:report' => l10n.fnthinkReportTitleNotifications,
     'sms:search' => l10n.fnthinkReportTitleSms,
     'calls:search' => l10n.fnthinkReportTitleCalls,
     'contacts:search' => l10n.fnthinkReportTitleContacts,
     'location:get' => l10n.fnthinkReportTitleLocation,
     'camera:snap' => l10n.fnthinkReportTitleCamera,
-    _ => switch (title) {
-      // 契约不可用时的兜底：线上这几个标题是稳定机器词。
-      'notif-report' => l10n.fnthinkReportTitleNotifications,
-      'sms-search' => l10n.fnthinkReportTitleSms,
-      'call-log-search' => l10n.fnthinkReportTitleCalls,
-      'contacts-search' => l10n.fnthinkReportTitleContacts,
-      'location-report' => l10n.fnthinkReportTitleLocation,
-      'camera-snap' => l10n.fnthinkReportTitleCamera,
-      _ => title,
-    },
+    _ => title,
   };
 }
 
@@ -57,23 +75,20 @@ String fnthinkReportDisplayBody({
   required String body,
 }) {
   if (body.trim().isEmpty) return body;
-  final action = title == 'device-state'
-      ? 'device_state:push'
-      : contract?.l2ReportActionByTitle(title);
+  final action = _reportAction(contract, title);
   final byAction = switch (action) {
     'device_state:push' => _formatDeviceState(l10n, body),
+    'battery:get' => _formatBattery(l10n, body),
+    'temperature:get' => _formatTemperature(l10n, body),
+    'signal:get' => _formatSignal(l10n, body),
+    'network:get' => _formatNetwork(l10n, body),
+    'device:info' => _formatDeviceInfo(l10n, body),
+    'storage:get' => _formatStorage(l10n, body),
     'location:get' => _formatLocation(l10n, body),
     'camera:snap' => _formatPhoto(l10n, body),
     _ => null,
   };
   if (byAction != null) return byAction;
-  // 契约不可用或标题不在 l2.reports 里时，按稳定机器词兜底。
-  if (title == 'location-report') {
-    return _formatLocation(l10n, body) ?? body;
-  }
-  if (title == 'camera-snap') {
-    return _formatPhoto(l10n, body) ?? body;
-  }
   return _formatGenericJson(l10n, body) ?? body;
 }
 
@@ -192,6 +207,223 @@ String? _networkLabel(AppLocalizations l10n, String? network) {
 }
 
 String _gb(double mb) => (mb / 1024).toStringAsFixed(1);
+
+void _addCaptured(AppLocalizations l10n, List<String> lines, int millis) {
+  if (millis > 0) {
+    lines.add(l10n.snapshotCapturedAt(_formatDateTime(millis)));
+  }
+}
+
+DeviceSnapshot? _snapshotOf(String body) {
+  final decoded = _decodeJson(body);
+  if (decoded is! Map) return null;
+  return DeviceSnapshot.fromMap(decoded);
+}
+
+/// L1 电量回传：只显示电量与充电状态。
+String? _formatBattery(AppLocalizations l10n, String body) {
+  final s = _snapshotOf(body);
+  if (s == null) return null;
+  final lines = <String>[];
+  final value = s.batteryLevel == null
+      ? l10n.unreadableField
+      : l10n.snapshotBatteryValue(
+          s.batteryLevel!,
+          s.batteryCharging == null
+              ? l10n.unreadableField
+              : (s.batteryCharging!
+                    ? l10n.batteryChargingState
+                    : l10n.batteryDischargingState),
+        );
+  lines.add(_line(l10n, l10n.snapshotBattery, value));
+  _addCaptured(l10n, lines, s.capturedAtMs);
+  return lines.join('\n');
+}
+
+/// L1 温度回传：当前快照只有电池温度这一项。
+String? _formatTemperature(AppLocalizations l10n, String body) {
+  final s = _snapshotOf(body);
+  if (s == null) return null;
+  final lines = <String>[
+    _line(
+      l10n,
+      l10n.snapshotBatteryTemp,
+      s.batteryTemperatureC == null
+          ? l10n.unreadableField
+          : l10n.snapshotBatteryTempValue(
+              s.batteryTemperatureC!.toStringAsFixed(1),
+            ),
+    ),
+  ];
+  _addCaptured(l10n, lines, s.capturedAtMs);
+  return lines.join('\n');
+}
+
+String _cellularSignalValue(AppLocalizations l10n, int? dbm, int? level) {
+  if (dbm == null && level == null) return l10n.unreadableField;
+  if (dbm != null && level != null) {
+    return l10n.fnthinkReportSignalValue(dbm, level);
+  }
+  if (dbm != null) return '$dbm dBm';
+  return '$level/4';
+}
+
+int _wifiBars(int rssi) {
+  if (rssi >= -55) return 4;
+  if (rssi >= -65) return 3;
+  if (rssi >= -75) return 2;
+  if (rssi >= -85) return 1;
+  return 0;
+}
+
+/// L1 信号回传：当前网络类型 + 蜂窝信号（dBm/档位）+ Wi-Fi RSSI（换算 0–4 格）。
+String? _formatSignal(AppLocalizations l10n, String body) {
+  final s = _snapshotOf(body);
+  if (s == null) return null;
+  final lines = <String>[
+    _line(
+      l10n,
+      l10n.snapshotNetwork,
+      _networkLabel(l10n, s.network) ?? l10n.unreadableField,
+    ),
+    _line(
+      l10n,
+      l10n.fnthinkReportSignalCellular,
+      _cellularSignalValue(l10n, s.cellularSignalDbm, s.cellularSignalLevel),
+    ),
+    _line(
+      l10n,
+      l10n.fnthinkReportSignalWifi,
+      s.wifiRssiDbm == null
+          ? l10n.unreadableField
+          : l10n.fnthinkReportSignalValue(
+              s.wifiRssiDbm!,
+              _wifiBars(s.wifiRssiDbm!),
+            ),
+    ),
+  ];
+  _addCaptured(l10n, lines, s.capturedAtMs);
+  return lines.join('\n');
+}
+
+/// L1 网络回传：类型、互联网连通验证、计费状态、上下行带宽。
+String? _formatNetwork(AppLocalizations l10n, String body) {
+  final s = _snapshotOf(body);
+  if (s == null) return null;
+  String yesNo(bool? value, String yes, String no) =>
+      value == null ? l10n.unreadableField : (value ? yes : no);
+  final lines = <String>[
+    _line(
+      l10n,
+      l10n.snapshotNetwork,
+      _networkLabel(l10n, s.network) ?? l10n.unreadableField,
+    ),
+    _line(
+      l10n,
+      l10n.fnthinkReportNetworkValidated,
+      yesNo(
+        s.networkValidated,
+        l10n.fnthinkReportNetworkYes,
+        l10n.fnthinkReportNetworkNo,
+      ),
+    ),
+    _line(
+      l10n,
+      l10n.fnthinkReportNetworkMetered,
+      yesNo(
+        s.networkMetered,
+        l10n.fnthinkReportNetworkMeteredYes,
+        l10n.fnthinkReportNetworkMeteredNo,
+      ),
+    ),
+    _line(
+      l10n,
+      l10n.fnthinkReportNetworkDown,
+      s.networkDownKbps == null
+          ? l10n.unreadableField
+          : l10n.fnthinkReportKbps(s.networkDownKbps!),
+    ),
+    _line(
+      l10n,
+      l10n.fnthinkReportNetworkUp,
+      s.networkUpKbps == null
+          ? l10n.unreadableField
+          : l10n.fnthinkReportKbps(s.networkUpKbps!),
+    ),
+  ];
+  _addCaptured(l10n, lines, s.capturedAtMs);
+  return lines.join('\n');
+}
+
+/// L1 设备信息回传：型号/品牌/厂商/系统/亮度/运行时长。
+String? _formatDeviceInfo(AppLocalizations l10n, String body) {
+  final s = _snapshotOf(body);
+  if (s == null) return null;
+  final system = s.osVersion == null
+      ? l10n.unreadableField
+      : (s.sdkInt == null
+            ? 'Android ${s.osVersion}'
+            : l10n.snapshotSystemVersionValue(s.osVersion!, s.sdkInt!));
+  final brightness = s.brightnessPercent == null
+      ? l10n.unreadableField
+      : l10n.snapshotBrightnessValue(
+          s.brightnessPercent!,
+          switch (s.brightnessMode) {
+            'auto' => l10n.brightnessModeAuto,
+            'manual' => l10n.brightnessModeManual,
+            _ => l10n.unreadableField,
+          },
+        );
+  final uptime = s.uptimeSeconds == null
+      ? l10n.unreadableField
+      : l10n.snapshotUptimeValue(
+          s.uptimeSeconds! ~/ 86400,
+          (s.uptimeSeconds! % 86400) ~/ 3600,
+          (s.uptimeSeconds! % 3600) ~/ 60,
+        );
+  final lines = <String>[
+    _line(l10n, l10n.snapshotModel, s.model ?? l10n.unreadableField),
+    _line(l10n, l10n.snapshotBrand, s.brand ?? l10n.unreadableField),
+    _line(
+      l10n,
+      l10n.snapshotManufacturer,
+      s.manufacturer ?? l10n.unreadableField,
+    ),
+    _line(l10n, l10n.snapshotSystemVersion, system),
+    _line(l10n, l10n.snapshotBrightness, brightness),
+    _line(l10n, l10n.snapshotUptime, uptime),
+  ];
+  _addCaptured(l10n, lines, s.capturedAtMs);
+  return lines.join('\n');
+}
+
+/// L1 存储与内存回传。
+String? _formatStorage(AppLocalizations l10n, String body) {
+  final s = _snapshotOf(body);
+  if (s == null) return null;
+  final used = s.storageUsedMb;
+  final totalStorage = s.storageTotalMb;
+  final totalMemory = s.memoryTotalMb;
+  final availableMemory = s.memoryAvailableMb;
+  final lines = <String>[
+    _line(
+      l10n,
+      l10n.snapshotStorage,
+      used == null || totalStorage == null
+          ? l10n.unreadableField
+          : l10n.snapshotStorageValue(_gb(used), _gb(totalStorage)),
+    ),
+    _line(
+      l10n,
+      l10n.snapshotMemory,
+      availableMemory == null || totalMemory == null
+          ? l10n.unreadableField
+          : l10n.snapshotMemoryValue(_gb(availableMemory), _gb(totalMemory)),
+    ),
+  ];
+  _addCaptured(l10n, lines, s.capturedAtMs);
+  return lines.join('\n');
+}
 
 /// 当前定位 JSON → 可读文本；同时兼容旧版接收端回传的单行坐标文本。
 String? _formatLocation(AppLocalizations l10n, String body) {

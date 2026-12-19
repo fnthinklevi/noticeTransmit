@@ -50,7 +50,7 @@ class _MemStorage implements SecureStorageService {
 ///  ① 开关关着 ⇒ 回「不是指令」而不是「拒」—— 回拒会把那条消息吃掉且不显示，
 ///     用户唯一看到的是"对方说发了，我这儿什么也没有"；
 ///  ② 凭据错 / 渠道不对 / item 不认得 ⇒ 那一档**拒**，而 L2 不带凭据放行；
-///  ③ item **分档判**：L2 走动作表、L3 走设置表、远端 L1 只承载纯文本消息（带动作一律拒）；
+///  ③ item **分档判**：L2 走动作表、L3 走设置表、远端 L1 走只读基础状态查询表（带 L2/L3 项一律拒）；
 ///  ④ 来源渠道按**契约那一档**判（`remoteExecutionSourcesFor`），不写死。
 /// 本机通知那一路的替身包名（T145：这一路的「哪些应用才允许」只认它）。
 const _localPkg = 'com.example.trigger';
@@ -376,13 +376,44 @@ void main() {
       expect((parsed as RemoteCommandRejected).reason, startsWith('item:'));
     });
 
-    test('远端 L1 是纯消息档：带 L2 动作或 L3 设置一律拒 message-level-only', () async {
+    test('远端 L1 只认 L1 只读查询表：L2 动作或 L3 设置一律拒 unknown-action', () async {
       final r = await recognizer();
       for (final item in const ['alert:ring', 'exact_alarm']) {
         final parsed = await r.parse(msg(wire(level: 'L1', item: item)));
         expect(parsed, isA<RemoteCommandRejected>());
-        expect((parsed as RemoteCommandRejected).reason, 'message-level-only');
+        expect(
+          (parsed as RemoteCommandRejected).reason,
+          'item:unknown-action:$item',
+        );
       }
+    });
+
+    test('远端 L1 只读基础状态查询 ⇒ 无凭据、无需逐条清单直接放行', () async {
+      final r = await recognizer(
+        grants: (peer) async => FnthinkGrant(
+          maxLevel: contract.capabilityLevels.first,
+          items: const [],
+        ),
+      );
+      for (final item in contract.l1Actions) {
+        expect(
+          await r.parse(msg(wire(level: 'L1', item: item))),
+          isA<RemoteCommandAccepted>(),
+          reason: '$item 配对即有',
+        );
+      }
+    });
+
+    test('远端 L1 查询不接受参数 ⇒ unexpected-argument', () async {
+      final r = await recognizer();
+      final parsed = await r.parse(
+        msg(wire(level: 'L1', item: 'battery:get/extra')),
+      );
+      expect(parsed, isA<RemoteCommandRejected>());
+      expect(
+        (parsed as RemoteCommandRejected).reason,
+        'item:unexpected-argument:battery:get',
+      );
     });
 
     test('三档都不认得的 item ⇒ 拒', () async {
@@ -706,9 +737,9 @@ void main() {
       }
     });
 
-    test('⚠ 远端 L1 带任何动作（含 channel:toggle）都先被挡在消息档之外', () async {
-      // 旧实现让 L1 走 L2∪L3 并集且无凭据；现在 L1 只发纯文本消息，
-      // 带动作的 L1 指令在词表档位这一步就拒，不再进入参数形状判定。
+    test('⚠ 远端 L1 带任何 L2 动作（含 channel:toggle）都先被挡在 L1 词表之外', () async {
+      // L1 只认只读基础状态查询表；带参数的 L2 动作在词表档位这一步就拒，
+      // 不再进入参数形状判定。
       final r = await recognizer();
       for (final item in const [
         'channel:toggle/webhook:acme',
@@ -716,7 +747,10 @@ void main() {
       ]) {
         final parsed = await r.parse(msg(wire(level: 'L1', item: item)));
         expect(parsed, isA<RemoteCommandRejected>());
-        expect((parsed as RemoteCommandRejected).reason, 'message-level-only');
+        expect(
+          (parsed as RemoteCommandRejected).reason,
+          'item:unknown-action:channel:toggle',
+        );
       }
     });
 

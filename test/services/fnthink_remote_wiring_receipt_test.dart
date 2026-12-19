@@ -14,6 +14,8 @@ import 'package:notice_transmit/services/remote_execution_notifier.dart';
 import 'package:notice_transmit/services/secure_storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/noop_l1_executor.dart';
+
 /// 发起端认领回执那一格（T143 片2）：**接线**层，不是判定层。
 ///
 /// 这一组只钉三件事，而它们都不是 `remoteOutRowForReceipt` 那条纯函数能表达的：
@@ -143,6 +145,7 @@ void main() {
     final runner = RemoteCommandRunner(
       contract: contract,
       windowSeconds: () async => 0,
+      l1: const NoopL1Executor(),
       l2: _NoopL2(),
       l3: _NoopL3(),
       l3InPlace: (_) async => true,

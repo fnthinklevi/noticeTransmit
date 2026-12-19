@@ -16,6 +16,19 @@ class DeviceSnapshot {
   /// `wifi` / `cellular` / `vpn` / `ethernet` / `other` / `none`
   final String? network;
 
+  /// 当前活动网络是否通过系统互联网连通验证 / 是否按流量计费。
+  final bool? networkValidated;
+  final bool? networkMetered;
+
+  /// 活动网络能力给出的上下行链路带宽估算（kbps）。
+  final int? networkDownKbps;
+  final int? networkUpKbps;
+
+  /// 蜂窝信号强度（dBm）与 0–4 档；Wi-Fi RSSI（dBm）。
+  final int? cellularSignalDbm;
+  final int? cellularSignalLevel;
+  final int? wifiRssiDbm;
+
   final int? batteryLevel;
   final bool? batteryCharging;
 
@@ -48,6 +61,13 @@ class DeviceSnapshot {
     this.osVersion,
     this.sdkInt,
     this.network,
+    this.networkValidated,
+    this.networkMetered,
+    this.networkDownKbps,
+    this.networkUpKbps,
+    this.cellularSignalDbm,
+    this.cellularSignalLevel,
+    this.wifiRssiDbm,
     this.batteryLevel,
     this.batteryCharging,
     this.batteryChargingState,
@@ -71,6 +91,7 @@ class DeviceSnapshot {
 
     int? intOf(String key) => (map[key] as num?)?.toInt();
     double? doubleOf(String key) => (map[key] as num?)?.toDouble();
+    bool? boolOf(String key) => map[key] as bool?;
 
     return DeviceSnapshot(
       model: str('model'),
@@ -79,6 +100,13 @@ class DeviceSnapshot {
       osVersion: str('osVersion'),
       sdkInt: intOf('sdkInt'),
       network: str('network'),
+      networkValidated: boolOf('networkValidated'),
+      networkMetered: boolOf('networkMetered'),
+      networkDownKbps: intOf('networkDownKbps'),
+      networkUpKbps: intOf('networkUpKbps'),
+      cellularSignalDbm: intOf('cellularSignalDbm'),
+      cellularSignalLevel: intOf('cellularSignalLevel'),
+      wifiRssiDbm: intOf('wifiRssiDbm'),
       batteryLevel: intOf('batteryLevel'),
       batteryCharging: map['batteryCharging'] as bool?,
       batteryChargingState: str('batteryChargingState'),
@@ -110,6 +138,13 @@ class DeviceSnapshot {
     'osVersion': osVersion,
     'sdkInt': sdkInt,
     'network': network,
+    'networkValidated': networkValidated,
+    'networkMetered': networkMetered,
+    'networkDownKbps': networkDownKbps,
+    'networkUpKbps': networkUpKbps,
+    'cellularSignalDbm': cellularSignalDbm,
+    'cellularSignalLevel': cellularSignalLevel,
+    'wifiRssiDbm': wifiRssiDbm,
     'batteryLevel': batteryLevel,
     'batteryCharging': batteryCharging,
     'batteryChargingState': batteryChargingState,

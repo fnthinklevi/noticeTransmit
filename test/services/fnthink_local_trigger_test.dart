@@ -9,6 +9,7 @@ import 'package:notice_transmit/services/fnthink_l2_actions.dart';
 import 'package:notice_transmit/services/fnthink_l3_settings.dart';
 
 import '../support/fnthink_grant_fixtures.dart';
+import '../support/noop_l1_executor.dart';
 
 import 'package:notice_transmit/services/fnthink_remote_command_handler.dart';
 import 'package:notice_transmit/services/fnthink_remote_execution.dart';
@@ -207,6 +208,7 @@ void main() {
     final runner = RemoteCommandRunner(
       contract: contract,
       windowSeconds: () async => 0,
+      l1: const NoopL1Executor(),
       l2: l2,
       l3: _NoopL3(),
       l3InPlace: (_) async => true,

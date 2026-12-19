@@ -7,6 +7,7 @@ import 'remote_execution_notifier.dart';
 
 import '../models/delivery_status.dart';
 import '../models/fnthink_remote_execution_record.dart';
+import 'fnthink_l1_actions.dart';
 import 'fnthink_l2_actions.dart';
 import 'fnthink_l3_settings.dart';
 import 'fnthink_remote_command_handler.dart';
@@ -42,6 +43,7 @@ class RemoteCommandRunner extends ChangeNotifier {
   RemoteCommandRunner({
     required this.contract,
     required this.windowSeconds,
+    required this.l1,
     required this.l2,
     required this.l3,
     required this.saveRecord,
@@ -67,6 +69,7 @@ class RemoteCommandRunner extends ChangeNotifier {
   /// （用户选了哪一档、有没有越界）由 `FnthinkRemoteSettings` 单独断。
   final Future<int> Function() windowSeconds;
 
+  final FnthinkL1Executor l1;
   final FnthinkL2Executor l2;
   final FnthinkL3Executor l3;
 
@@ -410,7 +413,7 @@ class RemoteCommandRunner extends ChangeNotifier {
     );
   }
 
-  /// 按档派发（L1 走并集那张表：先动作表、再设置表，与判定层同一顺序）。
+  /// 按档派发（L1 只读基础状态查询、L2 动作、L3 设置，三表互斥）。
   ///
   /// ⚠ **`requiresExistingGrantFrom` 在这里判的是本机状态**（T134 尾巴）：
   ///   唯一作者 `FnthinkL3LocalState`，在 parseL3Item 之前那一发 ——
@@ -424,6 +427,29 @@ class RemoteCommandRunner extends ChangeNotifier {
     FnthinkRemoteExecutionRecord record,
   ) async {
     try {
+      // 远端 L1：只读基础状态查询（本机白名单触发复用 L1 信封但走 L2 动作表，
+      // 见 recognizer `_rejectItem`，这里按来源区分，不能用档位一刀切）。
+      if (record.level == 'L1' &&
+          record.source != contract.remoteExecutionLocalTriggerSource) {
+        final parsed = parseL1Item(contract, record.item);
+        if (parsed is FnthinkL1Rejected) {
+          return (ok: false, reason: parsed.reason, outcome: '');
+        }
+        final action = (parsed as FnthinkL1Ok).action;
+        final r = await dispatchL1Action(contract, l1, action);
+        if (!r.ok) {
+          return (ok: false, reason: r.reason ?? 'report-failed', outcome: '');
+        }
+        final payload = r.payload;
+        if (payload == null || payload.isEmpty) {
+          return (ok: false, reason: 'report-failed', outcome: '');
+        }
+        final sent = await sendReport(record.peerAddress, action.name, payload);
+        if (!sent) {
+          return (ok: false, reason: 'report-not-sent', outcome: '');
+        }
+        return (ok: true, reason: null, outcome: kFnthinkRemoteOutcomeReported);
+      }
       if (record.level == 'L3') {
         final base = contract.grantItemBase(record.item);
         if (contract.l3SettingsRequiringExistingGrant.contains(base) &&
@@ -456,17 +482,9 @@ class RemoteCommandRunner extends ChangeNotifier {
       }
       final parsed = parseL2Item(contract, record.item);
       if (parsed is FnthinkL2Rejected) {
-        // 不在这一档的动作表里：L1 仍可能在 L3 那张设置表上（并集表，见判定层注释）。
-        final asL3 = contract.l3Settings[record.item];
-        if (asL3 == null) {
-          return (ok: false, reason: parsed.reason, outcome: '');
-        }
-        final r = await dispatchL3Setting(contract, l3, asL3);
-        return (
-          ok: r.ok,
-          reason: r.reason,
-          outcome: r.ok ? kFnthinkRemoteOutcomeSet : '',
-        );
+        // 档位词表互斥：L2（以及复用 L1 信封的本机触发）只走 L2 动作表，
+        // 不认识就失败，绝不回退到 L3 设置表 —— 那会让越界指令绕过档位边界。
+        return (ok: false, reason: parsed.reason, outcome: '');
       }
       final action = (parsed as FnthinkL2Ok).action;
       // ⚠ 参数取**从 item 里解析出来的那一份**（`action.argument`），

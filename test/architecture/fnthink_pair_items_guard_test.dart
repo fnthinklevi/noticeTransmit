@@ -28,6 +28,7 @@ void main() {
   /// 契约那两张表的**全部项名** + 三种参数形状里的**取值**（族、两个目标词）。
   /// 页面里出现其中任何一个字面量都是抄的。
   final allVocabulary = <String>[
+    ...contract.l1Actions,
     ...contract.l2Actions,
     ...contract.l3Settings.keys,
     ...contract.l2ChannelTargetFamilies,

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fnthink_push/fnthink_push.dart';
 
 import '../models/fnthink_inbox_message.dart';
+import 'fnthink_l1_actions.dart';
 import 'fnthink_l2_actions.dart';
 import 'fnthink_remote_execution.dart';
 import 'fnthink_remote_settings.dart';
@@ -29,7 +30,7 @@ import 'remote_credential_store.dart';
 /// 再开一个类型就是让那条判据有两个读者。
 ///
 /// ## item 的判据**分档**（与 T50/T51 同一纪律，不共用一张表）
-/// - 远端 L1 → **纯消息档**：带任何动作 item 一律拒 `message-level-only`；
+/// - 远端 L1 → 只认 L1 只读基础状态查询表（`capabilities.l1.actions`）；
 /// - 本机白名单通知触发 → 仍借 L1 信封，但只按 L2 动作表判（不改 L3 设置）；
 /// - L2 → `parseL2Item`；L3 → `parseL3Item`（**只判"认不认得"**）。
 ///
@@ -201,9 +202,7 @@ class RemoteCommandRecognizer {
     // ⑤ item 在不在那一档的词表里。
     final bad = await _rejectItem(command, source: source);
     if (bad != null) {
-      // L1 消息档的拒绝是「档位只能发消息」，不是「这一项不认识」，不套 item: 包装。
-      final reason = bad == 'message-level-only' ? bad : 'item:$bad';
-      return RemoteCommandRejected(command, sender, reason, source);
+      return RemoteCommandRejected(command, sender, 'item:$bad', source);
     }
     return RemoteCommandAccepted(
       command: command,
@@ -217,8 +216,8 @@ class RemoteCommandRecognizer {
   /// 回 null = 认得；回一句 = 拒的理由。
   ///
   /// 档位边界（维护者 2026-12-19 补）：
-  /// - 来自幻念推送（远端）的 **L1 只承载纯文本消息**，带任何动作 item 一律拒
-  ///   `message-level-only`（L1 不再当作“能发一切”的万能档）；
+  /// - 来自幻念推送（远端）的 **L1 只承载纯文本消息与只读基础状态查询**，
+  ///   带 L1 词表外的动作（如 L2 动作 / L3 设置）一律拒 `unknown-action`；
   /// - 本机白名单通知触发复用同一个 L1 信封，但它**不是远端指令**、没有凭据入口，
   ///   只在来源闸 + 白名单开关都放行后执行 **L2 应用动作**，不能改 L3 设置；
   /// - L2 只认 L2 动作，L3 只认 L3 设置（L3 的逐项前置由 `_rejectL3Item` 判）。
@@ -228,14 +227,16 @@ class RemoteCommandRecognizer {
     RemoteCommand command, {
     required String source,
   }) async {
+    final isRemoteL1 =
+        command.level == 'L1' &&
+        source != contract.remoteExecutionLocalTriggerSource;
+    if (isRemoteL1) {
+      final parsed = parseL1Item(contract, command.item);
+      return parsed is FnthinkL1Rejected ? parsed.reason : null;
+    }
     final word = switch (command.level) {
       'L3' => await _rejectL3Item(command),
-      'L2' => _rejectL2Item(command.item),
-      _ =>
-        source == contract.remoteExecutionLocalTriggerSource
-            // 本机白名单触发仍借用 L1 信封：只放 L2 应用动作，不再放 L3 设置。
-            ? _rejectL2Item(command.item)
-            : 'message-level-only',
+      _ => _rejectL2Item(command.item),
     };
     if (word != null) return word;
     // ⚠⚠ 动作名与参数**都**从 `parseL2Item` 的结果取，不要直接碰 `command.item`：

@@ -236,10 +236,12 @@ class _FnthinkSendPageState extends State<FnthinkSendPage> {
     if (!mounted) return;
     setState(() {
       if (contract != null) {
-        // 指令档默认落在第一个可用指令档（L2 应用动作）：L1 只承载纯文本通知，
-        // 不再是可执行动作的档位。
+        // 指令档默认停在 L2 应用动作（保留既有入口行为）；需要只读基础状态时
+        // 切到同列的 L1 档。
         final commandLevels = fnthinkCommandLevels(contract);
-        if (commandLevels.isNotEmpty) {
+        if (commandLevels.contains('L2')) {
+          _level = 'L2';
+        } else if (commandLevels.isNotEmpty) {
           _level = commandLevels.first;
         } else if (contract.capabilityLevels.isNotEmpty) {
           _level = contract.capabilityLevels.first;
@@ -288,13 +290,13 @@ class _FnthinkSendPageState extends State<FnthinkSendPage> {
 
   /// 这一档**能发**的动作（词表从契约来，页面不写死任何一个动作名）。
   ///
-  /// 三档边界互斥：L1 消息档无动作，L2 只列应用动作（已剔除与 L3 `monitoring`
-  /// 重叠的旧监听启停动作），L3 只列系统设置。
+  /// 三档边界互斥：L1 只列只读基础状态查询，L2 只列应用动作（已剔除与 L3
+  /// `monitoring` 重叠的旧监听启停动作），L3 只列系统设置。
   List<String> _actionsFor(FnthinkContract contract, String level) =>
       fnthinkActionsForLevel(contract, level);
 
   bool _needsArgument(FnthinkContract contract, String level) {
-    if (level == 'L3') return false;
+    if (level != 'L2') return false;
     return contract.l2ActionsRequiringArgument.contains(_item);
   }
 
@@ -1139,8 +1141,7 @@ class _FnthinkSendPageState extends State<FnthinkSendPage> {
 
   /// 档位那一组（T204 ②：收进「这一档要做什么」同一张卡，不再单开一张卡）。
   ///
-  /// 指令档只列可执行档位：L1 是纯文本消息档（已在页面顶部的两档选择里），
-  /// 混进来会让 L1/L2/L3 看起来都能发动作 —— 正是档位重叠的来源。
+  /// 指令档按契约列三个互斥档位：L1 只读基础状态查询、L2 应用动作、L3 系统设置。
   /// 换档时把那一档用不上的动作摘掉：留着上一个档的动作名，用户会发出一条对方那边
   /// 压根没有的项。
   List<Widget> _levelRows(AppLocalizations l10n) {
@@ -1163,6 +1164,8 @@ class _FnthinkSendPageState extends State<FnthinkSendPage> {
                   : () => setState(() {
                       _level = level;
                       _item = '';
+                      _l3Want = null;
+                      _channelWant = null;
                     }),
             ),
         ],
@@ -1197,7 +1200,7 @@ class _FnthinkSendPageState extends State<FnthinkSendPage> {
         if (actions.isEmpty)
           FnthinkNote(keyName: 'remote-send-actions-empty', text: l10n.unknown)
         else
-          // T146（裁定 5「当前过于杂乱」）：18 枚平铺的清单按主题分栏。
+          // T146（裁定 5「当前过于杂乱」）：契约派生的动作清单按主题分栏。
           // ⚠ 分栏只改"画在哪一栏底下"：chip 的 key 里仍是契约那个动作名，
           //   按 key 点 chip 的六处用例与闸门的路线一个字都不动。
           //   组标题走 `FnthinkRowLabel`（同意屏那一格的分组标题同一枚件）—— 早前这里用

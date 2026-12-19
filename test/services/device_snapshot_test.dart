@@ -29,6 +29,13 @@ void main() {
     'osVersion': '14',
     'sdkInt': 34,
     'network': 'wifi',
+    'networkValidated': true,
+    'networkMetered': false,
+    'networkDownKbps': 15000,
+    'networkUpKbps': 3000,
+    'cellularSignalDbm': -75,
+    'cellularSignalLevel': 3,
+    'wifiRssiDbm': -58,
     'batteryLevel': 82,
     'batteryCharging': false,
     // T186 片1：规则条件 charging_state 吃的那一档（与上面那枚布尔同一条事实：没在充）
@@ -52,6 +59,13 @@ void main() {
       expect(s.osVersion, '14');
       expect(s.sdkInt, 34);
       expect(s.network, 'wifi');
+      expect(s.networkValidated, isTrue);
+      expect(s.networkMetered, isFalse);
+      expect(s.networkDownKbps, 15000);
+      expect(s.networkUpKbps, 3000);
+      expect(s.cellularSignalDbm, -75);
+      expect(s.cellularSignalLevel, 3);
+      expect(s.wifiRssiDbm, -58);
       expect(s.batteryLevel, 82);
       expect(s.batteryCharging, isFalse);
       expect(s.batteryChargingState, 'not_charging');
@@ -102,6 +116,10 @@ void main() {
       final decoded = jsonDecode(encoded) as Map<String, dynamic>;
       final roundTrip = DeviceSnapshot.fromMap(decoded);
       expect(roundTrip.model, s.model);
+      expect(roundTrip.networkValidated, s.networkValidated);
+      expect(roundTrip.networkDownKbps, s.networkDownKbps);
+      expect(roundTrip.cellularSignalDbm, s.cellularSignalDbm);
+      expect(roundTrip.wifiRssiDbm, s.wifiRssiDbm);
       expect(roundTrip.batteryLevel, s.batteryLevel);
       expect(roundTrip.unavailable, s.unavailable);
     });
@@ -152,7 +170,7 @@ void main() {
 
     /// Dart 从快照里读的键：helper 形式（`str('x')`）与直接下标（`map['x']`）两种都要收
     final dartKeys = <String>{
-      ...RegExp(r"\b(?:str|intOf|doubleOf)\('([A-Za-z]+)'\)")
+      ...RegExp(r"\b(?:str|intOf|doubleOf|boolOf)\('([A-Za-z]+)'\)")
           .allMatches(dartSrc)
           .map((m) => m.group(1)!),
       ...RegExp(r"\bmap\['([A-Za-z]+)'\]")

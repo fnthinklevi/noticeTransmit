@@ -4282,7 +4282,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyPermContent.
   ///
   /// In zh, this message translates to:
-  /// **'本应用遵循最小权限原则，以下为完整权限清单及用途说明：\n\n核心权限（必需）：\n• 通知使用权（Notification Listener）：读取通知内容，实现转发与规则约束功能\n• 网络访问（INTERNET）：Webhook/邮件推送与版本更新检查\n• 前台服务（FOREGROUND_SERVICE 等）：保持通知监听服务常驻，确保消息及时推送\n• 开机自启动（RECEIVE_BOOT_COMPLETED）：设备重启后自动恢复通知监听服务\n• 通知发送（POST_NOTIFICATIONS）：发送本地通知提示\n• 唤醒锁（WAKE_LOCK）：延迟/定时推送到点唤醒设备\n\n辅助权限（可选）：\n• 电量优化白名单（REQUEST_IGNORE_BATTERY_OPTIMIZATIONS）：避免系统限制后台服务\n• 短信（RECEIVE_SMS/READ_SMS）：可选，用于短信通知识别与转发\n• 本机短信留存（通知监听写入数据库的部分）：无需额外系统权限；仅在「可被远程读取的内容」中开启此项后，允许已配对设备按关键词检索该留存（关闭时不会查询该留存）\n• 电话状态（READ_PHONE_STATE）：可选，用于来电通知识别\n• 通话记录（READ_CALL_LOG）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备按关键词检索本机通话记录\n• 位置（ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备在收到指令时立刻获取并回传本机当前位置（经纬度、高度、精度与地址）\n• 相机（CAMERA）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备让本机拍一张照片（照片文件保存在本机，图像随回传消息经服务器中转发回发起设备，双方消息历史各保存一份；且要求本应用界面处于开启状态）\n• 通讯录（READ_CONTACTS）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备按姓名或号码检索本机通讯录（只读，不写入）\n• 存储（READ/WRITE_EXTERNAL_STORAGE）：导出推送历史 JSON、保存更新 APK\n• 安装未知应用（REQUEST_INSTALL_PACKAGES）：应用内在线更新时安装 APK\n• 查询已安装应用（QUERY_ALL_PACKAGES）：规则约束的条件配置与应用过滤\n• 振动（VIBRATE）：推送提示振动\n• 网络状态（ACCESS_NETWORK_STATE）：检测网络连接状态\n\n以上辅助权限均在您主动授权后使用，可随时在系统设置中关闭。'**
+  /// **'本应用遵循最小权限原则，以下为完整权限清单及用途说明：\n\n核心权限（必需）：\n• 通知使用权（Notification Listener）：读取通知内容，实现转发与规则约束功能\n• 网络访问（INTERNET）：Webhook/邮件推送与版本更新检查\n• 前台服务（FOREGROUND_SERVICE 等）：保持通知监听服务常驻，确保消息及时推送\n• 开机自启动（RECEIVE_BOOT_COMPLETED）：设备重启后自动恢复通知监听服务\n• 通知发送（POST_NOTIFICATIONS）：发送本地通知提示\n• 唤醒锁（WAKE_LOCK）：延迟/定时推送到点唤醒设备\n\n辅助权限（可选）：\n• L1 基础状态查询（配对即有）：已配对设备可只读查询本电量、温度、信号、网络、设备信息、存储与内存，不读取通知/短信/通讯录/位置/照片等私人内容\n• 电量优化白名单（REQUEST_IGNORE_BATTERY_OPTIMIZATIONS）：避免系统限制后台服务\n• 短信（RECEIVE_SMS/READ_SMS）：可选，用于短信通知识别与转发\n• 本机短信留存（通知监听写入数据库的部分）：无需额外系统权限；仅在「可被远程读取的内容」中开启此项后，允许已配对设备按关键词检索该留存（关闭时不会查询该留存）\n• 电话状态（READ_PHONE_STATE）：可选，用于来电通知识别；已配对设备也可在 L1 基础状态查询中读取蜂窝信号强度\n• 通话记录（READ_CALL_LOG）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备按关键词检索本机通话记录\n• 位置（ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备在收到指令时立刻获取并回传本机当前位置（经纬度、高度、精度与地址）\n• 相机（CAMERA）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备让本机拍一张照片（照片文件保存在本机，图像随回传消息经服务器中转发回发起设备，双方消息历史各保存一份；且要求本应用界面处于开启状态）\n• 通讯录（READ_CONTACTS）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备按姓名或号码检索本机通讯录（只读，不写入）\n• 存储（READ/WRITE_EXTERNAL_STORAGE）：导出推送历史 JSON、保存更新 APK\n• 安装未知应用（REQUEST_INSTALL_PACKAGES）：应用内在线更新时安装 APK\n• 查询已安装应用（QUERY_ALL_PACKAGES）：规则约束的条件配置与应用过滤\n• 振动（VIBRATE）：推送提示振动\n• 网络状态（ACCESS_NETWORK_STATE）：检测网络连接状态\n• Wi-Fi 状态（ACCESS_WIFI_STATE）：读取当前 Wi-Fi 信号强度，用于 L1 基础状态查询\n\n以上辅助权限均在您主动授权后使用，可随时在系统设置中关闭。'**
   String get privacyPermContent;
 
   /// No description provided for @privacyChildTitle.
@@ -9911,6 +9911,42 @@ abstract class AppLocalizations {
   /// **'启停对面某一条推送通道'**
   String get remoteActionChannelToggle;
 
+  /// No description provided for @remoteActionBatteryGet.
+  ///
+  /// In zh, this message translates to:
+  /// **'查询对面设备电量'**
+  String get remoteActionBatteryGet;
+
+  /// No description provided for @remoteActionTemperatureGet.
+  ///
+  /// In zh, this message translates to:
+  /// **'查询对面设备温度'**
+  String get remoteActionTemperatureGet;
+
+  /// No description provided for @remoteActionSignalGet.
+  ///
+  /// In zh, this message translates to:
+  /// **'查询对面设备信号状态'**
+  String get remoteActionSignalGet;
+
+  /// No description provided for @remoteActionNetworkGet.
+  ///
+  /// In zh, this message translates to:
+  /// **'查询对面设备网络状态'**
+  String get remoteActionNetworkGet;
+
+  /// No description provided for @remoteActionDeviceInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'查询对面设备信息'**
+  String get remoteActionDeviceInfo;
+
+  /// No description provided for @remoteActionStorageGet.
+  ///
+  /// In zh, this message translates to:
+  /// **'查询对面存储与内存'**
+  String get remoteActionStorageGet;
+
   /// No description provided for @remoteActionDeviceStatePush.
   ///
   /// In zh, this message translates to:
@@ -10334,7 +10370,7 @@ abstract class AppLocalizations {
   /// No description provided for @remoteSendLevelL1.
   ///
   /// In zh, this message translates to:
-  /// **'消息档：只发纯文本通知，不执行动作、不改设置'**
+  /// **'基础状态：只读查询对方电量、温度、信号、网络、设备信息与存储；配对即有、无需逐项授权，不执行动作或修改设置'**
   String get remoteSendLevelL1;
 
   /// No description provided for @remoteSendLevelL2.
@@ -11963,23 +11999,23 @@ abstract class AppLocalizations {
   /// **'查看对端详情'**
   String get remoteSelfCheckFixPeerDetail;
 
-  /// No description provided for @remoteReasonMessageLevelOnly.
-  ///
-  /// In zh, this message translates to:
-  /// **'L1 只支持纯文本消息，不能执行动作或修改设置'**
-  String get remoteReasonMessageLevelOnly;
-
   /// No description provided for @fnthinkGrantLevelL1Title.
   ///
   /// In zh, this message translates to:
-  /// **'L1 · 消息通知'**
+  /// **'L1 · 消息与基础状态'**
   String get fnthinkGrantLevelL1Title;
 
   /// No description provided for @fnthinkGrantLevelL1Desc.
   ///
   /// In zh, this message translates to:
-  /// **'配对即有：只接收纯文本通知，不执行动作、不修改设置。'**
+  /// **'配对即有：可接收纯文本通知，并只读查询电量、温度、信号、网络、设备信息与存储；不执行动作、不修改设置。'**
   String get fnthinkGrantLevelL1Desc;
+
+  /// No description provided for @fnthinkGrantLevelL1Items.
+  ///
+  /// In zh, this message translates to:
+  /// **'包含：{items}'**
+  String fnthinkGrantLevelL1Items(String items);
 
   /// No description provided for @fnthinkGrantLevelL2Title.
   ///
@@ -12010,6 +12046,108 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'设备信息回传'**
   String get fnthinkReportTitleDeviceState;
+
+  /// No description provided for @fnthinkReportTitleBattery.
+  ///
+  /// In zh, this message translates to:
+  /// **'电量回传'**
+  String get fnthinkReportTitleBattery;
+
+  /// No description provided for @fnthinkReportTitleTemperature.
+  ///
+  /// In zh, this message translates to:
+  /// **'温度回传'**
+  String get fnthinkReportTitleTemperature;
+
+  /// No description provided for @fnthinkReportTitleSignal.
+  ///
+  /// In zh, this message translates to:
+  /// **'信号状态回传'**
+  String get fnthinkReportTitleSignal;
+
+  /// No description provided for @fnthinkReportTitleNetwork.
+  ///
+  /// In zh, this message translates to:
+  /// **'网络状态回传'**
+  String get fnthinkReportTitleNetwork;
+
+  /// No description provided for @fnthinkReportTitleStorage.
+  ///
+  /// In zh, this message translates to:
+  /// **'存储与内存回传'**
+  String get fnthinkReportTitleStorage;
+
+  /// No description provided for @fnthinkReportSignalCellular.
+  ///
+  /// In zh, this message translates to:
+  /// **'蜂窝信号'**
+  String get fnthinkReportSignalCellular;
+
+  /// No description provided for @fnthinkReportSignalWifi.
+  ///
+  /// In zh, this message translates to:
+  /// **'Wi-Fi 信号'**
+  String get fnthinkReportSignalWifi;
+
+  /// No description provided for @fnthinkReportSignalValue.
+  ///
+  /// In zh, this message translates to:
+  /// **'{dbm} dBm（{level} 格）'**
+  String fnthinkReportSignalValue(int dbm, int level);
+
+  /// No description provided for @fnthinkReportNetworkValidated.
+  ///
+  /// In zh, this message translates to:
+  /// **'互联网连通验证'**
+  String get fnthinkReportNetworkValidated;
+
+  /// No description provided for @fnthinkReportNetworkYes.
+  ///
+  /// In zh, this message translates to:
+  /// **'通过'**
+  String get fnthinkReportNetworkYes;
+
+  /// No description provided for @fnthinkReportNetworkNo.
+  ///
+  /// In zh, this message translates to:
+  /// **'未通过'**
+  String get fnthinkReportNetworkNo;
+
+  /// No description provided for @fnthinkReportNetworkMetered.
+  ///
+  /// In zh, this message translates to:
+  /// **'按流量计费'**
+  String get fnthinkReportNetworkMetered;
+
+  /// No description provided for @fnthinkReportNetworkMeteredYes.
+  ///
+  /// In zh, this message translates to:
+  /// **'是'**
+  String get fnthinkReportNetworkMeteredYes;
+
+  /// No description provided for @fnthinkReportNetworkMeteredNo.
+  ///
+  /// In zh, this message translates to:
+  /// **'否'**
+  String get fnthinkReportNetworkMeteredNo;
+
+  /// No description provided for @fnthinkReportNetworkDown.
+  ///
+  /// In zh, this message translates to:
+  /// **'下行带宽'**
+  String get fnthinkReportNetworkDown;
+
+  /// No description provided for @fnthinkReportNetworkUp.
+  ///
+  /// In zh, this message translates to:
+  /// **'上行带宽'**
+  String get fnthinkReportNetworkUp;
+
+  /// No description provided for @fnthinkReportKbps.
+  ///
+  /// In zh, this message translates to:
+  /// **'{kbps} kbps'**
+  String fnthinkReportKbps(int kbps);
 
   /// No description provided for @fnthinkReportTitleNotifications.
   ///

@@ -99,6 +99,130 @@ void main() {
       expect(enText, isNot(contains('型号')));
     });
 
+    test('L1 六类状态回传标题与正文逐项可读化', () {
+      expect(
+        fnthinkReportTitle(zh, contract, 'battery-report'),
+        zh.fnthinkReportTitleBattery,
+      );
+      expect(
+        fnthinkReportTitle(zh, contract, 'signal-report'),
+        zh.fnthinkReportTitleSignal,
+      );
+      expect(
+        fnthinkReportTitle(en, contract, 'network-report'),
+        en.fnthinkReportTitleNetwork,
+      );
+      expect(
+        fnthinkReportTitle(zh, contract, 'device-info'),
+        zh.fnthinkReportTitleDeviceState,
+      );
+      expect(
+        fnthinkReportTitle(zh, contract, 'storage-report'),
+        zh.fnthinkReportTitleStorage,
+      );
+
+      final battery = fnthinkReportDisplayBody(
+        l10n: zh,
+        contract: contract,
+        title: 'battery-report',
+        body: jsonEncode({
+          'batteryLevel': 85,
+          'batteryCharging': true,
+          'capturedAtMs': 1752205200000,
+        }),
+      );
+      expect(battery, contains(zh.snapshotBattery));
+      expect(battery, contains('85%'));
+      expect(battery, isNot(contains('"batteryLevel"')));
+
+      final temperature = fnthinkReportDisplayBody(
+        l10n: zh,
+        contract: contract,
+        title: 'temperature-report',
+        body: jsonEncode({'batteryTemperatureC': 31.5}),
+      );
+      expect(temperature, contains(zh.snapshotBatteryTemp));
+      expect(temperature, contains('31.5'));
+
+      final signal = fnthinkReportDisplayBody(
+        l10n: zh,
+        contract: contract,
+        title: 'signal-report',
+        body: jsonEncode({
+          'network': 'wifi',
+          'cellularSignalDbm': -75,
+          'cellularSignalLevel': 3,
+          'wifiRssiDbm': -58,
+        }),
+      );
+      expect(signal, contains(zh.netWifi));
+      expect(signal, contains(zh.fnthinkReportSignalCellular));
+      expect(signal, contains(zh.fnthinkReportSignalValue(-75, 3)));
+      expect(signal, contains(zh.fnthinkReportSignalWifi));
+      expect(signal, contains(zh.fnthinkReportSignalValue(-58, 3)));
+
+      final network = fnthinkReportDisplayBody(
+        l10n: zh,
+        contract: contract,
+        title: 'network-report',
+        body: jsonEncode({
+          'network': 'wifi',
+          'networkValidated': true,
+          'networkMetered': false,
+          'networkDownKbps': 15000,
+          'networkUpKbps': 3000,
+        }),
+      );
+      expect(network, contains(zh.fnthinkReportNetworkValidated));
+      expect(network, contains(zh.fnthinkReportNetworkYes));
+      expect(network, contains(zh.fnthinkReportNetworkMetered));
+      expect(network, contains(zh.fnthinkReportNetworkMeteredNo));
+      expect(network, contains(zh.fnthinkReportKbps(15000)));
+      expect(network, contains(zh.fnthinkReportKbps(3000)));
+
+      final info = fnthinkReportDisplayBody(
+        l10n: zh,
+        contract: contract,
+        title: 'device-info',
+        body: jsonEncode({
+          'model': 'Pixel 9 Pro',
+          'osVersion': '16',
+          'sdkInt': 36,
+          'brightnessPercent': 60,
+          'brightnessMode': 'auto',
+        }),
+      );
+      expect(info, contains(zh.snapshotModel));
+      expect(info, contains('Pixel 9 Pro'));
+      expect(info, contains(zh.snapshotUptime));
+      expect(info, isNot(contains('"model"')));
+
+      final storage = fnthinkReportDisplayBody(
+        l10n: zh,
+        contract: contract,
+        title: 'storage-report',
+        body: jsonEncode({
+          'storageTotalMb': 102400,
+          'storageFreeMb': 51200,
+          'memoryTotalMb': 8192,
+          'memoryAvailableMb': 4096,
+        }),
+      );
+      expect(storage, contains(zh.snapshotStorage));
+      expect(storage, contains('50.0 GB'));
+      expect(storage, contains(zh.snapshotMemory));
+
+      // 读不到的字段必须显式写"未读取到"，不能用 0 顶替。
+      final missing = fnthinkReportDisplayBody(
+        l10n: zh,
+        contract: contract,
+        title: 'battery-report',
+        body: '{}',
+      );
+      expect(missing, contains(zh.snapshotBattery));
+      expect(missing, contains(zh.unreadableField));
+    });
+
     test('坏载荷/空对象回退原文，不把消息显示变空', () {
       const broken = '{"model": "x", ';
       expect(

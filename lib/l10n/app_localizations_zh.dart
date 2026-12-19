@@ -2293,7 +2293,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get privacyPermContent =>
-      '本应用遵循最小权限原则，以下为完整权限清单及用途说明：\n\n核心权限（必需）：\n• 通知使用权（Notification Listener）：读取通知内容，实现转发与规则约束功能\n• 网络访问（INTERNET）：Webhook/邮件推送与版本更新检查\n• 前台服务（FOREGROUND_SERVICE 等）：保持通知监听服务常驻，确保消息及时推送\n• 开机自启动（RECEIVE_BOOT_COMPLETED）：设备重启后自动恢复通知监听服务\n• 通知发送（POST_NOTIFICATIONS）：发送本地通知提示\n• 唤醒锁（WAKE_LOCK）：延迟/定时推送到点唤醒设备\n\n辅助权限（可选）：\n• 电量优化白名单（REQUEST_IGNORE_BATTERY_OPTIMIZATIONS）：避免系统限制后台服务\n• 短信（RECEIVE_SMS/READ_SMS）：可选，用于短信通知识别与转发\n• 本机短信留存（通知监听写入数据库的部分）：无需额外系统权限；仅在「可被远程读取的内容」中开启此项后，允许已配对设备按关键词检索该留存（关闭时不会查询该留存）\n• 电话状态（READ_PHONE_STATE）：可选，用于来电通知识别\n• 通话记录（READ_CALL_LOG）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备按关键词检索本机通话记录\n• 位置（ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备在收到指令时立刻获取并回传本机当前位置（经纬度、高度、精度与地址）\n• 相机（CAMERA）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备让本机拍一张照片（照片文件保存在本机，图像随回传消息经服务器中转发回发起设备，双方消息历史各保存一份；且要求本应用界面处于开启状态）\n• 通讯录（READ_CONTACTS）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备按姓名或号码检索本机通讯录（只读，不写入）\n• 存储（READ/WRITE_EXTERNAL_STORAGE）：导出推送历史 JSON、保存更新 APK\n• 安装未知应用（REQUEST_INSTALL_PACKAGES）：应用内在线更新时安装 APK\n• 查询已安装应用（QUERY_ALL_PACKAGES）：规则约束的条件配置与应用过滤\n• 振动（VIBRATE）：推送提示振动\n• 网络状态（ACCESS_NETWORK_STATE）：检测网络连接状态\n\n以上辅助权限均在您主动授权后使用，可随时在系统设置中关闭。';
+      '本应用遵循最小权限原则，以下为完整权限清单及用途说明：\n\n核心权限（必需）：\n• 通知使用权（Notification Listener）：读取通知内容，实现转发与规则约束功能\n• 网络访问（INTERNET）：Webhook/邮件推送与版本更新检查\n• 前台服务（FOREGROUND_SERVICE 等）：保持通知监听服务常驻，确保消息及时推送\n• 开机自启动（RECEIVE_BOOT_COMPLETED）：设备重启后自动恢复通知监听服务\n• 通知发送（POST_NOTIFICATIONS）：发送本地通知提示\n• 唤醒锁（WAKE_LOCK）：延迟/定时推送到点唤醒设备\n\n辅助权限（可选）：\n• L1 基础状态查询（配对即有）：已配对设备可只读查询本电量、温度、信号、网络、设备信息、存储与内存，不读取通知/短信/通讯录/位置/照片等私人内容\n• 电量优化白名单（REQUEST_IGNORE_BATTERY_OPTIMIZATIONS）：避免系统限制后台服务\n• 短信（RECEIVE_SMS/READ_SMS）：可选，用于短信通知识别与转发\n• 本机短信留存（通知监听写入数据库的部分）：无需额外系统权限；仅在「可被远程读取的内容」中开启此项后，允许已配对设备按关键词检索该留存（关闭时不会查询该留存）\n• 电话状态（READ_PHONE_STATE）：可选，用于来电通知识别；已配对设备也可在 L1 基础状态查询中读取蜂窝信号强度\n• 通话记录（READ_CALL_LOG）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备按关键词检索本机通话记录\n• 位置（ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备在收到指令时立刻获取并回传本机当前位置（经纬度、高度、精度与地址）\n• 相机（CAMERA）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备让本机拍一张照片（照片文件保存在本机，图像随回传消息经服务器中转发回发起设备，双方消息历史各保存一份；且要求本应用界面处于开启状态）\n• 通讯录（READ_CONTACTS）：可选，仅在「可被远程读取的内容」中开启并授权后，允许已配对设备按姓名或号码检索本机通讯录（只读，不写入）\n• 存储（READ/WRITE_EXTERNAL_STORAGE）：导出推送历史 JSON、保存更新 APK\n• 安装未知应用（REQUEST_INSTALL_PACKAGES）：应用内在线更新时安装 APK\n• 查询已安装应用（QUERY_ALL_PACKAGES）：规则约束的条件配置与应用过滤\n• 振动（VIBRATE）：推送提示振动\n• 网络状态（ACCESS_NETWORK_STATE）：检测网络连接状态\n• Wi-Fi 状态（ACCESS_WIFI_STATE）：读取当前 Wi-Fi 信号强度，用于 L1 基础状态查询\n\n以上辅助权限均在您主动授权后使用，可随时在系统设置中关闭。';
 
   @override
   String get privacyChildTitle => '儿童隐私';
@@ -5527,6 +5527,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get remoteActionChannelToggle => '启停对面某一条推送通道';
 
   @override
+  String get remoteActionBatteryGet => '查询对面设备电量';
+
+  @override
+  String get remoteActionTemperatureGet => '查询对面设备温度';
+
+  @override
+  String get remoteActionSignalGet => '查询对面设备信号状态';
+
+  @override
+  String get remoteActionNetworkGet => '查询对面设备网络状态';
+
+  @override
+  String get remoteActionDeviceInfo => '查询对面设备信息';
+
+  @override
+  String get remoteActionStorageGet => '查询对面存储与内存';
+
+  @override
   String get remoteActionDeviceStatePush => '让对面立刻回一份设备状态';
 
   @override
@@ -5754,7 +5772,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get remoteSendLevel => '选择发送档位';
 
   @override
-  String get remoteSendLevelL1 => '消息档：只发纯文本通知，不执行动作、不改设置';
+  String get remoteSendLevelL1 =>
+      '基础状态：只读查询对方电量、温度、信号、网络、设备信息与存储；配对即有、无需逐项授权，不执行动作或修改设置';
 
   @override
   String get remoteSendLevelL2 => '应用动作：仅经幻念推送，凭据可选；只列 L2 应用动作，逐项授权后执行';
@@ -6718,13 +6737,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get remoteSelfCheckFixPeerDetail => '查看对端详情';
 
   @override
-  String get remoteReasonMessageLevelOnly => 'L1 只支持纯文本消息，不能执行动作或修改设置';
+  String get fnthinkGrantLevelL1Title => 'L1 · 消息与基础状态';
 
   @override
-  String get fnthinkGrantLevelL1Title => 'L1 · 消息通知';
+  String get fnthinkGrantLevelL1Desc =>
+      '配对即有：可接收纯文本通知，并只读查询电量、温度、信号、网络、设备信息与存储；不执行动作、不修改设置。';
 
   @override
-  String get fnthinkGrantLevelL1Desc => '配对即有：只接收纯文本通知，不执行动作、不修改设置。';
+  String fnthinkGrantLevelL1Items(String items) {
+    return '包含：$items';
+  }
 
   @override
   String get fnthinkGrantLevelL2Title => 'L2 · 应用动作';
@@ -6740,6 +6762,61 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get fnthinkReportTitleDeviceState => '设备信息回传';
+
+  @override
+  String get fnthinkReportTitleBattery => '电量回传';
+
+  @override
+  String get fnthinkReportTitleTemperature => '温度回传';
+
+  @override
+  String get fnthinkReportTitleSignal => '信号状态回传';
+
+  @override
+  String get fnthinkReportTitleNetwork => '网络状态回传';
+
+  @override
+  String get fnthinkReportTitleStorage => '存储与内存回传';
+
+  @override
+  String get fnthinkReportSignalCellular => '蜂窝信号';
+
+  @override
+  String get fnthinkReportSignalWifi => 'Wi-Fi 信号';
+
+  @override
+  String fnthinkReportSignalValue(int dbm, int level) {
+    return '$dbm dBm（$level 格）';
+  }
+
+  @override
+  String get fnthinkReportNetworkValidated => '互联网连通验证';
+
+  @override
+  String get fnthinkReportNetworkYes => '通过';
+
+  @override
+  String get fnthinkReportNetworkNo => '未通过';
+
+  @override
+  String get fnthinkReportNetworkMetered => '按流量计费';
+
+  @override
+  String get fnthinkReportNetworkMeteredYes => '是';
+
+  @override
+  String get fnthinkReportNetworkMeteredNo => '否';
+
+  @override
+  String get fnthinkReportNetworkDown => '下行带宽';
+
+  @override
+  String get fnthinkReportNetworkUp => '上行带宽';
+
+  @override
+  String fnthinkReportKbps(int kbps) {
+    return '$kbps kbps';
+  }
 
   @override
   String get fnthinkReportTitleNotifications => '通知记录回传';
