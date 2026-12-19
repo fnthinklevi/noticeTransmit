@@ -340,8 +340,10 @@ T=$(flutter test 2>&1 | tail -1)
 flutter test test/architecture/channel_evidence_matrix_test.dart 2>&1 \
     | grep -E "T09 待人工盖章" \
     | while IFS= read -r line; do warn "$line"; done
-(cd android && ./gradlew testDebugUnitTest --console=plain > /tmp/rel_ci.log 2>&1)
-[ $? -eq 0 ] && ok "gradlew testDebugUnitTest" || fail "gradlew testDebugUnitTest（见 /tmp/rel_ci.log）"
+# 只跑 app 模块单测（与 base.md §10.2 步骤 9.1 / analyze.yml 的 `:app:testDebugUnitTest` 一致）；
+# 不带模块前缀会把 camera_android_camerax 等插件自带单测一起拉起，其中 Robolectric 用例会在本机挂死。
+(cd android && ./gradlew :app:testDebugUnitTest --console=plain > /tmp/rel_ci.log 2>&1)
+[ $? -eq 0 ] && ok "gradlew :app:testDebugUnitTest" || fail "gradlew :app:testDebugUnitTest（见 /tmp/rel_ci.log）"
 if bash .github/scripts/check_version_consistency.sh > /tmp/rel_consistency.log 2>&1; then
     ok "check_version_consistency.sh（含 l10n 漏翻）"
 else
