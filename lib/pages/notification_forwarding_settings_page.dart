@@ -3,22 +3,33 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/sms_service.dart';
-import '../widgets/app_glass.dart';
-import '../widgets/app_card_style.dart';
 import '../theme/app_colors.dart';
+import '../widgets/app_card_style.dart';
+import '../widgets/app_glass.dart';
 import '../widgets/ios_dialog_actions.dart';
 
-/// 短信/来电监听设置页：总开关、监听卡选择（同时作用于短信和电话）、验证码开关
-class SmsMonitorSettingsPage extends StatefulWidget {
+/// 1.9「通知转发设置」统一设置页：
+/// 亮屏时不转发通知、仅转发电话与短信、短信监听（总开关 / 监听卡 / 验证码监听）。
+///
+/// 入口固定在「更多」页「推送通道」分组框下侧；首页不再重复放这些开关
+/// （首页只保留服务状态里的「仅电话短信」状态提示）。
+class NotificationForwardingSettingsPage extends StatefulWidget {
   final SmsService smsService;
 
-  const SmsMonitorSettingsPage({super.key, required this.smsService});
+  const NotificationForwardingSettingsPage({
+    super.key,
+    required this.smsService,
+  });
 
   @override
-  State<SmsMonitorSettingsPage> createState() => _SmsMonitorSettingsPageState();
+  State<NotificationForwardingSettingsPage> createState() =>
+      _NotificationForwardingSettingsPageState();
 }
 
-class _SmsMonitorSettingsPageState extends State<SmsMonitorSettingsPage> {
+class _NotificationForwardingSettingsPageState
+    extends State<NotificationForwardingSettingsPage> {
+  late bool _unlockedScreenNoForward;
+  late bool _callSmsForwarding;
   late bool _smsMonitorEnabled;
   late String _simFilter;
   late bool _codeMonitorEnabled;
@@ -26,24 +37,41 @@ class _SmsMonitorSettingsPageState extends State<SmsMonitorSettingsPage> {
   @override
   void initState() {
     super.initState();
+    _unlockedScreenNoForward = widget.smsService.unlockedScreenNoForward;
+    _callSmsForwarding = widget.smsService.callSmsForwarding;
     _smsMonitorEnabled = widget.smsService.smsMonitorEnabled;
     _simFilter = widget.smsService.simFilter;
     _codeMonitorEnabled = widget.smsService.codeMonitorEnabled;
   }
 
+  Future<void> _toggleUnlockedScreenNoForward(bool value) async {
+    await widget.smsService.saveUnlockedScreenNoForward(value);
+    if (!mounted) return;
+    setState(() => _unlockedScreenNoForward = value);
+  }
+
+  Future<void> _toggleCallSmsForwarding(bool value) async {
+    await widget.smsService.saveCallSmsForwarding(value);
+    if (!mounted) return;
+    setState(() => _callSmsForwarding = value);
+  }
+
   Future<void> _toggleSmsMonitor(bool value) async {
-    setState(() => _smsMonitorEnabled = value);
     await widget.smsService.saveSmsMonitorEnabled(value);
+    if (!mounted) return;
+    setState(() => _smsMonitorEnabled = value);
   }
 
   Future<void> _toggleCodeMonitor(bool value) async {
-    setState(() => _codeMonitorEnabled = value);
     await widget.smsService.saveCodeMonitorEnabled(value);
+    if (!mounted) return;
+    setState(() => _codeMonitorEnabled = value);
   }
 
   Future<void> _selectSimFilter(String value) async {
-    setState(() => _simFilter = value);
     await widget.smsService.saveSimFilter(value);
+    if (!mounted) return;
+    setState(() => _simFilter = value);
     // 选择指定卡时提醒：部分短信（通知兜底链路）无法识别所属卡，设置对其无效
     if (value != 'all' && mounted) {
       final l10n = AppLocalizations.of(context);
@@ -64,7 +92,7 @@ class _SmsMonitorSettingsPageState extends State<SmsMonitorSettingsPage> {
       backgroundColor: Colors.transparent,
       appBar: GlassAppBar(
         title: Text(
-          l10n.smsMonitorSettings,
+          l10n.notificationForwardingSettings,
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
         ),
       ),
@@ -72,12 +100,33 @@ class _SmsMonitorSettingsPageState extends State<SmsMonitorSettingsPage> {
         padding: EdgeInsets.fromLTRB(16, 12 + topInset, 16, 24),
         children: [
           _buildSwitchCard(
+            icon: Icons.visibility_off_outlined,
+            iconColor: AppColors.indigo,
+            title: l10n.unlockedScreenNoForward,
+            subtitle: l10n.unlockedScreenNoForwardDesc,
+            value: _unlockedScreenNoForward,
+            onChanged: _toggleUnlockedScreenNoForward,
+            switchKey: const ValueKey('unlocked-screen-no-forward-switch'),
+          ),
+          const SizedBox(height: 12),
+          _buildSwitchCard(
+            icon: Icons.phone_in_talk_outlined,
+            iconColor: AppColors.blue,
+            title: l10n.callSmsForwarding,
+            subtitle: l10n.callSmsForwardingDesc,
+            value: _callSmsForwarding,
+            onChanged: _toggleCallSmsForwarding,
+            switchKey: const ValueKey('call-sms-forwarding-switch'),
+          ),
+          const SizedBox(height: 12),
+          _buildSwitchCard(
             icon: Icons.sms_outlined,
             iconColor: AppColors.green,
             title: l10n.smsMonitor,
             subtitle: l10n.smsMonitorTotalDesc,
             value: _smsMonitorEnabled,
             onChanged: _toggleSmsMonitor,
+            switchKey: const ValueKey('sms-monitor-switch'),
           ),
           const SizedBox(height: 12),
           _buildSimFilterCard(l10n),
@@ -89,6 +138,7 @@ class _SmsMonitorSettingsPageState extends State<SmsMonitorSettingsPage> {
             subtitle: l10n.codeMonitorDesc,
             value: _codeMonitorEnabled,
             onChanged: _toggleCodeMonitor,
+            switchKey: const ValueKey('code-monitor-switch'),
           ),
         ],
       ),
@@ -102,6 +152,7 @@ class _SmsMonitorSettingsPageState extends State<SmsMonitorSettingsPage> {
     required String subtitle,
     required bool value,
     required ValueChanged<bool> onChanged,
+    required Key switchKey,
   }) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -145,7 +196,7 @@ class _SmsMonitorSettingsPageState extends State<SmsMonitorSettingsPage> {
               ],
             ),
           ),
-          CupertinoSwitch(value: value, onChanged: onChanged),
+          CupertinoSwitch(key: switchKey, value: value, onChanged: onChanged),
         ],
       ),
     );

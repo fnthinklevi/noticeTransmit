@@ -8,6 +8,7 @@ import 'package:notice_transmit/di/service_locator.dart';
 import 'package:notice_transmit/main.dart' show MyApp;
 import 'package:notice_transmit/update_manager.dart' show VersionCheckResult;
 import 'package:notice_transmit/services/channel_descriptor_service.dart';
+import 'package:notice_transmit/pages/more_page.dart';
 import 'package:notice_transmit/services/notification_service.dart';
 import 'package:notice_transmit/services/archive_worker.dart'
     show archiveCallbackDispatcher;
@@ -239,7 +240,7 @@ void main() {
     );
   }, timeout: const Timeout(Duration(minutes: 5)));
 
-  /// 把首页里的某张卡滚进视口，之后才允许断言或点击。
+  /// 把当前 tab 里的目标卡/入口滚进视口，之后才允许断言或点击。
   ///
   /// 为什么这两条冒烟需要它（第 26 轮实测：第二、第三条红而 walkthrough 全绿）：
   /// 首页是 `ListView`，**视口外的行根本没被 build 出来**，于是 `find.text('历史记录')`
@@ -368,26 +369,30 @@ void main() {
       reason: '应调用原生 stopNotificationListener',
     );
 
-    // tab 切换 → 通知页「短信监听」卡片 → 验证码开关（mock 捕获 setSmsSetting）
-    // ⚠ 入口是**通知仪表盘上的卡片**（标题 l10n.smsMonitor = 短信监听），不在更多页：
-    //   原实现先点「更多」再找「短信监听设置」（那是点进去之后的页面标题），必然 0 命中。
-    // tab 一律限定在 GlassTabBar 里点：页面上别处也有同样的字样（例如首页卡片
-    // 标题里的"更多"），不限定就会点到不响应的元素上，红在下一句、排查方向被带偏。
+    // 1.9：更多 → 通知转发设置 → 监听验证码开关（mock 捕获 setSmsSetting）
+    // ⚠ 入口统一收在「更多 → 推送通道分组框下侧」的「通知转发设置」，
+    //   首页原来的「短信监听」卡片开关已移除；更多页是长列表，先滚到入口再点。
     await tester.tap(
       find.descendant(of: find.byType(GlassTabBar), matching: find.text('更多')),
     );
     await pumpFor(tester, const Duration(seconds: 1));
-    await tester.tap(
-      find.descendant(of: find.byType(GlassTabBar), matching: find.text('首页')),
+    final forwardingEntry = find.descendant(
+      of: find.byType(MorePage),
+      matching: find.text('通知转发设置'),
     );
-    await pumpFor(tester, const Duration(seconds: 1));
-    await tester.tap(find.text('短信监听'));
+    expect(
+      await revealOnHome(tester, forwardingEntry),
+      isTrue,
+      reason: '更多页找不到「通知转发设置」入口（不是没滚到）',
+    );
+    await tester.tap(forwardingEntry);
     await pumpFor(tester, const Duration(seconds: 1));
     await waitUntil(tester, find.text('监听验证码'));
     // 应用内开关已统一为 CupertinoSwitch（Material Switch 已全量替换）
-    final switches = find.byType(CupertinoSwitch);
-    expect(switches.evaluate().length, greaterThanOrEqualTo(2));
-    await tester.tap(switches.at(1)); // 第二个开关 = 监听验证码
+    expect(find.byType(CupertinoSwitch), findsNWidgets(4));
+    final codeSwitch = find.byKey(const ValueKey('code-monitor-switch'));
+    expect(codeSwitch, findsOneWidget);
+    await tester.tap(codeSwitch); // 监听验证码开关
     await pumpFor(tester, const Duration(seconds: 1));
     final smsCalls = capturedCalls['setSmsSetting'] ?? const [];
     expect(

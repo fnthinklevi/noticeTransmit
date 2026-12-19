@@ -1,7 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:notice_transmit/pages/sms_monitor_settings_page.dart';
+import 'package:notice_transmit/pages/notification_forwarding_settings_page.dart';
 import 'package:notice_transmit/services/sms_service.dart';
 import 'package:notice_transmit/widgets/app_root.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,12 +13,27 @@ Widget _buildApp(Widget home) {
 }
 
 void main() {
+  final List<Map<String, dynamic>> synced = [];
+
+  void expectSynced(String key, Object? value) {
+    expect(
+      synced.any((e) => e['key'] == key && e['value'] == value),
+      isTrue,
+      reason: '原生 setSmsSetting 未收到 $key=$value，实际：$synced',
+    );
+  }
+
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    synced.clear();
     TestWidgetsFlutterBinding.ensureInitialized();
     TestWidgetsFlutterBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_channel, (call) async {
-          if (call.method == 'setSmsSetting') return true;
+          if (call.method == 'setSmsSetting') {
+            final args = call.arguments as Map;
+            synced.add({'key': args['key'], 'value': args['value']});
+            return true;
+          }
           return null;
         });
   });
@@ -28,48 +43,105 @@ void main() {
         .setMockMethodCallHandler(_channel, null);
   });
 
-  group('SmsMonitorSettingsPage – widget 测试', () {
-    testWidgets('渲染三个设置区块', (tester) async {
+  group('NotificationForwardingSettingsPage – widget 测试', () {
+    testWidgets('渲染五个设置区块（亮屏不转发 / 仅电话短信 / 短信监听 / 监听卡 / 验证码）', (tester) async {
       await tester.pumpWidget(
-        _buildApp(SmsMonitorSettingsPage(smsService: SmsService())),
+        _buildApp(NotificationForwardingSettingsPage(smsService: SmsService())),
       );
       await tester.pumpAndSettle();
 
+      expect(find.text('通知转发设置'), findsOneWidget);
+      expect(find.text('亮屏时不转发通知'), findsOneWidget);
+      expect(find.text('仅转发电话与短信'), findsOneWidget);
       expect(find.text('短信监听'), findsOneWidget);
       expect(find.text('监听卡'), findsOneWidget);
       expect(find.text('监听验证码'), findsOneWidget);
+      expect(find.byType(CupertinoSwitch), findsNWidgets(4));
     });
 
-    testWidgets('总开关默认关；点一下才开，内存与 prefs 一起生效', (tester) async {
+    testWidgets('亮屏不转发默认关；点一下开，内存/prefs/原生同步一起生效', (tester) async {
       final service = SmsService();
       await tester.pumpWidget(
-        _buildApp(SmsMonitorSettingsPage(smsService: service)),
+        _buildApp(NotificationForwardingSettingsPage(smsService: service)),
+      );
+      await tester.pumpAndSettle();
+
+      final sw = find.byKey(
+        const ValueKey('unlocked-screen-no-forward-switch'),
+      );
+      expect(tester.widget<CupertinoSwitch>(sw).value, isFalse);
+      expect(service.unlockedScreenNoForward, isFalse);
+
+      await tester.tap(sw);
+      await tester.pumpAndSettle();
+
+      expect(service.unlockedScreenNoForward, isTrue);
+      expect(tester.widget<CupertinoSwitch>(sw).value, isTrue);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool('unlocked_screen_no_forward'), isTrue);
+      expectSynced('unlocked_screen_no_forward', true);
+    });
+
+    testWidgets('仅转发电话与短信开关沿用原 key，切换后落盘并同步', (tester) async {
+      final service = SmsService();
+      await tester.pumpWidget(
+        _buildApp(NotificationForwardingSettingsPage(smsService: service)),
+      );
+      await tester.pumpAndSettle();
+
+      final sw = find.byKey(const ValueKey('call-sms-forwarding-switch'));
+      expect(tester.widget<CupertinoSwitch>(sw).value, isFalse);
+      await tester.tap(sw);
+      await tester.pumpAndSettle();
+
+      expect(service.callSmsForwarding, isTrue);
+      expect(tester.widget<CupertinoSwitch>(sw).value, isTrue);
+      expectSynced('call_sms_forwarding', true);
+    });
+
+    testWidgets('短信监听总开关默认关；点一下才开，内存与 prefs 一起生效', (tester) async {
+      final service = SmsService();
+      await tester.pumpWidget(
+        _buildApp(NotificationForwardingSettingsPage(smsService: service)),
       );
       await tester.pumpAndSettle();
 
       // 这一句钉的是新默认值：进页时那一格必须显示"关"。旧写法是"默认开→点一下→断关"，
       // 那等于把默认值当前提，默认一改这条就红在反方向上。
       expect(service.smsMonitorEnabled, isFalse);
+      final sw = find.byKey(const ValueKey('sms-monitor-switch'));
       expect(
-        tester
-            .widget<CupertinoSwitch>(find.byType(CupertinoSwitch).first)
-            .value,
+        tester.widget<CupertinoSwitch>(sw).value,
         isFalse,
-        reason: '服务里是关、画面上却是开 ⇒ 首页与设置页会给用户"已经授权"的错觉',
+        reason: '服务里是关、画面上却是开 ⇒ 设置页会给用户"已经授权"的错觉',
       );
 
-      await tester.tap(find.byType(CupertinoSwitch).first);
+      await tester.tap(sw);
       await tester.pumpAndSettle();
 
       expect(service.smsMonitorEnabled, isTrue);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getBool('sms_monitor_enabled'), isTrue);
+      expectSynced('sms_monitor_enabled', true);
+    });
+
+    testWidgets('监听验证码开关回写 sms_code_monitor_enabled', (tester) async {
+      final service = SmsService();
+      await tester.pumpWidget(
+        _buildApp(NotificationForwardingSettingsPage(smsService: service)),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('code-monitor-switch')));
+      await tester.pumpAndSettle();
+      expect(service.codeMonitorEnabled, isTrue);
+      expectSynced('sms_code_monitor_enabled', true);
     });
 
     testWidgets('选择仅卡1时弹出系统限制提醒弹窗', (tester) async {
       final service = SmsService();
       await tester.pumpWidget(
-        _buildApp(SmsMonitorSettingsPage(smsService: service)),
+        _buildApp(NotificationForwardingSettingsPage(smsService: service)),
       );
       await tester.pumpAndSettle();
 
@@ -89,7 +161,7 @@ void main() {
       final service = SmsService();
       await service.saveSimFilter('1');
       await tester.pumpWidget(
-        _buildApp(SmsMonitorSettingsPage(smsService: service)),
+        _buildApp(NotificationForwardingSettingsPage(smsService: service)),
       );
       await tester.pumpAndSettle();
 
@@ -119,7 +191,7 @@ void main() {
       expect(service.simCardCount, 1);
 
       await tester.pumpWidget(
-        _buildApp(SmsMonitorSettingsPage(smsService: service)),
+        _buildApp(NotificationForwardingSettingsPage(smsService: service)),
       );
       await tester.pumpAndSettle();
 

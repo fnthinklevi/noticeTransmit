@@ -24,7 +24,7 @@ void main() {
   String assemblyBody() {
     final start = actions.indexOf('_l3GrantRows() async {');
     expect(start, isNot(-1), reason: '装配函数改名了 ⇒ 下面三条全在测空气');
-    final end = actions.indexOf('\n  /// 打开短信/来电监听设置页', start);
+    final end = actions.indexOf('\n  /// 打开「通知转发设置」页', start);
     expect(end, isNot(-1), reason: '找不到函数尾 ⇒ 换个锚点，别让切片悄悄截断');
     return actions.substring(start, end);
   }

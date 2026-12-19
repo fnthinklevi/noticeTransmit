@@ -290,6 +290,30 @@ abstract class AppLocalizations {
   /// **'通知监听关闭时仍转发来电与短信'**
   String get callSmsForwardingDesc;
 
+  /// No description provided for @unlockedScreenNoForward.
+  ///
+  /// In zh, this message translates to:
+  /// **'亮屏时不转发通知'**
+  String get unlockedScreenNoForward;
+
+  /// No description provided for @unlockedScreenNoForwardDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅在解锁并亮屏时跳过普通通知转发；锁屏亮屏不算亮屏，来电与短信不受影响'**
+  String get unlockedScreenNoForwardDesc;
+
+  /// No description provided for @notificationForwardingSettings.
+  ///
+  /// In zh, this message translates to:
+  /// **'通知转发设置'**
+  String get notificationForwardingSettings;
+
+  /// No description provided for @notificationForwardingSettingsDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'管理亮屏不转发、仅转发电话与短信及短信监听'**
+  String get notificationForwardingSettingsDesc;
+
   /// No description provided for @callSmsOnlyShort.
   ///
   /// In zh, this message translates to:
@@ -3877,18 +3901,6 @@ abstract class AppLocalizations {
   /// **'短信监听'**
   String get smsMonitor;
 
-  /// No description provided for @smsMonitorDesc.
-  ///
-  /// In zh, this message translates to:
-  /// **'控制是否监听并推送收到的短信'**
-  String get smsMonitorDesc;
-
-  /// No description provided for @smsMonitorSettings.
-  ///
-  /// In zh, this message translates to:
-  /// **'短信监听设置'**
-  String get smsMonitorSettings;
-
   /// No description provided for @smsMonitorTotalDesc.
   ///
   /// In zh, this message translates to:
@@ -4360,7 +4372,7 @@ abstract class AppLocalizations {
   /// No description provided for @backupSectionDesc.
   ///
   /// In zh, this message translates to:
-  /// **'将全部设置打包为一个文件，换机或重装后可一键恢复。\n\n包含：Webhook 与邮件通道（含密钥）、通知规则、短信监听开关、应用筛选与黑白名单关键词。\n不含：已推送的通知历史。\n\n文件受密码保护，恢复时需输入同一密码，请务必牢记。'**
+  /// **'将全部设置打包为一个文件，换机或重装后可一键恢复。\n\n包含：Webhook 与邮件通道（含密钥）、通知规则、通知转发设置、应用筛选与黑白名单关键词。\n不含：已推送的通知历史。\n\n文件受密码保护，恢复时需输入同一密码，请务必牢记。'**
   String get backupSectionDesc;
 
   /// No description provided for @restoreSectionTitle.

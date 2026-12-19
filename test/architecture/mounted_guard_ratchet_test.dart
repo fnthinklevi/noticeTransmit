@@ -28,12 +28,10 @@ import '../support/source_guards.dart';
 ///   `main.dart` 主题与隐私两处、`app_filter_page` / `backup_restore_page` /
 ///   `rule_list_page` ×2 / `rule_tester_page`（这几处 await 之后还要 `_saveRules()` /
 ///   `_recompute()`，同样要活的 State ⇒ 前置 return）。
-/// ⚠ 剩下的 2 处**是判据的误报，不是缺陷**：`sms_monitor_settings_page.dart` 的
-///   `_toggleSmsMonitor` / `_toggleCodeMonitor` 里 `setState` 在 `await` **之前**
-///   （乐观切换再落盘），回溯窗口捞到的是上一个函数尾巴上的 await。
-///   留 2 而不是把判据改复杂：这条守卫的价值在于"新写的裸 setState 会被拦"，
-///   而为两个假阳性去推断"await 属于哪个函数"会引入新的近似错误。
-const int _ratchet = 2;
+/// 2026-12-19（1.9）2 → 0：原 `sms_monitor_settings_page.dart` 的两个误报点
+///   随页面改造成 `notification_forwarding_settings_page.dart` 时改成「先落盘、
+///   再 `if (!mounted) return;` 后 setState」，全仓站点清零。
+const int _ratchet = 0;
 
 /// 判据本体（独立成函数是为了能被合成样本反证，见第一个 test）。
 ///

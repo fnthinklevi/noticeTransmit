@@ -67,6 +67,9 @@ class MorePage extends StatelessWidget {
   final VoidCallback onOpenEmailSettings;
   final VoidCallback onOpenAppChannels;
   final VoidCallback onOpenFnthinkChannels;
+
+  /// 1.9：通知转发设置页（亮屏不转发 / 仅转发电话与短信 / 短信监听）。
+  final VoidCallback onOpenNotificationForwardingSettings;
   final VoidCallback onShowDeviceNameDialog;
   final VoidCallback onShowAboutDialog;
 
@@ -100,6 +103,7 @@ class MorePage extends StatelessWidget {
     required this.onOpenEmailSettings,
     required this.onOpenAppChannels,
     required this.onOpenFnthinkChannels,
+    required this.onOpenNotificationForwardingSettings,
     required this.onShowDeviceNameDialog,
     required this.onShowAboutDialog,
     required this.onShowWhatsNewDialog,
@@ -204,6 +208,19 @@ class MorePage extends StatelessWidget {
               title: l10n.fnthinkPushChannel,
               subtitle: fnthinkSummary,
               onTap: onOpenFnthinkChannels,
+              context: context,
+            ),
+          ], context),
+          // 1.9：通知转发设置固定放在「推送通道」分组框下侧（独立一格，
+          // 不混进四族推送通道，也不另起分组标题）。
+          const SizedBox(height: 12),
+          _buildGroup([
+            _buildNavTile(
+              icon: Icons.call_split,
+              iconColor: AppColors.green,
+              title: l10n.notificationForwardingSettings,
+              subtitle: l10n.notificationForwardingSettingsDesc,
+              onTap: onOpenNotificationForwardingSettings,
               context: context,
             ),
           ], context),

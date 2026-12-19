@@ -369,9 +369,11 @@ extension _MainPageActions on _MainPageState {
     );
   }
 
-  /// 打开短信/来电监听设置页
-  void _openSmsMonitorSettingsPage() async {
-    await _pushPage(SmsMonitorSettingsPage(smsService: _smsService));
+  /// 打开「通知转发设置」页（亮屏不转发 / 仅转发电话与短信 / 短信监听）
+  void _openNotificationForwardingSettingsPage() async {
+    await _pushPage(
+      NotificationForwardingSettingsPage(smsService: _smsService),
+    );
     if (!mounted) return;
     setState(() {});
   }

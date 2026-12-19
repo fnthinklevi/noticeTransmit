@@ -361,6 +361,11 @@ void main() {
       expect(sms.smsMonitorEnabled, isTrue);
       expect(sms.codeMonitorEnabled, isTrue);
       expect(sms.simFilter, 'all');
+      expect(
+        sms.unlockedScreenNoForward,
+        isFalse,
+        reason: '旧备份没有 unlocked_screen_no_forward 键，恢复后必须保持默认关',
+      );
     });
 
     test('v1 缺少的四类保持本机配置（不得当成"备份里是空的"）', () async {

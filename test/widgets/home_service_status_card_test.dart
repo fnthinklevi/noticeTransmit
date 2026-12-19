@@ -23,7 +23,6 @@ void main() {
     required bool? pushActive,
     bool callSmsForwarding = false,
     bool listenerGranted = true,
-    ValueChanged<bool>? onToggleCallSmsForwarding,
   }) {
     startTaps = 0;
     stopTaps = 0;
@@ -37,7 +36,6 @@ void main() {
         pushActive: pushActive,
         notificationCount: 3,
         callSmsForwarding: callSmsForwarding,
-        onToggleCallSmsForwarding: onToggleCallSmsForwarding,
         onStartService: () => startTaps++,
         onStopService: () => stopTaps++,
         onResumePush: () => resumeTaps++,
@@ -45,8 +43,6 @@ void main() {
         onOpenHistory: () {},
         onOpenPermissionSettings: () {},
         onOpenChannelStatus: () {},
-        onToggleSmsMonitor: (_) {},
-        onOpenSmsMonitorSettings: () {},
       ),
     );
   }
@@ -123,14 +119,9 @@ void main() {
     expect(resumeTaps, 0);
   });
 
-  testWidgets('T205 监听没跑但仅电话/短信开着 ⇒ 不许再说“已停止”', (tester) async {
+  testWidgets('T205 监听没跑但仅电话/短信开着 ⇒ 不许再说“已停止”（首页只留状态提示）', (tester) async {
     await tester.pumpWidget(
-      page(
-        running: false,
-        pushActive: false,
-        callSmsForwarding: true,
-        onToggleCallSmsForwarding: (_) {},
-      ),
+      page(running: false, pushActive: false, callSmsForwarding: true),
     );
     await tester.pumpAndSettle();
     final l10n = AppLocalizations.of(
@@ -142,30 +133,12 @@ void main() {
     expect(find.text(l10n.serviceStoppedCallSmsOnly), findsOneWidget);
     expect(find.text(l10n.stopped), findsNothing);
     expect(find.text(l10n.serviceStopped), findsNothing);
+    // 1.9：开关本体收进「更多 → 通知转发设置」，首页不再重复放开关。
     expect(
       find.byKey(const ValueKey('call-sms-forwarding-switch')),
-      findsOneWidget,
+      findsNothing,
+      reason: '首页重复开关已移到通知转发设置页，避免两处入口各自漂移',
     );
-  });
-
-  testWidgets('T205 新开关拨一下就回传（默认关时也必须看得见这一格）', (tester) async {
-    var toggled = false;
-    await tester.pumpWidget(
-      page(
-        running: false,
-        pushActive: false,
-        onToggleCallSmsForwarding: (v) => toggled = v,
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    final sw = tester.widget<CupertinoSwitch>(
-      find.byKey(const ValueKey('call-sms-forwarding-switch')),
-    );
-    expect(sw.value, isFalse);
-    await tester.tap(find.byKey(const ValueKey('call-sms-forwarding-switch')));
-    await tester.pumpAndSettle();
-    expect(toggled, isTrue);
   });
 
   testWidgets('读不到推送开关 ⇒ 不凭空宣布暂停（通道没接上时按原来两态走）', (tester) async {
@@ -216,7 +189,6 @@ void main() {
         pushActive: false,
         listenerGranted: false,
         callSmsForwarding: true,
-        onToggleCallSmsForwarding: (_) {},
       ),
     );
     await tester.pumpAndSettle();
@@ -228,10 +200,5 @@ void main() {
     expect(find.text(l10n.listenerRevokedShort), findsOneWidget);
     expect(find.text(l10n.callSmsOnlyShort), findsNothing);
     expect(find.text(l10n.serviceStoppedCallSmsOnly), findsNothing);
-    expect(
-      find.byKey(const ValueKey('call-sms-forwarding-switch')),
-      findsOneWidget,
-      reason: '那张开关卡本身仍要在场 —— 短信/来电开着这件事不许被这一格吃掉',
-    );
   });
 }

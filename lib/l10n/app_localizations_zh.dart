@@ -110,6 +110,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get callSmsForwardingDesc => '通知监听关闭时仍转发来电与短信';
 
   @override
+  String get unlockedScreenNoForward => '亮屏时不转发通知';
+
+  @override
+  String get unlockedScreenNoForwardDesc =>
+      '仅在解锁并亮屏时跳过普通通知转发；锁屏亮屏不算亮屏，来电与短信不受影响';
+
+  @override
+  String get notificationForwardingSettings => '通知转发设置';
+
+  @override
+  String get notificationForwardingSettingsDesc => '管理亮屏不转发、仅转发电话与短信及短信监听';
+
+  @override
   String get callSmsOnlyShort => '仅电话短信';
 
   @override
@@ -2066,12 +2079,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get smsMonitor => '短信监听';
 
   @override
-  String get smsMonitorDesc => '控制是否监听并推送收到的短信';
-
-  @override
-  String get smsMonitorSettings => '短信监听设置';
-
-  @override
   String get smsMonitorTotalDesc => '关闭后将不再监听或推送任何短信';
 
   @override
@@ -2336,7 +2343,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get backupSectionDesc =>
-      '将全部设置打包为一个文件，换机或重装后可一键恢复。\n\n包含：Webhook 与邮件通道（含密钥）、通知规则、短信监听开关、应用筛选与黑白名单关键词。\n不含：已推送的通知历史。\n\n文件受密码保护，恢复时需输入同一密码，请务必牢记。';
+      '将全部设置打包为一个文件，换机或重装后可一键恢复。\n\n包含：Webhook 与邮件通道（含密钥）、通知规则、通知转发设置、应用筛选与黑白名单关键词。\n不含：已推送的通知历史。\n\n文件受密码保护，恢复时需输入同一密码，请务必牢记。';
 
   @override
   String get restoreSectionTitle => '恢复配置';

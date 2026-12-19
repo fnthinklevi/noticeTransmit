@@ -1153,6 +1153,18 @@ class NotificationMonitorService : NotificationListenerService() {
         // 必须放在 monitoringEnabled 之前——关转发不代表关幻念收件，门铃与转发开关独立。
         if (FnthinkDoorbell.handle(this, sbn)) return
         if (!monitoringEnabled) return
+        // 1.9 亮屏不转发：只在「解锁且亮屏」时跳过普通通知（锁屏亮屏不算亮屏，
+        // 判据见 NotificationScreenGate）；与监听关闭同口径，早于提取/过滤/历史。
+        // 来电/短信的独立广播链路（PhoneCallReceiver / SmsDispatcher）不走这里，
+        // 继续遵守原「仅转发电话与短信」与短信监听口径。
+        if (NotificationScreenGate.shouldSkipNotification(
+                ForwardingPrefs.unlockedScreenNoForward(this),
+                this,
+            )
+        ) {
+            Log.d(TAG, "Notification skipped: screen unlocked and on")
+            return
+        }
         Log.d(TAG, "Notification posted: ${sbn.packageName}")
 
         // PackageManager 查询、多轮包名反查、历史缓存全量 JSON 读与 commit() 同步写盘

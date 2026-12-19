@@ -115,6 +115,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'Keep forwarding calls and SMS while listening is off';
 
   @override
+  String get unlockedScreenNoForward => 'Don\'t forward while screen is on';
+
+  @override
+  String get unlockedScreenNoForwardDesc =>
+      'Skip regular notifications only while the screen is on and unlocked; a lit lock screen does not count, and calls and SMS are unaffected';
+
+  @override
+  String get notificationForwardingSettings =>
+      'Notification Forwarding Settings';
+
+  @override
+  String get notificationForwardingSettingsDesc =>
+      'Manage unlocked-screen skipping, call/SMS-only forwarding and SMS monitoring';
+
+  @override
   String get callSmsOnlyShort => 'Calls & SMS';
 
   @override
@@ -2157,13 +2172,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smsMonitor => 'SMS Monitoring';
 
   @override
-  String get smsMonitorDesc =>
-      'Control whether received SMS are monitored and pushed';
-
-  @override
-  String get smsMonitorSettings => 'SMS Monitor Settings';
-
-  @override
   String get smsMonitorTotalDesc =>
       'When off, no SMS will be monitored or pushed';
 
@@ -2435,7 +2443,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backupSectionDesc =>
-      'Pack all settings into a single file so they can be restored in one step after switching phones or reinstalling.\n\nIncludes: Webhook and email channels (with credentials), notification rules, the SMS monitoring switch, app filters and keyword lists.\nExcludes: notification history that has already been pushed.\n\nThe file is password-protected; the same password is required to restore, so keep it safe.';
+      'Pack all settings into a single file so they can be restored in one step after switching phones or reinstalling.\n\nIncludes: Webhook and email channels (with credentials), notification rules, notification forwarding settings, app filters and keyword lists.\nExcludes: notification history that has already been pushed.\n\nThe file is password-protected; the same password is required to restore, so keep it safe.';
 
   @override
   String get restoreSectionTitle => 'Restore Configuration';

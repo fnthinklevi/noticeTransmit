@@ -294,4 +294,26 @@ void main() {
       expect(explicitSms['call_sms_forwarding'], isTrue);
     });
   });
+
+  group('1.9 unlocked_screen_no_forward 备份归一', () {
+    test('缺键补 false；显式 true 原样保留；非布尔字符串解析为 false', () {
+      final (missing, _) = service.validatePayload({
+        'smsSettings': {'sms_monitor_enabled': false},
+      });
+      final missingSms = missing['smsSettings'] as Map;
+      expect(missingSms['unlocked_screen_no_forward'], isFalse);
+
+      final (explicit, _) = service.validatePayload({
+        'smsSettings': {'unlocked_screen_no_forward': true},
+      });
+      final explicitSms = explicit['smsSettings'] as Map;
+      expect(explicitSms['unlocked_screen_no_forward'], isTrue);
+
+      final (bad, _) = service.validatePayload({
+        'smsSettings': {'unlocked_screen_no_forward': 'yes'},
+      });
+      final badSms = bad['smsSettings'] as Map;
+      expect(badSms['unlocked_screen_no_forward'], isFalse);
+    });
+  });
 }

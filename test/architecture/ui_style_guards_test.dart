@@ -1724,7 +1724,7 @@ class FnthinkStatusMark extends StatelessWidget {
       //   权限引导框与片16 的表单外壳）。早先用 String 时第二次登记同名键 ⇒ Dart 直接编译不过。
       const migrated = <String, List<String>>{
         'lib/pages/main_page_actions.dart': ['IosDialogActions.askConfirm('],
-        'lib/pages/sms_monitor_settings_page.dart': [
+        'lib/pages/notification_forwarding_settings_page.dart': [
           'IosDialogActions.showInfo(',
         ],
         'lib/pages/widget_guide_page.dart': ['IosDialogActions.showInfo('],
@@ -1872,7 +1872,7 @@ class FnthinkStatusMark extends StatelessWidget {
         'test/widgets/temperature_page_test.dart',
         'test/widgets/device_state_page_test.dart',
         'test/widgets/permission_settings_page_test.dart',
-        'test/widgets/sms_monitor_settings_page_test.dart',
+        'test/widgets/notification_forwarding_settings_page_test.dart',
         'test/widgets/widget_guide_page_test.dart',
         'test/widgets/fnthink_settings_page_test.dart',
         'test/widgets/rule_edit_page_test.dart',

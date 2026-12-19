@@ -72,7 +72,7 @@ void main() {
     // 每个 tab 的中文值必须以 find.text('<值>') 的形态出现在闸门里；
     // 通知引擎当前只在 walkthrough 被点（冒烟不覆盖它）。
     final tappedIn = {
-      'tabHome': [walkthrough, smoke],
+      'tabHome': [walkthrough],
       'tabNotificationEngine': [walkthrough],
       'tabMore': [walkthrough, smoke],
     };
@@ -98,7 +98,7 @@ void main() {
       'smoke': gateSource('smoke_test.dart'),
     };
     final tappedIn = {
-      'tabHome': ['walkthrough', 'smoke'],
+      'tabHome': ['walkthrough'],
       'tabNotificationEngine': ['walkthrough'],
       'tabMore': ['walkthrough', 'smoke'],
     };

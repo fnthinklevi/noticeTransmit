@@ -31,6 +31,13 @@ class SmsService {
   /// 通知管道仍被监听总开关挡住；短信自己那枚 `smsMonitorEnabled` 继续独立生效。
   bool _callSmsForwarding = false;
 
+  /// 1.9：亮屏时不转发通知（默认关）。
+  ///
+  /// ⚠ 原生口径是「解锁且亮屏」才跳过普通通知；锁屏状态下的亮屏不算亮屏。
+  /// 原生 `ForwardingPrefs.unlockedScreenNoForward` 缺键也取 false，两侧一致。
+  /// 只作用于通知监听管道，电话/短信独立链路不受影响。
+  bool _unlockedScreenNoForward = false;
+
   /// 当前可用 SIM 卡数量（<=1 时"监听卡"选项置灰；读取失败默认 2 不误伤双卡用户）
   int _simCardCount = 2;
 
@@ -38,6 +45,7 @@ class SmsService {
   String get simFilter => _simFilter;
   bool get codeMonitorEnabled => _codeMonitorEnabled;
   bool get callSmsForwarding => _callSmsForwarding;
+  bool get unlockedScreenNoForward => _unlockedScreenNoForward;
   int get simCardCount => _simCardCount;
 
   Future<void> loadSettings() async {
@@ -46,6 +54,8 @@ class SmsService {
     _simFilter = prefs.getString('sms_sim_filter') ?? 'all';
     _codeMonitorEnabled = prefs.getBool('sms_code_monitor_enabled') ?? false;
     _callSmsForwarding = prefs.getBool('call_sms_forwarding') ?? false;
+    _unlockedScreenNoForward =
+        prefs.getBool('unlocked_screen_no_forward') ?? false;
     try {
       _simCardCount = await _channel.invokeMethod<int>('getSimCardCount') ?? 2;
     } catch (e) {
@@ -79,6 +89,13 @@ class SmsService {
     await prefs.setBool('call_sms_forwarding', value);
     _callSmsForwarding = value;
     await _sync('call_sms_forwarding', value);
+  }
+
+  Future<void> saveUnlockedScreenNoForward(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('unlocked_screen_no_forward', value);
+    _unlockedScreenNoForward = value;
+    await _sync('unlocked_screen_no_forward', value);
   }
 
   Future<void> _sync(String key, dynamic value) async {

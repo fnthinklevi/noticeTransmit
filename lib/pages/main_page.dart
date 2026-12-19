@@ -59,7 +59,7 @@ import 'app_filter_page.dart';
 import 'keywords_page.dart';
 import 'rule_list_page.dart';
 import 'privacy_policy_page.dart';
-import 'sms_monitor_settings_page.dart';
+import 'notification_forwarding_settings_page.dart';
 import 'app_channel_list_page.dart';
 import 'update_server_page.dart';
 import '../widgets/ios_input_dialog.dart';
@@ -184,7 +184,6 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
         notificationCount: _notificationTotalCount,
         activeChannels: homeChannels.rows,
         hiddenChannelCount: homeChannels.hiddenOthers,
-        smsMonitorEnabled: _smsService.smsMonitorEnabled,
         callSmsForwarding: _smsService.callSmsForwarding,
         onStartService: _startForegroundService,
         onStopService: _stopForegroundService,
@@ -193,19 +192,6 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
         onOpenHistory: _openHistoryPage,
         onOpenChannelStatus: _openChannelStatusPage,
         onOpenPermissionSettings: _openPermissionSettingsPage,
-        onToggleSmsMonitor: (v) async {
-          await _smsService.saveSmsMonitorEnabled(v);
-          // 开关落库是异步的：用户在等待期间离开页面时本 State 已 dispose，
-          // 裸 setState 会抛 "setState() called after dispose()"（㊽ 的发版闸门日志里就是这么冒出来的）
-          if (!mounted) return;
-          setState(() {});
-        },
-        onOpenSmsMonitorSettings: _openSmsMonitorSettingsPage,
-        onToggleCallSmsForwarding: (v) async {
-          await _smsService.saveCallSmsForwarding(v);
-          if (!mounted) return;
-          setState(() {});
-        },
         fnthinkInboxUnread: _fnthinkInboxUnread,
         onOpenInbox: _openFnthinkInboxPage,
       ),
@@ -245,6 +231,8 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
         // 幻念：这一格只管「这台往哪发」的那些通道；设置从列表页右上齿轮进，
         // 不在这条分组里再长第二格（维护者 2026-10-06 定）。
         onOpenFnthinkChannels: _openFnthinkChannelsPage,
+        onOpenNotificationForwardingSettings:
+            _openNotificationForwardingSettingsPage,
         onShowDeviceNameDialog: _showDeviceNameDialog,
         onShowAboutDialog: _showAboutDialog,
         onShowWhatsNewDialog: _showWhatsNewEntry,

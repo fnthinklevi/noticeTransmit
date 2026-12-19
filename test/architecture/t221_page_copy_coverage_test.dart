@@ -65,7 +65,7 @@ void main() {
     'lib/pages/webhook_channel_list_page.dart': 'reviewed',
     'lib/pages/main_page_dialogs.dart': 'reviewed',
     'lib/pages/privacy_policy_page.dart': 'reviewed',
-    'lib/pages/sms_monitor_settings_page.dart': 'reviewed',
+    'lib/pages/notification_forwarding_settings_page.dart': 'reviewed-noop',
     'lib/pages/fnthink_receive_page.dart': 'reviewed',
     'lib/pages/fnthink_remote_page.dart': 'reviewed',
     'lib/pages/keywords_page.dart': 'reviewed',
@@ -170,9 +170,11 @@ void main() {
     //   +2 条参数提示 ⇒ 1962。
     // 2026-12-19 远程控制四项补充：删 1（fnthinkPeerGrantAdvanced）加 34
     //   （L1 消息档拒绝原因 1 / 权限按档位分组 6 / 回传可读化 27）⇒ 1995。
+    // 2026-12-19 1.9 通知转发设置页：+4（亮屏不转发标题/说明、通知转发设置标题/说明），
+    //   −2（首页「短信监听」卡片搬家后不再用的 smsMonitorDesc / smsMonitorSettings）⇒ 1997。
     // 这条守的仍是「T221 自己只改值、不偷偷加 key」：跨任务加词条时在这里同步基线。
-    expect(keys(zh).length, 1995, reason: '本任务只改值，不新增/删除词条');
-    expect(keys(en).length, 1995);
+    expect(keys(zh).length, 1997, reason: '本任务只改值，不新增/删除词条');
+    expect(keys(en).length, 1997);
     expect(keys(zh).difference(keys(en)), isEmpty);
     expect(keys(en).difference(keys(zh)), isEmpty);
   });

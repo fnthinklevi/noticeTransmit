@@ -33,8 +33,6 @@ void main() {
         onOpenHistory: () => historyTaps++,
         onOpenPermissionSettings: () {},
         onOpenChannelStatus: () {},
-        onToggleSmsMonitor: (_) {},
-        onOpenSmsMonitorSettings: () {},
         fnthinkInboxUnread: unread,
         onOpenInbox: withInboxEntry ? () => inboxTaps++ : null,
       ),

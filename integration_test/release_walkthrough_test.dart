@@ -42,7 +42,7 @@ import 'package:notice_transmit/pages/permission_settings_page.dart';
 import 'package:notice_transmit/pages/rule_edit_page.dart';
 import 'package:notice_transmit/pages/rule_list_page.dart';
 import 'package:notice_transmit/pages/rule_tester_page.dart';
-import 'package:notice_transmit/pages/sms_monitor_settings_page.dart';
+import 'package:notice_transmit/pages/notification_forwarding_settings_page.dart';
 import 'package:notice_transmit/pages/stats_page.dart';
 import 'package:notice_transmit/pages/temperature_page.dart';
 import 'package:notice_transmit/pages/webhook_channel_list_page.dart';
@@ -298,26 +298,52 @@ void main() {
       await _onPage(tester, PermissionSettingsPage, '权限设置页');
       await _backToHome(tester);
     });
-    await _step(tester, gateFailures, '3 短信监听页：两个开关 + SIM 选择', () async {
-      // ── 3. 短信监听页：两个开关 + SIM 卡选择 ────────────────────────────
-      await _tap(tester, find.text('短信监听'), '通知页→短信监听');
-      await _onPage(tester, SmsMonitorSettingsPage, '短信监听页');
-      final smsSwitches = _in(
-        SmsMonitorSettingsPage,
+    await _step(tester, gateFailures, '3 通知转发设置页：四个开关 + SIM 选择', () async {
+      // ── 3. 通知转发设置页：亮屏不转发 / 仅电话短信 / 短信监听 / 验证码 + SIM 选择 ──
+      // 1.9：入口统一放在「更多 → 推送通道」分组框下侧（首页重复开关已移除）。
+      await _openMoreRow(tester, '通知转发设置');
+      await _onPage(tester, NotificationForwardingSettingsPage, '通知转发设置页');
+      final forwardingSwitches = _in(
+        NotificationForwardingSettingsPage,
         find.byType(CupertinoSwitch),
       );
-      expect(smsSwitches, findsNWidgets(2), reason: '短信监听页应有两个开关');
-      await _tap(tester, smsSwitches.at(1), '监听验证码开关');
+      expect(forwardingSwitches, findsNWidgets(4), reason: '通知转发设置页应有四个开关');
+      await _tap(
+        tester,
+        _in(
+          NotificationForwardingSettingsPage,
+          find.byKey(const ValueKey('unlocked-screen-no-forward-switch')),
+        ),
+        '亮屏时不转发通知开关',
+      );
+      await _tap(
+        tester,
+        _in(
+          NotificationForwardingSettingsPage,
+          find.byKey(const ValueKey('code-monitor-switch')),
+        ),
+        '监听验证码开关',
+      );
       await _tap(tester, find.text('仅卡1'), 'SIM 卡选择「仅卡1」');
       final smsSets = (captured['setSmsSetting'] ?? const [])
           .map((a) => (a.first as Map)['key'])
           .toList();
       expect(
         smsSets,
-        containsAll(<String>['sms_code_monitor_enabled', 'sms_sim_filter']),
+        containsAll(<String>[
+          'unlocked_screen_no_forward',
+          'sms_code_monitor_enabled',
+          'sms_sim_filter',
+        ]),
         reason: '开关与卡选择都必须回写原生，否则后台读不到新配置',
       );
       await _backToHome(tester);
+      // 从「更多」tab 进入的页面：pop 后仍停在更多 tab，下一步点首页的「历史记录」前先切回首页。
+      await _tap(
+        tester,
+        find.descendant(of: find.byType(GlassTabBar), matching: find.text('首页')),
+        '底部 tab→首页',
+      );
     });
     await _step(tester, gateFailures, '4 推送历史页：进页 + 导出 JSON（真落盘）', () async {
       // ── 4. 推送历史页：进入 + 溢出菜单里的导出 JSON（真落盘）─────────────

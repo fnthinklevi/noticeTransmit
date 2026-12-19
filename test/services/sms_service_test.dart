@@ -36,6 +36,7 @@ void main() {
       expect(service.simFilter, 'all');
       expect(service.codeMonitorEnabled, isFalse);
       expect(service.callSmsForwarding, isFalse);
+      expect(service.unlockedScreenNoForward, isFalse);
     });
 
     test('saveSmsMonitorEnabled(false)：内存生效 + prefs 持久化 + 原生同步', () async {
@@ -87,6 +88,7 @@ void main() {
       await service.saveSmsMonitorEnabled(false);
       await service.saveSimFilter('2');
       await service.saveCodeMonitorEnabled(false);
+      await service.saveUnlockedScreenNoForward(true);
 
       final reloaded = SmsService();
       await reloaded.loadSettings();
@@ -94,6 +96,19 @@ void main() {
       expect(reloaded.smsMonitorEnabled, isFalse);
       expect(reloaded.simFilter, '2');
       expect(reloaded.codeMonitorEnabled, isFalse);
+      expect(reloaded.unlockedScreenNoForward, isTrue);
+    });
+
+    test('saveUnlockedScreenNoForward(true)：内存生效 + prefs 持久化 + 原生同步', () async {
+      final service = SmsService();
+      await service.saveUnlockedScreenNoForward(true);
+
+      expect(service.unlockedScreenNoForward, isTrue);
+      expect(synced, [
+        {'key': 'unlocked_screen_no_forward', 'value': true},
+      ]);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool('unlocked_screen_no_forward'), isTrue);
     });
   });
 }

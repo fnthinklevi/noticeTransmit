@@ -31,8 +31,6 @@ void main() {
         onOpenHistory: () {},
         onOpenPermissionSettings: () {},
         onOpenChannelStatus: () {},
-        onToggleSmsMonitor: (_) {},
-        onOpenSmsMonitorSettings: () {},
       ),
     );
   }

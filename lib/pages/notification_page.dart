@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
@@ -26,9 +25,10 @@ class NotificationPage extends StatelessWidget {
   /// 首页**不画**的那几条（非主通道，T151）。它们仍在通道状态页、也照在推送里，
   /// 所以这一格必须说得出"少掉的那些去了哪"，而不是让首页安静地少几行。
   final int hiddenChannelCount;
-  final bool smsMonitorEnabled;
 
   /// T205：监听关掉时，是否仍转发电话与短信（独立开关，默认关）。
+  ///
+  /// 1.9 起开关本体收进「更多 → 通知转发设置」，首页只保留这一份状态提示。
   final bool callSmsForwarding;
   final VoidCallback onStartService;
   final VoidCallback onStopService;
@@ -39,11 +39,6 @@ class NotificationPage extends StatelessWidget {
   final VoidCallback onOpenHistory;
   final VoidCallback onOpenPermissionSettings;
   final VoidCallback onOpenChannelStatus;
-  final ValueChanged<bool> onToggleSmsMonitor;
-  final VoidCallback onOpenSmsMonitorSettings;
-
-  /// T205：null = 这一页没有接这一格（旧测试/旧调用点），整行不画。
-  final ValueChanged<bool>? onToggleCallSmsForwarding;
 
   /// 首页「幻念收件」入口卡：未读数由外层注入，**页面不数**（数法只有一处，
   /// `FnthinkInboxService.unreadCount`）。这一格与历史页收件档、详情里那个点必须是同一个数，
@@ -61,7 +56,6 @@ class NotificationPage extends StatelessWidget {
     required this.notificationCount,
     this.activeChannels = const [],
     this.hiddenChannelCount = 0,
-    this.smsMonitorEnabled = false,
     this.callSmsForwarding = false,
     required this.onStartService,
     required this.onStopService,
@@ -70,9 +64,6 @@ class NotificationPage extends StatelessWidget {
     required this.onOpenHistory,
     required this.onOpenPermissionSettings,
     required this.onOpenChannelStatus,
-    required this.onToggleSmsMonitor,
-    required this.onOpenSmsMonitorSettings,
-    this.onToggleCallSmsForwarding,
     this.fnthinkInboxUnread = 0,
     this.onOpenInbox,
   });
@@ -90,7 +81,7 @@ class NotificationPage extends StatelessWidget {
     // T205：监听关掉但「仅电话与短信」开着 —— 这一格既不是“运行中”也不是“已关闭”。
     // ⚠ 只对 `stopped` 成立：权限被撤（`listenerRevoked`）时不说「仅电话短信」——
     //   那句话读起来像"一切照旧"，而此刻真正要紧的是权限没了、点一下能去补。
-    //   短信/来电是否还开着，由下面那张独立的开关卡自己说。
+    //   那块内容（开关与说明）已统一收进「更多 → 通知转发设置」。
     final callSmsOnly = tone == HomeServiceTone.stopped && callSmsForwarding;
     final toneColor = switch (tone) {
       HomeServiceTone.listening => AppColors.green,
@@ -198,63 +189,6 @@ class NotificationPage extends StatelessWidget {
               ),
             ),
           ),
-          // T205：监听关掉那一刻才有意义的一格。放在服务卡片同一屏，不藏进设置深处。
-          if (onToggleCallSmsForwarding != null) ...[
-            const SizedBox(height: 12),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.cardBg(context),
-                  boxShadow: appCardShadows(context),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.separator(context)),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.phone_in_talk_outlined,
-                      size: 18,
-                      color: AppColors.blue,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n.callSmsForwarding,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.primaryLabel(context),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            l10n.callSmsForwardingDesc,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: AppColors.secondaryLabel(context),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    CupertinoSwitch(
-                      key: const ValueKey('call-sms-forwarding-switch'),
-                      value: callSmsForwarding,
-                      onChanged: onToggleCallSmsForwarding,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
           // 通道卡**常驻**（不再只在监听运行时才显示）：
           // 「配了哪些通道、最近探到过不通」与"服务此刻在不在跑"是两件事，
           // 服务停着的时候反而更需要看到这两行；入口也才稳定可点。
@@ -416,8 +350,6 @@ class NotificationPage extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 12),
-          _buildSmsMonitorCard(context, l10n),
           const SizedBox(height: 40),
           _buildQuickAction(
             icon: Icons.settings,
@@ -452,72 +384,6 @@ class NotificationPage extends StatelessWidget {
             ),
           ],
         ],
-      ),
-    );
-  }
-
-  /// 首页"短信监听"卡片：开关直接切换总监听开关，点击卡片进入细化设置页
-  Widget _buildSmsMonitorCard(BuildContext context, AppLocalizations l10n) {
-    return InkWell(
-      onTap: onOpenSmsMonitorSettings,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        decoration: BoxDecoration(
-          color: AppColors.cardBg(context),
-          boxShadow: appCardShadows(context),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: AppColors.green.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(
-                Icons.sms_outlined,
-                size: 22,
-                color: AppColors.green,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.smsMonitor,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primaryLabel(context),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    l10n.smsMonitorDesc,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: AppColors.secondaryLabel(context),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            CupertinoSwitch(
-              value: smsMonitorEnabled,
-              onChanged: onToggleSmsMonitor,
-            ),
-            Icon(
-              Icons.chevron_right,
-              size: 20,
-              color: AppColors.tertiaryLabel(context),
-            ),
-          ],
-        ),
       ),
     );
   }

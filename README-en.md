@@ -306,7 +306,7 @@ noticeTransmit/
 │   │   ├── webhook_settings_page.dart · email_settings_page.dart · app_channel_*_page.dart
 │   │   ├── rule_list_page.dart · rule_edit_page.dart · rule_tester_page.dart
 │   │   ├── battery_page.dart · temperature_page.dart · device_state_page.dart
-│   │   ├── sms_monitor_settings_page.dart · app_filter_page.dart · keywords_page.dart
+│   │   ├── notification_forwarding_settings_page.dart · app_filter_page.dart · keywords_page.dart
 │   │   └── backup_restore_page.dart · permission_settings_page.dart · privacy_policy_page.dart · more_page.dart
 │   ├── services/                         # Service layer (113 files)
 │   │   ├── platform_channel.dart         # Unified MethodChannel declaration

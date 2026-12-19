@@ -71,13 +71,20 @@ void main() {
       expect(b, contains('?? false'), reason: '验证码开关缺键仍回退到开：$b');
     });
 
-    test('② 首页那一格的默认参数是关（没读到服务值时不许画成"开"）', () {
-      final l = lineOf(
-        'lib/pages/notification_page.dart',
-        'this.smsMonitorEnabled =',
-        why: '首页开关默认参数',
+    test('② 通知转发设置页的开关状态来自 SmsService（不另立第二份默认值）', () {
+      final src = File(
+        '${projectRoot()}/lib/pages/notification_forwarding_settings_page.dart',
+      ).readAsStringSync();
+      expect(
+        src,
+        contains('_smsMonitorEnabled = widget.smsService.smsMonitorEnabled'),
+        reason: '设置页必须从 SmsService 初始化短信总开关，不能自带默认开',
       );
-      expect(l, contains('= false'), reason: '首页默认参数是开：$l');
+      expect(
+        src,
+        isNot(contains('smsMonitorEnabled = true')),
+        reason: '设置页不得把短信监听画成默认开',
+      );
     });
 
     test('③ 备份恢复缺键回退是关（导入不能把这一族悄悄打开）', () {
@@ -193,6 +200,83 @@ void main() {
         why: '原生新开关默认值',
       );
       expect(l, contains(', false)'), reason: '原生新开关缺键回退不是 false：$l');
+    });
+  });
+
+  group('1.9 亮屏不转发开关｜默认必须关，两侧键名一致', () {
+    test('① Dart 字段初值、prefs 缺键回退、保存方法都走同一键', () {
+      final field = lineOf(
+        'lib/services/sms_service.dart',
+        'bool _unlockedScreenNoForward =',
+        why: '亮屏不转发字段初值',
+      );
+      expect(field, contains('= false'), reason: '字段初值不是关：$field');
+      final read = lineOf(
+        'lib/services/sms_service.dart',
+        "getBool('unlocked_screen_no_forward')",
+        why: '亮屏不转发缺键回退',
+      );
+      expect(read, contains('?? false'), reason: '缺键回退不是关：$read');
+      final src = File('${projectRoot()}/lib/services/sms_service.dart')
+          .readAsStringSync();
+      expect(
+        src.contains("setBool('unlocked_screen_no_forward', value)"),
+        isTrue,
+      );
+      expect(
+        src.contains("_sync('unlocked_screen_no_forward', value)"),
+        isTrue,
+      );
+    });
+
+    test('② 备份导出包含该键、恢复缺键回退 false', () {
+      final src = File('${projectRoot()}/lib/services/backup_service.dart')
+          .readAsStringSync();
+      expect(
+        src.contains(
+          "'unlocked_screen_no_forward': sms.unlockedScreenNoForward",
+        ),
+        isTrue,
+        reason: '备份导出漏了新开关',
+      );
+      final at = src.indexOf("'unlocked_screen_no_forward': _bool(");
+      expect(at, greaterThanOrEqualTo(0), reason: '恢复归一漏了新开关');
+      expect(
+        RegExp(
+          r"_bool\(\s*sms\['unlocked_screen_no_forward'\]\s*,\s*false\s*,?\s*\)",
+        ).hasMatch(src.substring(at, at + 180)),
+        isTrue,
+        reason: '恢复缺键回退必须 false，旧备份导入不能替用户打开',
+      );
+      expect(
+        src.contains('sms.unlockedScreenNoForward ||'),
+        isTrue,
+        reason: '仅导入空缺项时必须把打开的新开关算作已有配置',
+      );
+      expect(
+        src.contains("sms['unlocked_screen_no_forward'] is bool"),
+        isTrue,
+        reason: '恢复执行段漏了新开关',
+      );
+    });
+
+    test('③ 原生缺键回退 false，裸键名与 Dart 一致', () {
+      final kt = lineOf(
+        'android/app/src/main/kotlin/com/fnthink/notice/ForwardingPrefs.kt',
+        'UNLOCKED_SCREEN_NO_FORWARD =',
+        why: '原生亮屏不转发键',
+      );
+      expect(kt, contains('"flutter.unlocked_screen_no_forward"'));
+      final fallback = lineOf(
+        'android/app/src/main/kotlin/com/fnthink/notice/ForwardingPrefs.kt',
+        'getBoolean(UNLOCKED_SCREEN_NO_FORWARD,',
+        why: '原生缺键回退',
+      );
+      expect(
+        fallback,
+        contains(', false)'),
+        reason: '原生缺键回退不是 false：$fallback',
+      );
     });
   });
 }
