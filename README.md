@@ -489,18 +489,18 @@ push 到仓库本体时漂移由 CI 自动校平并回写（`--fix`），PR / fo
 <!-- readings:v1（tools/gen_readings.py 生成与校验；手改会被 CI --check 拦下）
 | 读数 | 值 |
 |---|---|
-| App 全量测试（flutter test） | 4301 例 <!--k:dart_tests--> |
+| App 全量测试（flutter test） | 4302 例 <!--k:dart_tests--> |
 | App 测试文件数（test/） | 378 个 <!--k:dart_test_files--> |
 | 幻念推送包测试（fnthink_push） | 614 例 <!--k:push_tests--> |
 | Kotlin JVM 单元测试 | 1135 例 <!--k:kotlin_tests--> |
 | Kotlin 测试类数 | 150 类 <!--k:kotlin_classes--> |
-| 服务端契约测试（jest） | 1059 例 <!--k:jest_tests--> |
+| 服务端契约测试（jest） | 1061 例 <!--k:jest_tests--> |
 | 服务端测试套件数 | 54 套件 <!--k:jest_suites--> |
 | l10n 词条（zh；en 同数锁定） | 2118 条 <!--k:l10n_keys--> |
-| Dart 源码行数（lib/） | 109401 行 <!--k:dart_loc_lib--> |
+| Dart 源码行数（lib/） | 109402 行 <!--k:dart_loc_lib--> |
 | Dart 测试行数（test/） | 109632 行 <!--k:dart_loc_test--> |
-| Kotlin 源码行数（android main） | 29929 行 <!--k:kotlin_loc_main--> |
-| Kotlin 测试行数（android test） | 24084 行 <!--k:kotlin_loc_test--> |
+| Kotlin 源码行数（android main） | 30001 行 <!--k:kotlin_loc_main--> |
+| Kotlin 测试行数（android test） | 24124 行 <!--k:kotlin_loc_test--> |
 | 应用版本（pubspec） | 1.6.13+223 <!--k:app_version--> |
 | 数据库 schema 版本 | 31 v <!--k:db_version--> |
 | Flutter（CI pin） | 3.47.7 <!--k:flutter_version--> |
