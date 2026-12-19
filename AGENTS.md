@@ -93,7 +93,9 @@ flutter analyze --fatal-infos
 # 服务端 HTTP 契约测试（仓库根没有 package.json，必须在 server/ 下跑）
 cd server; npm test; cd ..
 
-# 改了 server/ 必跑：头块 stamp → 清单 → 复核，并与代码同批提交
+# 改了 server/ 或手工发版前：头块 stamp → 清单 → 复核，并与代码同批提交
+# 版本来源：SERVER_VERSION → --version → 根 pubspec.yaml 版本（去 +N）→ 清单兜底，不取 git tag；
+# release_local.sh 阶段 0.5 每次发版自动统一盖章
 cd server; npm run server:stamp; npm run server:manifest; npm run server:verify; cd ..
 
 # 公开文档读数（README 例数 / 文件数 / LOC）现算
@@ -106,7 +108,7 @@ python tools/gen_readings.py --collect
 口径要点：
 - **构建号是「第几次构建」，每次构建都 +1**：`pubspec.yaml` 的 `+N` 不跟版本号走 —— 不论构建原因（本地调试、真机验证、CI、发版包、`flutter run` 装机包），**每次构建前把 `+N` 加 1**，构建出的包就带这个号；只增不减，不因版本号重置（`1.6.10` 之下可以是 `+190`、`+191`……）。**但同一轮出包只加一次**：一次发版要打 4 个架构包，四个包必须带同一个 `versionCode`（`latestBuild` 只有一个数，四个包号不同会让装不同架构的用户互相「永远差一版」）；调试 / 真机装机包每构建一次各 +1。同批改两处回退常量 `lib/update_manager.dart` 的 `_fallbackBuild`、`MainActivity.kt` 的 `FALLBACK_BUILD`（`getAppVersion` 失败时界面读它们）。发版就发最后一轮构建出的那个号，**不再单独「为发版 +1」**。
 - **构建号与站点清单允许暂时脱节**：`server/data/version.cn.json` / `version.global.json` 的 `latestBuild` 是「已上架的最新包」，不随本地构建走，由 `release_local.sh` 发版阶段 3 按 pubspec 现值自动回填（旧 `version.json` 同理）。所以开发期 pubspec 比清单大若干是**正常状态**；CI `analyze` 的 Version consistency check 传 `--allow-build-ahead` 放行「pubspec build > 清单 build」但仍拦截版本/回退常量不一致，**只有发版闸门要求完全回齐**（`release_local.sh` 调脚本时不带此参数），别为了让检查变绿去手改清单。
-- `server/` 头块里的 `@version` / `@fileVersion` **禁止手改**，由 `server:stamp` 生成；`server:verify` 只判红、不自动改。
+- `server/` 头块里的 `@version` / `@fileVersion` **禁止手改**，由 `server:stamp` 生成；`@version` 取 `SERVER_VERSION` 环境变量 → `--version` 参数 → 根 `pubspec.yaml` 版本（去 `+N` 并补 `v`）→ 现有清单兜底，**不取 git tag**；`server:verify` 只判红、不自动改；`release_local.sh` 阶段 0.5 每次发版自动跑三连（42 个清单文件按当前发版版本统一 `@version`）。
 - 服务端只能在本地/CI 跑 stamp / manifest；服务器上没有 `server/tools/` 与 `.git`。
 - 公开文档里的读数（例数 / 文件数 / LOC）由 `python tools/gen_readings.py --collect` 现算，别手抄旧数。
 - 单架构 APK 必须纯净：`FLUTTER_TARGET_PLATFORM` 与 `--target-platform` 同时给；融合包要先置空变量 + `gradlew --stop` 再显式传三平台。
@@ -155,7 +157,7 @@ python tools/gen_readings.py --collect
 发版、重打 APK 等关键动作**先向维护者确认再执行**。发版前**必须**完成，任何一项红都不许发：
 
 1. 版本号/构建号同步（`pubspec.yaml` / `lib/update_manager.dart` / `MainActivity.kt` / 两站清单 `server/data/version.cn.json` + `version.global.json`；构建号取发版前最后一次构建的号，由发版阶段 3 自动回填，旧 `version.json` 只剩兜底身份），README 徽章同批。
-2. 若动了 `server/`：`server:stamp` + `server:manifest` + `server:verify` 与代码同批提交。
+2. 服务端版本统一：`release_local.sh` 阶段 0.5 自动执行 `server:stamp` + `server:manifest` + `server:verify`（版本取根 `pubspec.yaml`，42 个清单文件头块与清单统一为本次发版版本）；手工发版或改了 `server/` 仍跑三连并与代码同批提交。
 3. `check_format.sh` 三路绿、`flutter analyze --fatal-infos` 零问题。
 4. 六套测试/闸门：`flutter test`、`gradlew :app:testDebugUnitTest`、`check_version_consistency.sh`、`npm test`、`server:verify`、模拟器全功能闸门（`release_local.sh` 阶段 6/6.2/6.5 在 5 台 AVD 上逐台跑）。
 5. APK 纯净度 + `aapt` 版本号逐个核对；两站清单回填真实 fileSize / sha256（旧 `version.json` 同步兜底）。

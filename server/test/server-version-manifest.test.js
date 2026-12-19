@@ -10,12 +10,13 @@
 //  ③ **`/health` 报的 match 是真算出来的**：直接打接口，要求 status=match 且 drifted 为空。
 //
 // ⚠ 不断言 `commit`：它取的是生成清单那一刻的 HEAD，而测试跑在提交之后（HEAD 已经变了），
-//   拿它做判据只会永远红。版本号才是那条"跟随 tag"的判据。
+//   拿它做判据只会永远红。版本号才是那条"跟随发版版本（pubspec）"的判据。
 
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const { pathToFileURL } = require('url');
 const bcrypt = require('bcryptjs');
 
 process.env.NODE_ENV = 'test';
@@ -64,6 +65,38 @@ describe('服务端版本清单（T-SV）', () => {
     expect(offenders).toEqual([]);
   });
 
+  test('清单版本号与根 pubspec 发版版本一致（打 tag 前即可统一盖章）', () => {
+    const pubspec = fs.readFileSync(path.resolve(SERVER_ROOT, '..', 'pubspec.yaml'), 'utf8');
+    const match = pubspec.match(/^version:\s*([^\s#]+)/m);
+    expect(match).toBeTruthy();
+    expect(manifest.version).toBe(`v${match[1].split('+')[0]}`);
+  });
+
+  test('版本解析优先级：SERVER_VERSION → --version → pubspec → 清单兜底（不依赖 git tag）', () => {
+    const helper = pathToFileURL(path.join(SERVER_ROOT, 'tools', 'server_version.mjs')).href;
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nt-server-version-resolve-'));
+    const pubspecPath = path.join(tmp, 'pubspec.yaml');
+    const manifestPath = path.join(tmp, 'server-manifest.json');
+    fs.writeFileSync(pubspecPath, 'name: tmp\nversion: 1.6.13+222\n', 'utf8');
+    fs.writeFileSync(manifestPath, `${JSON.stringify({ version: 'v1.6.12' })}\n`, 'utf8');
+    const resolve = (overrides = {}) => {
+      const args = { argv: [], env: {}, pubspecPath, manifestPath, ...overrides };
+      const code = `import { resolveServerVersion } from ${JSON.stringify(helper)}; process.stdout.write(resolveServerVersion(${JSON.stringify(args)}));`;
+      return execFileSync(process.execPath, ['--input-type=module', '-e', code], {
+        encoding: 'utf8',
+      });
+    };
+    expect(resolve({ env: { SERVER_VERSION: 'v9.9.9' }, argv: ['--version', 'v8.8.8'] })).toBe(
+      'v9.9.9',
+    );
+    expect(resolve({ argv: ['--version=8.8.8'] })).toBe('v8.8.8');
+    expect(resolve()).toBe('v1.6.13');
+    fs.rmSync(pubspecPath);
+    expect(resolve()).toBe('v1.6.12');
+    fs.rmSync(manifestPath);
+    expect(resolve()).toBe('v0.0.0');
+  });
+
   test('/health 报的是真结论：version 一致、status=match、drifted 为空', async () => {
     const res = await request(app).get('/health');
     expect(res.status).toBe(200);
@@ -81,6 +114,10 @@ describe('服务端版本清单（T-SV）', () => {
   // —— 改 hash 不行，那会让 fileVersion +1、头块跟着变，落进另一条路。
   test('R97：--check 报 meta 落后要点名是哪一格；补写路径说清补的是 meta', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nt-stamp-'));
+    fs.copyFileSync(
+      path.resolve(SERVER_ROOT, '..', 'pubspec.yaml'),
+      path.join(tmp, 'pubspec.yaml'),
+    );
     const copy = path.join(tmp, 'server');
     const copyFile = (rel) => {
       const dst = path.join(copy, rel);
@@ -91,6 +128,7 @@ describe('服务端版本清单（T-SV）', () => {
     for (const rel of set.files) copyFile(rel);
     for (const rel of [
       'tools/stamp_server_headers.mjs',
+      'tools/server_version.mjs',
       'tools/server_file_set.json',
       'tools/server_file_meta.json',
       'server-manifest.json',

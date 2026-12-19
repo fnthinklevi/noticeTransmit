@@ -4,7 +4,7 @@
 # 用法：bash .github/scripts/release_local.sh <A.B.C>
 #   例：bash .github/scripts/release_local.sh 1.5.64
 #
-# 覆盖：版本一致性预检 → format/analyze → 4 APK 构建+纯净度验证 → fileSize 回填
+# 覆盖：版本一致性预检 → 服务端版本统一盖章 → format/analyze → 4 APK 构建+纯净度验证 → fileSize 回填
 #       version.json + 归档同步 → update.md/徽章缺项检查 → CI 等价自检
 #       → **模拟器全功能点击 + 备份导入导出往返（阶段 6，硬闸门）** → 汇总报告。
 # 不覆盖（人工步骤）：update.md / docs/base/base.md / base_audit.md 文案撰写、官网内容完备性判断、git 操作、部署、
@@ -156,6 +156,18 @@ if [ "$VJ_V" = "$VER" ]; then ok "version.json 已同步 $VER"; else
 fi
 check_update_entry "$VER" "$BUILD" || SYNC_OK=0
 [ $SYNC_OK -eq 1 ] || { echo -e "${RED}版本号未就绪，先完成 base.md 步骤 5-8 再运行本脚本${NC}"; exit 1; }
+
+# ── 阶段 0.5：服务端版本统一盖章（@version = pubspec 版本，不依赖 git tag）──
+hr; echo "── 阶段 0.5：服务端版本统一盖章 ──"
+# 版本解析优先级：SERVER_VERSION → --version → 根 pubspec.yaml → 现有清单兜底。
+# 每次发版都统一盖章，保证 42 个清单文件的头块 @version、server_file_meta.json、
+# server-manifest.json 三处与当前发版版本一致 —— 不再受「新 tag 到步骤 13.1 才打」的时序影响。
+if (cd "$ROOT/server" && npm run --silent server:stamp && npm run --silent server:manifest && npm run --silent server:verify); then
+    ok "服务端清单文件 @version 统一为 v$VER（stamp + manifest + verify）"
+else
+    fail "服务端版本统一盖章失败（server:stamp / server:manifest / server:verify）"
+    exit 1
+fi
 
 # ── 阶段 1：format + analyze（步骤 2/2.1/3）──────────────────────────────
 hr; echo "── 阶段 1：format + analyze ──"
@@ -348,15 +360,13 @@ NT=$(cd server && npm test 2>&1 | grep "Tests:")
 [[ "$NT" == *"passed"* ]] && ok "npm test: $NT" || fail "npm test: $NT"
 # 服务端版本清单闸门（analyze.yml 的「Server version manifest」步骤，2026-12-13 接进本地脚本）
 # 为什么独立于 npm test：它是唯一会因「改了 server/ 却没跑 stamp / manifest」而红的闸门。
-# 以前这段不在流程里，症状是本地全绿、push 后 CI 红，纯本地发版则 /health.serverVersionStatus
-# 报 drift / unknown。生成动作见 base.md §10.2 步骤 1.1；这里只判红，不自动 stamp
-# （自动生成会把作者/日期按运行时刻之外的 git 记录重写，宁可让人显式跑）。
+# 生成动作已前移到阶段 0.5（每次发版按 pubspec 版本统一 stamp/manifest）；这里复核并判红。
 SV=$(cd server && npm run --silent server:verify 2>&1)
 if [ $? -eq 0 ]; then
     ok "server:verify（头块与清单同版本、清单哈希与文件一致）"
 else
     warn "$SV"
-    fail 'server:verify —— 改了 server/ 需先 `cd server && npm run server:stamp && npm run server:manifest` 并与代码同批提交（base.md §10.2 步骤 1.1）'
+    fail 'server:verify —— 按 base.md §10.2 步骤 1.1 检查 server:stamp / server:manifest（阶段 0.5 已按 pubspec 版本统一盖章）'
 fi
 
 # ── 阶段 6：模拟器全功能点击 + 导入导出往返（步骤 6.7，硬闸门）────────────

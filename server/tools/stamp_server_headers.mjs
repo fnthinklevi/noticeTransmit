@@ -7,7 +7,9 @@
  * 那种不一致没有任何一处会自动发现。所以三件事都收在这里：
  *   ① 插入/覆盖头块（幂等：重复跑不产生 diff）；
  *   ② `fileVersion` 由**去掉头块之后的正文哈希**决定，正文变了才 +1；
- *   ③ 作者/修改人/日期取 git 的真实记录，而不是脚本运行时刻。
+ *   ③ 作者/修改人/日期取 git 的真实记录，而不是脚本运行时刻；
+ *   ④ `@version` 由 `server_version.mjs` 统一解析（SERVER_VERSION → --version → pubspec → 清单），
+ *      不依赖最新 git tag，避免发版 tag 尚未打出时盖成上一版。
  *
  * 用法：
  *   node tools/stamp_server_headers.mjs            # 写盘
@@ -21,6 +23,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import { resolveServerVersion } from './server_version.mjs';
 
 const SERVER_ROOT = path.resolve(import.meta.dirname, '..');
 const REPO_ROOT = path.resolve(SERVER_ROOT, '..');
@@ -71,22 +74,6 @@ function gitInfo(rel) {
     modifier: shortAuthor(modifier || GIT_USER),
     date: date || new Date().toISOString().slice(0, 10),
   };
-}
-
-function readVersion() {
-  const fromEnv = process.env.SERVER_VERSION;
-  if (fromEnv) return fromEnv;
-  const tag = git(['describe', '--tags', '--abbrev=0'], REPO_ROOT);
-  if (tag) return tag;
-  // 浅克隆（CI 默认 fetch-depth:1）没有 tag：退回清单里那一枚，
-  // 否则头块会被判成 `v0.0.0`，与清单里真实的版本号对不上 —— 那是 checkout 的差异，
-  // 不是代码的差异，拿它当红只会训练人去关闸门。
-  try {
-    return JSON.parse(fs.readFileSync(path.join(SERVER_ROOT, 'server-manifest.json'), 'utf8'))
-      .version;
-  } catch {
-    return 'v0.0.0';
-  }
 }
 
 /** 去掉已有的头块，返回 { body, header }。JS 与 JSON 两种形状分开认。 */
@@ -153,7 +140,7 @@ function hashOf(text) {
 
 const setJson = JSON.parse(fs.readFileSync(SET_FILE, 'utf8'));
 const files = setJson.files;
-const version = readVersion();
+const version = resolveServerVersion();
 
 let meta = {};
 if (fs.existsSync(META_FILE)) {

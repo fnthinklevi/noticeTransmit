@@ -2,8 +2,9 @@
 /**
  * 生成 `server/server-manifest.json`（T-SV 片2）。
  *
- * 这是一份**构建产物**：版本号取仓库当前 tag，commit 取生成时的 HEAD，
- * 逐文件 sha256。运行时由 `lib/serverVersion.js` 读它做自检，`/health` 把结论报出去。
+ * 这是一份**构建产物**：版本号由 `server_version.mjs` 统一解析（SERVER_VERSION → --version →
+ * 根 pubspec.yaml 版本 → 清单兜底，不依赖最新 git tag），commit 取生成时的 HEAD，逐文件 sha256。
+ * 运行时由 `lib/serverVersion.js` 读它做自检，`/health` 把结论报出去。
  *
  * 用法：
  *   npm run server:manifest            # 写盘
@@ -18,6 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import { resolveServerVersion } from './server_version.mjs';
 
 const SERVER_ROOT = path.resolve(import.meta.dirname, '..');
 const REPO_ROOT = path.resolve(SERVER_ROOT, '..');
@@ -34,18 +36,7 @@ function git(args) {
   }
 }
 
-function fallbackVersion() {
-  // 浅克隆没有 tag（CI 默认 fetch-depth:1）：退回现有清单那一枚，
-  // 让 `--check` 校验的是"文件与清单是否一致"，而不是"checkout 有没有带 tag"。
-  try {
-    return JSON.parse(fs.readFileSync(OUT_FILE, 'utf8')).version;
-  } catch {
-    return 'v0.0.0';
-  }
-}
-
-const version =
-  process.env.SERVER_VERSION || git(['describe', '--tags', '--abbrev=0']) || fallbackVersion();
+const version = resolveServerVersion();
 const commit = process.env.SERVER_COMMIT || git(['rev-parse', '--short', 'HEAD']) || 'unknown';
 
 const { files } = JSON.parse(fs.readFileSync(SET_FILE, 'utf8'));
