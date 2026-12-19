@@ -22,6 +22,15 @@ class NotificationProcessorSourceClassifyTest {
         assertTrue(source.contains("NotificationSourceClassifier.classify("))
         assertFalse("旧的 isSmsPackage 又回来了", source.contains("private fun isSmsPackage("))
         assertFalse("旧的 isCallPackage 又回来了", source.contains("private fun isCallPackage("))
+        val helper = source.substring(
+            source.indexOf("fun isCallOrSmsNotification("),
+            source.indexOf("private fun isMaskedContent("),
+        )
+        assertTrue(
+            "亮屏豁免判据必须复用唯一分类器（只放行 SMS / CALL，不看包名猜）",
+            helper.contains("NotificationSourceClassifier.classify(") &&
+                helper.contains("NotificationSourceClassifier.Kind.OTHER"),
+        )
         // 只看**路由那一段**：`detectNotificationType` 里的 contains("sms") 只给历史行
         // 打类型标签、不决定去向，不属这条判据。
         val routing = source.substring(

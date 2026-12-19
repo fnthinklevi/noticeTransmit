@@ -223,6 +223,26 @@ class NotificationProcessor(private val context: Context) {
     }
 
     /**
+     * 1.9 亮屏不转发闸门的豁免判据：来电/短信来源通知不得被这道闸门拦掉。
+     *
+     * 来电/短信的独立广播链路（PhoneCallReceiver / SmsDispatcher）不走
+     * dispatchPosted；但短信还有第三条「通知栏兜底」链路（MIUI/HyperOS 拦截
+     * SMS_RECEIVED 广播并隐藏短信库时唯一可用），来电在缺 READ_CALL_LOG 时也会
+     * 回落到普通通知路径 —— 两者都要先经过 dispatchPosted → processNotification。
+     * 分类仍只走 [NotificationSourceClassifier] 一位作者，供服务在亮屏早退前放行。
+     */
+    fun isCallOrSmsNotification(sbn: StatusBarNotification): Boolean {
+        val notification = sbn.notification ?: return false
+        if (sbn.packageName == context.packageName) return false
+        return NotificationSourceClassifier.classify(
+            packageName = sbn.packageName,
+            category = notification.category,
+            defaultSmsPackage = platformDefaultSmsPackage(),
+            defaultDialerPackage = platformDefaultDialerPackage(),
+        ) != NotificationSourceClassifier.Kind.OTHER
+    }
+
+    /**
      * B3 星号兜底：检测正文是否被锁屏脱敏（如验证码显示为 ******）。
      * 判定：长度 ≥ 4 且全部由掩码字符（* · ● • ﹡ × ○）+ 空格组成，不含数字/字母。
      */

@@ -90,6 +90,10 @@ class NotificationScreenGateTest {
             "亮屏闸门必须读 ForwardingPrefs.unlockedScreenNoForward(this)",
             body.contains("ForwardingPrefs.unlockedScreenNoForward(this)"),
         )
+        assertTrue(
+            "亮屏闸门必须豁免来电/短信（含通知栏兜底第三链路）",
+            body.contains("!notificationProcessor.isCallOrSmsNotification(sbn)"),
+        )
 
         val prefs = stripComments(read("src/main/kotlin/com/fnthink/notice/ForwardingPrefs.kt"))
         assertTrue(

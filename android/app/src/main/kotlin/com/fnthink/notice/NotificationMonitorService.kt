@@ -1155,12 +1155,14 @@ class NotificationMonitorService : NotificationListenerService() {
         if (!monitoringEnabled) return
         // 1.9 亮屏不转发：只在「解锁且亮屏」时跳过普通通知（锁屏亮屏不算亮屏，
         // 判据见 NotificationScreenGate）；与监听关闭同口径，早于提取/过滤/历史。
-        // 来电/短信的独立广播链路（PhoneCallReceiver / SmsDispatcher）不走这里，
-        // 继续遵守原「仅转发电话与短信」与短信监听口径。
+        // 来电/短信独立广播链路不走这里；短信的通知栏兜底第三链路与来电缺权限时的
+        // 通知回落仍会进 dispatchPosted，按唯一分类器豁免亮屏闸门，继续遵守原
+        // 「仅转发电话与短信」与短信监听口径。
         if (NotificationScreenGate.shouldSkipNotification(
                 ForwardingPrefs.unlockedScreenNoForward(this),
                 this,
-            )
+            ) &&
+            !notificationProcessor.isCallOrSmsNotification(sbn)
         ) {
             Log.d(TAG, "Notification skipped: screen unlocked and on")
             return
