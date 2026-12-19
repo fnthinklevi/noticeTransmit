@@ -123,6 +123,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get notificationForwardingSettingsDesc => '管理亮屏不转发、仅转发电话与短信及短信监听';
 
   @override
+  String get forwardScopeSection => '转发范围';
+
+  @override
+  String get phoneSmsSection => '电话与短信';
+
+  @override
+  String get smsRecognitionSection => '短信识别';
+
+  @override
   String get callSmsOnlyShort => '仅电话短信';
 
   @override
@@ -394,7 +403,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pushChannels => '推送通道';
 
   @override
-  String get filterRules => '过滤规则';
+  String get filterRules => '过滤与转发';
 
   @override
   String get webhookChannel => 'Webhook 推送通道';

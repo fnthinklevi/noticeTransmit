@@ -314,6 +314,24 @@ abstract class AppLocalizations {
   /// **'管理亮屏不转发、仅转发电话与短信及短信监听'**
   String get notificationForwardingSettingsDesc;
 
+  /// No description provided for @forwardScopeSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'转发范围'**
+  String get forwardScopeSection;
+
+  /// No description provided for @phoneSmsSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'电话与短信'**
+  String get phoneSmsSection;
+
+  /// No description provided for @smsRecognitionSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'短信识别'**
+  String get smsRecognitionSection;
+
   /// No description provided for @callSmsOnlyShort.
   ///
   /// In zh, this message translates to:
@@ -760,7 +778,7 @@ abstract class AppLocalizations {
   /// No description provided for @filterRules.
   ///
   /// In zh, this message translates to:
-  /// **'过滤规则'**
+  /// **'过滤与转发'**
   String get filterRules;
 
   /// No description provided for @webhookChannel.

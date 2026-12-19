@@ -241,6 +241,8 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
         onOpenAppFilter: _openAppFilterPage,
         onOpenKeywords: _openKeywordsPage,
         onOpenRules: _openRuleListPage,
+        onOpenNotificationForwardingSettings:
+            _openNotificationForwardingSettingsPage,
         onCheckUpdate: _manualCheckUpdate,
         onOpenUpdateServer: _openUpdateServerPage,
         onOpenPrivacyPolicy: _openPrivacyPolicyPage,

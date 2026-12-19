@@ -71,6 +71,7 @@ void main() {
           onOpenAppFilter: () {},
           onOpenKeywords: () {},
           onOpenRules: () {},
+          onOpenNotificationForwardingSettings: () {},
           onCheckUpdate: () {},
           onOpenUpdateServer: () {},
           onOpenPrivacyPolicy: () {},

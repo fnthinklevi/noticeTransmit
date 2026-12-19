@@ -76,6 +76,7 @@ class MorePage extends StatelessWidget {
   final VoidCallback onOpenAppFilter;
   final VoidCallback onOpenKeywords;
   final VoidCallback onOpenRules;
+  final VoidCallback onOpenNotificationForwardingSettings;
   final VoidCallback onCheckUpdate;
   final VoidCallback onOpenUpdateServer;
   final VoidCallback onOpenPrivacyPolicy;
@@ -106,6 +107,7 @@ class MorePage extends StatelessWidget {
     required this.onOpenAppFilter,
     required this.onOpenKeywords,
     required this.onOpenRules,
+    required this.onOpenNotificationForwardingSettings,
     required this.onCheckUpdate,
     required this.onOpenUpdateServer,
     required this.onOpenPrivacyPolicy,
@@ -242,6 +244,17 @@ class MorePage extends StatelessWidget {
                   ? l10n.ruleCount(ruleCount)
                   : l10n.ruleEmpty,
               onTap: onOpenRules,
+              context: context,
+            ),
+            _buildDivider(context),
+            // 入口与首页当前推送通道下方那一格共用同一页面与同一回调
+            // （用户 2026-12-19 拍板：设置归「更多」的过滤与转发组，首页保留快捷入口）。
+            _buildNavTile(
+              icon: Icons.call_split,
+              iconColor: AppColors.green,
+              title: l10n.notificationForwardingSettings,
+              subtitle: l10n.notificationForwardingSettingsDesc,
+              onTap: onOpenNotificationForwardingSettings,
               context: context,
             ),
           ], context),

@@ -7,6 +7,7 @@ import '../services/sms_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_card_style.dart';
 import '../widgets/app_glass.dart';
+import '../widgets/fnthink_card.dart';
 import '../widgets/ios_dialog_actions.dart';
 import '../widgets/module_guide.dart';
 
@@ -107,6 +108,11 @@ class _NotificationForwardingSettingsPageState
           const ModuleGuideBanner(
             topic: ModuleGuideTopic.notificationForwarding,
           ),
+          const SizedBox(height: 4),
+          _buildSectionLabel(
+            l10n.forwardScopeSection,
+            'forwarding-scope-label',
+          ),
           _buildSwitchCard(
             icon: Icons.visibility_off_outlined,
             iconColor: AppColors.indigo,
@@ -126,7 +132,11 @@ class _NotificationForwardingSettingsPageState
             onChanged: _toggleCallSmsForwarding,
             switchKey: const ValueKey('call-sms-forwarding-switch'),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 20),
+          _buildSectionLabel(
+            l10n.phoneSmsSection,
+            'forwarding-phone-sms-label',
+          ),
           _buildSwitchCard(
             icon: Icons.sms_outlined,
             iconColor: AppColors.green,
@@ -138,7 +148,11 @@ class _NotificationForwardingSettingsPageState
           ),
           const SizedBox(height: 12),
           _buildSimFilterCard(l10n),
-          const SizedBox(height: 12),
+          const SizedBox(height: 20),
+          _buildSectionLabel(
+            l10n.smsRecognitionSection,
+            'forwarding-sms-recognition-label',
+          ),
           _buildSwitchCard(
             icon: Icons.password,
             iconColor: AppColors.orange,
@@ -150,6 +164,16 @@ class _NotificationForwardingSettingsPageState
           ),
         ],
       ),
+    );
+  }
+
+  /// 页内三段的小标题：与「更多」页的分组标题共用 `FnthinkRowLabel`
+  /// （同一角色不另造字号/字重）。组内卡片仍等权，分组只交代它们管的事不同：
+  /// 转发门控 / 电话短信来源 / 短信识别。
+  Widget _buildSectionLabel(String label, String keyName) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: FnthinkRowLabel(keyName: keyName, label: label),
     );
   }
 

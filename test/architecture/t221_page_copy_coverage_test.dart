@@ -179,9 +179,11 @@ void main() {
     // 2026-12-19 旁路唤醒独立页：+12（设置入口 1 / 应用类型说明与举例 7 / 模块引导 4）⇒ 2092。
     // 2026-12-19 L1 只读基础状态查询：+23（L1 动作标签 6 / 回传标题 5 / 信号与网络展示 11 /
     //   权限页 L1 包含清单 1，删旧 L1 纯消息拒绝原因 1）⇒ 2115。
+    // 2026-12-19 通知转发设置归并到更多「过滤与转发」组并分三段：+3
+    //   （转发范围 / 电话与短信 / 短信识别）⇒ 2118。
     // 这条守的仍是「T221 自己只改值、不偷偷加 key」：跨任务加词条时在这里同步基线。
-    expect(keys(zh).length, 2115, reason: '本任务只改值，不新增/删除词条');
-    expect(keys(en).length, 2115);
+    expect(keys(zh).length, 2118, reason: '本任务只改值，不新增/删除词条');
+    expect(keys(en).length, 2118);
     expect(keys(zh).difference(keys(en)), isEmpty);
     expect(keys(en).difference(keys(zh)), isEmpty);
   });

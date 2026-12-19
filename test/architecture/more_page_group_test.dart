@@ -89,16 +89,16 @@ void main() {
     );
     expect(
       tileCount(),
-      18,
+      19,
       reason:
           '解析出的 nav tile 数 = ${tileCount()}，为 0 时下面几条全是空断言'
           '（17：T95 在「关于与更新」里加了「更新服务器」，本轮再加深「在线反馈」；'
           '18：2026-12-11 在「关于」条的上一行加了「更新内容」；'
-          '2026-12-19 1.9 的「通知转发设置」已从更多页迁到首页当前推送通道下方，故回到 18）',
+          '19：2026-12-19 通知转发设置按「设置归更多」在过滤与转发组保留正式入口，首页快捷入口并存）',
     );
   });
 
-  test('规则约束三行都在「更多」的 filterRules 分组里', () {
+  test('过滤与转发四行都在「更多」的 filterRules 分组里', () {
     final s = sections();
     expect(
       s.containsKey('filterRules'),
@@ -107,10 +107,16 @@ void main() {
     );
     expect(
       s['filterRules']!.map((t) => t.titleKey).toList(),
-      containsAll(['appFilter', 'keywordFilter', 'ruleEngine']),
+      containsAll([
+        'appFilter',
+        'keywordFilter',
+        'ruleEngine',
+        'notificationForwardingSettings',
+      ]),
       reason:
-          '应用筛选 / 关键词过滤 / 规则约束 必须同组 —— 二分口径里它们都是'
-          '"这条已到达的通知要不要转"，与设备态告警（电量/温度，归通知引擎）不是一回事',
+          '应用筛选 / 关键词过滤 / 规则约束 / 通知转发设置 必须同组 —— 前三条是'
+          '"这条已到达的通知要不要转"，通知转发设置是全局门控与电话短信来源配置；'
+          '与设备态告警（电量/温度，归通知引擎）不是一回事',
     );
   });
 
@@ -126,17 +132,23 @@ void main() {
     }
   });
 
-  test('通知转发设置入口已迁到首页下侧，更多页不再保留第二处入口', () {
+  test('通知转发设置在更多页有正式入口，并与首页快捷入口共用同一路由回调', () {
     final src = page();
     expect(
       src,
-      isNot(contains('notificationForwardingSettings')),
-      reason: '更多页又挂回通知转发设置 ⇒ 与首页当前推送通道下方的入口分叉',
+      contains('title: l10n.notificationForwardingSettings'),
+      reason: '更多页「过滤与转发」组缺少通知转发设置入口',
     );
     expect(
       src,
-      isNot(contains('onOpenNotificationForwardingSettings')),
-      reason: '更多页不该再接通知转发设置回调 ⇒ 入口只保留首页一处',
+      contains('onOpenNotificationForwardingSettings'),
+      reason: '更多页接了入口但没接回调 ⇒ 点不动',
+    );
+    final mainPage = File('lib/pages/main_page.dart').readAsStringSync();
+    expect(
+      mainPage,
+      contains('onOpenNotificationForwardingSettings:'),
+      reason: '更多页和首页应指向同一个页面入口回调，不能各接一份逻辑',
     );
   });
 

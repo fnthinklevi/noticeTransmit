@@ -130,6 +130,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'Manage unlocked-screen skipping, call/SMS-only forwarding and SMS monitoring';
 
   @override
+  String get forwardScopeSection => 'Forwarding scope';
+
+  @override
+  String get phoneSmsSection => 'Calls & SMS';
+
+  @override
+  String get smsRecognitionSection => 'SMS recognition';
+
+  @override
   String get callSmsOnlyShort => 'Calls & SMS';
 
   @override
@@ -413,7 +422,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pushChannels => 'Push Channels';
 
   @override
-  String get filterRules => 'Filter Rules';
+  String get filterRules => 'Filtering & Forwarding';
 
   @override
   String get webhookChannel => 'Webhook Channels';
