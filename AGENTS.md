@@ -10,12 +10,13 @@
 
 1. 本文件（`AGENTS.md`）。
 2. `docs/base/base.md` —— 技术底座**主册**：技术栈、架构、MethodChannel 清单、数据库 schema、开发与构建规范、标准发版流程（§10.2）、测试基线（§12.3）、部署（§14）。
-3. 需要知道「这件事以前怎么处理的、踩过什么坑」时，读 `docs/base/base_audit.md` —— 批次**审计分册**：编号 51–331 的 246 条历史条目 + 13 条版本校准说明，开头有「编号索引」（编号 → 日期 → 主题），先查索引再翻正文。
+3. 需要知道「这件事以前怎么处理的、踩过什么坑」时，读 `docs/base/base_audit.md` —— 批次**审计分册**：编号 51–350 的 265 条历史条目 + 13 条版本校准说明，开头有「编号索引」（编号 → 日期 → 主题），先查索引再翻正文。
 4. 待办与路线图三件套（都在 `docs/todo/`，规则见 §4）：
    - `docs/todo/todo.md` —— **唯一待办入口**（只留未完成：现在能做 / 等拍板 / 等真机），开工先看它；
    - `docs/todo/roadmap.md` —— 路线图**当前态**（真机读数 / 架构与定稿决策 / §2 活跃任务表 / 推进顺序 / 待确认 / 编号映射 / 附录）；
    - `docs/todo/roadmap_history.md` —— **只读归档**（原 §6 执行记录、原 §7 版本记录、旧版整份快照、原 §2 全文、已完成任务索引）；只查历史时进这份。
 5. 专项手册：`docs/server_deploy_and_update_guide.md`（服务端部署/更新）、`docs/cert_rotation_runbook.md`（证书轮换）、`docs/release_regression_matrix.md`（发版回归矩阵）。
+6. 专题方案 / 清单（都在 `docs/` 同级，按任务查）：`docs/core_paths_verification.md`（核心链路验证清单）、`docs/fnthink_bypass_wake_guide.md`（旁路唤醒实施指导）、`docs/liquid_glass_implementation.md`、`docs/fnthink_delay_fix_plan.md`、`docs/fnthink_message_loss_audit.md`、`docs/prd/` 等。
 
 **冲突优先级**：代码 / 配置 / 测试的现读结果 **>** 本文件 **>** `base.md` 的陈述。文档与代码不一致时以代码为准，并在同一批里把文档改对（别只留一句"文档过时了"）。
 
@@ -27,7 +28,7 @@
 
 1. **完成重大任务或发版前，必须更新两个文件**：`docs/base/base.md`（主册）**和** `docs/base/base_audit.md`（审计分册）。缺任何一个都不算完成。
    - 主册：只改技术事实 / 流程 / 结构 / 版本号 / 元信息，**不追加批次条目**。
-   - 审计分册：本次工作的审计条目**只追加**到末尾，编号在原最大编号上 +1（当前最大 331，下一条 332），首行格式沿用 `（N）**标题（日期）= 主题**`；同时在文首「编号索引」表末尾补一行。
+   - 审计分册：本次工作的审计条目**只追加**到末尾，编号在原最大编号上 +1（当前最大 350，下一条 351），首行格式沿用 `（N）**标题（日期）= 主题**`；同时在文首「编号索引」表末尾补一行。
 2. **每完成一个任务或一处修复，当场 `git commit`，不留未提交改动。** 一项工作一次提交，不要把多件事攒在一起。
 3. **验证与修复由主 agent 直接做，不使用子 agent 分工。** 结论必须来自现读证据（跑测试 / 读源码 / grep / 实跑命令），不接受"应该没问题"。
 4. **提交只带本任务的路径**：`git add -- <paths>` 或 `git commit -- <paths>`。工作区可能同时有别的队列/会话的在途改动，**不裹进自己的提交、不 checkout/restore 别人的文件**；`git status --short` 里出现的无关改动在交付说明里点明即可。**不 push**，除非用户当次显式授权（授权是按次、按分支的，不是常驻）。
@@ -45,7 +46,7 @@ Android 端「通知推送助手」：监听通知栏消息 → 规则引擎过�
 | 路径 | 内容 |
 |---|---|
 | `lib/` | Dart：`pages/`（页面）、`services/`（服务层，业务主体）、`models/`、`widgets/`、`database/`、`l10n/` |
-| `android/app/src/main/kotlin/com/fnthink/notice/` | Kotlin：`channels/`（8 Handler + `ChannelDispatcher`，共 129 个方法）、服务、保活、通道发送 |
+| `android/app/src/main/kotlin/com/fnthink/notice/` | Kotlin：`channels/`（8 Handler + `ChannelDispatcher`，共 153 个方法）、服务、保活、通道发送 |
 | `android/app/src/test/` | Kotlin 单测（含大量**读源码文本**的静态契约守卫） |
 | `server/` | Express 5 服务端 + `public/`（官网/后台静态页）+ `protocol/fnthink-v1.json`（跨端契约单一真值）+ `tools/`（头块 stamp / manifest） |
 | `packages/fnthink_push/` | 幻念推送协议的共享 Dart 包 |
@@ -54,7 +55,7 @@ Android 端「通知推送助手」：监听通知栏消息 → 规则引擎过�
 | `docs/base/` | 主册 `base.md` + 审计分册 `base_audit.md`（本地维护，不入库） |
 | `docs/todo/` | `todo.md`（唯一待办入口）/ `roadmap.md`（路线图·当前态）/ `roadmap_history.md`（只读归档）（本地维护，不入库） |
 
-版本基线（以现读为准，别照抄）：Flutter 3.47.7 / Dart 3.13.5、AGP 9.4.1 / Gradle 9.8.2 / Kotlin 2.4.21、JDK 21、Node 24 LTS、minSdk 24 / targetSdk 37、DB schema v27 / 12 表。
+版本基线（以现读为准，别照抄）：Flutter 3.47.7 / Dart 3.13.5、AGP 9.4.1 / Gradle 9.8.2 / Kotlin 2.4.21、JDK 21、Node 24 LTS、minSdk 24 / targetSdk 37、DB schema v31 / 12 表。
 
 ---
 
@@ -63,6 +64,10 @@ Android 端「通知推送助手」：监听通知栏消息 → 规则引擎过�
 ```powershell
 # Dart 单测（改 lib/ test/ 后）
 flutter test
+flutter test test/xxx_test.dart   # 单文件
+
+# 改了 ARB 必须重生成 gen-l10n 产物（lib/l10n/app_localizations*.dart）
+flutter gen-l10n
 
 # 集成/冒烟：必须模拟器（见 §1 第 6 条），禁止 -d 真机序列号
 flutter emulators --launch ci_api34_pixel6
@@ -87,6 +92,9 @@ cd server; npm test; cd ..
 # 改了 server/ 必跑：头块 stamp → 清单 → 复核，并与代码同批提交
 cd server; npm run server:stamp; npm run server:manifest; npm run server:verify; cd ..
 
+# 公开文档读数（README 例数 / 文件数 / LOC）现算
+python tools/gen_readings.py --collect
+
 # 本地半自动发版（构建 4 包 + 纯净度/版本号/模拟器闸门 + 回填两站清单）
 & "d:\Program Files\Git\bin\bash.exe" .github/scripts/release_local.sh A.B.C
 ```
@@ -108,6 +116,8 @@ cd server; npm run server:stamp; npm run server:manifest; npm run server:verify;
 - **静态守卫读源码文本**：Kotlin 侧大量测试断言源码里的精确子串。不要为了"格式好看"重排这些调用点，否则测试红的是语义假象。
 - **数据库迁移只向前兼容**：schema 变更走 `onUpgrade` 增量迁移，不许重建空库、不许丢历史记录；迁移脚本要有测试。
 - **契约单真值**：跨端字段以 `server/protocol/fnthink-v1.json` 为准，客户端/服务端/向量表三处断言；不要在一端"顺手"改名。
+- **公开文档不许引用不入库的 `docs/*`**：README / README-en / CONTRIBUTING / server/README 里别写 `docs/...` 链接（`deploy_hygiene_guard_test.dart` 守卫，写了就是死链）；内部文档只在本地文档之间互引。
+- **MethodChannel 双端契约**：新增 / 删除方法要同时改 Kotlin Handler 与 Dart 调用方，并同步 `test/services/channel_method_parity_test.dart` 的总数（153）与按域分布；漏登记必红（方向 1：Dart 调用了 Kotlin 没定义 = 运行时 `MissingPluginException`）。
 - **注释与文档写事实**：写明「为什么」和踩过的坑；不确定的数字先跑命令再写。
 - **待办 / 路线图三件套的写法**（`docs/todo/`，2026-12-19 整理，原 `docs/roadmap.md` 2.74 MB + `docs/todo.md` 合并拆分）：
   - `todo.md` 是**唯一待办入口**，只留未完成项（`[ ]`）。做完一条**就从 todo 删掉**，结论写进 `docs/base/base_audit.md` —— 不要在 todo 里留 `[x]` 已完成区。
@@ -131,7 +141,7 @@ cd server; npm run server:stamp; npm run server:manifest; npm run server:verify;
 
 ## 6. 发版（详见 `docs/base/base.md` §10.2，这里只列不可跳的闸门）
 
-发版前**必须**完成，任何一项红都不许发：
+发版、重打 APK 等关键动作**先向维护者确认再执行**。发版前**必须**完成，任何一项红都不许发：
 
 1. 版本号/构建号同步（`pubspec.yaml` / `lib/update_manager.dart` / `MainActivity.kt` / 两站清单 `server/data/version.cn.json` + `version.global.json`；构建号取发版前最后一次构建的号，由发版阶段 3 自动回填，旧 `version.json` 只剩兜底身份），README 徽章同批。
 2. 若动了 `server/`：`server:stamp` + `server:manifest` + `server:verify` 与代码同批提交。
