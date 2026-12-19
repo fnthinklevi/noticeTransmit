@@ -20,6 +20,7 @@ import 'package:notice_transmit/l10n/app_localizations.dart';
 import 'package:notice_transmit/pages/fnthink_qr_scan_page.dart';
 import 'package:notice_transmit/services/fnthink_credential_store.dart';
 import 'package:notice_transmit/services/fnthink_identity_service.dart';
+import 'package:notice_transmit/theme/app_colors.dart';
 import 'package:notice_transmit/widgets/app_page_route.dart';
 import 'package:notice_transmit/widgets/app_root.dart';
 import 'package:notice_transmit/widgets/fnthink_identity_card.dart';
@@ -419,6 +420,7 @@ void main() {
     /// 打开配对弹层（带扫码入口与新按钮的两个回调），记下读口/写口被调了几次。
     Future<({List<int> loads, List<int> issues})> pumpPairDialog(
       WidgetTester tester, {
+      Locale locale = const Locale('zh'),
       Future<String?> Function()? onLoadSelfQr,
       Future<bool> Function()? onIssueNewCode,
     }) async {
@@ -426,7 +428,7 @@ void main() {
       final issues = <int>[];
       await tester.pumpWidget(
         AppRoot(
-          locale: const Locale('zh'),
+          locale: locale,
           dark: false,
           home: Builder(
             builder: (context) => Center(
@@ -573,6 +575,101 @@ void main() {
         findsNothing,
       );
     });
+
+    testWidgets('扫码格两枚全宽按钮同规格：同高 44dp、同圆角/字号/字重/图标间距，只分主次配色', (tester) async {
+      await pumpPairDialog(
+        tester,
+        onLoadSelfQr: () async => sealedPayload(),
+        onIssueNewCode: () async => true,
+      );
+      final scan = find.byKey(const ValueKey('fnthink-pair-peer-scan'));
+      final own = find.byKey(const ValueKey('fnthink-pair-peer-own-qr'));
+      expect(scan, findsOneWidget);
+      expect(own, findsOneWidget);
+
+      final scanSize = tester.getSize(scan);
+      final ownSize = tester.getSize(own);
+      expect(scanSize.height, 44);
+      expect(ownSize.height, scanSize.height);
+      expect(ownSize.width, scanSize.width);
+
+      Finder boxOf(Finder button) => find
+          .descendant(
+            of: button,
+            matching: find.byWidgetPredicate(
+              (w) => w is Container && w.decoration is BoxDecoration,
+            ),
+          )
+          .first;
+
+      for (final (button, primary) in [(scan, true), (own, false)]) {
+        final decoration =
+            tester.widget<Container>(boxOf(button)).decoration!
+                as BoxDecoration;
+        expect(decoration.borderRadius, BorderRadius.circular(10));
+        if (primary) {
+          expect(decoration.color, AppColors.blue);
+          expect(decoration.border, isNull);
+        } else {
+          expect(decoration.color, isNull);
+          expect(decoration.border, isA<Border>());
+        }
+
+        final icon = tester.widget<Icon>(
+          find.descendant(of: button, matching: find.byType(Icon)),
+        );
+        expect(icon.size, 18);
+        final text = tester.widget<Text>(
+          find.descendant(of: button, matching: find.byType(Text)),
+        );
+        expect(text.style!.fontSize, 15);
+        expect(text.style!.fontWeight, FontWeight.w600);
+        expect(text.style!.color, icon.color);
+        expect(text.maxLines, isNull);
+        expect(text.softWrap, isNot(false));
+        expect(text.overflow, isNot(TextOverflow.ellipsis));
+
+        final row = tester.widget<Row>(
+          find.descendant(of: button, matching: find.byType(Row)).first,
+        );
+        expect(row.children[1], isA<SizedBox>());
+        expect((row.children[1] as SizedBox).width, 8);
+
+        final blue = AppColors.systemBlue(tester.element(button));
+        expect(text.style!.color, primary ? AppColors.onAccent : blue);
+      }
+    });
+
+    for (final locale in const [Locale('zh'), Locale('en')]) {
+      testWidgets('扫码格两枚按钮在 ${locale.languageCode} 下文案完整不截断（窄屏也不丢字）', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(360, 720);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await pumpPairDialog(
+          tester,
+          locale: locale,
+          onLoadSelfQr: () async => sealedPayload(),
+          onIssueNewCode: () async => true,
+        );
+        final scan = find.byKey(const ValueKey('fnthink-pair-peer-scan'));
+        final own = find.byKey(const ValueKey('fnthink-pair-peer-own-qr'));
+        final l10n = l10nAt(tester, scan);
+        for (final (button, label) in [
+          (scan, l10n.fnthinkPairPeerScan),
+          (own, l10n.fnthinkPairShowOwnQr),
+        ]) {
+          final text = find.descendant(of: button, matching: find.text(label));
+          expect(text, findsOneWidget);
+          final w = tester.widget<Text>(text);
+          expect(w.maxLines, isNull);
+          expect(w.overflow, isNot(TextOverflow.ellipsis));
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   group('扫码页', () {

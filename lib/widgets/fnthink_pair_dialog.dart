@@ -6,7 +6,6 @@ import 'package:fnthink_push/fnthink_push.dart';
 
 import '../l10n/app_localizations.dart';
 import '../theme/app_colors.dart';
-import 'fnthink_card.dart';
 import 'fnthink_own_qr_dialog.dart';
 import 'ios_form_dialog.dart';
 
@@ -300,11 +299,12 @@ class _FnthinkPairDialogState extends State<_FnthinkPairDialog> {
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
-            child: FnthinkFilledAction(
+            child: _PairActionButton(
               key: const ValueKey('fnthink-pair-peer-scan'),
               icon: Icons.camera_alt_outlined,
               label: l10n.fnthinkPairPeerScan,
               onPressed: _scan,
+              primary: true,
             ),
           ),
           // 二选一之外的另一个方向：让对面扫本机。有可用码就展示码；没有就变成
@@ -316,14 +316,14 @@ class _FnthinkPairDialogState extends State<_FnthinkPairDialog> {
             SizedBox(
               width: double.infinity,
               child: _selfQr == null
-                  ? _PairOutlineButton(
-                      keyName: 'fnthink-pair-peer-own-qr',
+                  ? _PairActionButton(
+                      key: const ValueKey('fnthink-pair-peer-own-qr'),
                       icon: Icons.add_circle_outline,
                       label: l10n.fnthinkArmPairing,
                       onPressed: _selfQrBusy ? null : _issueNewCode,
                     )
-                  : _PairOutlineButton(
-                      keyName: 'fnthink-pair-peer-own-qr',
+                  : _PairActionButton(
+                      key: const ValueKey('fnthink-pair-peer-own-qr'),
                       icon: Icons.qr_code_2,
                       label: l10n.fnthinkPairShowOwnQr,
                       onPressed: _selfQrBusy
@@ -481,42 +481,58 @@ class _PairModeButton extends StatelessWidget {
   }
 }
 
-/// 弹层里第二枚全宽按钮（「展示自己二维码 / 挂出一枚新口令」）：与上面的蓝实心
-/// [FnthinkFilledAction] 区分主次（描边蓝字），但字号、图标、高度同档 —— 不做行内小字。
-class _PairOutlineButton extends StatelessWidget {
-  const _PairOutlineButton({
-    required this.keyName,
+/// 扫码格里两枚全宽按钮的唯一作者：主场「打开相机扫码」用实心蓝底，副场
+/// 「展示自己二维码 / 挂出一枚新口令」用描边蓝字。高度、圆角、字号、字重、图标尺寸与
+/// 图标间距全部同档，只切主次配色 —— 原先一枚 `FnthinkFilledAction`（按内容高度）和
+/// 一枚自搭描边钮（固定 44dp）并排，高度/内边距各说各话，看起来像两代控件。
+///
+/// 文案不设 `maxLines` / `TextOverflow.ellipsis`：窄屏或长英文允许换行，不允许把
+/// 「Show my QR code」截成「Show my…」；`minHeight: 44` 让单行时两枚严格同高（44dp），
+/// 真换行时高度一起长而不是溢出。
+class _PairActionButton extends StatelessWidget {
+  const _PairActionButton({
+    super.key,
     required this.icon,
     required this.label,
     required this.onPressed,
+    this.primary = false,
   });
 
-  final String keyName;
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
+
+  /// true = 实心蓝底主操作；false = 透明底蓝描边次操作。
+  final bool primary;
 
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
     final blue = AppColors.systemBlue(context);
-    final foreground = enabled ? blue : AppColors.tertiaryLabel(context);
+    final foreground = !enabled
+        ? AppColors.tertiaryLabel(context)
+        : (primary ? AppColors.onAccent : blue);
     return CupertinoButton(
-      key: ValueKey(keyName),
       padding: EdgeInsets.zero,
       minimumSize: Size.zero,
       onPressed: onPressed,
       child: Container(
-        height: 44,
+        constraints: const BoxConstraints(minHeight: 44),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         alignment: Alignment.center,
         decoration: BoxDecoration(
+          color: primary
+              ? (enabled ? AppColors.blue : AppColors.separator(context))
+              : null,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: enabled
-                ? blue.withValues(alpha: 0.55)
-                : AppColors.separator(context),
-            width: 1,
-          ),
+          border: primary
+              ? null
+              : Border.all(
+                  color: enabled
+                      ? blue.withValues(alpha: 0.55)
+                      : AppColors.separator(context),
+                  width: 1,
+                ),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -526,8 +542,7 @@ class _PairOutlineButton extends StatelessWidget {
             Flexible(
               child: Text(
                 label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
