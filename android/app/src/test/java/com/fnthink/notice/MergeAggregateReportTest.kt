@@ -200,6 +200,42 @@ class MergeAggregateReportTest {
     }
 
     @Test
+    fun `推送暂停时聚合报告为全部启用通道回 PAUSED 且无未路由项`() {
+        val report = pausedAggregateReport(
+            webhookTypes = listOf("FEISHU", "FEISHU", "DINGTALK"),
+            appTypes = listOf("feishu_app"),
+            hasEmail = true,
+            hasFnthink = true,
+        )
+        val byType = report.outcomesByWireType()
+        assertEquals(
+            setOf("FEISHU", "DINGTALK", "feishu_app", "EMAIL", "fnthink"),
+            byType.map { it.wireType }.toSet(),
+        )
+        assertTrue(byType.all { it.result.status == DeliveryStatus.PAUSED })
+        assertTrue(report.unrouted.isEmpty())
+        assertEquals(DeliveryStatus.PAUSED, report.worst?.status)
+
+        val empty = pausedAggregateReport(emptyList(), emptyList(), false, false)
+        assertTrue(empty.outcomes.isEmpty())
+        assertNull(empty.worst)
+    }
+
+    @Test
+    fun `静态守卫 暂停分支也必须给聚合成员回传报告`() {
+        val fanout = kotlinSource("ChannelFanout.kt")
+        val dispatch = functionBody(fanout, "private fun dispatchToChannels(")
+        assertTrue(
+            "暂停分支必须把全部启用通道的 PAUSED 报告交给聚合回调",
+            dispatch.contains("pausedAggregateReport("),
+        )
+        assertTrue(
+            "暂停分支完成后必须调用 onReportComplete",
+            dispatch.contains("onReportComplete?.invoke(report, false)"),
+        )
+    }
+
+    @Test
     fun `静态守卫 sendWebhooksOnly 无目标时不得回调 noChannelResult`() {
         val sender = kotlinSource("WebhookSender.kt")
         val body = functionBody(sender, "fun sendWebhooksOnly(")

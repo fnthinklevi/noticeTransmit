@@ -113,33 +113,52 @@ internal class ChannelFanout(
         // backup_engaged）再让每个通道各自回 PAUSED —— 用户暂停几次推送，主备关系就被
         // 永久改了，而界面上只会说"已暂停"。这里先分流：暂停时**不路由**，四族照配置
         // 各回一条 PAUSED，让历史每一格都有终态。
+        val aggregateRequested = onReportComplete != null || onWebhooksComplete != null
         if (!force && !PushToggleManager.isPushActive()) {
+            val pausedWebhooks = configManager.getWebhookChannelConfigs()
+            val pausedApps = configManager.getAppChannelConfigs()
+            val pausedEmails = EmailManager.getEnabledConfigs(context)
+            val pausedFnthinks = configManager.getFnthinkChannelConfigs()
             if (alsoBroadcastRecord) webhookSender.sendBroadcast(info)
             webhookSender.sendWebhooksOnly(
                 info,
                 force = false,
                 onAllComplete = null,
-                configs = configManager.getWebhookChannelConfigs(),
+                configs = pausedWebhooks,
                 viaBackup = false,
             )
             appChannelSender.sendOnly(
                 info,
                 force = false,
-                configs = configManager.getAppChannelConfigs(),
+                configs = pausedApps,
                 viaBackup = false,
             )
             dispatchEmail(
                 info,
                 force = false,
-                configs = EmailManager.getEnabledConfigs(context),
+                configs = pausedEmails,
                 viaBackup = false,
             )
             dispatchFnthink(
                 info,
                 force = false,
-                configs = configManager.getFnthinkChannelConfigs(),
+                configs = pausedFnthinks,
                 viaBackup = false,
             )
+            // 暂停分支原本只给 merged.id 回 PAUSED，聚合成员记录收不到任何终态。
+            // 聚合轮次同样要按「全部启用通道都是 PAUSED」给每个成员逐格收尾。
+            if (aggregateRequested) {
+                val report = pausedAggregateReport(
+                    webhookTypes = pausedWebhooks.map { it.type.name },
+                    appTypes = pausedApps.map { it.type },
+                    hasEmail = pausedEmails.isNotEmpty(),
+                    hasFnthink = pausedFnthinks.isNotEmpty(),
+                )
+                onReportComplete?.invoke(report, false)
+                onWebhooksComplete?.let { callback ->
+                    report.worst?.let { callback(it, false) }
+                }
+            }
             return
         }
         val routed = routeChannels(onlySlugs)
@@ -168,7 +187,6 @@ internal class ChannelFanout(
         // sendWebhooksOnly 回调 err.noWebhook → 聚合成员全格被写成「未配置 Webhook 通道」。
         // 现在按路由结果先建「实际目标键 → 线值类型」表，四族逐目标回执进同一个 collector，
         // 全部到齐才回调；没有实际目标不伪造失败，只回传未路由通道的真实终态。
-        val aggregateRequested = onReportComplete != null || onWebhooksComplete != null
         val expectedWireTypes = LinkedHashMap<String, String>()
         routed.webhooks.forEach { expectedWireTypes["webhook:" + it.id] = it.type.name }
         routed.apps.forEach { expectedWireTypes["app:" + it.id] = it.type }

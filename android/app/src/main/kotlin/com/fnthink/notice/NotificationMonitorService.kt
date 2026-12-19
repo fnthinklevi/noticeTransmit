@@ -1761,6 +1761,8 @@ class NotificationMonitorService : NotificationListenerService() {
                     )
                 } else if (worst.status == WebhookResponseParser.DeliveryStatus.SUCCESS) {
                     DiagLog.w(TAG, "Merged push sent: ${group.key} (${group.items.size} 条) id=${merged.id}")
+                } else if (worst.status == WebhookResponseParser.DeliveryStatus.PAUSED) {
+                    DiagLog.w(TAG, "Merged push paused: ${group.key} (${group.items.size} items)")
                 } else {
                     Log.w(TAG, "Merged push FAILED: ${group.key} status=${worst.status} msg=${worst.message}")
                 }

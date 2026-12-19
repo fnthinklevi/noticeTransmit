@@ -103,6 +103,26 @@ internal class ChannelDispatchCollector(
     }
 }
 
+/**
+ * 推送暂停时的聚合报告：暂停分支不参与主备路由，四族按**全部启用配置**各回一条
+ * `PAUSED`；聚合成员也必须逐通道类型落终态，否则它们会一直停在「发送中」。
+ * 同类型多条配置在 [ChannelDispatchReport.outcomesByWireType] 里合并成一格。
+ */
+internal fun pausedAggregateReport(
+    webhookTypes: List<String>,
+    appTypes: List<String>,
+    hasEmail: Boolean,
+    hasFnthink: Boolean,
+): ChannelDispatchReport {
+    val paused = ParseResult(DeliveryStatus.PAUSED, 0, "Push paused (skipped)", false)
+    val outcomes = ArrayList<ChannelDeliveryOutcome>()
+    webhookTypes.forEach { outcomes.add(ChannelDeliveryOutcome(it, paused)) }
+    appTypes.forEach { outcomes.add(ChannelDeliveryOutcome(it, paused)) }
+    if (hasEmail) outcomes.add(ChannelDeliveryOutcome("EMAIL", paused))
+    if (hasFnthink) outcomes.add(ChannelDeliveryOutcome("fnthink", paused))
+    return ChannelDispatchReport(outcomes, emptyList())
+}
+
 /** 结果严重度（与 WebhookSender.severity / MergeDeliveryResultTest 镜像一致）：数值越大越严重。 */
 internal fun deliverySeverity(status: DeliveryStatus): Int = when (status) {
     DeliveryStatus.SUCCESS -> 0
