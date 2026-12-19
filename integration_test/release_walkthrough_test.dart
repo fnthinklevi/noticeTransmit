@@ -2773,13 +2773,18 @@ Future<void> _tap(
   // ⚠ 用"树上第一个匹配"，不要把控件钉成实例：`const Icon(...)` 会被规范化，
   // find.byWidget 对两个一模一样的图标同时命中 ⇒ tap 报 "ambiguously found"（实测）。
   //
-  // ⚠⚠ **必须每次都先 ensureVisible**：懒加载列表会把视口外不远处的行也 build 出来，
+  // ⚠⚠ **必须每次都先居中滚进视口**：懒加载列表会把视口外的行也 build 出来，
   // 于是 finder 命中 ≠ 已绘制；而 `tester.tap()` 打不中时**只打印 Warning 不抛异常**
   // （"Hit test ... outside the bounds"），所以靠 try/catch 兜底永远不会触发 ⇒
   // 点击静默丢失（第 16 轮 5.10/5.12/7/8 全是这一个原因）。
+  //
+  // ⚠ R342 起子页顶栏是 `GlassAppBar` + `extendBodyBehindAppBar: true`：透明顶栏仍
+  // 在 y=0..(状态栏+工具栏) 命中测试。`t.ensureVisible` 默认 alignment 0.0 会把目标
+  // 顶到视口最上沿、藏进顶栏里 ⇒ tap 打空（2026-12-19 CI Run #33 API34/37 连片
+  // `GATE-MISSED-TAP` 的根因）。与 `_longPress` 一致改用 alignment 0.5 居中。
   try {
     _lastAction = 'tap「$why」·ensureVisible';
-    await t.ensureVisible(f.first);
+    await Scrollable.ensureVisible(t.element(f.first), alignment: 0.5);
   } catch (_) {}
   _lastAction = 'tap「$why」·pump';
   await t.pump(const Duration(milliseconds: 120));
@@ -2798,7 +2803,8 @@ Future<void> _type(WidgetTester t, Finder f, String text, String why) async {
   await _scrollUntil(t, f);
   await _must(t, f.evaluate().isNotEmpty, '输入框 $why', f);
   try {
-    await t.ensureVisible(f.first);
+    // 与 _tap 一致：R342 子页玻璃顶栏是 extendBodyBehindAppBar，贴顶会被顶栏遮住。
+    await Scrollable.ensureVisible(t.element(f.first), alignment: 0.5);
   } catch (_) {}
   await t.pump(const Duration(milliseconds: 120));
   // ⚠ 这里不能 `as TextField`：T90 片7 起，闸门要往 Cupertino 的输入弹层里也打字

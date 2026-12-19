@@ -191,12 +191,16 @@ void main() {
       );
     }
     // 反向自证：被路标覆盖的那几句本身还在（否则这条守卫在拦一件已经没人做的事）。
+    // R342 起子页顶栏是 extendBodyBehindAppBar 的 GlassAppBar，`t.ensureVisible` 默认
+    // alignment 0.0 会把目标顶进顶栏 ⇒ 2026-12-19 CI Run #33 整片 tap 打空；这里改钉
+    // 居中滚动（alignment: 0.5），别再退回 tester.ensureVisible。
     expect(
-      body.contains('t.ensureVisible(') &&
+      body.contains('Scrollable.ensureVisible(') &&
+          body.contains('alignment: 0.5') &&
           body.contains('t.pump(') &&
           body.contains('_settle(t,'),
       isTrue,
-      reason: '那几句已经不在了 ⇒ 路标判据要跟着改，别让它绿着量一件不存在的事',
+      reason: '居中的 ensureVisible / pump / settle 那几句已经不在了 ⇒ 路标判据要跟着改',
     );
   });
 }
