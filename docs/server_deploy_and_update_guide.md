@@ -122,6 +122,10 @@ server {
     ssl_certificate_key /etc/letsencrypt/live/push.fnthink.top/privkey.pem;
 
     client_max_body_size 64k;      # 公网面协议闸也是 64 KiB；这里设小了会先被 Nginx 挡掉（回 HTML 413）
+    # CDN（CF / EdgeOne）在前，不做按 $remote_addr 的 limit_req / limit_conn（见 3.6）；只加与 IP 无关的超时
+    client_header_timeout 10s;
+    client_body_timeout   10s;
+    send_timeout          30s;
 
     location /api/fnthink/ {
         proxy_pass http://127.0.0.1:3456;
@@ -172,6 +176,27 @@ pm2 restart update-server && pm2 logs update-server --lines 40
   请求体上限（公网面，取自契约 limits.requestBodyMaxBytes）：65536 字节
 ```
 缺任何一行都别继续：`（协议面没有起来…）`= 契约没找到；`⚠ 请求体上限没挂上`= 同一原因。
+
+### 3.6 端口层防刷限流口径（2026-12-19 拍板：CDN 在前，不做 Nginx per-IP 限流）
+
+> 现状：`.top` 在 Cloudflare、`.com` 在腾讯云 EdgeOne ⇒ 源站 Nginx 看到的 `$remote_addr` 是**边缘节点 IP**，不是客户端 IP。
+> 结论：**不在 Nginx 做 per-IP `limit_req` / `limit_conn`**（会按边缘 IP 聚桶：一个用户狂刷会连带卡住共用该 PoP 的所有人，8.9 第十三轮实测 `.com` 的 31 次全记在某个边缘节点桶上）；**fail2ban / iptables 也不上**（单机 + 宝塔面板，误封 SSH/面板风险大，应用层已有 IP 封锁与 429）。
+
+端口层只做三件**不依赖真实客户端 IP** 的事：
+
+1. **收口源站入口（最有效）**：云安全组 / 宝塔防火墙 —— 3456 不对公网开放；80/443 只放行 CDN 回源段（CF 官方 IP 段、EdgeOne 回源段），或改用回源鉴权（CF Authenticated Origin Pulls / EdgeOne 回源 token 校验）。⚠「3456 是否裸露」仍是待验项（见 8.9 第十三轮）；这里不锁，直连 3456 就能绕开 CDN 与全部边缘配置。
+2. **边缘限流放 CDN，语义配额留应用层**：Cloudflare Rate limiting rule / EdgeOne 安全防护（速率限制、Bot 管理，按各自套餐能力）只打高敏路径（`/api/admin*`、`/api/fnthink/register`、`/api/fnthink/p/*`），阈值放宽（每 IP 10 秒 100 次量级即可）；按设备地址 / 端点 / 日额度的精确限流仍由应用层四层限流负责（429 带 `Retry-After` 与 `x-fnthink-quota-window`）。
+3. **Nginx 只加与 IP 无关的超时**（防慢速攻击，不产生桶争议）：`server {}` 或 `http {}` 里加 —— 3.3 / 8.4 的示例块已带上：
+
+   ```nginx
+   client_header_timeout 10s;
+   client_body_timeout   10s;
+   send_timeout          30s;
+   ```
+
+   不要动 `/poll` 的 `proxy_read_timeout 60s` 与 `/stream` 的 `3600s` / `proxy_buffering off`；`client_max_body_size 64k` 已有。
+
+**前置条件**：真实客户端 IP 链路（8.9 第十三轮，`.top` 与 `.com` 各验一遍）没验通之前，不要在 Nginx 做任何按 `$remote_addr` 的限流 / 连接数；服务端 `TRUST_PROXY` 代码默认 0（`app.js`），应用层的 IP 桶目前可能落在边缘节点上。
 
 ---
 
@@ -559,6 +584,10 @@ server {
     ssl_certificate_key /etc/letsencrypt/live/push.fnthink.top/privkey.pem;
 
     client_max_body_size 64k;      # 与服务端协议闸一致；设小了先被 Nginx 挡掉、回 HTML 而不是协议形状
+    # CDN（CF / EdgeOne）在前，不做按 $remote_addr 的 limit_req / limit_conn（见 3.6）；只加与 IP 无关的超时
+    client_header_timeout 10s;
+    client_body_timeout   10s;
+    send_timeout          30s;
 
     # SSE 门铃（T185）：必须关缓冲，读超时 > 心跳 20s
     location = /api/fnthink/stream {
