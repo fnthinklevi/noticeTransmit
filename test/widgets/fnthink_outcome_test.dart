@@ -76,16 +76,17 @@ void main() {
     expect(find.text('这一步做完了'), findsNothing);
   });
 
-  test('设备配对页那四处结论都弹：答复、发起、手动问一次进度、改名', () {
+  test('设备配对页那五处结论都弹：答复、发起、手动问一次进度、改名、配对历史删除失败', () {
     final calls = RegExp('showFnthinkOutcome\\(').allMatches(page).length;
     // R347：配对弹层扫码格「挂出一枚新口令」复现身份卡那条流程，凭据损坏原话与
     // 挂码/发布结论各弹一次（与身份卡同一对作者）⇒ 4 + 2 = 6。
+    // R354：配对历史删除失败走同一弹层（`_reportHistoryDeleteFailed`）⇒ 6 + 1 = 7。
     expect(
       calls,
-      6,
+      7,
       reason:
           '答复（_answer）、发起（_pairWithPeer）、刷新（_refreshPairing）、'
-          '改名（_renamePeer）、弹层挂新口令的两条结论各一处，'
+          '改名（_renamePeer）、弹层挂新口令的两条结论、配对历史删除失败各一处，'
           '少一处就是"点了没反应"那个缺陷的复活',
     );
     // 正文必须来自现有唯一作者，不许在页面里另拼一句。

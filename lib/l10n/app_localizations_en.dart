@@ -4168,6 +4168,53 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fnthinkPairHistoryIncoming => 'Requested by the other device';
 
   @override
+  String get fnthinkPairHistoryManage => 'Select';
+
+  @override
+  String get fnthinkPairHistorySelectAll => 'Select all';
+
+  @override
+  String get fnthinkPairHistoryDeselectAll => 'Deselect all';
+
+  @override
+  String get fnthinkPairHistorySelectByOutcome => 'Select by result';
+
+  @override
+  String get fnthinkPairHistoryDeleteSelected => 'Delete selected';
+
+  @override
+  String get fnthinkPairHistoryClearAll => 'Clear all';
+
+  @override
+  String get fnthinkPairHistoryDeleteOneTitle =>
+      'Delete this pairing history entry?';
+
+  @override
+  String get fnthinkPairHistoryDeleteOneMsg =>
+      'This entry will be removed from this device. Paired devices and pending requests are not affected.';
+
+  @override
+  String get fnthinkPairHistoryDeleteSelectedTitle =>
+      'Delete the selected pairing history entries?';
+
+  @override
+  String fnthinkPairHistoryDeleteSelectedMsg(int n) {
+    return 'The $n selected entries will be removed from this device. Paired devices and pending requests are not affected.';
+  }
+
+  @override
+  String get fnthinkPairHistoryClearAllTitle => 'Clear all pairing history?';
+
+  @override
+  String fnthinkPairHistoryClearAllMsg(int n) {
+    return 'All $n pairing history entries will be removed from this device. Paired devices and pending requests are not affected.';
+  }
+
+  @override
+  String get fnthinkPairHistoryDeleteFailed =>
+      'Could not delete the pairing history. Try again.';
+
+  @override
   String agoMinutes(int n) {
     return '$n min ago';
   }

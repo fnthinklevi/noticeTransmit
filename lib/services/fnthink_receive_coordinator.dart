@@ -460,6 +460,9 @@ class FnthinkReceiveCoordinator {
     this.removePeer,
     this.storePairRequest,
     this.loadPairRequests,
+    this.deletePairRequest,
+    this.deletePairRequests,
+    this.clearPairRequests,
     this.presenceNotice,
     this.recordSent,
     this.loadRemoteExecutions,
@@ -573,6 +576,16 @@ class FnthinkReceiveCoordinator {
 
   /// 读那一份账（同一张表的唯一读口）。null = 没装配 ⇒ 三面只显示内存里的那些。
   final Future<List<FnthinkPairRequestRecord>> Function()? loadPairRequests;
+
+  /// 按 `request_id` 删一条配对请求记录（历史管理，R354）。
+  /// 缺省 null = 没装配删除链路 ⇒ 对应操作是空操作，界面不会假装删掉了。
+  final Future<int> Function(String requestId)? deletePairRequest;
+
+  /// 按 id 列表批量删配对请求记录（多选删除，R354）。
+  final Future<int> Function(List<String> requestIds)? deletePairRequests;
+
+  /// 清空本机配对请求账（全部清空，R354）。
+  final Future<int> Function()? clearPairRequests;
 
   /// 每一轮之后 / 停下来的那一下，告诉原生"这台还要不要自己醒"（T33 第二片 / §4-9）。
   ///
@@ -756,6 +769,40 @@ class FnthinkReceiveCoordinator {
     } catch (e) {
       debugPrint('[fnthink] 配对账重读失败，保留上一份：$e');
     }
+  }
+
+  /// 删一条配对请求记录并刷新账本缓存（R354：设备页历史长按删除）。
+  ///
+  /// 写后重读走 [reloadPairLedger] 唯一读口，不在页面里自己剪列表；
+  /// 删除失败（抛异常）会把异常交回调用方，由页面说"没删成"，同时保留上一份账。
+  Future<int> deletePairRequestRecord(String requestId) async {
+    final delete = deletePairRequest;
+    if (delete == null) return 0;
+    final removed = await delete(requestId);
+    await reloadPairLedger();
+    return removed;
+  }
+
+  /// 批量删配对请求记录并刷新账本缓存（R354：多选删除）。
+  /// 空列表不发空 `IN ()`、不触发重读。
+  Future<int> deletePairRequestRecords(Iterable<String> requestIds) async {
+    final delete = deletePairRequests;
+    if (delete == null) return 0;
+    final ids = requestIds.toSet().toList(growable: false);
+    if (ids.isEmpty) return 0;
+    final removed = await delete(ids);
+    await reloadPairLedger();
+    return removed;
+  }
+
+  /// 清空本机配对请求账并刷新缓存（R354：全部清空）。
+  /// 只动 `fnthink_pair_requests`，不碰已配对名单 `fnthink_peers`。
+  Future<int> clearPairRequestLedger() async {
+    final clear = clearPairRequests;
+    if (clear == null) return 0;
+    final removed = await clear();
+    await reloadPairLedger();
+    return removed;
   }
 
   /// 写一条再看一眼整份账。**唯一的一个写口**（发起／每一轮／本机答复三处都走这里）：

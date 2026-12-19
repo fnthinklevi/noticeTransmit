@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:fnthink_push/fnthink_push.dart';
 import 'package:get_it/get_it.dart';
 
 import '../l10n/app_localizations.dart';
+import '../models/fnthink_pair_request_record.dart';
 import '../models/fnthink_peer.dart';
 import '../models/fnthink_channel.dart';
 import '../services/fnthink_channel_service.dart';
@@ -160,6 +162,14 @@ class _FnthinkPeersPageState extends State<FnthinkPeersPage> {
   FnthinkPairResult? _pairSubmit;
 
   bool _busy = false;
+
+  /// R354：配对历史的多选态与选中集（只存 request_id，不存整条记录 ——
+  /// 账本刷新后行可能换了，按 id 对当前 `pairRequestHistory` 过滤最稳）。
+  bool _historySelectMode = false;
+  final Set<String> _historySelected = <String>{};
+
+  /// R354：配对历史删除进行中（防连点与并发删同一条）。
+  bool _historyWorking = false;
 
   /// 勾选写不上时的原话（null = 没发生过错）。
   String? _forwardError;
@@ -471,7 +481,6 @@ class _FnthinkPeersPageState extends State<FnthinkPeersPage> {
           else ...[
             _buildPairRequests(l10n),
             _buildSentRequests(l10n),
-            _buildPairHistory(l10n),
             _buildPeersCard(l10n),
             // T214：本机身份那一格（与设置页同一件共享卡）。放在名单之后：
             // 配对现场先看"对面是谁"，要告诉对面本机是什么时再往下就是这两样。
@@ -486,6 +495,8 @@ class _FnthinkPeersPageState extends State<FnthinkPeersPage> {
                 contract: _contract,
               ),
             ],
+            // R354：配对历史挪到设备页最底部（名单与身份卡之后），限高内滚。
+            _buildPairHistory(l10n),
           ],
         ],
       ),
@@ -639,46 +650,366 @@ class _FnthinkPeersPageState extends State<FnthinkPeersPage> {
   /// 一行是「{谁发起的} · {对端} · {档位} · {结论} · {结论几时落的}」。**两个主语合在一张表里**，
   /// 不拆两张：这一格答的是"这台设备上配对这件事发生过什么"，按主语拆开会把「我拒绝过的那条」
   /// 与「我等到的那个结论」排成两段互不相干的历史，而用户要的是翻一遍就知道结果。
-  /// ⚠ 空列表**不画**，也不说"没有历史"（理由与上面那格同一条）。
+  /// ⚠ 空列表**不画**，也不说"没有历史"（理由与上面那格同一条；R354 确认维持现状）。
+  ///
+  /// R354（todo §1.4）：整格挪到设备页最底部（`_buildPeersCard` 与身份卡之后）；历史列表
+  /// 限高 `min(320dp, 屏高 40%)` 并内嵌滚动，历史再多也不把整页撑长；卡片底部是管理区
+  /// ——「多选」进多选模式（全选 / 按结论选择 / 删除所选），行外长按单条删除；「全部清空」
+  /// 走 `clearPairRequestLedger`（清本机 `fnthink_pair_requests`，不碰已配对名单）。
+  /// 每条删除都过 [IosDialogActions.askConfirm] 二次确认；既有 key
+  /// `fnthink-pair-history-<requestId>` 与 [FnthinkHistoryRow] 的判定语义逐字保留。
   Widget _buildPairHistory(AppLocalizations l10n) {
     return ListenableBuilder(
       listenable: _coordinator.pairLedgerListenable,
       builder: (context, _) {
         final rows = _coordinator.pairRequestHistory;
         if (rows.isEmpty) return const SizedBox.shrink();
+        final maxHeight = math.min(
+          320.0,
+          MediaQuery.sizeOf(context).height * 0.4,
+        );
+        final selectedIds = <String>{
+          for (final row in rows)
+            if (_historySelected.contains(row.requestId)) row.requestId,
+        };
+        final allSelected =
+            rows.isNotEmpty && selectedIds.length == rows.length;
         return Padding(
-          padding: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.only(top: 12, bottom: 12),
           child: FnthinkCard(
             title: l10n.fnthinkPairHistoryTitle,
             children: [
-              // T152 片B：那一句「谁 · 要的是哪一档 · 什么结论 · 多久之前」拆成一行的几格 ——
-              // 这五件事本来就有五种身份（主语／属性／结论／时刻），排成一行小灰字时那些身份
-              // 全被抹平。⚠ key 逐字搬：`fnthink-pair-history-<requestId>` 是判据认的那一枚。
-              for (final row in rows)
-                FnthinkHistoryRow(
-                  keyName: 'fnthink-pair-history-${row.requestId}',
-                  direction: row.outgoing
-                      ? FnthinkHistoryDirection.outgoing
-                      : FnthinkHistoryDirection.incoming,
-                  // 那句话**留着**：箭头与色是加出来的第二道判据，不是替掉词。
-                  directionLabel: row.outgoing
-                      ? l10n.fnthinkPairHistoryOutgoing
-                      : l10n.fnthinkPairHistoryIncoming,
-                  peerLabel: row.peerAddress,
-                  // 「要的是 L2」而不是光一枚 `L2`：历史那一行说的是**当时请求的那一档**，
-                  // 不是这台现在的授权（那在名单行里，两处主语不同）。
-                  levelChip: row.level.isEmpty
-                      ? null
-                      : l10n.fnthinkPairHistoryWants(row.level),
-                  outcomeLabel: _pairStateWord(l10n, row.status),
-                  outcomeTone: _pairStateTone(row.status),
-                  // 没有时刻就不画那一格（画一个 '—' 会把"这一条没带时间"说成"很久以前"）。
-                  timeLabel: fnthinkAgoLabel(l10n, row.changedAt),
+              ConstrainedBox(
+                key: const ValueKey('fnthink-pair-history-scroll'),
+                constraints: BoxConstraints(maxHeight: maxHeight),
+                child: ListView.builder(
+                  key: const ValueKey('fnthink-pair-history-list'),
+                  padding: EdgeInsets.zero,
+                  shrinkWrap: true,
+                  primary: false,
+                  itemCount: rows.length,
+                  itemBuilder: (context, index) =>
+                      _buildPairHistoryRow(l10n, rows[index]),
                 ),
+              ),
+              const SizedBox(height: 8),
+              if (_historySelectMode)
+                _buildPairHistorySelectionBar(
+                  l10n,
+                  rows,
+                  selectedIds,
+                  allSelected,
+                )
+              else
+                _buildPairHistoryFooter(l10n),
             ],
           ),
         );
       },
+    );
+  }
+
+  /// 一条配对历史：视觉与派生 key 仍由 [FnthinkHistoryRow] 给出；长按/多选手势挂在
+  /// 整行外层（公共件可选回调），不在行内格子长点击件。多选态左侧加勾选框。
+  Widget _buildPairHistoryRow(
+    AppLocalizations l10n,
+    FnthinkPairRequestRecord row,
+  ) {
+    final historyRow = FnthinkHistoryRow(
+      key: ValueKey('fnthink-pair-history-item-${row.requestId}'),
+      // T152 片B：那一句「谁 · 要的是哪一档 · 什么结论 · 多久之前」拆成一行的几格 ——
+      // 这五件事本来就有五种身份（主语／属性／结论／时刻），排成一行小灰字时那些身份
+      // 全被抹平。⚠ key 逐字搬：`fnthink-pair-history-<requestId>` 是判据认的那一枚。
+      keyName: 'fnthink-pair-history-${row.requestId}',
+      direction: row.outgoing
+          ? FnthinkHistoryDirection.outgoing
+          : FnthinkHistoryDirection.incoming,
+      // 那句话**留着**：箭头与色是加出来的第二道判据，不是替掉词。
+      directionLabel: row.outgoing
+          ? l10n.fnthinkPairHistoryOutgoing
+          : l10n.fnthinkPairHistoryIncoming,
+      peerLabel: row.peerAddress,
+      // 「要的是 L2」而不是光一枚 `L2`：历史那一行说的是**当时请求的那一档**，
+      // 不是这台现在的授权（那在名单行里，两处主语不同）。
+      levelChip: row.level.isEmpty
+          ? null
+          : l10n.fnthinkPairHistoryWants(row.level),
+      outcomeLabel: _pairStateWord(l10n, row.status),
+      outcomeTone: _pairStateTone(row.status),
+      // 没有时刻就不画那一格（画一个 '—' 会把"这一条没带时间"说成"很久以前"）。
+      timeLabel: fnthinkAgoLabel(l10n, row.changedAt),
+      onTap: _historySelectMode && !_historyWorking
+          ? () => _toggleHistorySelection(row.requestId)
+          : null,
+      onLongPress: !_historySelectMode && !_historyWorking
+          ? () => _confirmDeleteHistoryRow(row.requestId)
+          : null,
+    );
+    if (!_historySelectMode) return historyRow;
+    return Row(
+      children: [
+        SizedBox(
+          width: 36,
+          height: 44,
+          child: Checkbox(
+            key: ValueKey('fnthink-pair-history-check-${row.requestId}'),
+            value: _historySelected.contains(row.requestId),
+            activeColor: AppColors.blue,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            visualDensity: VisualDensity.compact,
+            onChanged: _historyWorking
+                ? null
+                : (_) => _toggleHistorySelection(row.requestId),
+          ),
+        ),
+        Expanded(child: historyRow),
+      ],
+    );
+  }
+
+  /// 历史卡片底部（非多选态）：「多选」与「全部清空」。
+  Widget _buildPairHistoryFooter(AppLocalizations l10n) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        FnthinkInlineAction(
+          key: const ValueKey('fnthink-pair-history-manage'),
+          label: l10n.fnthinkPairHistoryManage,
+          onPressed: _historyWorking
+              ? null
+              : () => setState(() {
+                  _historySelectMode = true;
+                  _historySelected.clear();
+                }),
+        ),
+        FnthinkInlineAction(
+          key: const ValueKey('fnthink-pair-history-clear-all'),
+          label: l10n.fnthinkPairHistoryClearAll,
+          tone: FnthinkActionTone.destructive,
+          onPressed: _historyWorking ? null : _confirmClearHistory,
+        ),
+      ],
+    );
+  }
+
+  /// 历史卡片底部（多选态）：取消 / 全选 / 按结论选择 / 已选计数 / 删除所选。
+  Widget _buildPairHistorySelectionBar(
+    AppLocalizations l10n,
+    List<FnthinkPairRequestRecord> rows,
+    Set<String> selectedIds,
+    bool allSelected,
+  ) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        FnthinkInlineAction(
+          key: const ValueKey('fnthink-pair-history-select-cancel'),
+          label: l10n.cancel,
+          tone: FnthinkActionTone.neutral,
+          onPressed: _historyWorking ? null : _exitHistorySelectMode,
+        ),
+        FnthinkInlineAction(
+          key: const ValueKey('fnthink-pair-history-select-all'),
+          label: allSelected
+              ? l10n.fnthinkPairHistoryDeselectAll
+              : l10n.fnthinkPairHistorySelectAll,
+          onPressed: _historyWorking
+              ? null
+              : () => _toggleSelectAllHistory(rows),
+        ),
+        FnthinkInlineAction(
+          key: const ValueKey('fnthink-pair-history-select-by-outcome'),
+          label: l10n.fnthinkPairHistorySelectByOutcome,
+          onPressed: _historyWorking
+              ? null
+              : () => _selectHistoryByOutcome(rows),
+        ),
+        Text(
+          l10n.selectedCount(selectedIds.length),
+          key: const ValueKey('fnthink-pair-history-selected-count'),
+          style: TextStyle(
+            fontSize: 12,
+            color: AppColors.secondaryLabel(context),
+          ),
+        ),
+        FnthinkFilledAction(
+          key: const ValueKey('fnthink-pair-history-delete-selected'),
+          compact: true,
+          icon: Icons.delete_outline,
+          label: l10n.fnthinkPairHistoryDeleteSelected,
+          onPressed: selectedIds.isEmpty || _historyWorking
+              ? null
+              : () => _confirmDeleteSelectedHistory(selectedIds),
+        ),
+      ],
+    );
+  }
+
+  void _toggleHistorySelection(String requestId) {
+    if (_historyWorking) return;
+    setState(() {
+      if (!_historySelected.remove(requestId)) {
+        _historySelected.add(requestId);
+      }
+    });
+  }
+
+  void _exitHistorySelectMode() {
+    if (_historyWorking) return;
+    setState(() {
+      _historySelectMode = false;
+      _historySelected.clear();
+    });
+  }
+
+  void _toggleSelectAllHistory(List<FnthinkPairRequestRecord> rows) {
+    if (_historyWorking) return;
+    final ids = rows.map((r) => r.requestId).toSet();
+    final allSelected = ids.isNotEmpty && ids.every(_historySelected.contains);
+    setState(() {
+      if (allSelected) {
+        _historySelected.removeAll(ids);
+      } else {
+        _historySelected
+          ..clear()
+          ..addAll(ids);
+      }
+    });
+  }
+
+  /// 按结论选择：弹出当前历史里实际出现过的结论词（走共用 CardActionSheet），
+  /// 选中某一结论对应的全部行；只改选中集，不删任何记录。
+  Future<void> _selectHistoryByOutcome(
+    List<FnthinkPairRequestRecord> rows,
+  ) async {
+    if (_historyWorking || rows.isEmpty) return;
+    final l10n = AppLocalizations.of(context);
+    final groups = <String, List<String>>{};
+    for (final row in rows) {
+      groups.putIfAbsent(row.status, () => <String>[]).add(row.requestId);
+    }
+    await CardActionSheet.show(
+      context,
+      title: l10n.fnthinkPairHistorySelectByOutcome,
+      actions: [
+        for (final status in groups.keys)
+          CardAction(
+            icon: Icons.filter_list,
+            label: _pairStateWord(l10n, status),
+            onTap: () {
+              if (!mounted) return;
+              setState(() {
+                _historySelected
+                  ..clear()
+                  ..addAll(groups[status]!);
+              });
+            },
+          ),
+      ],
+    );
+  }
+
+  /// 长按单条删除（二次确认；咽喉在本方法里，新增入口也必须走到这里）。
+  Future<void> _confirmDeleteHistoryRow(String requestId) async {
+    if (_historyWorking) return;
+    final l10n = AppLocalizations.of(context);
+    final ok = await IosDialogActions.askConfirm(
+      context,
+      title: l10n.fnthinkPairHistoryDeleteOneTitle,
+      message: l10n.fnthinkPairHistoryDeleteOneMsg,
+      confirmText: l10n.confirmDelete,
+      cancelText: l10n.cancel,
+      destructive: true,
+      barrierDismissible: true,
+    );
+    if (!ok || !mounted) return;
+    setState(() => _historyWorking = true);
+    try {
+      await _coordinator.deletePairRequestRecord(requestId);
+    } catch (_) {
+      await _reportHistoryDeleteFailed(l10n);
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _historyWorking = false;
+      _historySelected.remove(requestId);
+    });
+  }
+
+  /// 多选批量删除（二次确认）。
+  Future<void> _confirmDeleteSelectedHistory(Set<String> requestIds) async {
+    if (_historyWorking || requestIds.isEmpty) return;
+    final l10n = AppLocalizations.of(context);
+    final ids = requestIds.toList(growable: false);
+    final ok = await IosDialogActions.askConfirm(
+      context,
+      title: l10n.fnthinkPairHistoryDeleteSelectedTitle,
+      message: l10n.fnthinkPairHistoryDeleteSelectedMsg(ids.length),
+      confirmText: l10n.confirmDelete,
+      cancelText: l10n.cancel,
+      destructive: true,
+      barrierDismissible: true,
+    );
+    if (!ok || !mounted) return;
+    setState(() => _historyWorking = true);
+    try {
+      await _coordinator.deletePairRequestRecords(ids);
+    } catch (_) {
+      await _reportHistoryDeleteFailed(l10n);
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _historyWorking = false;
+      _historySelected.clear();
+      _historySelectMode = false;
+    });
+  }
+
+  /// 「全部清空」本机配对历史（二次确认）。
+  /// 只清 `fnthink_pair_requests` 全部记录，不撤销 `fnthink_peers` 里的已配对设备。
+  Future<void> _confirmClearHistory() async {
+    if (_historyWorking) return;
+    final l10n = AppLocalizations.of(context);
+    final count = _coordinator.pairRequestHistory.length;
+    if (count == 0) return;
+    final ok = await IosDialogActions.askConfirm(
+      context,
+      title: l10n.fnthinkPairHistoryClearAllTitle,
+      message: l10n.fnthinkPairHistoryClearAllMsg(count),
+      confirmText: l10n.confirmDelete,
+      cancelText: l10n.cancel,
+      destructive: true,
+      barrierDismissible: true,
+    );
+    if (!ok || !mounted) return;
+    setState(() => _historyWorking = true);
+    try {
+      await _coordinator.clearPairRequestLedger();
+    } catch (_) {
+      await _reportHistoryDeleteFailed(l10n);
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _historyWorking = false;
+      _historySelected.clear();
+      _historySelectMode = false;
+    });
+  }
+
+  Future<void> _reportHistoryDeleteFailed(AppLocalizations l10n) async {
+    if (!mounted) return;
+    setState(() => _historyWorking = false);
+    await showFnthinkOutcome(
+      context,
+      ok: false,
+      detail: l10n.fnthinkPairHistoryDeleteFailed,
     );
   }
 

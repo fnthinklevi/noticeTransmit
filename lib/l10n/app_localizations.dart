@@ -7284,6 +7284,84 @@ abstract class AppLocalizations {
   /// **'对端请求'**
   String get fnthinkPairHistoryIncoming;
 
+  /// No description provided for @fnthinkPairHistoryManage.
+  ///
+  /// In zh, this message translates to:
+  /// **'多选'**
+  String get fnthinkPairHistoryManage;
+
+  /// No description provided for @fnthinkPairHistorySelectAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全选'**
+  String get fnthinkPairHistorySelectAll;
+
+  /// No description provided for @fnthinkPairHistoryDeselectAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消全选'**
+  String get fnthinkPairHistoryDeselectAll;
+
+  /// No description provided for @fnthinkPairHistorySelectByOutcome.
+  ///
+  /// In zh, this message translates to:
+  /// **'按结论选择'**
+  String get fnthinkPairHistorySelectByOutcome;
+
+  /// No description provided for @fnthinkPairHistoryDeleteSelected.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除所选'**
+  String get fnthinkPairHistoryDeleteSelected;
+
+  /// No description provided for @fnthinkPairHistoryClearAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部清空'**
+  String get fnthinkPairHistoryClearAll;
+
+  /// No description provided for @fnthinkPairHistoryDeleteOneTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除这条配对历史？'**
+  String get fnthinkPairHistoryDeleteOneTitle;
+
+  /// No description provided for @fnthinkPairHistoryDeleteOneMsg.
+  ///
+  /// In zh, this message translates to:
+  /// **'将从本机移除这条记录，不影响已配对设备与待确认请求。'**
+  String get fnthinkPairHistoryDeleteOneMsg;
+
+  /// No description provided for @fnthinkPairHistoryDeleteSelectedTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除所选的配对历史？'**
+  String get fnthinkPairHistoryDeleteSelectedTitle;
+
+  /// No description provided for @fnthinkPairHistoryDeleteSelectedMsg.
+  ///
+  /// In zh, this message translates to:
+  /// **'将从本机移除所选的 {n} 条记录，不影响已配对设备与待确认请求。'**
+  String fnthinkPairHistoryDeleteSelectedMsg(int n);
+
+  /// No description provided for @fnthinkPairHistoryClearAllTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空全部配对历史？'**
+  String get fnthinkPairHistoryClearAllTitle;
+
+  /// No description provided for @fnthinkPairHistoryClearAllMsg.
+  ///
+  /// In zh, this message translates to:
+  /// **'将从本机移除全部 {n} 条配对历史，不影响已配对设备与待确认请求。'**
+  String fnthinkPairHistoryClearAllMsg(int n);
+
+  /// No description provided for @fnthinkPairHistoryDeleteFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'配对历史删除失败，请稍后重试'**
+  String get fnthinkPairHistoryDeleteFailed;
+
   /// No description provided for @agoMinutes.
   ///
   /// In zh, this message translates to:

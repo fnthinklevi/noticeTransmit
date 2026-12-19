@@ -1216,7 +1216,8 @@ class FnthinkStatusMark extends StatelessWidget {
       // T152 片B 回到 **4**：名单行的「撤销」「改名」收进行尾那枚「⋯」的弹层（维护者 2026-10-15
       // 方案 阶段3），主操作「发一条」**留在行内**。少的那两枚不是删掉了功能，是换了宿主 ——
       // 颜色那一半的账在下面 T108 那条里跟着搬（`CardAction.danger`）。
-      expect(n('lib/pages/fnthink_peers_page.dart', 'FnthinkInlineAction('), 4);
+      // R354 配对历史管理 +5：「多选」「取消」「全选/取消全选」「按结论选择」「全部清空」⇒ 4→9。
+      expect(n('lib/pages/fnthink_peers_page.dart', 'FnthinkInlineAction('), 9);
     });
 
     // T108 片①：那批"蓝色文字点击件"按功能语义分色，并把"谁还在自己搭按钮"记成一本账。
@@ -1234,7 +1235,8 @@ class FnthinkStatusMark extends StatelessWidget {
         // T152 片B：2 → 1。名单行那枚「撤销」搬进行尾「⋯」的弹层，本页只剩待确认那一条的
         // 「拒绝」还在行内上红。**红这一档没有少，是换了宿主** —— 下面那条 `danger: true`
         // 钉的就是搬过去的那一枚（少了它，撤销在弹层里就与"改个名字"同一个颜色）。
-        'lib/pages/fnthink_peers_page.dart': 1,
+        // R354 配对历史「全部清空」+1（破坏性档）⇒ 1→2。
+        'lib/pages/fnthink_peers_page.dart': 2,
         // T119 起设置页有 3 枚：重置地址码、撤销配对口令、**撤销中转同意**。
         // T214：前两枚随身份卡搬走 ⇒ 本页只剩「撤销中转同意」1 枚，另外 2 枚记在共享卡。
         // R346：共享卡新增「重置身份」（删 KeyStore 并换码/撤口令）⇒ 2 → 3。
@@ -1252,6 +1254,8 @@ class FnthinkStatusMark extends StatelessWidget {
         // T177：4 → **5**。「自检」同样是只读（peer-presence + /health），走中性档。
         // T214：两枚「复制」随身份卡搬走 ⇒ 5 → 3，另外 2 枚记在共享卡。
         'lib/pages/fnthink_settings_page.dart': 3,
+        // R354 配对历史多选底栏的「取消」走中性档（只退出多选，不改数据）⇒ +1。
+        'lib/pages/fnthink_peers_page.dart': 1,
         'lib/widgets/fnthink_identity_card.dart': 2,
       };
       for (final (table, needle) in const [

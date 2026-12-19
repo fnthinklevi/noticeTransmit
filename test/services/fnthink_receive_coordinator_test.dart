@@ -101,6 +101,9 @@ void main() {
     registerDevice,
     Future<void> Function(FnthinkPairRequestRecord record)? storePairRequest,
     Future<List<FnthinkPairRequestRecord>> Function()? loadPairRequests,
+    Future<int> Function(String requestId)? deletePairRequest,
+    Future<int> Function(List<String> requestIds)? deletePairRequests,
+    Future<int> Function()? clearPairRequests,
     Future<void> Function({
       required String host,
       required bool reachable,
@@ -127,6 +130,9 @@ void main() {
     registerDevice: registerDevice,
     storePairRequest: storePairRequest,
     loadPairRequests: loadPairRequests,
+    deletePairRequest: deletePairRequest,
+    deletePairRequests: deletePairRequests,
+    clearPairRequests: clearPairRequests,
     recordHealth: recordHealth,
     recordAck: recordAck,
     recordDelivery: recordDelivery,
@@ -830,6 +836,145 @@ void main() {
       expect(c.outgoingPairRequests, isEmpty);
       await c.reloadPairLedger();
       expect(c.pairRequestHistory, isEmpty);
+    });
+  });
+
+  // R354：配对历史管理（长按单删 / 多选批量删 / 全部清空）的协调者写口。
+  // 三条口都必须「先删表、再重读 `_pairLedger`」，否则界面上的行不会消失。
+  group('配对请求账的删除口（R354）', () {
+    FnthinkPairRequestRecord historyRow(
+      String id, {
+      String status = 'approved',
+      int changedAt = 100,
+    }) => outgoingPairRequest(
+      requestId: id,
+      target: 'PEER${id.toUpperCase()}'.padRight(18, '0'),
+      updatedAt: 1,
+      level: 'L1',
+      status: status,
+      createdAt: 1,
+      changedAt: changedAt,
+    );
+
+    Map<String, FnthinkPairRequestRecord> seedLedger() => {
+      'pr_1': historyRow('pr_1'),
+      'pr_2': historyRow('pr_2', status: 'denied', changedAt: 200),
+      'pr_3': historyRow('pr_3'),
+    };
+
+    test('按 request_id 删单条：调删除钩子一次，并重读账本把那一行拿掉', () async {
+      final ledger = seedLedger();
+      final calls = <String>[];
+      final c = coordinator(
+        recorder: _LoopRecorder(),
+        storePairRequest: (record) async => ledger[record.requestId] = record,
+        loadPairRequests: () async => ledger.values.toList(),
+        deletePairRequest: (id) async {
+          calls.add(id);
+          return ledger.remove(id) == null ? 0 : 1;
+        },
+      );
+      final removed = await c.deletePairRequestRecord('pr_1');
+      expect(removed, 1);
+      expect(calls, ['pr_1']);
+      expect(c.pairRequestHistory.map((r) => r.requestId), [
+        'pr_2',
+        'pr_3',
+      ], reason: '只删表不重读 ⇒ 页面上那条还挂着；重读是写口的一部分');
+    });
+
+    test('按 id 列表批删：去重后只发一次，删掉选中的并刷新账本', () async {
+      final ledger = seedLedger();
+      final batches = <List<String>>[];
+      final c = coordinator(
+        recorder: _LoopRecorder(),
+        storePairRequest: (record) async => ledger[record.requestId] = record,
+        loadPairRequests: () async => ledger.values.toList(),
+        deletePairRequests: (ids) async {
+          batches.add(ids);
+          var removed = 0;
+          for (final id in ids) {
+            if (ledger.remove(id) != null) removed++;
+          }
+          return removed;
+        },
+      );
+      expect(await c.deletePairRequestRecords(const []), 0);
+      expect(batches, isEmpty, reason: '空选不该发一次空批删');
+      final removed = await c.deletePairRequestRecords(const [
+        'pr_1',
+        'pr_2',
+        'pr_1',
+      ]);
+      expect(removed, 2);
+      expect(batches, hasLength(1));
+      expect(batches.single, hasLength(2));
+      expect(batches.single, containsAll(<String>['pr_1', 'pr_2']));
+      expect(c.pairRequestHistory.map((r) => r.requestId), ['pr_3']);
+    });
+
+    test('全部清空：调清空钩子一次并重读账本（历史清空，不碰名单）', () async {
+      final ledger = seedLedger();
+      var clears = 0;
+      var touchedSingleOrBatch = false;
+      final c = coordinator(
+        recorder: _LoopRecorder(),
+        storePairRequest: (record) async => ledger[record.requestId] = record,
+        loadPairRequests: () async => ledger.values.toList(),
+        deletePairRequest: (_) async {
+          touchedSingleOrBatch = true;
+          return 0;
+        },
+        deletePairRequests: (_) async {
+          touchedSingleOrBatch = true;
+          return 0;
+        },
+        clearPairRequests: () async {
+          clears++;
+          final removed = ledger.length;
+          ledger.clear();
+          return removed;
+        },
+      );
+      expect(await c.clearPairRequestLedger(), 3);
+      expect(clears, 1);
+      expect(touchedSingleOrBatch, isFalse);
+      expect(c.pairRequestHistory, isEmpty);
+    });
+
+    test('删除失败要抛回页面且保留上一份账（不假装删掉了）', () async {
+      final ledger = seedLedger();
+      final c = coordinator(
+        recorder: _LoopRecorder(),
+        storePairRequest: (record) async => ledger[record.requestId] = record,
+        loadPairRequests: () async => ledger.values.toList(),
+        deletePairRequest: (_) async => throw StateError('disk full'),
+      );
+      await c.reloadPairLedger();
+      expect(c.pairRequestHistory, hasLength(3));
+      await expectLater(
+        c.deletePairRequestRecord('pr_1'),
+        throwsA(isA<StateError>()),
+      );
+      expect(c.pairRequestHistory.map((r) => r.requestId), [
+        'pr_1',
+        'pr_2',
+        'pr_3',
+      ]);
+    });
+
+    test('没装配删除钩子时三个口都是空操作（不炸，也不动账本）', () async {
+      final ledger = seedLedger();
+      final c = coordinator(
+        recorder: _LoopRecorder(),
+        storePairRequest: (record) async => ledger[record.requestId] = record,
+        loadPairRequests: () async => ledger.values.toList(),
+      );
+      await c.reloadPairLedger();
+      expect(await c.deletePairRequestRecord('pr_1'), 0);
+      expect(await c.deletePairRequestRecords(const ['pr_1', 'pr_2']), 0);
+      expect(await c.clearPairRequestLedger(), 0);
+      expect(c.pairRequestHistory, hasLength(3));
     });
   });
 

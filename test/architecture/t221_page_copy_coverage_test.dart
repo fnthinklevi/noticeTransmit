@@ -163,9 +163,11 @@ void main() {
     // 2026-12-19 幻念旁路唤醒阶段 1（门铃）：+9（fnthinkBypassWake* 标题/说明/应用/未选/选择/关键词/关键词说明/接收关提示/隐私）⇒ 1836。
     // 2026-12-19 幻念旁路唤醒阶段 2（门铃状态行）：+8（未配置 / 读不到 / 无记录 / 带时刻与结果 /
     //   四类结果词）⇒ 1844。
+    // 2026-12-19 配对历史管理（R354）：+13（多选 / 全选 / 取消全选 / 按结论选择 / 删除所选 /
+    //   全部清空 / 单删与批删的确认标题正文 / 清空确认标题正文 / 删除失败）⇒ 1857。
     // 这条守的仍是「T221 自己只改值、不偷偷加 key」：跨任务加词条时在这里同步基线。
-    expect(keys(zh).length, 1844, reason: '本任务只改值，不新增/删除词条');
-    expect(keys(en).length, 1844);
+    expect(keys(zh).length, 1857, reason: '本任务只改值，不新增/删除词条');
+    expect(keys(en).length, 1857);
     expect(keys(zh).difference(keys(en)), isEmpty);
     expect(keys(en).difference(keys(zh)), isEmpty);
   });

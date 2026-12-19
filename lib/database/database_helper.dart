@@ -2491,6 +2491,51 @@ class DatabaseHelper
     return rows.map(FnthinkPairRequestRecord.fromMap).toList();
   }
 
+  /// 按 `request_id` 删一条配对请求记录。返回实际删掉的行数（0 = 本来就没有）。
+  ///
+  /// ⚠ 只删本机那一份账；服务端那条关系不因本机清理而撤销（配对关系在名单表里，
+  /// 仍待确认的请求由下一轮 poll 自己带回来）。
+  Future<int> deleteFnthinkPairRequest(String requestId) async {
+    final db = await database;
+    return db.delete(
+      FnthinkPairRequestRecord.table,
+      where: 'request_id = ?',
+      whereArgs: [requestId],
+    );
+  }
+
+  /// 按 id 列表批量删配对请求记录。返回实际删掉的行数。
+  ///
+  /// 空列表直接返回 0：拼出 `IN ()` 是语法错误，而"什么都没选"不该报错。
+  /// 按 500 条分块：SQLite 默认变量上限 999，一次塞太多会整条失败；整批走事务，
+  /// 避免删到一半失败留下半截状态。
+  Future<int> deleteFnthinkPairRequests(List<String> requestIds) async {
+    if (requestIds.isEmpty) return 0;
+    final ids = requestIds.toSet().toList(growable: false);
+    final db = await database;
+    return db.transaction((txn) async {
+      var removed = 0;
+      for (var i = 0; i < ids.length; i += 500) {
+        final chunk = ids.sublist(i, min(i + 500, ids.length));
+        final placeholders = List.filled(chunk.length, '?').join(',');
+        removed += await txn.delete(
+          FnthinkPairRequestRecord.table,
+          where: 'request_id IN ($placeholders)',
+          whereArgs: chunk,
+        );
+      }
+      return removed;
+    });
+  }
+
+  /// 清空配对请求账（含待确认与已结论）。返回删掉的行数。
+  ///
+  /// 这是本机留存的全部配对请求记录；不影响 `fnthink_peers`（已配对的设备关系）。
+  Future<int> clearFnthinkPairRequests() async {
+    final db = await database;
+    return db.delete(FnthinkPairRequestRecord.table);
+  }
+
   // ── 远程执行历史（远程执行 片3b，表 `fnthink_remote_executions`）──────────
 
   /// 写一条；已存在的那一条**整行覆盖**（状态迁移是这张表的主要写法）。

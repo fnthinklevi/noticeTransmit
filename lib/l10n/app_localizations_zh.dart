@@ -3969,6 +3969,49 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fnthinkPairHistoryIncoming => '对端请求';
 
   @override
+  String get fnthinkPairHistoryManage => '多选';
+
+  @override
+  String get fnthinkPairHistorySelectAll => '全选';
+
+  @override
+  String get fnthinkPairHistoryDeselectAll => '取消全选';
+
+  @override
+  String get fnthinkPairHistorySelectByOutcome => '按结论选择';
+
+  @override
+  String get fnthinkPairHistoryDeleteSelected => '删除所选';
+
+  @override
+  String get fnthinkPairHistoryClearAll => '全部清空';
+
+  @override
+  String get fnthinkPairHistoryDeleteOneTitle => '删除这条配对历史？';
+
+  @override
+  String get fnthinkPairHistoryDeleteOneMsg => '将从本机移除这条记录，不影响已配对设备与待确认请求。';
+
+  @override
+  String get fnthinkPairHistoryDeleteSelectedTitle => '删除所选的配对历史？';
+
+  @override
+  String fnthinkPairHistoryDeleteSelectedMsg(int n) {
+    return '将从本机移除所选的 $n 条记录，不影响已配对设备与待确认请求。';
+  }
+
+  @override
+  String get fnthinkPairHistoryClearAllTitle => '清空全部配对历史？';
+
+  @override
+  String fnthinkPairHistoryClearAllMsg(int n) {
+    return '将从本机移除全部 $n 条配对历史，不影响已配对设备与待确认请求。';
+  }
+
+  @override
+  String get fnthinkPairHistoryDeleteFailed => '配对历史删除失败，请稍后重试';
+
+  @override
   String agoMinutes(int n) {
     return '$n 分钟前';
   }

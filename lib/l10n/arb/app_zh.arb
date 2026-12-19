@@ -2183,6 +2183,33 @@
   },
   "fnthinkPairHistoryOutgoing": "本机发起",
   "fnthinkPairHistoryIncoming": "对端请求",
+  "fnthinkPairHistoryManage": "多选",
+  "fnthinkPairHistorySelectAll": "全选",
+  "fnthinkPairHistoryDeselectAll": "取消全选",
+  "fnthinkPairHistorySelectByOutcome": "按结论选择",
+  "fnthinkPairHistoryDeleteSelected": "删除所选",
+  "fnthinkPairHistoryClearAll": "全部清空",
+  "fnthinkPairHistoryDeleteOneTitle": "删除这条配对历史？",
+  "fnthinkPairHistoryDeleteOneMsg": "将从本机移除这条记录，不影响已配对设备与待确认请求。",
+  "fnthinkPairHistoryDeleteSelectedTitle": "删除所选的配对历史？",
+  "fnthinkPairHistoryDeleteSelectedMsg": "将从本机移除所选的 {n} 条记录，不影响已配对设备与待确认请求。",
+  "@fnthinkPairHistoryDeleteSelectedMsg": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "fnthinkPairHistoryClearAllTitle": "清空全部配对历史？",
+  "fnthinkPairHistoryClearAllMsg": "将从本机移除全部 {n} 条配对历史，不影响已配对设备与待确认请求。",
+  "@fnthinkPairHistoryClearAllMsg": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "fnthinkPairHistoryDeleteFailed": "配对历史删除失败，请稍后重试",
   "agoMinutes": "{n} 分钟前",
   "@agoMinutes": {
     "placeholders": {

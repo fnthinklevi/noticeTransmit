@@ -21,6 +21,7 @@ import 'package:notice_transmit/pages/fnthink_receive_page.dart';
 import 'package:notice_transmit/pages/fnthink_remote_page.dart';
 import 'package:notice_transmit/pages/fnthink_send_page.dart';
 import 'package:notice_transmit/pages/fnthink_settings_page.dart';
+import 'package:notice_transmit/widgets/card_action_sheet.dart';
 import 'package:notice_transmit/widgets/channel_health_badge.dart';
 import 'package:notice_transmit/widgets/fnthink_card.dart';
 import 'package:notice_transmit/widgets/primary_action_button.dart';
@@ -242,6 +243,20 @@ void main() {
       // 漏接时它们退化成"只在内存里出现过"，而界面上看不出区别。
       storePairRequest: (record) async => pairLedger[record.requestId] = record,
       loadPairRequests: () async => pairLedger.values.toList(),
+      // R354：配对历史删除三口的替身（长按单删 / 多选批删 / 全部清空）。
+      deletePairRequest: (id) async => pairLedger.remove(id) == null ? 0 : 1,
+      deletePairRequests: (ids) async {
+        var removed = 0;
+        for (final id in ids.toSet()) {
+          if (pairLedger.remove(id) != null) removed++;
+        }
+        return removed;
+      },
+      clearPairRequests: () async {
+        final removed = pairLedger.length;
+        pairLedger.clear();
+        return removed;
+      },
       // 名单落库的替身：页面测试里不碰 sqflite，但要数得到"到底写没写、写的是哪一档"。
       // 写进去的那一行同时进 `peersShown`（= 下一次读名单就能读到它），这样"同意之后
       // 名单要重读一次"这条能被观察到，而不是只能靠数读取次数。
@@ -2026,6 +2041,330 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(l10n.fnthinkPairHistoryTitle), findsNothing);
       expect(find.text(l10n.fnthinkPairRequestsSent), findsNothing);
+    });
+
+    // ── R354：配对历史管理（§1.4）────────────────────────────────────────
+    FnthinkPairRequestRecord historySeed(
+      String id, {
+      String status = 'approved',
+      int changedAt = 1700000060000,
+    }) => outgoingPairRequest(
+      requestId: id,
+      target: '7YD4RKQPBM8XZ3V${id.padLeft(3, '0').substring(0, 3)}',
+      level: 'L1',
+      status: status,
+      createdAt: 1700000000000,
+      changedAt: changedAt,
+      updatedAt: changedAt,
+    );
+
+    Future<void> tapDialogText(WidgetTester tester, String text) async {
+      final dialog = find.byType(CupertinoAlertDialog);
+      expect(dialog, findsOneWidget);
+      await tester.tap(find.descendant(of: dialog, matching: find.text(text)));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('历史区挪到设备页最底部：在身份卡之后（R354）', (tester) async {
+      // 拉高视口，让名单卡 / 身份卡 / 历史卡同时在树上，才能比上下位置。
+      await tester.binding.setSurfaceSize(const Size(800, 1500));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      stubChannels();
+      SharedPreferences.setMockInitialValues({
+        'flutter.${FnthinkSettings.keyReceiveEnabled}': true,
+        'flutter.${'fnthink.consent_version'}': 1,
+      });
+      final h = harness(
+        pairRows: [
+          historySeed('a01'),
+          historySeed('a02', status: 'denied', changedAt: 1700000050000),
+        ],
+      );
+      final l10n = await pumpPeers(tester, h);
+      await tester.pumpAndSettle();
+      await revealTo(
+        tester,
+        find.byKey(const ValueKey('fnthink-pair-history-a01')),
+      );
+      expect(find.text(l10n.fnthinkIdentitySection), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text(l10n.fnthinkIdentitySection)).dy,
+        lessThan(tester.getTopLeft(find.text(l10n.fnthinkPairHistoryTitle)).dy),
+        reason: '历史区应挪到名单与身份卡之后（设备页最底部）',
+      );
+    });
+
+    testWidgets('历史区限高（≤320dp / 屏高 40%）并内嵌滚动，不把整页撑长（R354）', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'flutter.${FnthinkSettings.keyReceiveEnabled}': true,
+        'flutter.${'fnthink.consent_version'}': 1,
+      });
+      final h = harness(
+        pairRows: [
+          for (var i = 0; i < 12; i++)
+            historySeed(
+              'h${i.toString().padLeft(2, '0')}',
+              changedAt: 1700000060000 - i * 1000,
+            ),
+        ],
+      );
+      await pumpPeers(tester, h);
+      await tester.pumpAndSettle();
+      await revealTo(
+        tester,
+        find.byKey(const ValueKey('fnthink-pair-history-clear-all')),
+      );
+      final scrollBox = find.byKey(
+        const ValueKey('fnthink-pair-history-scroll'),
+      );
+      expect(scrollBox, findsOneWidget);
+      final height = tester.getSize(scrollBox).height;
+      expect(height, lessThanOrEqualTo(320));
+      expect(
+        height,
+        lessThan(12 * 44),
+        reason: '12 行历史必须被限高裁住，而不是按 528dp 撑长整页',
+      );
+      final scrollable = tester.state<ScrollableState>(
+        find.descendant(
+          of: find.byKey(const ValueKey('fnthink-pair-history-list')),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      expect(
+        scrollable.position.maxScrollExtent,
+        greaterThan(0),
+        reason: '超出限高的历史要在卡片内部滚动，而不是把整页拉长',
+      );
+    });
+
+    testWidgets('长按历史行：取消不删；确认后只删那一条，既有 key 仍按 requestId（R354）', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'flutter.${FnthinkSettings.keyReceiveEnabled}': true,
+        'flutter.${'fnthink.consent_version'}': 1,
+      });
+      final h = harness(
+        pairRows: [
+          historySeed('d01'),
+          historySeed('d02', status: 'denied', changedAt: 1700000050000),
+        ],
+      );
+      final l10n = await pumpPeers(tester, h);
+      await tester.pumpAndSettle();
+      final item = find.byKey(const ValueKey('fnthink-pair-history-item-d01'));
+      await revealTo(tester, item);
+      // 长按 → 二次确认
+      await tester.longPress(item);
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.fnthinkPairHistoryDeleteOneTitle), findsOneWidget);
+      await tapDialogText(tester, l10n.cancel);
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-history-d01')),
+        findsOneWidget,
+        reason: '取消后这一行还在',
+      );
+      // 再长按 → 确认删除
+      await tester.longPress(item);
+      await tester.pumpAndSettle();
+      await tapDialogText(tester, l10n.confirmDelete);
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-history-d01')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-history-d02')),
+        findsOneWidget,
+        reason: '单删只删被长按的那一条',
+      );
+    });
+
+    testWidgets('多选模式：勾选 / 全选与取消全选 / 按结论选择 / 删除所选（R354）', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'flutter.${FnthinkSettings.keyReceiveEnabled}': true,
+        'flutter.${'fnthink.consent_version'}': 1,
+      });
+      final h = harness(
+        pairRows: [
+          historySeed('m01'),
+          historySeed('m02'),
+          historySeed('m03', status: 'denied', changedAt: 1700000050000),
+        ],
+      );
+      final l10n = await pumpPeers(tester, h);
+      await tester.pumpAndSettle();
+      await revealTo(
+        tester,
+        find.byKey(const ValueKey('fnthink-pair-history-manage')),
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('fnthink-pair-history-manage')),
+      );
+      await tester.pumpAndSettle();
+      final count = find.byKey(
+        const ValueKey('fnthink-pair-history-selected-count'),
+      );
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-history-check-m01')),
+        findsOneWidget,
+      );
+      expect(tester.widget<Text>(count).data, l10n.selectedCount(0));
+
+      // 行勾选框
+      await tester.tap(
+        find.byKey(const ValueKey('fnthink-pair-history-check-m01')),
+      );
+      await tester.pump();
+      expect(tester.widget<Text>(count).data, l10n.selectedCount(1));
+      await tester.tap(
+        find.byKey(const ValueKey('fnthink-pair-history-check-m01')),
+      );
+      await tester.pump();
+      expect(tester.widget<Text>(count).data, l10n.selectedCount(0));
+
+      // 一键全选 / 取消全选
+      await tester.tap(
+        find.byKey(const ValueKey('fnthink-pair-history-select-all')),
+      );
+      await tester.pump();
+      expect(tester.widget<Text>(count).data, l10n.selectedCount(3));
+      expect(find.text(l10n.fnthinkPairHistoryDeselectAll), findsOneWidget);
+      await tester.tap(
+        find.byKey(const ValueKey('fnthink-pair-history-select-all')),
+      );
+      await tester.pump();
+      expect(tester.widget<Text>(count).data, l10n.selectedCount(0));
+      expect(find.text(l10n.fnthinkPairHistorySelectAll), findsOneWidget);
+
+      // 按结论选择（approved 两条）
+      await tester.tap(
+        find.byKey(const ValueKey('fnthink-pair-history-select-by-outcome')),
+      );
+      await tester.pumpAndSettle();
+      final sheet = find.byType(CardActionSheet);
+      expect(sheet, findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: sheet,
+          matching: find.text(l10n.fnthinkPairStateApproved),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(sheet, findsNothing);
+      expect(tester.widget<Text>(count).data, l10n.selectedCount(2));
+
+      // 删除所选 → 二次确认
+      await revealTo(
+        tester,
+        find.byKey(const ValueKey('fnthink-pair-history-delete-selected')),
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('fnthink-pair-history-delete-selected')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text(l10n.fnthinkPairHistoryDeleteSelectedTitle),
+        findsOneWidget,
+      );
+      await tapDialogText(tester, l10n.confirmDelete);
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-history-m01')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-history-m02')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-history-m03')),
+        findsOneWidget,
+        reason: '按结论只选 approved，denied 那条不该被一起删',
+      );
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-history-manage')),
+        findsOneWidget,
+        reason: '批量删除后退出多选模式',
+      );
+    });
+
+    testWidgets('取消多选不动任何行（R354）', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'flutter.${FnthinkSettings.keyReceiveEnabled}': true,
+        'flutter.${'fnthink.consent_version'}': 1,
+      });
+      final h = harness(pairRows: [historySeed('c01')]);
+      final l10n = await pumpPeers(tester, h);
+      await tester.pumpAndSettle();
+      await revealTo(
+        tester,
+        find.byKey(const ValueKey('fnthink-pair-history-manage')),
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('fnthink-pair-history-manage')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('fnthink-pair-history-select-all')),
+      );
+      await tester.pump();
+      await tester.tap(
+        find.byKey(const ValueKey('fnthink-pair-history-select-cancel')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-history-check-c01')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-history-c01')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-history-manage')),
+        findsOneWidget,
+      );
+      expect(l10n.fnthinkPairHistoryManage, isNotEmpty);
+    });
+
+    testWidgets('全部清空：取消保留；确认后历史整格消失（R354）', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'flutter.${FnthinkSettings.keyReceiveEnabled}': true,
+        'flutter.${'fnthink.consent_version'}': 1,
+      });
+      final h = harness(
+        pairRows: [
+          historySeed('k01'),
+          historySeed('k02', status: 'expired', changedAt: 1700000040000),
+        ],
+      );
+      final l10n = await pumpPeers(tester, h);
+      await tester.pumpAndSettle();
+      final clearAll = find.byKey(
+        const ValueKey('fnthink-pair-history-clear-all'),
+      );
+      await revealTo(tester, clearAll);
+      await tester.tap(clearAll);
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.fnthinkPairHistoryClearAllTitle), findsOneWidget);
+      expect(find.text(l10n.fnthinkPairHistoryClearAllMsg(2)), findsOneWidget);
+      await tapDialogText(tester, l10n.cancel);
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-history-k01')),
+        findsOneWidget,
+      );
+      await tester.tap(clearAll);
+      await tester.pumpAndSettle();
+      await tapDialogText(tester, l10n.confirmDelete);
+      expect(find.text(l10n.fnthinkPairHistoryTitle), findsNothing);
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-history-k01')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('fnthink-pair-history-k02')),
+        findsNothing,
+      );
     });
 
     testWidgets('有人请求配对 ⇒ 这一格自己出现，两下都在', (tester) async {

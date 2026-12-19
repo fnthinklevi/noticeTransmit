@@ -533,10 +533,18 @@ void main() {
       );
       expect(
         read('lib/di/service_locator.dart'),
-        allOf(contains('storePairRequest:'), contains('loadPairRequests:')),
+        allOf(
+          contains('storePairRequest:'),
+          contains('loadPairRequests:'),
+          // R354：配对历史管理的三条删除口也必须接上 DB。
+          contains('deletePairRequest:'),
+          contains('deletePairRequests:'),
+          contains('clearPairRequests:'),
+        ),
         reason:
             '那一份账的两个口在 DI 里漏接时的表现不是崩溃：三张卡一律空着且不报错，'
-            '而全场测试仍然绿（协调者用例都把 hook 当参数传进来）',
+            '而全场测试仍然绿（协调者用例都把 hook 当参数传进来）；'
+            'R354 的删除口漏接则表现为"点了删除没反应"',
       );
       // 入口行那两句计数（T110 ④）：数只在协调者那一处算，页面只取；而且它挂了监听 ——
       // 不挂的话新请求静默等着，用户要自己点进去才知道有人在等。

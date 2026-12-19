@@ -72,6 +72,10 @@ void main() {
     'lib/pages/fnthink_peers_page.dart': [
       'Future<void> _answer(',
       'Future<void> _revoke(',
+      // R354：配对历史管理三条会改本机数据的路径（长按单删 / 多选批量删 / 全部清空）。
+      'Future<void> _confirmDeleteHistoryRow(',
+      'Future<void> _confirmDeleteSelectedHistory(',
+      'Future<void> _confirmClearHistory(',
     ],
     'lib/pages/fnthink_settings_page.dart': [
       // T214：身份那一格搬进共享卡，但"重置地址码"那一枚 destructive 留在设置页
@@ -197,6 +201,10 @@ void main() {
         'lib/pages/fnthink_peers_page.dart': {
           '_coordinator.confirmPairing(': 1,
           '_coordinator.revokePeer(': 1,
+          // R354：三条删除咽喉各自只出现一次（写后刷新由协调者方法统一负责）。
+          '_coordinator.deletePairRequestRecord(': 1,
+          '_coordinator.deletePairRequestRecords(': 1,
+          '_coordinator.clearPairRequestLedger(': 1,
         },
         // R346：设置页有两条各自过 askConfirm 的改址咽喉 —— T214 的「重置地址码」
         // 与 R346 的「重置身份」（删钥成功后换址码）；各一处 ⇒ 合计 2 次且都在咽喉里。

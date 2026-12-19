@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notice_transmit/database/database_helper.dart';
 import 'package:notice_transmit/models/fnthink_pair_request_record.dart';
+import 'package:notice_transmit/models/fnthink_peer.dart';
 import 'package:notice_transmit/models/fnthink_remote_execution_record.dart';
 import 'package:path/path.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -222,6 +223,69 @@ void main() {
         rows.firstWhere((r) => r.requestId == 'future-word').settled,
         isTrue,
       );
+    });
+  });
+
+  // R354：配对历史管理的三条删除口（单删 / 按 id 列表批删 / 清空全部）。
+  group('删除与清空', () {
+    test('按 id 删单条只删那一条，返回删掉的行数；不存在的 id 返回 0', () async {
+      await freshDb();
+      await helper.saveFnthinkPairRequest(out('keep'));
+      await helper.saveFnthinkPairRequest(out('drop'));
+      expect(await helper.deleteFnthinkPairRequest('drop'), 1);
+      expect((await helper.loadFnthinkPairRequests()).map((r) => r.requestId), [
+        'keep',
+      ]);
+      expect(await helper.deleteFnthinkPairRequest('drop'), 0);
+    });
+
+    test('按 id 列表批删只删列表里的，返回实际删掉的行数；空列表是 0 且不报错', () async {
+      await freshDb();
+      await helper.saveFnthinkPairRequest(out('a'));
+      await helper.saveFnthinkPairRequest(out('b'));
+      await helper.saveFnthinkPairRequest(out('c'));
+      expect(
+        await helper.deleteFnthinkPairRequests(const ['a', 'c', 'missing']),
+        2,
+      );
+      expect((await helper.loadFnthinkPairRequests()).map((r) => r.requestId), [
+        'b',
+      ]);
+      expect(await helper.deleteFnthinkPairRequests(const []), 0);
+      expect((await helper.loadFnthinkPairRequests()).map((r) => r.requestId), [
+        'b',
+      ]);
+    });
+
+    test('批删超过 500 个 id 会分块而不是撞 SQLite 变量上限', () async {
+      final db = await freshDb();
+      final batch = db.batch();
+      for (var i = 0; i < 520; i++) {
+        batch.insert(FnthinkPairRequestRecord.table, out('bulk-$i').toRow());
+      }
+      await batch.commit(noResult: true);
+      final ids = [for (var i = 0; i < 520; i++) 'bulk-$i'];
+      expect(await helper.deleteFnthinkPairRequests(ids), 520);
+      expect(await helper.loadFnthinkPairRequests(), isEmpty);
+    });
+
+    test('清空全部删掉整张账，但不碰已配对名单表', () async {
+      final db = await freshDb();
+      await db.insert(
+        FnthinkPeer.table,
+        const FnthinkPeer(
+          peerAddress: 'peer-x',
+          publicKey: 'pk',
+          level: 'L1',
+          grantedAt: 1,
+        ).toDbRow(),
+      );
+      await helper.saveFnthinkPairRequest(out('h1', changedAt: 10));
+      await helper.saveFnthinkPairRequest(out('h2', changedAt: 20));
+      expect(await helper.clearFnthinkPairRequests(), 2);
+      expect(await helper.loadFnthinkPairRequests(), isEmpty);
+      expect(await db.query(FnthinkPeer.table), hasLength(1));
+      expect(await helper.clearFnthinkPairRequests(), 0);
     });
   });
 }

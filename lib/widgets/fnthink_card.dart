@@ -744,6 +744,8 @@ class FnthinkHistoryRow extends StatelessWidget {
     required this.outcomeTone,
     this.levelChip,
     this.timeLabel,
+    this.onTap,
+    this.onLongPress,
     super.key,
   });
 
@@ -764,6 +766,14 @@ class FnthinkHistoryRow extends StatelessWidget {
   /// 「多久之前」。null ⇒ 不画（不是画一个"—"假装有时间）。
   final String? timeLabel;
 
+  /// 行外交互（R354：设备页配对历史长按删除 / 多选勾选）。
+  ///
+  /// ⚠ 手势宿主挂在整行**外层**，行件自身仍保持"只读读数"：不传这两个回调时连一层
+  /// 手势都不包（[fnthink_row_shape_test] 的「不可改」判据仍成立）；传了也不在任何
+  /// 行内格子（`-row` 容器）里长按钮或点击件。
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+
   Color _toneColor(BuildContext context) => switch (outcomeTone) {
     FnthinkOutcomeTone.approved => AppColors.green,
     FnthinkOutcomeTone.denied => AppColors.red,
@@ -781,7 +791,7 @@ class FnthinkHistoryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
+    final row = SizedBox(
       // 行高钉在这里，`Container` 只做测量位（断言按 key 拿高度，不拿字号）。
       height: 44,
       child: Container(
@@ -864,6 +874,13 @@ class FnthinkHistoryRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+    if (onTap == null && onLongPress == null) return row;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: row,
     );
   }
 }

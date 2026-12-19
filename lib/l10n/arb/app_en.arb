@@ -2163,6 +2163,33 @@
   },
   "fnthinkPairHistoryOutgoing": "Sent by this device",
   "fnthinkPairHistoryIncoming": "Requested by the other device",
+  "fnthinkPairHistoryManage": "Select",
+  "fnthinkPairHistorySelectAll": "Select all",
+  "fnthinkPairHistoryDeselectAll": "Deselect all",
+  "fnthinkPairHistorySelectByOutcome": "Select by result",
+  "fnthinkPairHistoryDeleteSelected": "Delete selected",
+  "fnthinkPairHistoryClearAll": "Clear all",
+  "fnthinkPairHistoryDeleteOneTitle": "Delete this pairing history entry?",
+  "fnthinkPairHistoryDeleteOneMsg": "This entry will be removed from this device. Paired devices and pending requests are not affected.",
+  "fnthinkPairHistoryDeleteSelectedTitle": "Delete the selected pairing history entries?",
+  "fnthinkPairHistoryDeleteSelectedMsg": "The {n} selected entries will be removed from this device. Paired devices and pending requests are not affected.",
+  "@fnthinkPairHistoryDeleteSelectedMsg": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "fnthinkPairHistoryClearAllTitle": "Clear all pairing history?",
+  "fnthinkPairHistoryClearAllMsg": "All {n} pairing history entries will be removed from this device. Paired devices and pending requests are not affected.",
+  "@fnthinkPairHistoryClearAllMsg": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "fnthinkPairHistoryDeleteFailed": "Could not delete the pairing history. Try again.",
   "agoMinutes": "{n} min ago",
   "@agoMinutes": {
     "placeholders": {

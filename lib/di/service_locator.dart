@@ -257,6 +257,12 @@ void setupLocator() {
       // 守卫在 `test/architecture/fnthink_receive_wiring_test.dart`。
       storePairRequest: DatabaseHelper().saveFnthinkPairRequest,
       loadPairRequests: () => DatabaseHelper().loadFnthinkPairRequests(),
+      // R354：配对历史管理（长按单删 / 多选批量删 / 全部清空）。三个口都走同一份
+      // `fnthink_pair_requests` 表，写后由协调者重读 `_pairLedger`；缺任一口时对应操作
+      // 退化成空操作而界面不会报错 —— 守卫在 `fnthink_receive_wiring_test.dart`。
+      deletePairRequest: DatabaseHelper().deleteFnthinkPairRequest,
+      deletePairRequests: DatabaseHelper().deleteFnthinkPairRequests,
+      clearPairRequests: DatabaseHelper().clearFnthinkPairRequests,
       // 续排闹钟（T33 第二片）。漏接的表现不是崩，是**链条悄悄断**：收货照常、界面照常，
       // 只有"被 ROM 杀掉之后"那一天没人再去问一次货；而全场 Dart 测试仍然绿
       // （协调者的用例都把 hook 当参数传进来，不经过 DI）。守卫在

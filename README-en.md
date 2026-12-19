@@ -455,16 +455,16 @@ committed back (`--fix`), while PR / fork runs fail the build and ask for a loca
 <!-- readings:v1 (generated & checked by tools/gen_readings.py; CI --check blocks manual edits)
 | Reading | Value |
 |---|---|
-| Dart unit tests (flutter test) | 4150 <!--k:dart_tests--> |
+| Dart unit tests (flutter test) | 4166 <!--k:dart_tests--> |
 | Dart test files (test/) | 365 <!--k:dart_test_files--> |
 | fnthink_push package tests | 610 <!--k:push_tests--> |
 | Kotlin JVM unit tests | 1102 <!--k:kotlin_tests--> |
 | Kotlin test classes | 145 <!--k:kotlin_classes--> |
 | Server contract tests (jest) | 1059 <!--k:jest_tests--> |
 | Server test suites | 54 <!--k:jest_suites--> |
-| l10n keys (zh; en locked to same count) | 1844 <!--k:l10n_keys--> |
-| Dart lines (lib/) | 101786 <!--k:dart_loc_lib--> |
-| Dart test lines (test/) | 104563 <!--k:dart_loc_test--> |
+| l10n keys (zh; en locked to same count) | 1857 <!--k:l10n_keys--> |
+| Dart lines (lib/) | 102400 <!--k:dart_loc_lib--> |
+| Dart test lines (test/) | 105181 <!--k:dart_loc_test--> |
 | Kotlin lines (android main) | 29014 <!--k:kotlin_loc_main--> |
 | Kotlin test lines (android test) | 23093 <!--k:kotlin_loc_test--> |
 | App version (pubspec) | 1.6.12+213 <!--k:app_version--> |
