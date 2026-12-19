@@ -13,6 +13,7 @@ library;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fnthink_push/fnthink_push.dart';
 import 'package:notice_transmit/l10n/app_localizations.dart';
@@ -694,6 +695,34 @@ void main() {
         findsOneWidget,
       );
       expect(find.text(l10n.fnthinkScanUnavailable), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('真取景口拿到的相机列表为空（模拟器没配摄像头）⇒ 自己落到降级屏', (tester) async {
+      const cameraChannel = MethodChannel('plugins.flutter.io/camera');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        cameraChannel,
+        (call) async => call.method == 'availableCameras' ? <dynamic>[] : null,
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          cameraChannel,
+          null,
+        ),
+      );
+      await tester.pumpWidget(
+        AppRoot(
+          locale: const Locale('zh'),
+          dark: false,
+          home: FnthinkQrScanPage(contract: contract),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(FnthinkQrScanPage), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('fnthink-scan-unavailable')),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     });
   });

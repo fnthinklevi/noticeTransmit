@@ -460,8 +460,8 @@ push 到仓库本体时漂移由 CI 自动校平并回写（`--fix`），PR / fo
 | 服务端契约测试（jest） | 1059 例 <!--k:jest_tests--> |
 | 服务端测试套件数 | 54 套件 <!--k:jest_suites--> |
 | l10n 词条（zh；en 同数锁定） | 1827 条 <!--k:l10n_keys--> |
-| Dart 源码行数（lib/） | 101227 行 <!--k:dart_loc_lib--> |
-| Dart 测试行数（test/） | 104182 行 <!--k:dart_loc_test--> |
+| Dart 源码行数（lib/） | 101238 行 <!--k:dart_loc_lib--> |
+| Dart 测试行数（test/） | 104262 行 <!--k:dart_loc_test--> |
 | Kotlin 源码行数（android main） | 28860 行 <!--k:kotlin_loc_main--> |
 | Kotlin 测试行数（android test） | 22780 行 <!--k:kotlin_loc_test--> |
 | 应用版本（pubspec） | 1.6.12+211 <!--k:app_version--> |

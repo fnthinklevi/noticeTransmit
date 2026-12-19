@@ -177,7 +177,7 @@ void main() {
     expect(block, contains('requireEnabled: false'));
   });
 
-  // ── 扫码配对（`docs/todo.md` §2）──────────────────────────────────────────
+  // ── 扫码配对（`docs/todo/roadmap.md`）────────────────────────────────────
   const scanPage = 'lib/pages/fnthink_qr_scan_page.dart';
   const cardRel = 'widgets/fnthink_identity_card.dart';
   const qrRel = 'services/fnthink_pairing_qr.dart';
@@ -381,4 +381,55 @@ void main() {
       reason: '封套前缀/编码细节只许住在包层（改版本时页面不用跟着改）',
     );
   });
+
+  test(
+    '扫码只走 zxing-cpp：不把 mobile_scanner / ML Kit / Google Play services 带回来',
+    () {
+      final src = stripComments(read(scanPage));
+      final pubspec = read('pubspec.yaml');
+      final manifest = read('android/app/src/main/AndroidManifest.xml');
+      expect(
+        src,
+        contains("import 'package:flutter_zxing/flutter_zxing.dart';"),
+        reason: '配对扫码页必须走 flutter_zxing（zxing-cpp）',
+      );
+      expect(
+        src,
+        isNot(contains('mobile_scanner')),
+        reason:
+            'mobile_scanner 会把 ML Kit / Barhopper / Google Play services 一起带进包',
+      );
+      expect(
+        pubspec,
+        contains('flutter_zxing: 3.1.0'),
+        reason: '3.x 走 Android CMake / camera；4.x 改成 build hook，本机 Windows 无 MSVC 跑不了 flutter test',
+      );
+      expect(
+        pubspec,
+        isNot(
+          anyOf([
+            contains('mobile_scanner:'),
+            contains('third_party/mobile_scanner'),
+          ]),
+        ),
+        reason: 'mobile_scanner 与 vendored ProGuard 补丁已随换引擎删除，不许回潮',
+      );
+      expect(
+        manifest,
+        contains(
+          'android:name="com.google.android.gms.metadata.ModuleDependencies"',
+        ),
+        reason: 'image_picker_android 会往合并清单塞 Google Play services 服务，必须 tools:node="remove"',
+      );
+      expect(
+        RegExp(
+          r'android:name="com\.google\.android\.gms\.metadata\.ModuleDependencies"\s+tools:node="remove"',
+        ).hasMatch(
+          manifest.replaceAll('\r\n', '\n').replaceAll(RegExp(r'\s+'), ' '),
+        ),
+        isTrue,
+        reason: '漏写 tools:node="remove" 会让 Google Play services 组件重新出现在清单里',
+      );
+    },
+  );
 }

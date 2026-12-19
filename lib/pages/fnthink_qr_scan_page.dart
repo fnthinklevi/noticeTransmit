@@ -1,12 +1,13 @@
+import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_zxing/flutter_zxing.dart';
 import 'package:fnthink_push/fnthink_push.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../l10n/app_localizations.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_glass.dart';
 
-/// 取景区的测试口：`null` = 画真的 `MobileScanner`。
+/// 取景区的测试口：`null` = 画真的 `ReaderWidget`（zxing-cpp + camera）。
 ///
 /// widget 测试里没有相机平台通道（一碰就是 MissingPluginException），所以用例交出
 /// 「一块假取景框 + 一个能把原始文本喂进来的回调」；页面只走同一条解析路径。
@@ -15,7 +16,7 @@ typedef FnthinkQrScannerBuilder = Widget Function(
   ValueChanged<String> onRaw,
 );
 
-/// 「扫对端的配对二维码」那一页（`docs/todo.md` §2 扫码配对）。
+/// 「扫对端的配对二维码」那一页（`docs/todo/roadmap.md`）。
 ///
 /// 只干一件事：把扫到的文本交给包层的 [FnthinkPairingRequest.parse]。判据只有那一份：
 /// 这里不自己拆 query、不自己比版本、不自己数档位。判过 ⇒ 原样把那份请求 `pop` 回去
@@ -44,40 +45,45 @@ class FnthinkQrScanPage extends StatefulWidget {
 }
 
 class _FnthinkQrScanPageState extends State<FnthinkQrScanPage> {
-  MobileScannerController? _controller;
-
   /// 已经交出去一次了：同一帧里进来两三张码也只 `pop` 一次。
   bool _handled = false;
 
   /// 读到过一张判不过的码（说的是"刚才那张不行"，不是"相机坏了"）。
   bool _rejected = false;
 
+  /// 没有可用相机 / 权限被拒 / 相机初始化失败：走降级屏，不把英文异常糊在屏幕上。
+  bool _unavailable = false;
+
   @override
   void initState() {
     super.initState();
-    // 只有真画相机那一半才建 controller：走测试口时一个平台通道都不该碰。
+    // 走测试口时不碰任何相机平台通道；真画相机时先查一次相机列表，
+    // 因为 ReaderWidget 对空列表不回调 onControllerCreated。
     if (widget.scannerBuilder == null) {
-      _controller = MobileScannerController(
-        // 只认二维码：配对载荷只会印成 QR，认其它 symbology 只会多出误判面。
-        formats: const <BarcodeFormat>[BarcodeFormat.qrCode],
-        // 同一张码不反复回调：判不过的那张一直举在镜头前时，提示语只亮一次。
-        detectionSpeed: DetectionSpeed.noDuplicates,
-      );
+      _checkCameraAvailable();
     }
   }
 
-  @override
-  void dispose() {
-    _controller?.dispose();
-    super.dispose();
+  Future<void> _checkCameraAvailable() async {
+    try {
+      final cameras = await availableCameras();
+      if (!mounted || cameras.isNotEmpty) return;
+      setState(() => _unavailable = true);
+    } catch (_) {
+      if (mounted) setState(() => _unavailable = true);
+    }
   }
 
-  void _onDetect(BarcodeCapture capture) {
-    for (final barcode in capture.barcodes) {
-      final raw = barcode.rawValue;
-      if (raw == null || raw.isEmpty) continue;
-      _handleRaw(raw);
-      if (_handled) return;
+  void _onScan(Code code) {
+    final raw = code.text;
+    if (raw == null || raw.isEmpty) return;
+    _handleRaw(raw);
+  }
+
+  void _onControllerCreated(Object? controller, Exception? error) {
+    if (!mounted) return;
+    if (error != null || controller == null) {
+      setState(() => _unavailable = true);
     }
   }
 
@@ -122,23 +128,28 @@ class _FnthinkQrScanPageState extends State<FnthinkQrScanPage> {
     if (seam != null) {
       return _withTopScrim(context, l10n, topInset, seam(context, _handleRaw));
     }
-    final controller = _controller!;
-    return ValueListenableBuilder<MobileScannerState>(
-      valueListenable: controller,
-      builder: (context, state, _) {
-        // 相机报错（无相机 / 没授权 / 不支持）：不画取景框，也不把英文原话糊在屏幕上。
-        if (state.error != null) return const FnthinkQrScanUnavailable();
-        return _withTopScrim(
-          context,
-          l10n,
-          topInset,
-          MobileScanner(
-            controller: controller,
-            fit: BoxFit.cover,
-            onDetect: _onDetect,
-          ),
-        );
-      },
+    if (_unavailable) return const FnthinkQrScanUnavailable();
+    return _withTopScrim(
+      context,
+      l10n,
+      topInset,
+      ReaderWidget(
+        // 只认二维码：配对载荷只会印成 QR，认其它 symbology 只会多出误判面。
+        codeFormat: Format.qrCode,
+        // 扫整个画面：这一页没有取景框，扫中间半块会让举偏一点的码一直判不过。
+        cropPercent: 0,
+        tryHarder: true,
+        onScan: _onScan,
+        onControllerCreated: _onControllerCreated,
+        // 这一页只保留自己的顶栏遮罩和底部提示，不要 ReaderWidget 自带的
+        // 遮罩、手电筒、切镜头、相册按钮。
+        showScannerOverlay: false,
+        showFlashlight: false,
+        showToggleCamera: false,
+        showGallery: false,
+        actionButtonsPadding: EdgeInsets.zero,
+        loading: const ColoredBox(color: AppColors.cameraScrim),
+      ),
     );
   }
 

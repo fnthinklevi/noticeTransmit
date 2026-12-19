@@ -69,6 +69,13 @@
         android:enableOnBackInvokedCallback="false"
         tools:targetApi="31">
 
+        <!-- image_picker_android 的清单自带这条 Google Play services 服务（让老设备回填
+             Photo Picker）。扫码页用 camera 实时取景、不开相册按钮，用不到它；移除后
+             应用清单/组件查看器里不再出现任何 Google Play services 组件。 -->
+        <service
+            android:name="com.google.android.gms.metadata.ModuleDependencies"
+            tools:node="remove" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
