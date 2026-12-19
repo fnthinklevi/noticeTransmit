@@ -2528,12 +2528,14 @@ class DatabaseHelper
     });
   }
 
-  /// 清空配对请求账（含待确认与已结论）。返回删掉的行数。
+  /// 清空配对历史（只删已结论的行，`changed_at > 0`）。返回删掉的行数。
   ///
-  /// 这是本机留存的全部配对请求记录；不影响 `fnthink_peers`（已配对的设备关系）。
+  /// 仍待确认的行（`changed_at = 0`）**不删**：界面上「不影响已配对设备与待确认请求」
+  /// 那句得是真的；待确认记录由 poll 自己维护，历史清空只管已经落了结论的那部分。
+  /// 不碰 `fnthink_peers`（已配对的设备关系）。
   Future<int> clearFnthinkPairRequests() async {
     final db = await database;
-    return db.delete(FnthinkPairRequestRecord.table);
+    return db.delete(FnthinkPairRequestRecord.table, where: 'changed_at > 0');
   }
 
   // ── 远程执行历史（远程执行 片3b，表 `fnthink_remote_executions`）──────────

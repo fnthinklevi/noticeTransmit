@@ -38,6 +38,14 @@ const String kFnthinkLastRoundAtKey = 'fnthink_last_round_at';
 /// 而不是等用户在服务端看到 expired。键名不带 `flutter.`：Dart 自己写。
 const String kFnthinkPersistFailedKey = 'fnthink_last_persist_failed';
 
+/// 用户在本机删掉的配对请求 id（R356）。键名不带 `flutter.`：Dart 自己写。
+///
+/// 为什么必须记住：服务端 `sentPairRequests` 每次 poll 都会把含终态的发出请求再发一遍
+/// （TTL 300s 内不剪），`_storeRound` 每轮照单落库 —— 不压住刚删掉的 id，
+/// 「长按删除 / 批量删 / 全部清空」下一轮就会被写回来，用户会看见记录自己复活。
+const String kFnthinkDismissedPairRequestsKey =
+    'fnthink_dismissed_pair_request_ids';
+
 /// T196：把一轮的结论压成诊断读数里那一格（`ok` / `failed:transport` / `rateLimited` …）。
 /// 只给状态与原因，不带标题、正文或服务地址。
 String fnthinkPollDiagStatus(FnthinkLoopReport report) {
@@ -732,6 +740,13 @@ class FnthinkReceiveCoordinator {
   /// 那三张卡的数据源（页面挂它，不自己读库、也不自己 poll）。
   Listenable get pairLedgerListenable => _pairLedger;
 
+  /// 用户删掉的配对请求 id（R356）：`_storeRound` 见到它们就跳过，
+  /// 免得服务端每轮重发的终态记录把刚删掉的历史写回来。
+  final Set<String> _dismissedPairRequestIds = <String>{};
+
+  /// 已删 id 的一次性装载（只读一次偏好，之后走内存集合）。
+  Future<void>? _dismissedLoader;
+
   /// 「我发起过的配对请求」那一格：`out` 档里**还没结论**的那些。
   ///
   /// 两个来源合成一份（按 id 去重，账本优先）：落库那一路是唯一作者，而内存那份是
@@ -771,36 +786,82 @@ class FnthinkReceiveCoordinator {
     }
   }
 
+  /// 首次用到已删集时从偏好装一次；读失败只留日志，不挡本轮落账。
+  Future<void> _ensureDismissedPairRequestsLoaded() {
+    return _dismissedLoader ??= () async {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        _dismissedPairRequestIds.addAll(
+          prefs.getStringList(kFnthinkDismissedPairRequestsKey) ?? const [],
+        );
+      } catch (e) {
+        debugPrint('[fnthink] 读已删配对请求 id 失败（本次先只按内存记）：$e');
+      }
+    }();
+  }
+
+  /// 把用户删掉的 id 记进集合并落盘：`_storeRound` 靠它跳过下一轮重发回来的终态记录。
+  Future<void> _dismissPairRequests(Iterable<String> requestIds) async {
+    await _ensureDismissedPairRequestsLoaded();
+    var added = false;
+    for (final id in requestIds) {
+      if (id.isNotEmpty && _dismissedPairRequestIds.add(id)) added = true;
+    }
+    if (!added) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(
+        kFnthinkDismissedPairRequestsKey,
+        _dismissedPairRequestIds.toList()..sort(),
+      );
+    } catch (e) {
+      debugPrint('[fnthink] 已删配对请求 id 没落盘（重启前仍会被压住）：$e');
+    }
+  }
+
   /// 删一条配对请求记录并刷新账本缓存（R354：设备页历史长按删除）。
   ///
   /// 写后重读走 [reloadPairLedger] 唯一读口，不在页面里自己剪列表；
   /// 删除失败（抛异常）会把异常交回调用方，由页面说"没删成"，同时保留上一份账。
+  /// 删掉的 id 记进已删集（R356）：服务端 `sentPairRequests` 下一轮还会重发含终态的列表，
+  /// 不压住就会被 `_storeRound` 当场写回来。
   Future<int> deletePairRequestRecord(String requestId) async {
     final delete = deletePairRequest;
     if (delete == null) return 0;
     final removed = await delete(requestId);
+    if (removed > 0) await _dismissPairRequests(<String>[requestId]);
     await reloadPairLedger();
     return removed;
   }
 
   /// 批量删配对请求记录并刷新账本缓存（R354：多选删除）。
-  /// 空列表不发空 `IN ()`、不触发重读。
+  /// 空列表不发空 `IN ()`、不触发重读；删掉的 id 同样记进已删集（R356）。
   Future<int> deletePairRequestRecords(Iterable<String> requestIds) async {
     final delete = deletePairRequests;
     if (delete == null) return 0;
     final ids = requestIds.toSet().toList(growable: false);
     if (ids.isEmpty) return 0;
     final removed = await delete(ids);
+    if (removed > 0) await _dismissPairRequests(ids);
     await reloadPairLedger();
     return removed;
   }
 
-  /// 清空本机配对请求账并刷新缓存（R354：全部清空）。
-  /// 只动 `fnthink_pair_requests`，不碰已配对名单 `fnthink_peers`。
+  /// 清空本机配对历史并刷新缓存（R354：全部清空；R356 只清已结论行）。
+  ///
+  /// 只动 `fnthink_pair_requests` 里已落结论的行（`changed_at > 0`），不碰仍待确认的记录
+  /// 与已配对名单 `fnthink_peers`。清掉的历史 id 记进已删集，否则下一轮 poll 重发
+  /// 含终态的发出请求时，`_storeRound` 会把它们重新写回表里。
   Future<int> clearPairRequestLedger() async {
     final clear = clearPairRequests;
     if (clear == null) return 0;
+    await reloadPairLedger();
+    final settledIds = _pairLedger.value
+        .where((r) => r.settled)
+        .map((r) => r.requestId)
+        .toList(growable: false);
     final removed = await clear();
+    if (removed > 0) await _dismissPairRequests(settledIds);
     await reloadPairLedger();
     return removed;
   }
@@ -822,13 +883,20 @@ class FnthinkReceiveCoordinator {
 
   /// 一轮的账 → 落库。两个主语各一条路径，共用 [pairRecordFromSent]／[pairRecordFromIncoming]
   /// 那两个转换（列名与主语只在那两处定一次）。
-  void _storeRound(FnthinkLoopReport report) {
+  ///
+  /// 用户删掉的 id（R356）跳过落库：服务端 `sentPairRequests` 每条 poll 都回含终态的发出请求，
+  /// 不跳过就会把刚删掉的历史写回来。`_promoteApprovedPeer` 仍照走（名单升格不是历史）。
+  Future<void> _storeRound(FnthinkLoopReport report) async {
+    await _ensureDismissedPairRequestsLoaded();
     for (final sent in report.sentPairRequests) {
-      unawaited(_notePairRequest(pairRecordFromSent(sent)));
+      if (!_dismissedPairRequestIds.contains(sent.requestId)) {
+        unawaited(_notePairRequest(pairRecordFromSent(sent)));
+      }
       unawaited(_promoteApprovedPeer(sent));
     }
     for (final incoming in report.pairRequests) {
       if (_answeredRequestIds.contains(incoming.requestId)) continue;
+      if (_dismissedPairRequestIds.contains(incoming.requestId)) continue;
       unawaited(_notePairRequest(pairRecordFromIncoming(incoming)));
     }
   }
@@ -970,7 +1038,7 @@ class FnthinkReceiveCoordinator {
       _sentPairRequests.value = report.sentPairRequests;
       // 同一轮的账顺手落库（T116）：终态**只在这一刻**才既看得见又留得住 ——
       // 服务端下一次建新请求时就把过了 TTL 的终态记录剪了。
-      _storeRound(report);
+      unawaited(_storeRound(report));
       // T176：最近一次成功收取的时刻。失败不覆盖它 —— 自检要回答的是
       // "上一次真的拿到货是什么时候"，不是"上一次尝试是什么时候"。
       unawaited(_markLastRound());

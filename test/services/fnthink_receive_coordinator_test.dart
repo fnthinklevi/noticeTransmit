@@ -913,12 +913,25 @@ void main() {
       expect(c.pairRequestHistory.map((r) => r.requestId), ['pr_3']);
     });
 
-    test('全部清空：调清空钩子一次并重读账本（历史清空，不碰名单）', () async {
-      final ledger = seedLedger();
+    test('全部清空：只清已结论历史并重读账本；待确认行保留，已清掉的历史不被下一轮带回来', () async {
+      SharedPreferences.setMockInitialValues({
+        'flutter.${FnthinkSettings.keyReceiveEnabled}': true,
+        'flutter.${'fnthink.consent_version'}': 1,
+      });
+      final ledger = seedLedger()
+        ..['pr_wait'] = outgoingPairRequest(
+          requestId: 'pr_wait',
+          target: 'PEERPR_WAIT'.padRight(18, '0'),
+          updatedAt: 1,
+          level: 'L1',
+          status: 'pending',
+          createdAt: 1,
+        );
+      final rec = _LoopRecorder();
       var clears = 0;
       var touchedSingleOrBatch = false;
       final c = coordinator(
-        recorder: _LoopRecorder(),
+        recorder: rec,
         storePairRequest: (record) async => ledger[record.requestId] = record,
         loadPairRequests: () async => ledger.values.toList(),
         deletePairRequest: (_) async {
@@ -931,15 +944,150 @@ void main() {
         },
         clearPairRequests: () async {
           clears++;
-          final removed = ledger.length;
-          ledger.clear();
-          return removed;
+          final before = ledger.length;
+          ledger.removeWhere((_, record) => record.settled);
+          return before - ledger.length;
         },
       );
+      await c.reloadPairLedger();
       expect(await c.clearPairRequestLedger(), 3);
       expect(clears, 1);
       expect(touchedSingleOrBatch, isFalse);
       expect(c.pairRequestHistory, isEmpty);
+      expect(c.outgoingPairRequests.map((r) => r.requestId), ['pr_wait']);
+      rec.pollSentPairRequests = [
+        const FnthinkSentPairRequest(
+          requestId: 'pr_1',
+          target: 'PEERPR_1',
+          status: 'approved',
+          state: FnthinkPairRequestState.approved,
+          level: 'L1',
+          createdAt: 1,
+          expiresAt: 400,
+          statusAt: 100,
+        ),
+        const FnthinkSentPairRequest(
+          requestId: 'pr_wait',
+          target: 'PEERPR_WAIT',
+          status: 'pending',
+          state: FnthinkPairRequestState.pending,
+          level: 'L1',
+          createdAt: 1,
+          expiresAt: 400,
+          statusAt: 0,
+        ),
+      ];
+      await c.startIfEnabled();
+      await pumpEventQueue();
+      expect(
+        c.pairRequestHistory,
+        isEmpty,
+        reason: '服务端 sentFor 每条 poll 都回含终态；清空后不压住已删 id ⇒ 下一轮又写回历史',
+      );
+      expect(c.outgoingPairRequests.map((r) => r.requestId), ['pr_wait']);
+    });
+
+    test('删掉的历史不会被下一轮 poll 再灌回来（发出方终态每条 poll 都会重发）', () async {
+      SharedPreferences.setMockInitialValues({
+        'flutter.${FnthinkSettings.keyReceiveEnabled}': true,
+        'flutter.${'fnthink.consent_version'}': 1,
+      });
+      final ledger = seedLedger();
+      final rec = _LoopRecorder();
+      final c = coordinator(
+        recorder: rec,
+        storePairRequest: (record) async => ledger[record.requestId] = record,
+        loadPairRequests: () async => ledger.values.toList(),
+        deletePairRequest: (id) async => ledger.remove(id) == null ? 0 : 1,
+      );
+      await c.reloadPairLedger();
+      expect(await c.deletePairRequestRecord('pr_1'), 1);
+      expect(c.pairRequestHistory.map((r) => r.requestId), ['pr_2', 'pr_3']);
+      rec.pollSentPairRequests = [
+        const FnthinkSentPairRequest(
+          requestId: 'pr_1',
+          target: 'PEERPR_1',
+          status: 'approved',
+          state: FnthinkPairRequestState.approved,
+          level: 'L1',
+          createdAt: 1,
+          expiresAt: 400,
+          statusAt: 100,
+        ),
+      ];
+      await c.startIfEnabled();
+      await pumpEventQueue();
+      expect(c.pairRequestHistory.map((r) => r.requestId), ['pr_2', 'pr_3']);
+      expect(
+        ledger.containsKey('pr_1'),
+        isFalse,
+        reason: '删掉的历史被下一轮 poll 写回表里，用户会看见那条记录自己复活',
+      );
+    });
+
+    test('删除记在偏好里：换一个协调者实例重开，删掉的那条也不会被 poll 带回来', () async {
+      SharedPreferences.setMockInitialValues({
+        'flutter.${FnthinkSettings.keyReceiveEnabled}': true,
+        'flutter.${'fnthink.consent_version'}': 1,
+      });
+      final ledger = seedLedger();
+      final first = coordinator(
+        recorder: _LoopRecorder(),
+        storePairRequest: (record) async => ledger[record.requestId] = record,
+        loadPairRequests: () async => ledger.values.toList(),
+        deletePairRequests: (ids) async {
+          var removed = 0;
+          for (final id in ids) {
+            if (ledger.remove(id) != null) removed++;
+          }
+          return removed;
+        },
+      );
+      await first.reloadPairLedger();
+      expect(await first.deletePairRequestRecords(const ['pr_1', 'pr_2']), 2);
+      expect(first.pairRequestHistory.map((r) => r.requestId), ['pr_3']);
+      final rec = _LoopRecorder()
+        ..pollSentPairRequests = [
+          const FnthinkSentPairRequest(
+            requestId: 'pr_1',
+            target: 'PEERPR_1',
+            status: 'approved',
+            state: FnthinkPairRequestState.approved,
+            level: 'L1',
+            createdAt: 1,
+            expiresAt: 400,
+            statusAt: 100,
+          ),
+          const FnthinkSentPairRequest(
+            requestId: 'pr_2',
+            target: 'PEERPR_2',
+            status: 'denied',
+            state: FnthinkPairRequestState.denied,
+            level: 'L1',
+            createdAt: 1,
+            expiresAt: 400,
+            statusAt: 200,
+          ),
+          const FnthinkSentPairRequest(
+            requestId: 'pr_3',
+            target: 'PEERPR_3',
+            status: 'approved',
+            state: FnthinkPairRequestState.approved,
+            level: 'L1',
+            createdAt: 1,
+            expiresAt: 400,
+            statusAt: 100,
+          ),
+        ];
+      final second = coordinator(
+        recorder: rec,
+        storePairRequest: (record) async => ledger[record.requestId] = record,
+        loadPairRequests: () async => ledger.values.toList(),
+      );
+      await second.startIfEnabled();
+      await pumpEventQueue();
+      expect(second.pairRequestHistory.map((r) => r.requestId), ['pr_3']);
+      expect(ledger.keys.toSet(), <String>{'pr_3'});
     });
 
     test('删除失败要抛回页面且保留上一份账（不假装删掉了）', () async {

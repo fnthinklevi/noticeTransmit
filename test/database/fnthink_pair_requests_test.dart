@@ -269,7 +269,7 @@ void main() {
       expect(await helper.loadFnthinkPairRequests(), isEmpty);
     });
 
-    test('清空全部删掉整张账，但不碰已配对名单表', () async {
+    test('清空历史只删已结论的行，待确认行与已配对名单都保留', () async {
       final db = await freshDb();
       await db.insert(
         FnthinkPeer.table,
@@ -282,8 +282,11 @@ void main() {
       );
       await helper.saveFnthinkPairRequest(out('h1', changedAt: 10));
       await helper.saveFnthinkPairRequest(out('h2', changedAt: 20));
+      await helper.saveFnthinkPairRequest(out('waiting'));
       expect(await helper.clearFnthinkPairRequests(), 2);
-      expect(await helper.loadFnthinkPairRequests(), isEmpty);
+      expect((await helper.loadFnthinkPairRequests()).map((r) => r.requestId), [
+        'waiting',
+      ]);
       expect(await db.query(FnthinkPeer.table), hasLength(1));
       expect(await helper.clearFnthinkPairRequests(), 0);
     });
