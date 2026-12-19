@@ -300,8 +300,12 @@ void main() {
     });
     await _step(tester, gateFailures, '3 通知转发设置页：四个开关 + SIM 选择', () async {
       // ── 3. 通知转发设置页：亮屏不转发 / 仅电话短信 / 短信监听 / 验证码 + SIM 选择 ──
-      // 1.9：入口统一放在「更多 → 推送通道」分组框下侧（首页重复开关已移除）。
-      await _openMoreRow(tester, '通知转发设置');
+      // 1.9：入口在首页「当前推送通道」卡下方（更多页已移除该格）。
+      await _tap(
+        tester,
+        _in(NotificationPage, find.text('通知转发设置')),
+        '通知页→通知转发设置',
+      );
       await _onPage(tester, NotificationForwardingSettingsPage, '通知转发设置页');
       final forwardingSwitches = _in(
         NotificationForwardingSettingsPage,
@@ -338,12 +342,6 @@ void main() {
         reason: '开关与卡选择都必须回写原生，否则后台读不到新配置',
       );
       await _backToHome(tester);
-      // 从「更多」tab 进入的页面：pop 后仍停在更多 tab，下一步点首页的「历史记录」前先切回首页。
-      await _tap(
-        tester,
-        find.descendant(of: find.byType(GlassTabBar), matching: find.text('首页')),
-        '底部 tab→首页',
-      );
     });
     await _step(tester, gateFailures, '4 推送历史页：进页 + 导出 JSON（真落盘）', () async {
       // ── 4. 推送历史页：进入 + 溢出菜单里的导出 JSON（真落盘）─────────────

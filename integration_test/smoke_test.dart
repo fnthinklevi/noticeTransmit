@@ -8,7 +8,7 @@ import 'package:notice_transmit/di/service_locator.dart';
 import 'package:notice_transmit/main.dart' show MyApp;
 import 'package:notice_transmit/update_manager.dart' show VersionCheckResult;
 import 'package:notice_transmit/services/channel_descriptor_service.dart';
-import 'package:notice_transmit/pages/more_page.dart';
+import 'package:notice_transmit/pages/notification_page.dart';
 import 'package:notice_transmit/services/notification_service.dart';
 import 'package:notice_transmit/services/archive_worker.dart'
     show archiveCallbackDispatcher;
@@ -369,21 +369,16 @@ void main() {
       reason: '应调用原生 stopNotificationListener',
     );
 
-    // 1.9：更多 → 通知转发设置 → 监听验证码开关（mock 捕获 setSmsSetting）
-    // ⚠ 入口统一收在「更多 → 推送通道分组框下侧」的「通知转发设置」，
-    //   首页原来的「短信监听」卡片开关已移除；更多页是长列表，先滚到入口再点。
-    await tester.tap(
-      find.descendant(of: find.byType(GlassTabBar), matching: find.text('更多')),
-    );
-    await pumpFor(tester, const Duration(seconds: 1));
+    // 1.9：首页当前推送通道下方 → 通知转发设置 → 监听验证码开关（mock 捕获 setSmsSetting）
+    // ⚠ 入口固定在首页「当前推送通道」卡下方（更多页已移除该格），首页是长列表先滚到入口再点。
     final forwardingEntry = find.descendant(
-      of: find.byType(MorePage),
+      of: find.byType(NotificationPage),
       matching: find.text('通知转发设置'),
     );
     expect(
       await revealOnHome(tester, forwardingEntry),
       isTrue,
-      reason: '更多页找不到「通知转发设置」入口（不是没滚到）',
+      reason: '首页找不到「通知转发设置」入口（不是没滚到）',
     );
     await tester.tap(forwardingEntry);
     await pumpFor(tester, const Duration(seconds: 1));

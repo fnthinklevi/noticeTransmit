@@ -30,10 +30,12 @@ class NotificationPage extends StatelessWidget {
 
   /// T205：监听关掉时，是否仍转发电话与短信（独立开关，默认关）。
   ///
-  /// 1.9 起开关本体收进「更多 → 通知转发设置」，首页只保留这一份状态提示。
+  /// 1.9 起开关本体收进「通知转发设置」页，首页只保留这一份状态提示；
+  /// 入口在首页当前推送通道卡下方。
   final bool callSmsForwarding;
   final VoidCallback onStartService;
   final VoidCallback onStopService;
+  final VoidCallback onOpenNotificationForwardingSettings;
 
   /// 暂停态下点那一圈要做的**唯一**一件事：把发送打开（不停监听、不重启监听）。
   final VoidCallback onResumePush;
@@ -66,6 +68,7 @@ class NotificationPage extends StatelessWidget {
     required this.onStartService,
     required this.onStopService,
     required this.onResumePush,
+    required this.onOpenNotificationForwardingSettings,
     required this.onRefresh,
     required this.onOpenHistory,
     required this.onOpenPermissionSettings,
@@ -87,7 +90,7 @@ class NotificationPage extends StatelessWidget {
     // T205：监听关掉但「仅电话与短信」开着 —— 这一格既不是“运行中”也不是“已关闭”。
     // ⚠ 只对 `stopped` 成立：权限被撤（`listenerRevoked`）时不说「仅电话短信」——
     //   那句话读起来像"一切照旧"，而此刻真正要紧的是权限没了、点一下能去补。
-    //   那块内容（开关与说明）已统一收进「更多 → 通知转发设置」。
+    //   那块内容（开关与说明）已统一收进「通知转发设置」（入口在本页当前推送通道下方）。
     final callSmsOnly = tone == HomeServiceTone.stopped && callSmsForwarding;
     final toneColor = switch (tone) {
       HomeServiceTone.listening => AppColors.green,
@@ -360,7 +363,17 @@ class NotificationPage extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 40),
+          const SizedBox(height: 12),
+          _buildQuickAction(
+            keyName: 'notification-forwarding-settings-entry',
+            icon: Icons.call_split,
+            iconColor: AppColors.green,
+            title: l10n.notificationForwardingSettings,
+            subtitle: l10n.notificationForwardingSettingsDesc,
+            onTap: onOpenNotificationForwardingSettings,
+            context: context,
+          ),
+          const SizedBox(height: 12),
           _buildQuickAction(
             icon: Icons.settings,
             iconColor: AppColors.blue,
@@ -399,6 +412,7 @@ class NotificationPage extends StatelessWidget {
   }
 
   Widget _buildQuickAction({
+    String? keyName,
     required IconData icon,
     required Color iconColor,
     required String title,
@@ -407,6 +421,7 @@ class NotificationPage extends StatelessWidget {
     required BuildContext context,
   }) {
     return InkWell(
+      key: keyName == null ? null : ValueKey<String>(keyName),
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Container(

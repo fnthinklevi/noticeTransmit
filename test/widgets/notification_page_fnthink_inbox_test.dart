@@ -29,6 +29,7 @@ void main() {
         onStartService: () {},
         onStopService: () {},
         onResumePush: () {},
+        onOpenNotificationForwardingSettings: () {},
         onRefresh: () async {},
         onOpenHistory: () => historyTaps++,
         onOpenPermissionSettings: () {},

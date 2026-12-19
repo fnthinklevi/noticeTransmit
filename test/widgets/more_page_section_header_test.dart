@@ -65,7 +65,6 @@ void main() {
           onOpenEmailSettings: () {},
           onOpenAppChannels: () {},
           onOpenFnthinkChannels: () {},
-          onOpenNotificationForwardingSettings: () {},
           onShowDeviceNameDialog: () {},
           onShowAboutDialog: () {},
           onShowWhatsNewDialog: () {},

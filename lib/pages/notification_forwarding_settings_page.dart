@@ -13,7 +13,7 @@ import '../widgets/module_guide.dart';
 /// 1.9「通知转发设置」统一设置页：
 /// 亮屏时不转发通知、仅转发电话与短信、短信监听（总开关 / 监听卡 / 验证码监听）。
 ///
-/// 入口固定在「更多」页「推送通道」分组框下侧；首页不再重复放这些开关
+/// 入口固定在首页「当前推送通道」卡下方；首页不再重复放这些开关
 /// （首页只保留服务状态里的「仅电话短信」状态提示）。
 class NotificationForwardingSettingsPage extends StatefulWidget {
   final SmsService smsService;

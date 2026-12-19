@@ -189,6 +189,8 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
         onStartService: _startForegroundService,
         onStopService: _stopForegroundService,
         onResumePush: _resumePush,
+        onOpenNotificationForwardingSettings:
+            _openNotificationForwardingSettingsPage,
         onRefresh: _pullToRefreshHome,
         onOpenHistory: _openHistoryPage,
         onOpenChannelStatus: _openChannelStatusPage,
@@ -233,8 +235,6 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
         // 幻念：这一格只管「这台往哪发」的那些通道；设置从列表页右上齿轮进，
         // 不在这条分组里再长第二格（维护者 2026-10-06 定）。
         onOpenFnthinkChannels: _openFnthinkChannelsPage,
-        onOpenNotificationForwardingSettings:
-            _openNotificationForwardingSettingsPage,
         onShowDeviceNameDialog: _showDeviceNameDialog,
         onShowAboutDialog: _showAboutDialog,
         onShowWhatsNewDialog: _showWhatsNewEntry,

@@ -33,6 +33,7 @@ void main() {
         onStartService: () {},
         onStopService: () {},
         onResumePush: () {},
+        onOpenNotificationForwardingSettings: () {},
         onRefresh: () async {},
         onOpenHistory: () {},
         onOpenPermissionSettings: () {},

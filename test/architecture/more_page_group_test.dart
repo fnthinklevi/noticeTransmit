@@ -89,12 +89,12 @@ void main() {
     );
     expect(
       tileCount(),
-      19,
+      18,
       reason:
           '解析出的 nav tile 数 = ${tileCount()}，为 0 时下面几条全是空断言'
           '（17：T95 在「关于与更新」里加了「更新服务器」，本轮再加深「在线反馈」；'
           '18：2026-12-11 在「关于」条的上一行加了「更新内容」；'
-          '19：2026-12-19 1.9 在「推送通道」分组框下侧加了「通知转发设置」）',
+          '2026-12-19 1.9 的「通知转发设置」已从更多页迁到首页当前推送通道下方，故回到 18）',
     );
   });
 
@@ -124,6 +124,20 @@ void main() {
         reason: '$opener 又回到首页 ⇒ 「更多」那份就成了第二处入口（两处入口必然漂移）',
       );
     }
+  });
+
+  test('通知转发设置入口已迁到首页下侧，更多页不再保留第二处入口', () {
+    final src = page();
+    expect(
+      src,
+      isNot(contains('notificationForwardingSettings')),
+      reason: '更多页又挂回通知转发设置 ⇒ 与首页当前推送通道下方的入口分叉',
+    );
+    expect(
+      src,
+      isNot(contains('onOpenNotificationForwardingSettings')),
+      reason: '更多页不该再接通知转发设置回调 ⇒ 入口只保留首页一处',
+    );
   });
 
   test('在线反馈在「关于与更新」分组里', () {

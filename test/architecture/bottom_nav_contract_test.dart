@@ -67,14 +67,14 @@ void main() {
     final walkthrough = source(
       'integration_test/release_walkthrough_test.dart',
     );
-    final smoke = source('integration_test/smoke_test.dart');
 
     // 每个 tab 的中文值必须以 find.text('<值>') 的形态出现在闸门里；
-    // 通知引擎当前只在 walkthrough 被点（冒烟不覆盖它）。
+    // 通知转发设置入口迁到首页后，三个 tab 当前都只在 walkthrough 里被点
+    // （冒烟从首页直接进入通知转发设置，不再切「更多」）。
     final tappedIn = {
       'tabHome': [walkthrough],
       'tabNotificationEngine': [walkthrough],
-      'tabMore': [walkthrough, smoke],
+      'tabMore': [walkthrough],
     };
     for (final entry in tappedIn.entries) {
       final label = zh[entry.key] as String?;
@@ -100,7 +100,7 @@ void main() {
     final tappedIn = {
       'tabHome': ['walkthrough'],
       'tabNotificationEngine': ['walkthrough'],
-      'tabMore': ['walkthrough', 'smoke'],
+      'tabMore': ['walkthrough'],
     };
     final zh = arb('zh');
     tappedIn.forEach((key, names) {

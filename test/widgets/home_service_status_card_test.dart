@@ -17,6 +17,7 @@ void main() {
   var startTaps = 0;
   var stopTaps = 0;
   var resumeTaps = 0;
+  var forwardingTaps = 0;
 
   Widget page({
     required bool running,
@@ -27,6 +28,7 @@ void main() {
     startTaps = 0;
     stopTaps = 0;
     resumeTaps = 0;
+    forwardingTaps = 0;
     return AppRoot(
       locale: const Locale('zh'),
       dark: false,
@@ -39,6 +41,7 @@ void main() {
         onStartService: () => startTaps++,
         onStopService: () => stopTaps++,
         onResumePush: () => resumeTaps++,
+        onOpenNotificationForwardingSettings: () => forwardingTaps++,
         onRefresh: () async {},
         onOpenHistory: () {},
         onOpenPermissionSettings: () {},
@@ -133,7 +136,7 @@ void main() {
     expect(find.text(l10n.serviceStoppedCallSmsOnly), findsOneWidget);
     expect(find.text(l10n.stopped), findsNothing);
     expect(find.text(l10n.serviceStopped), findsNothing);
-    // 1.9：开关本体收进「更多 → 通知转发设置」，首页不再重复放开关。
+    // 1.9：开关本体收进「通知转发设置」，首页不再重复放开关（入口在推送通道卡下方）。
     expect(
       find.byKey(const ValueKey('call-sms-forwarding-switch')),
       findsNothing,
@@ -200,5 +203,34 @@ void main() {
     expect(find.text(l10n.listenerRevokedShort), findsOneWidget);
     expect(find.text(l10n.callSmsOnlyShort), findsNothing);
     expect(find.text(l10n.serviceStoppedCallSmsOnly), findsNothing);
+  });
+
+  testWidgets('通知转发设置入口在首页当前推送通道下方，点击可进入', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(page(running: true, pushActive: true));
+    await tester.pumpAndSettle();
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(NotificationPage)),
+    );
+    final entry = find.byKey(
+      const ValueKey<String>('notification-forwarding-settings-entry'),
+    );
+    final channelTitle = find.text(l10n.currentChannels);
+
+    expect(entry, findsOneWidget);
+    expect(channelTitle, findsOneWidget);
+    expect(
+      tester.getTopLeft(entry).dy,
+      greaterThan(tester.getBottomLeft(channelTitle).dy),
+      reason: '通知转发设置入口应紧跟在首页当前推送通道卡下方',
+    );
+    expect(find.text(l10n.notificationForwardingSettings), findsOneWidget);
+
+    await tester.tap(entry);
+    await tester.pumpAndSettle();
+    expect(forwardingTaps, 1, reason: '点入口必须打开通知转发设置页');
   });
 }
