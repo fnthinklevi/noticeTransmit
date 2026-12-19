@@ -71,10 +71,14 @@
 
         <!-- image_picker_android 的清单自带这条 Google Play services 服务（让老设备回填
              Photo Picker）。扫码页用 camera 实时取景、不开相册按钮，用不到它；移除后
-             应用清单/组件查看器里不再出现任何 Google Play services 组件。 -->
+             应用清单/组件查看器里不再出现任何 Google Play services 组件。
+             tools:ignore="MissingClass"：R350 删掉 ML Kit / Google Play services 依赖后，
+             这里只为从合并清单里移除该节点而引用类名，类本身故意不在依赖里；
+             lint 的 MissingClass 会误报，用忽略标记压住（合并结果仍无该组件）。 -->
         <service
             android:name="com.google.android.gms.metadata.ModuleDependencies"
-            tools:node="remove" />
+            tools:node="remove"
+            tools:ignore="MissingClass" />
 
         <activity
             android:name=".MainActivity"
