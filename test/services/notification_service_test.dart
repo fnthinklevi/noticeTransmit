@@ -349,6 +349,16 @@ void main() {
       expect(status['chan:wechat_work']['message'], '按规则仅记录，未推送');
     });
 
+    test('亮屏不转发仍入库：各启用通道为 intercepted，原因「亮屏」', () async {
+      final record = smsRecord(id: 'sms_1700000000000_11111')
+        ..['suppressSendReason'] = '亮屏';
+      await service.addRecord(record);
+
+      final status = service.records.first.deliveryStatus;
+      expect(status['chan:wechat_work']['status'], 'intercepted');
+      expect(status['chan:wechat_work']['message'], '亮屏');
+    });
+
     test('通知被拦截：FILTER 回传 → 真实通道置为 intercepted 并标注原因', () async {
       service.addRecord(smsRecord());
 

@@ -32,7 +32,7 @@ class NotificationScreenGateTest {
     @Test
     fun onlyUnlockedAndScreenOnSkips() {
         assertTrue(
-            "开关开 + 亮屏 + 已解锁 ⇒ 跳过",
+            "开关开 + 亮屏 + 已解锁 ⇒ 跳过转发",
             NotificationScreenGate.shouldSkipNotification(
                 skipEnabled = true,
                 screenOn = true,
@@ -82,10 +82,22 @@ class NotificationScreenGateTest {
         )
         val body = service.substringAfter("private fun dispatchPosted(sbn: StatusBarNotification) {")
         val monitoringGateAt = body.indexOf("if (!monitoringEnabled) return")
-        val screenGateAt = body.indexOf("NotificationScreenGate.shouldSkipNotification(")
+        val screenGateAt = body.indexOf("val screenSkipped = NotificationScreenGate.shouldSkipNotification(")
+        val launchAt = body.indexOf("serviceScope.launch")
         val processAt = body.indexOf("notificationProcessor.processNotification(")
+        val screenSkipBranchAt = body.indexOf("} else if (screenSkipped) {")
+        val ruleDecideAt = body.indexOf("RuleEngine.decide(")
         assertTrue("监听总开关必须仍在亮屏闸门之前", monitoringGateAt >= 0 && monitoringGateAt < screenGateAt)
-        assertTrue("亮屏闸门必须在提取/处理之前（早退不进历史）", screenGateAt in 0 until processAt)
+        assertTrue("亮屏判据必须在入口算出，但不得在提取前早退", screenGateAt in 0 until launchAt)
+        assertTrue(
+            "亮屏闸门不得早退：提取前不得直接 return",
+            !body.substring(screenGateAt, launchAt).contains("return"),
+        )
+        assertTrue(
+            "亮屏通知仍要提取并写入历史，分支必须在提取与过滤之后、规则决策之前",
+            processAt in 0 until screenSkipBranchAt &&
+                screenSkipBranchAt in 0 until ruleDecideAt,
+        )
         assertTrue(
             "亮屏闸门必须读 ForwardingPrefs.unlockedScreenNoForward(this)",
             body.contains("ForwardingPrefs.unlockedScreenNoForward(this)"),
@@ -93,6 +105,34 @@ class NotificationScreenGateTest {
         assertTrue(
             "亮屏闸门必须豁免来电/短信（含通知栏兜底第三链路）",
             body.contains("!notificationProcessor.isCallOrSmsNotification(sbn)"),
+        )
+        val branchSnippet = body.substring(screenSkipBranchAt, ruleDecideAt)
+        assertTrue(
+            "亮屏未推送分支必须调用留痕helper",
+            branchSnippet.contains("recordScreenOnNotForwarded(rawInfo)"),
+        )
+
+        val helper = service.substringAfter("private fun recordScreenOnNotForwarded(info: NotificationInfo) {")
+            .substringBefore("\n    /** 亮屏且提取失败")
+        assertTrue(
+            "亮屏留痕必须带 suppressSendReason，入库即 intercepted（未推送）",
+            helper.contains("suppressSendReason = reason"),
+        )
+        assertTrue(
+            "亮屏留痕必须使用 I18n 原因（亮屏 / Screen on）",
+            helper.contains("I18n.screenOnNotForwardedReason()"),
+        )
+        assertTrue(
+            "亮屏留痕必须回传 FILTER 伪通道兜底同步已入库记录",
+            helper.contains("\"FILTER\"") && helper.contains("DeliveryStatus.BIZ_FAIL"),
+        )
+
+        val i18n = read("src/main/kotlin/com/fnthink/notice/I18n.kt")
+        assertTrue(
+            "亮屏原因中文必须是「亮屏」、英文是 Screen on",
+            i18n.contains("fun screenOnNotForwardedReason()") &&
+                i18n.contains("\"Screen on\"") &&
+                i18n.contains("\"亮屏\""),
         )
 
         val prefs = stripComments(read("src/main/kotlin/com/fnthink/notice/ForwardingPrefs.kt"))

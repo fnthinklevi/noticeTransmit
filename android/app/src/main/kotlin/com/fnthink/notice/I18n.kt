@@ -140,6 +140,15 @@ object I18n {
     fun ruleRecordOnlyReason(): String =
         if (isEn) "Recorded only by rule · not sent" else "按规则仅记录，未推送"
 
+    /**
+     * 「亮屏时不转发」在历史记录里的原因（维护者 2026-12-19 修正口径）。
+     *
+     * 亮屏通知仍要读取并写入历史，各通道标成「未推送」，原因一栏就显示这句；
+     * 中文按维护者原话用「亮屏」，英文保持同义。
+     */
+    fun screenOnNotForwardedReason(): String =
+        if (isEn) "Screen on" else "亮屏"
+
     // ========== 更新包签名校验（P0 安全加固，中英双语） ==========
     fun updateSigFileMissing(): String =
         if (isEn) "Update package not found" else "安装包不存在"

@@ -16,10 +16,13 @@ import android.os.PowerManager
  *
  * 另外 `KeyguardManager` / `PowerManager` 任一取不到时按“没解锁”处理（返回 false），
  * 宁可按原样转发，也不在系统服务异常时静默丢通知。
+ *
+ * ⚠ 命中本闸门只表示**不转发**，不等于丢弃：通知仍要读取并写入历史，
+ * 各启用通道记「未推送」+ 原因「亮屏」（见 NotificationMonitorService.recordScreenOnNotForwarded）。
  */
 object NotificationScreenGate {
     /**
-     * 纯判据（可直接单测）：开关打开 + 屏幕亮 + 未锁屏 ⇒ 跳过通知。
+     * 纯判据（可直接单测）：开关打开 + 屏幕亮 + 未锁屏 ⇒ 跳过转发。
      * 锁屏亮屏（keyguardLocked=true）必须返回 false。
      */
     fun shouldSkipNotification(

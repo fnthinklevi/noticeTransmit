@@ -1153,20 +1153,16 @@ class NotificationMonitorService : NotificationListenerService() {
         // 必须放在 monitoringEnabled 之前——关转发不代表关幻念收件，门铃与转发开关独立。
         if (FnthinkDoorbell.handle(this, sbn)) return
         if (!monitoringEnabled) return
-        // 1.9 亮屏不转发：只在「解锁且亮屏」时跳过普通通知（锁屏亮屏不算亮屏，
-        // 判据见 NotificationScreenGate）；与监听关闭同口径，早于提取/过滤/历史。
+        // 1.9 亮屏不转发：只在「解锁且亮屏」时不转发普通通知（锁屏亮屏不算亮屏，
+        // 判据见 NotificationScreenGate）；仍须提取并写入历史，由历史标成「未推送 · 亮屏」，
+        // 不再在入口早退导致历史里完全看不到这条（维护者 2026-12-19 修正口径）。
         // 来电/短信独立广播链路不走这里；短信的通知栏兜底第三链路与来电缺权限时的
         // 通知回落仍会进 dispatchPosted，按唯一分类器豁免亮屏闸门，继续遵守原
         // 「仅转发电话与短信」与短信监听口径。
-        if (NotificationScreenGate.shouldSkipNotification(
-                ForwardingPrefs.unlockedScreenNoForward(this),
-                this,
-            ) &&
-            !notificationProcessor.isCallOrSmsNotification(sbn)
-        ) {
-            Log.d(TAG, "Notification skipped: screen unlocked and on")
-            return
-        }
+        val screenSkipped = NotificationScreenGate.shouldSkipNotification(
+            ForwardingPrefs.unlockedScreenNoForward(this),
+            this,
+        ) && !notificationProcessor.isCallOrSmsNotification(sbn)
         Log.d(TAG, "Notification posted: ${sbn.packageName}")
 
         // PackageManager 查询、多轮包名反查、历史缓存全量 JSON 读与 commit() 同步写盘
@@ -1182,7 +1178,17 @@ class NotificationMonitorService : NotificationListenerService() {
                     notificationProcessor.processNotification(sbn)
                 } catch (e: Exception) {
                     Log.e(TAG, "Error extracting notification", e)
-                    dispatchDegradedFallback(sbn)
+                    if (screenSkipped) {
+                        // 亮屏时不转发但仍要留痕：能读多少算多少，落「未推送 · 亮屏」。
+                        val degraded = buildDegradedInfo(sbn)
+                        if (degraded != null) {
+                            recordScreenOnNotForwarded(degraded)
+                        } else {
+                            recordScreenOnPlaceholder(sbn)
+                        }
+                    } else {
+                        dispatchDegradedFallback(sbn)
+                    }
                     return@launch
                 }
                 if (rawInfo != null) {
@@ -1217,6 +1223,11 @@ class NotificationMonitorService : NotificationListenerService() {
                                 0, filterResult.blockReason(), false
                             )
                         )
+                    } else if (screenSkipped) {
+                        // 已通过过滤、但因解锁亮屏不转发：读到了也要进历史，
+                        // 各启用通道落「未推送」，原因写「亮屏」。
+                        recordScreenOnNotForwarded(rawInfo)
+                        Log.d(TAG, "Notification recorded as not pushed: screen unlocked and on")
                     } else {
                         // 白名单命中：标题加备注标签，推送与历史均可见
                         val info = filterResult.whitelistTag()?.let { tag ->
@@ -1313,6 +1324,55 @@ class NotificationMonitorService : NotificationListenerService() {
             // 用户看到「内容已隐藏」也可能想回一句，键照带。
             sbnKey = sbn.key,
         )
+    }
+
+    /**
+     * 亮屏闸门留痕：通知已读到，但不交给任何发送器，历史各启用通道直接落
+     * `intercepted`（界面文案「未推送」）+ 原因「亮屏」。
+     *
+     * 与过滤拦截/按规则仅记录复用同一条「拦截伪通道」语义：`suppressSendReason`
+     * 让 Dart 入库即写终态（不等回传，避免停在「发送中」），FILTER 回传兜底同步
+     * 已入库记录；两者原因必须一致，否则两条路径会写出不同的理由。
+     */
+    private fun recordScreenOnNotForwarded(info: NotificationInfo) {
+        val reason = I18n.screenOnNotForwardedReason()
+        webhookSender.sendBroadcast(
+            info,
+            suppressSendReason = reason,
+        )
+        DeliveryNotifier.notify(
+            this@NotificationMonitorService,
+            info.id,
+            "FILTER",
+            WebhookResponseParser.ParseResult(
+                WebhookResponseParser.DeliveryStatus.BIZ_FAIL,
+                0,
+                reason,
+                false,
+            ),
+        )
+    }
+
+    /**
+     * 亮屏且提取失败、连降级原文也读不到时的占位历史：只留「未推送 · 亮屏」，
+     * 不伪造通知正文；与 [recordFailurePlaceholder] 分离，避免把亮屏留痕误当成
+     * 提取异常兜底（P2-5 要求正常情况下必须降级分发原文）。
+     */
+    private fun recordScreenOnPlaceholder(sbn: StatusBarNotification) {
+        val now = System.currentTimeMillis()
+        val info = NotificationInfo(
+            id = "${sbn.packageName}:${sbn.tag}:${sbn.id}:$now",
+            title = I18n.processFailedTitle(),
+            content = I18n.processFailedBody(),
+            subText = "",
+            packageName = sbn.packageName ?: "",
+            appName = sbn.packageName ?: "",
+            postTime = sbn.postTime,
+            time = formatNotificationTime(sbn.postTime),
+            type = "notification",
+            deviceName = PrefsHelper.deviceName,
+        )
+        recordScreenOnNotForwarded(info)
     }
 
     /** 处理失败占位历史：不含通知内容、不含异常细节（与日志脱敏同规）。 */
