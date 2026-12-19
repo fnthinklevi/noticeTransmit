@@ -2930,7 +2930,9 @@ String _lastAction = '(还没开始)';
 /// 拆之前那一条用例装 24 节，用的是 18′：一次挂住吃满 18′ 且后面各节全废。
 const _caseABudget = Duration(minutes: 6);
 const _caseBBudget = Duration(minutes: 6);
-const _caseCBudget = Duration(minutes: 7); // 节数最多的一条（15 节），但每节都是"进一页点两下"
+// 节数最多的一条（15 节）。2026-12-19 GitHub 2 核 runner API 34/37 实测均撞满
+// 旧 7′，放宽到 12′ 留足余量；仍满足 _stepBudget×2 ≤ 每条用例超时。
+const _caseCBudget = Duration(minutes: 12);
 const _caseDBudget = Duration(minutes: 6); // PBKDF2 两次派生各按秒计，余量给在这里
 
 /// 5.1 建的第二条、2/4 与 4/4 的种子、8 断言"恢复后详情页回显的那条 URL"—— 拆开之后

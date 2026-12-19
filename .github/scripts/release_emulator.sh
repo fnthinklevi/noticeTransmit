@@ -171,14 +171,14 @@ unset HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy 2>/dev/null || tru
 #   base.md 步骤 6.6 与 ㉚ 的真机人工自检，别把本闸门当成 release 验证。
 LOG=/tmp/release_emulator_test.log
 # ── 三层时间口径必须成序（2026-09-26 一天四轮 GATE_RC=124 逼出来的）──────────
-#   节内预算 3′ ×2 ≤ 每条用例超时（walkthrough 四条：6/6/7/6 ⇒ Σ=25′）
-#   ≤ 单次调用回退上限 GATE_CASE_TIMEOUT（最重的 7′ + 装机/splash 4′）
+#   节内预算 3′ ×2 ≤ 每条用例超时（walkthrough 四条：6/6/12/6 ⇒ Σ=30′）
+#   ≤ 单次调用回退上限 GATE_CASE_TIMEOUT（最重的 12′ + 装机/splash 4′ = 960s，取 17′=1020s）
 #   ≤ 整轮（四条 + smoke）+ 构建 ≤ CI job 60′
 # 谁掉链子都会把"功能红"和"超时红"混成一团：
 #   整轮 > 用例 ⇒ 用例级那条永远轮不到说话，挂住只剩一个 124（四轮都是这个形状）；
 #   整轮 < 用例 + smoke ⇒ 挂住的那条被超时判掉后，smoke 还没跑完就被掐（第 6 轮实测 24:22 +3 −1）。
 GATE_TEST_TIMEOUT=${GATE_TEST_TIMEOUT:-900}
-GATE_CASE_TIMEOUT=${GATE_CASE_TIMEOUT:-660}
+GATE_CASE_TIMEOUT=${GATE_CASE_TIMEOUT:-1020}
 # ── 逐条用例分**独立调用**跑（第 16 轮实测出来的）─────────────────────────────
 # 为什么四条用例不能在一个进程里跑完：某一节的 body 挂住之后**取消不掉**（`_step` 的超时
 # 只能把它记成红，不能让它停下来），它继续占着 flutter_test binding 的 test zone ⇒ 同一文件
