@@ -248,6 +248,65 @@ void main() {
       );
       expect(out['chan:merge'], {'status': 'failed', 'message': '无可用通道'});
     });
+
+    test('R377（1.11）：成员按真实通道逐格回写，主通道失败不被未路由备用覆盖', () {
+      // 主通道自建应用「通知」失败；备用 webhook 飞书 / 幻念未参与路由（BACKUP_DISABLED）。
+      // 原生聚合完成后逐通道回传，不再拿 webhook 的 err.noWebhook 通过 MERGE 铺满所有格。
+      var deliveries = <String, dynamic>{
+        'chan:feishu_app': {'status': 'pending', 'message': ''},
+        'chan:feishu': {'status': 'pending', 'message': ''},
+        'chan:fnthink': {'status': 'pending', 'message': ''},
+      };
+      deliveries = NotificationService.applyDelivery(
+        kotlinType: 'feishu_app',
+        existing: deliveries,
+        normalized: 'failed',
+        message: 'HTTP 500: token 获取失败',
+      );
+      deliveries = NotificationService.applyDelivery(
+        kotlinType: 'FEISHU',
+        existing: deliveries,
+        normalized: backupDisabledStatus,
+        message: '',
+      );
+      deliveries = NotificationService.applyDelivery(
+        kotlinType: 'fnthink',
+        existing: deliveries,
+        normalized: backupDisabledStatus,
+        message: '',
+      );
+      expect(deliveries['chan:feishu_app'], {
+        'status': 'failed',
+        'message': 'HTTP 500: token 获取失败',
+      });
+      expect(deliveries['chan:feishu'], {
+        'status': backupDisabledStatus,
+        'message': '',
+      });
+      expect(deliveries['chan:fnthink'], {
+        'status': backupDisabledStatus,
+        'message': '',
+      });
+      expect(
+        deliveries.values.any(
+          (cell) => (cell as Map)['message'] == '未配置 Webhook 通道',
+        ),
+        isFalse,
+      );
+      expect(deliveries.containsKey('chan:merge'), isFalse);
+    });
+
+    test('R377（1.11）：逐通道成功时只把该格写成已合并推送', () {
+      final out = NotificationService.applyDelivery(
+        kotlinType: 'feishu_app',
+        existing: pending(),
+        normalized: 'success',
+        message: '已合并推送',
+      );
+      expect(out['chan:feishu_app'], {'status': 'success', 'message': '已合并推送'});
+      expect(out['chan:dingtalk'], {'status': 'pending', 'message': ''});
+      expect(out['chan:email'], {'status': 'pending', 'message': ''});
+    });
   });
 
   // T12 补充：主备路由降级时，历史记录要看得出"这条是备用通道发的"。

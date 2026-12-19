@@ -215,17 +215,41 @@ class ChannelRoutingContractTest {
                 "收口函数调四族时 `$pattern` 不是恰好 4 处 —— $why"
             )
         }
+        // R377（todo 1.11）：聚合结果必须由跨四族的 collector 汇总，不能再把某一族
+        // （历史上是 webhook）的汇总回调直接当整条通知结果——路由没选中那一族时会
+        // 回调 err.noWebhook，把主通道真实失败与未路由备用格全盖掉。
         assertTrue(
-            funnel.contains("onAllComplete = webhookCallback"),
-            "收口函数没把汇总回调接上 webhook ⇒ 聚合成员回到「写死成功」"
+            funnel.contains("ChannelDispatchCollector("),
+            "收口函数没建跨族结果汇总器 ⇒ 聚合成员又会拿单一族的回调当整条结果"
+        )
+        assertEquals(
+            4,
+            Regex("""onTargetComplete = collector\?\.let""").findAll(funnel).count(),
+            "四族（webhook/自建应用/邮件/幻念）都必须把逐目标回执接进 collector"
         )
         assertTrue(
-            funnel.contains("outer(r, routed.viaBackup)"),
-            "webhook 汇总回调没带上降级标记 ⇒ 聚合链路的成员记录永远不标备用"
+            funnel.contains("onAllComplete = null"),
+            "webhook 族自己的 onAllComplete 不得再接聚合汇总（无 webhook 目标时它永远不响，" +
+                "有目标时又会早于其他族返回）"
         )
-        // 历史记录只在主链路写一次（补推/flush/手动都不得再播）
-        assertTrue(funnel.contains("if (alsoBroadcastRecord) webhookSender.sendBroadcast(info)"),
-            "写历史的条件没了 ⇒ 延迟补推会多出一条历史记录")
+        assertTrue(
+            funnel.contains("onReportComplete?.invoke(report, routed.viaBackup)") &&
+                funnel.contains("onWebhooksComplete?.let { callback ->"),
+            "聚合报告回调必须带上路由的降级标记，并兼容旧回调"
+        )
+        // 历史记录只在主链路写一次（补推/flush/手动都不得再播）。
+        // 两处广播都在 dispatchToChannels 内：暂停分支（无路由）与主路径（带 routedChannels），
+        // 两处都必须受 alsoBroadcastRecord 守卫（各出现一次广播调用）。
+        assertEquals(
+            "历史广播只允许出现在暂停分支与主路径各一次，且都受 alsoBroadcastRecord 守卫",
+            2,
+            Regex("""webhookSender\.sendBroadcast\(""").findAll(funnel).count(),
+        )
+        assertEquals(
+            "两次广播都必须带 alsoBroadcastRecord 守卫",
+            2,
+            Regex("""if \(alsoBroadcastRecord\)""").findAll(funnel).count(),
+        )
     }
 
     @Test

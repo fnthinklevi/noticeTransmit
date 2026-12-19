@@ -350,37 +350,79 @@ class MergePushManager(private val context: Context) {
     }
 
     /**
-     * 把聚合推送的送达结果按 MERGE 伪通道逐成员回传。
+     * 把聚合推送的真实结果按**实际通道**逐成员回写，并补上未参与本轮路由的通道终态。
      *
-     * 成功时把消息文案换成 [I18n.mergeDeliveredLabel]（"已合并推送"）——用户需要知道
-     * 这条内容不是单独发的、而是聚合推送的一部分；失败时保留原生失败原因，
-     * 否则用户看到"失败"却不知为何失败。
-     *
-     * 多通道时 [WebhookSender.sendWebhooksOnly] 已按「最差优先」汇总（任一通道失败即失败）——
-     * 宁可多报一次失败，也不要让失败被某个成功通道掩盖、静默成"已合并推送"。
+     * R377（todo 1.11）：旧实现只拿一条汇总结果走 `MERGE` 伪通道铺满成员全部通道格：
+     * 路由选中自建应用时 webhook 族无目标回传「未配置 Webhook 通道」，既覆盖主通道
+     * 真实失败原因，又把没参与的备用通道也误标成失败。现在：
+     * - 每个实际回执的通道类型单独回传（同类型多条配置按最差优先合成一格）；
+     * - 成功时把该格文案换成 [I18n.mergeDeliveredLabel]（"已合并推送"），失败保留真实原因；
+     * - 未参与本轮路由的通道类型回传 `BACKUP_DISABLED` / `NOT_ROUTED`，不写失败、不标备用；
+     * - 没有实际目标（outcomes 为空）时不伪造任何失败。
      *
      * @param viaBackup 本轮聚合推送是否降级走了备用通道（来自 `dispatchToChannels` 的路由
-     *   决策）。必须逐成员透传：成员记录同样要显示"这条是备用通道发的"，否则聚合链路
-     *   成了唯一不标降级的路径。
+     *   决策）。只标在实际选中并回执的通道格上；未路由通道不算走过备用。
+     */
+    internal fun markMembersDelivered(
+        group: MergeGroup,
+        report: ChannelDispatchReport,
+        viaBackup: Boolean = false
+    ) {
+        val byWireType = report.outcomesByWireType()
+        for (member in group.items) {
+            for (outcome in byWireType) {
+                val success = outcome.result.status == WebhookResponseParser.DeliveryStatus.SUCCESS
+                val forwarded = if (success) {
+                    outcome.result.copy(message = I18n.mergeDeliveredLabel())
+                } else {
+                    outcome.result
+                }
+                DeliveryNotifier.notify(context, member.id, outcome.wireType, forwarded, outcome.channelUrl, viaBackup = viaBackup)
+            }
+            for (channel in report.unrouted) {
+                val status = when (channel.kind) {
+                    UnroutedChannelKind.BACKUP_DISABLED -> DeliveryNotifier.STATUS_BACKUP_DISABLED
+                    UnroutedChannelKind.NOT_ROUTED -> DeliveryNotifier.STATUS_NOT_ROUTED
+                }
+                DeliveryNotifier.notifyRaw(
+                    context = context,
+                    notificationId = member.id,
+                    type = channel.wireType,
+                    status = status,
+                    message = "",
+                )
+            }
+        }
+        val worst = report.worst
+        DiagLog.w(
+            TAG,
+            "聚合组送达回传: ${group.key} (${group.items.size} 条) → " +
+                if (worst == null) {
+                    "no routed targets (unrouted=${report.unrouted.size})"
+                } else if (worst.status == WebhookResponseParser.DeliveryStatus.SUCCESS) {
+                    "success(${byWireType.size} channel type(s))"
+                } else {
+                    "failed(${worst.status})"
+                },
+        )
+    }
+
+    /**
+     * 兼容旧调用方：单条结果按 `MERGE` 伪通道回传（Dart 侧会展开到成员已有通道）。
+     * 新聚合链路请走 [markMembersDelivered] 的 [ChannelDispatchReport] 重载，逐格写真实结果。
      */
     fun markMembersDelivered(
         group: MergeGroup,
         result: WebhookResponseParser.ParseResult,
         viaBackup: Boolean = false
     ) {
-        val success = result.status == WebhookResponseParser.DeliveryStatus.SUCCESS
-        val forwarded = if (success) {
-            result.copy(message = I18n.mergeDeliveredLabel())
-        } else {
-            result
-        }
-        for (member in group.items) {
-            DeliveryNotifier.notify(context, member.id, "MERGE", forwarded, viaBackup = viaBackup)
-        }
-        DiagLog.w(
-            TAG,
-            "聚合组送达回传: ${group.key} (${group.items.size} 条) → " +
-                if (success) "success" else "failed(${result.status})"
+        markMembersDelivered(
+            group,
+            ChannelDispatchReport(
+                outcomes = listOf(ChannelDeliveryOutcome("MERGE", result)),
+                unrouted = emptyList(),
+            ),
+            viaBackup,
         )
     }
 

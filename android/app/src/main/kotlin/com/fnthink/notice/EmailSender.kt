@@ -75,9 +75,13 @@ object EmailSender {
     ) {
         for (config in configs) {
             scope.launch(Dispatchers.IO) {
-                val subject = buildSubject(config, info)
-                val body = buildEmailBody(config, info)
+                // R377：渲染也放进 try —— 之前 buildSubject/buildEmailBody 在 try 之外，
+                // 一旦渲染抛异常协程直接失败，onResult 永不回调，聚合轮次会永远等这一族。
+                var subject = ""
+                var body = ""
                 try {
+                    subject = buildSubject(config, info)
+                    body = buildEmailBody(config, info)
                     sendEmail(config, subject, body)
                     Log.d(TAG, "邮件发送成功 → ${config.toEmails.joinToString()}")
                     onResult?.invoke(

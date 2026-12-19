@@ -1747,14 +1747,24 @@ class NotificationMonitorService : NotificationListenerService() {
         }
         try {
             val merged = group.buildMergedInfo()
-            dispatchToChannels(merged, alsoBroadcastRecord = false) { result, viaBackup ->
+            dispatchToChannels(merged, alsoBroadcastRecord = false, onReportComplete = { result, viaBackup ->
+                // R377（todo 1.11）：result 是四族实际选中目标的完整报告（含每个通道的
+                // 真实结果与未路由通道终态），逐成员、按真实通道类型回写历史格；不再让
+                // webhook 族的 err.noWebhook 冒充整条/其他族的失败原因。
                 mergePushManager.markMembersDelivered(group, result, viaBackup)
-                if (result.status == WebhookResponseParser.DeliveryStatus.SUCCESS) {
+                val worst = result.worst
+                if (worst == null) {
+                    DiagLog.w(
+                        TAG,
+                        "Merged push no routed targets: ${group.key} (${group.items.size} items) " +
+                            "unrouted=${result.unrouted.size}",
+                    )
+                } else if (worst.status == WebhookResponseParser.DeliveryStatus.SUCCESS) {
                     DiagLog.w(TAG, "Merged push sent: ${group.key} (${group.items.size} 条) id=${merged.id}")
                 } else {
-                    Log.w(TAG, "Merged push FAILED: ${group.key} status=${result.status} msg=${result.message}")
+                    Log.w(TAG, "Merged push FAILED: ${group.key} status=${worst.status} msg=${worst.message}")
                 }
-            }
+            })
             updateForegroundNotification()
         } catch (e: Exception) {
             Log.e(TAG, "Error flushing merged group: ${group.key}", e)
@@ -2235,6 +2245,7 @@ class NotificationMonitorService : NotificationListenerService() {
         force: Boolean = false,
         onlySlugs: List<String>? = null,
         onWebhooksComplete: ((WebhookResponseParser.ParseResult, Boolean) -> Unit)? = null,
+        onReportComplete: ((ChannelDispatchReport, Boolean) -> Unit)? = null,
     ) {
         channelFanout.dispatch(
             info,
@@ -2242,6 +2253,7 @@ class NotificationMonitorService : NotificationListenerService() {
             force,
             onlySlugs,
             onWebhooksComplete,
+            onReportComplete,
         )
     }
 

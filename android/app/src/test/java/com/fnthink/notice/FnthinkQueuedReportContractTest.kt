@@ -57,10 +57,12 @@ class FnthinkQueuedReportContractTest {
             "QUEUED 必须在入队之后回（否则队列还没收下就先报了个状态）",
             enqueueAt >= 0 && queuedAt > enqueueAt,
         )
+        val tail = fn.substring(enqueueAt)
         assertTrue(
-            "QUEUED 回执必须走 DeliveryNotifier 的 fnthink 那一发",
-            Regex("""DeliveryNotifier\.notify\([\s\S]*?"fnthink"[\s\S]*?QUEUED""")
-                .containsMatchIn(fn.substring(enqueueAt)),
+            "QUEUED 回执必须先把结果标成 QUEUED，再经 DeliveryNotifier 的 fnthink 那一发",
+            Regex("""val\s+queued\s*=[\s\S]{0,240}?DeliveryStatus\.QUEUED""").containsMatchIn(tail) &&
+                Regex("""DeliveryNotifier\.notify\([^)]*"fnthink"[^)]*queued""")
+                    .containsMatchIn(tail),
         )
     }
 

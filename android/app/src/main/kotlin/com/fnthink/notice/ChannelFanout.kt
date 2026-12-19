@@ -77,9 +77,11 @@ internal class ChannelFanout(
      *   其余通道**这一轮不参与**。⚠ 范围不改变主备裁决的输入 —— 谁被选中仍由
      *   [ChannelRouting] 按全部候选算，范围只在扇出口收窄，否则会写出
      *   「按族筛它 ⇒ 主通道被筛没了就判成降级」这种第二套路由。
-     * @param onWebhooksComplete webhook 全部通道结束后的汇总回调，第二个参数是**本轮是否
-     *   降级走了备用通道**（聚合推送要用真实结果逐成员回写，见 [MergePushManager] 头注释 3，
-     *   备用标记同理 —— 成员记录也得知道自己是通过备用通道补发的）。
+     * @param onWebhooksComplete 兼容旧调用方的汇总回调：四族实际选中目标全部回执后，
+     *   以最差结果回调一次；没有实际目标时**不回调**（不伪造 err.noWebhook 失败）。
+     * @param onReportComplete 聚合推送使用的完整报告回调：四族实际选中目标全部回执后
+     *   回调一次，带回每个通道配置的真实结果 + 未参与路由的通道类型 + 是否走备用。
+     *   成员历史按真实通道逐格回写，不再用一条 webhook 结果铺满全部通道。
      */
     /** Service 侧唯一入口（P1-2）：实现体仍叫 [dispatchToChannels]，守卫的旧锚点不用改。 */
     fun dispatch(
@@ -88,7 +90,15 @@ internal class ChannelFanout(
         force: Boolean = false,
         onlySlugs: List<String>? = null,
         onWebhooksComplete: ((WebhookResponseParser.ParseResult, Boolean) -> Unit)? = null,
-    ) = dispatchToChannels(info, alsoBroadcastRecord, force, onlySlugs, onWebhooksComplete)
+        onReportComplete: ((ChannelDispatchReport, Boolean) -> Unit)? = null,
+    ) = dispatchToChannels(
+        info,
+        alsoBroadcastRecord,
+        force,
+        onlySlugs,
+        onWebhooksComplete,
+        onReportComplete,
+    )
 
     private fun dispatchToChannels(
         info: NotificationInfo,
@@ -96,6 +106,7 @@ internal class ChannelFanout(
         force: Boolean = false,
         onlySlugs: List<String>? = null,
         onWebhooksComplete: ((WebhookResponseParser.ParseResult, Boolean) -> Unit)? = null,
+        onReportComplete: ((ChannelDispatchReport, Boolean) -> Unit)? = null,
     ) {
         // T178：暂停不是一次"发送失败"，也不该参与主备裁决。
         // 旧顺序是先 routeChannels（其输入含连续失败计数，且可能 applyDecision 锁存
@@ -148,48 +159,83 @@ internal class ChannelFanout(
         ) {
             DailyPushCounter.record(context)
         }
-        // 降级标记必须**逐结果**传给三个发送器，不能只在服务里记一笔：
+        // 降级标记必须**逐结果**传给各发送器，不能只在服务里记一笔：
         // 一次扇出的结果会经广播/持久化队列异步落到不同记录（如聚合成员），
         // 事后已经没有「哪一轮」的上下文可对。
-        val webhookCallback = onWebhooksComplete?.let { outer ->
-            { r: WebhookResponseParser.ParseResult -> outer(r, routed.viaBackup) }
+        //
+        // R377（todo 1.11）：聚合轮次的结果汇总必须等**四族所有实际选中目标**回执：
+        // 旧实现只接 webhook 族一个回调，路由选中自建应用时 webhook targets 为空 →
+        // sendWebhooksOnly 回调 err.noWebhook → 聚合成员全格被写成「未配置 Webhook 通道」。
+        // 现在按路由结果先建「实际目标键 → 线值类型」表，四族逐目标回执进同一个 collector，
+        // 全部到齐才回调；没有实际目标不伪造失败，只回传未路由通道的真实终态。
+        val aggregateRequested = onReportComplete != null || onWebhooksComplete != null
+        val expectedWireTypes = LinkedHashMap<String, String>()
+        routed.webhooks.forEach { expectedWireTypes["webhook:" + it.id] = it.type.name }
+        routed.apps.forEach { expectedWireTypes["app:" + it.id] = it.type }
+        routed.emails.forEach { expectedWireTypes["email:" + it.id] = "EMAIL" }
+        val fnthinkHooks = routed.fnthinks.filter { it.isWebhook }
+        val fnthinkDevices = routed.fnthinks.filterNot { it.isWebhook }
+        fnthinkHooks.forEach { expectedWireTypes["fnthink-hook:" + it.id] = "fnthink" }
+        if (fnthinkDevices.isNotEmpty()) expectedWireTypes["fnthink-devices"] = "fnthink"
+        val collector = if (aggregateRequested) {
+            ChannelDispatchCollector(expectedWireTypes, routed.unrouted) { report ->
+                onReportComplete?.invoke(report, routed.viaBackup)
+                onWebhooksComplete?.let { callback ->
+                    report.worst?.let { callback(it, routed.viaBackup) }
+                }
+            }
+        } else {
+            null
         }
 
         if (alsoBroadcastRecord) {
             // 只有这一条路知道本轮真正路由到哪些通道；历史快照必须按这一份建，
             // 否则没被选中的备用通道会在历史里永远停在「在途」。
             webhookSender.sendBroadcast(info, routedChannels = routed.deliveryTypes)
-        } else if (onWebhooksComplete == null) {
+        } else if (onWebhooksComplete == null && onReportComplete == null) {
             // 手推 / 合成记录 / 延迟到点这些路已经没有机会再建快照（Dart 侧落库时
             // 先给全部启用通道写了 pending），但实际只发给 routed 那几族。没被选中的
             // 通道必须收到一个真实终态，否则那一格会永远停在「发送中」。
-            // 聚合组有 onWebhooksComplete（成员由 MERGE 汇总回写），不在这里逐格回传。
+            // 聚合组由 markMembersDelivered 逐成员回写真实路由结果与未路由终态，不在这里
+            // 对合并记录 id 播报。
             notifyUnroutedChannels(info.id, routed.unrouted)
         }
         webhookSender.sendWebhooksOnly(
             info,
             force = force,
-            onAllComplete = webhookCallback,
+            onAllComplete = null,
             configs = routed.webhooks,
             viaBackup = routed.viaBackup,
+            onTargetComplete = collector?.let { c ->
+                { cfg, result -> c.record("webhook:" + cfg.id, result, cfg.url) }
+            },
         )
         appChannelSender.sendOnly(
             info,
             force = force,
             configs = routed.apps,
             viaBackup = routed.viaBackup,
+            onTargetComplete = collector?.let { c ->
+                { cfg, result -> c.record("app:" + cfg.id, result, cfg.baseUrl) }
+            },
         )
         dispatchEmail(
             info,
             force = force,
             configs = routed.emails,
             viaBackup = routed.viaBackup,
+            onTargetComplete = collector?.let { c ->
+                { cfg, result -> c.record("email:" + cfg.id, result) }
+            },
         )
         dispatchFnthink(
             info,
             force = force,
             configs = routed.fnthinks,
             viaBackup = routed.viaBackup,
+            onTargetComplete = collector?.let { c ->
+                { key, result, url -> c.record(key, result, url) }
+            },
         )
     }
 
@@ -345,6 +391,7 @@ internal class ChannelFanout(
         force: Boolean = false,
         configs: List<FnthinkChannelConfig>? = null,
         viaBackup: Boolean = false,
+        onTargetComplete: ((String, WebhookResponseParser.ParseResult, String) -> Unit)? = null,
     ) {
         try {
             val selected = configs ?: configManager.getFnthinkChannelConfigs()
@@ -366,57 +413,81 @@ internal class ChannelFanout(
             }
             val hooks = selected.filter { it.isWebhook }
             val devices = selected.filterNot { it.isWebhook }
-            hooks.forEach { dispatchFnthinkHook(info, it, force, viaBackup) }
+            hooks.forEach { dispatchFnthinkHook(info, it, force, viaBackup, onTargetComplete) }
             if (devices.isNotEmpty()) {
-                val queue = FnthinkFanoutQueue(context)
-                val result = queue.enqueue(info, devices, viaBackup)
-                // T175 ①：入队即回 `queued`，不等后台那一轮的回执。旧形状下这一格
-                // 要等引擎起起来、跑完发送才有人写；锁屏/被杀时那一轮可能一直不跑，
-                // 历史就停在「发送中」。`queued` 说的是本机已经交出去了，球在服务端/队列。
-                if (result.dropped.none { it.id == info.id }) {
-                    DeliveryNotifier.notify(
-                        context,
-                        info.id,
-                        "fnthink",
-                        WebhookResponseParser.ParseResult(
+                val deviceKey = "fnthink-devices"
+                try {
+                    val queue = FnthinkFanoutQueue(context)
+                    val result = queue.enqueue(info, devices, viaBackup)
+                    // T175 ①：入队即回 `queued`，不等后台那一轮的回执。旧形状下这一格
+                    // 要等引擎起起来、跑完发送才有人写；锁屏/被杀时那一轮可能一直不跑，
+                    // 历史就停在「发送中」。`queued` 说的是本机已经交出去了，球在服务端/队列。
+                    if (result.dropped.none { it.id == info.id }) {
+                        val queued = WebhookResponseParser.ParseResult(
                             WebhookResponseParser.DeliveryStatus.QUEUED,
                             0,
                             "queued: ${devices.size} target(s)",
                             false,
-                        ),
-                    )
-                    DiagLog.w(
-                        TAG,
-                        "fnthink-queued id=${info.id} channelKey=chan:fnthink " +
-                            "targets=${devices.size} queue=${queue.pendingCount()}",
-                    )
-                }
-                // T147③：待发队列丢的是**真丢**（与延迟队列"挤出=补推"不同），
-                // 被挤掉那几条的通知已经在历史里，必须逐条回传送达说法，否则永远停在「发送中」。
-                for (dropped in result.dropped) {
-                    DeliveryNotifier.notify(
-                        context,
-                        dropped.id,
-                        "fnthink",
-                        WebhookResponseParser.ParseResult(
+                        )
+                        DeliveryNotifier.notify(context, info.id, "fnthink", queued)
+                        onTargetComplete?.invoke(deviceKey, queued, "")
+                        DiagLog.w(
+                            TAG,
+                            "fnthink-queued id=${info.id} channelKey=chan:fnthink " +
+                                "targets=${devices.size} queue=${queue.pendingCount()}",
+                        )
+                    }
+                    // T147③：待发队列丢的是**真丢**（与延迟队列"挤出=补推"不同），
+                    // 被挤掉那几条的通知已经在历史里，必须逐条回传送达说法，否则永远停在「发送中」。
+                    for (dropped in result.dropped) {
+                        val failed = WebhookResponseParser.ParseResult(
                             WebhookResponseParser.DeliveryStatus.BIZ_FAIL,
                             0,
                             I18n.fnthinkFanoutQueueDroppedReason(result.dropped.size),
                             false,
-                        ),
+                        )
+                        DeliveryNotifier.notify(context, dropped.id, "fnthink", failed)
+                        if (dropped.id == info.id) {
+                            onTargetComplete?.invoke(deviceKey, failed, "")
+                        }
+                        DiagLog.w(TAG, "幻念待发队列已满，最旧一条未转发，已回传未送达: ${dropped.appName}")
+                    }
+                    // T197 片3：常驻引擎在服务里就直接排空（通知到达即发，不再等 WorkManager
+                    // 的作业调度/60 秒闹钟）；引擎不可用才退回 WorkManager 那枚 one-shot。
+                    FnthinkFanoutNow.request(context)
+                    Log.d(
+                        TAG,
+                        "Fnthink fanout queued: ${devices.size} device targets, dropped ${result.dropped.size}",
                     )
-                    DiagLog.w(TAG, "幻念待发队列已满，最旧一条未转发，已回传未送达: ${dropped.appName}")
+                } catch (e: Exception) {
+                    Log.e(TAG, "fnthink device enqueue exception: ${e.message}", e)
+                    val failed = WebhookResponseParser.ParseResult(
+                        WebhookResponseParser.DeliveryStatus.NETWORK_FAIL,
+                        0,
+                        "fnthink enqueue exception: ${e.message}",
+                        false,
+                    )
+                    DeliveryNotifier.notify(context, info.id, "fnthink", failed, "", viaBackup)
+                    onTargetComplete?.invoke(deviceKey, failed, "")
                 }
-                // T197 片3：常驻引擎在服务里就直接排空（通知到达即发，不再等 WorkManager
-                // 的作业调度/60 秒闹钟）；引擎不可用才退回 WorkManager 那枚 one-shot。
-                FnthinkFanoutNow.request(context)
-                Log.d(
-                    TAG,
-                    "Fnthink fanout queued: ${devices.size} device targets, dropped ${result.dropped.size}",
-                )
             }
         } catch (e: Exception) {
             Log.e(TAG, "幻念分发异常: ${e.message}", e)
+            if (onTargetComplete != null) {
+                val failed = WebhookResponseParser.ParseResult(
+                    WebhookResponseParser.DeliveryStatus.NETWORK_FAIL,
+                    0,
+                    "fnthink dispatch exception: ${e.message}",
+                    false,
+                )
+                (configs ?: emptyList()).forEach { cfg ->
+                    if (cfg.isWebhook) {
+                        onTargetComplete.invoke("fnthink-hook:" + cfg.id, failed, cfg.target)
+                    } else {
+                        onTargetComplete.invoke("fnthink-devices", failed, "")
+                    }
+                }
+            }
         }
     }
 
@@ -431,7 +502,9 @@ internal class ChannelFanout(
         cfg: FnthinkChannelConfig,
         force: Boolean,
         viaBackup: Boolean,
+        onTargetComplete: ((String, WebhookResponseParser.ParseResult, String) -> Unit)? = null,
     ) {
+        val key = "fnthink-hook:" + cfg.id
         try {
             // T112 ②：这里原来发的是 `buildTextBody(...)` 的**纯文本多行正文**，而
             // `NetworkClient.sendWithRetry` 的 contentType 默认就是 `application/json; charset=utf-8`
@@ -465,24 +538,27 @@ internal class ChannelFanout(
                     // 送达键用族 slug（`chan:fnthink`，T60 已占）：`channelKey` 会在第一个
                     // 冒号处截断，带通道 id 的写法会读成"未知通道"回退成 generic。
                     DeliveryNotifier.notify(context, info.id, "fnthink", result, cfg.target, viaBackup)
+                    onTargetComplete?.invoke(key, result, cfg.target)
                 },
             )
         } catch (e: Exception) {
             Log.e(TAG, "幻念 webhook 通道发送异常 id=${cfg.id}", e)
             // 异常也必须回传一个终态：只打日志会让这条记录永远停在「发送中」。
+            val failed = WebhookResponseParser.ParseResult(
+                WebhookResponseParser.DeliveryStatus.NETWORK_FAIL,
+                0,
+                "fnthink hook exception: ${e.message}",
+                false,
+            )
             DeliveryNotifier.notify(
                 context,
                 info.id,
                 "fnthink",
-                WebhookResponseParser.ParseResult(
-                    WebhookResponseParser.DeliveryStatus.NETWORK_FAIL,
-                    0,
-                    "fnthink hook exception: ${e.message}",
-                    false,
-                ),
+                failed,
                 cfg.target,
                 viaBackup,
             )
+            onTargetComplete?.invoke(key, failed, cfg.target)
         }
     }
 
@@ -491,13 +567,18 @@ internal class ChannelFanout(
         force: Boolean = false,
         configs: List<EmailSender.EmailConfig>? = null,
         viaBackup: Boolean = false,
+        onTargetComplete: ((EmailSender.EmailConfig, WebhookResponseParser.ParseResult) -> Unit)? = null,
     ) {
+        val selected = try {
+            configs ?: EmailManager.getEnabledConfigs(context)
+        } catch (e: Exception) {
+            Log.e(TAG, "email config read exception: ${e.message}", e)
+            return
+        }
+        // 路由后可能为空（本轮不该推邮件）：与「没配邮件通道」走同一条早退路径。
+        // 局部量另起名：与同名参数在嵌套作用域里重名会触发 name-shadowed 警告。
+        if (selected.isEmpty()) return
         try {
-            // 路由后可能为空（本轮不该推邮件）：与「没配邮件通道」走同一条早退路径。
-            // 局部量另起名：与同名参数在嵌套作用域里重名会触发 name-shadowed 警告。
-            val selected = configs ?: EmailManager.getEnabledConfigs(context)
-            if (selected.isEmpty()) return
-
             // 推送暂停：邮件同样不发送，回传 paused 状态（与 webhook 行为一致）。
             // paused 分支**不带**备用标记：这条消息根本没投递出去，标"走了备用"只会误导。
             if (!force && !PushToggleManager.isPushActive()) {
@@ -537,9 +618,17 @@ internal class ChannelFanout(
                     }
                 }
                 DeliveryNotifier.notify(context, info.id, "EMAIL", result, viaBackup = viaBackup)
+                onTargetComplete?.invoke(config, result)
             }
         } catch (e: Exception) {
             Log.e(TAG, "邮件分发异常: ${e.message}", e)
+            val failed = WebhookResponseParser.ParseResult(
+                WebhookResponseParser.DeliveryStatus.NETWORK_FAIL,
+                0,
+                "email dispatch exception: ${e.message}",
+                false,
+            )
+            for (config in selected) onTargetComplete?.invoke(config, failed)
         }
     }
 }

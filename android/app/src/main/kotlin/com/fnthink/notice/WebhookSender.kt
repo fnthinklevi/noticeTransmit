@@ -74,14 +74,16 @@ class WebhookSender(private val context: Context) {
      * 就是"绕过主备路由"的后门：T12 的角色判定、备用标记都只挂在唯一入口上。
      *
      * @param force 强制发送：为 true 时忽略"推送暂停"开关（历史记录"现在推送"手动补推）
-     * @param onAllComplete 全部通道发送结束后的汇总回调（含单通道/无通道两种短路情形）。
-     *   供聚合推送（[MergePushManager]）把**真实结果**回传给每个成员记录使用——
-     *   该链路只有一条聚合 HTTP 结果，无法逐成员映射，必须靠本回调拿到结果，
-     *   否则成员记录的送达状态只能写死成功（历史缺陷，见 MergePushManager 头注释 3）。
+     * @param onAllComplete 仅本族全部通道发送结束后的汇总回调。**无目标时不回调**：路由后
+     *   本轮没选中 webhook 族，不代表整条通知失败，更不能用 `err.noWebhook` 冒充失败原因。
+     *   聚合推送（[MergePushManager]）的跨族汇总由 [ChannelFanout] 的 [ChannelDispatchCollector]
+     *   等四族都回执后再回传，不靠本回调。
      * @param configs 主备路由（T12）筛出的本轮目标；为 null 时退回全部已配置通道
      * @param viaBackup 本轮是**降级后走备用通道**（[ChannelRouting] 的决策）。逐通道送达
      *   结果都要带上它：备用模式是设备级判断，但历史记录是逐条的，标记落在结果上才
      *   不会与结果的时序脱节（Activity 被销毁时由 DeliveryResultStore 兜底补传）。
+     * @param onTargetComplete 每个 webhook 配置（按 [targets] 逐个）回执时回调，供聚合轮次
+     *   按配置汇总；普通单发不传。
      */
     fun sendWebhooksOnly(
         info: NotificationInfo,
@@ -89,17 +91,24 @@ class WebhookSender(private val context: Context) {
         onAllComplete: ((WebhookResponseParser.ParseResult) -> Unit)? = null,
         configs: List<ConfigManager.WebhookChannelConfig>? = null,
         viaBackup: Boolean = false,
+        onTargetComplete: ((ConfigManager.WebhookChannelConfig, WebhookResponseParser.ParseResult) -> Unit)? = null,
     ) {
         // 主备路由（T12）会传入本次该推的那批；不传 = 全部启用的通道都推
         val targets = configs ?: channelConfigs
         if (targets.isEmpty()) {
-            onAllComplete?.invoke(noChannelResult())
+            // R377（todo 1.11）：路由没选中 webhook 族时这里曾经回调 noChannelResult()
+            // （err.noWebhook），聚合组把它当成整条失败并铺满所有成员通道格。没有目标
+            // 只是「本族本轮不参与」，不产生失败，也不触发任何汇总回调。
             return
         }
 
         // 单通道（最常见）直接透传，不做计数包装
         if (targets.size == 1) {
-            sendToSingleUrlSafely(targets[0], info, force, viaBackup, onAllComplete)
+            val cfg = targets[0]
+            sendToSingleUrlSafely(cfg, info, force, viaBackup) { result ->
+                onTargetComplete?.invoke(cfg, result)
+                onAllComplete?.invoke(result)
+            }
             return
         }
 
@@ -116,6 +125,7 @@ class WebhookSender(private val context: Context) {
         val aggregated = java.util.concurrent.atomic.AtomicBoolean(false)
         for (cfg in targets) {
             sendToSingleUrlSafely(cfg, info, force, viaBackup) { result ->
+                onTargetComplete?.invoke(cfg, result)
                 val done = synchronized(lock) {
                     results.add(result)
                     // 多调用防御：同一通道重复回结果时，计数不超过 total，避免提前汇总
@@ -210,18 +220,7 @@ class WebhookSender(private val context: Context) {
      *  `pausedMixedWithFailureAggregatesToFailure` 锁定）
      */
     private fun severity(status: WebhookResponseParser.DeliveryStatus): Int =
-        when (status) {
-            WebhookResponseParser.DeliveryStatus.SUCCESS -> 0
-            // QUEUED 是"还在路上"（幻念设备档已入本机待发队列），不是失败；
-            // 与 PAUSED 同属"不算失败"那一侧，但两者仍需各自一个档位
-            // （`MergeDeliveryResultTest` 钉着每个状态一个不同严重度）。
-            WebhookResponseParser.DeliveryStatus.QUEUED -> 1
-            WebhookResponseParser.DeliveryStatus.PAUSED -> 2
-            WebhookResponseParser.DeliveryStatus.BIZ_FAIL -> 3
-            WebhookResponseParser.DeliveryStatus.HTTP_FAIL -> 4
-            WebhookResponseParser.DeliveryStatus.RATE_LIMITED -> 5
-            WebhookResponseParser.DeliveryStatus.NETWORK_FAIL -> 6
-        }
+        deliverySeverity(status)
 
     /**
      * @param historyGroupId 这条通知属于哪个规则扇出组（T147②）。空 = 不进组。

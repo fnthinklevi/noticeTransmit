@@ -66,9 +66,10 @@ class AppChannelSender(private val context: Context) {
         force: Boolean = false,
         configs: List<AppChannelConfig>? = null,
         viaBackup: Boolean = false,
+        onTargetComplete: ((AppChannelConfig, WebhookResponseParser.ParseResult) -> Unit)? = null,
     ) {
         for (cfg in configs ?: channelConfigs) {
-            sendSafely(cfg, info, force = force, viaBackup = viaBackup)
+            sendSafely(cfg, info, force = force, viaBackup = viaBackup, onTargetComplete = onTargetComplete)
         }
     }
 
@@ -81,6 +82,7 @@ class AppChannelSender(private val context: Context) {
         info: NotificationInfo,
         force: Boolean,
         viaBackup: Boolean = false,
+        onTargetComplete: ((AppChannelConfig, WebhookResponseParser.ParseResult) -> Unit)? = null,
     ) {
         try {
             sendToSingle(cfg, info, force = force, viaBackup = viaBackup) { result ->
@@ -89,9 +91,23 @@ class AppChannelSender(private val context: Context) {
                     context, "app", cfg.id,
                     status = result.status,
                 )
+                onTargetComplete?.invoke(cfg, result)
             }
         } catch (e: Exception) {
             Log.e(TAG, "应用通道发送异常 type=${cfg.type} id=${cfg.id}", e)
+            // 意外异常也必须回传一个终态：否则历史格停在「发送中」，聚合轮次也永远收不齐。
+            val failed = WebhookResponseParser.ParseResult(
+                WebhookResponseParser.DeliveryStatus.NETWORK_FAIL,
+                0,
+                "app channel exception: ${e.message}",
+                false,
+            )
+            ChannelAvailability.noteResult(
+                context, "app", cfg.id,
+                status = failed.status,
+            )
+            notifyDeliveryResult(info.id, cfg.type, failed, cfg.baseUrl, viaBackup)
+            onTargetComplete?.invoke(cfg, failed)
         }
     }
 
