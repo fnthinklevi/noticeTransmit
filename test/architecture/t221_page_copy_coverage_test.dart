@@ -166,9 +166,11 @@ void main() {
     // 2026-12-19 配对历史管理（R354）：+13（多选 / 全选 / 取消全选 / 按结论选择 / 删除所选 /
     //   全部清空 / 单删与批删的确认标题正文 / 清空确认标题正文 / 删除失败）⇒ 1857。
     //   1.6 远程控制失败原因细化 + 发送前自检：删 1 加 89 ⇒ 1945。
+    // 2026-12-19 远程执行失败码补全 + 权限页参数提示改写：+15 条失败原因 /
+    //   +2 条参数提示 ⇒ 1962。
     // 这条守的仍是「T221 自己只改值、不偷偷加 key」：跨任务加词条时在这里同步基线。
-    expect(keys(zh).length, 1945, reason: '本任务只改值，不新增/删除词条');
-    expect(keys(en).length, 1945);
+    expect(keys(zh).length, 1962, reason: '本任务只改值，不新增/删除词条');
+    expect(keys(en).length, 1962);
     expect(keys(zh).difference(keys(en)), isEmpty);
     expect(keys(en).difference(keys(zh)), isEmpty);
   });

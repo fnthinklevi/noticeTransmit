@@ -30,6 +30,7 @@ import '../services/fnthink_receipt_watchdog.dart';
 import '../services/fnthink_receiver_service.dart';
 import '../services/fnthink_l3_local_state.dart';
 import '../services/fnthink_remote_command_handler.dart';
+import '../services/fnthink_remote_execution.dart';
 import '../services/fnthink_remote_executors.dart';
 import '../services/fnthink_remote_runner.dart';
 import '../services/fnthink_remote_settings.dart';
@@ -625,13 +626,7 @@ Future<bool> _sendRemoteReceipt(
     final result = await getIt<FnthinkReceiveCoordinator>().sendNotice(
       peer: peer,
       title: 'fnthink',
-      text: RemoteReceiptEnvelope.encode(
-        result: receipt.result,
-        level: receipt.level,
-        item: receipt.item,
-        argument: receipt.argument,
-        state: receipt.state,
-      ),
+      text: encodeRemoteReceiptWire(receipt),
     );
     return result.status == FnthinkSendStatus.accepted;
   } catch (e) {
@@ -655,14 +650,26 @@ Future<bool> _pushDeviceStateOnce() async {
   try {
     final device = getIt<DeviceInfoService>();
     final snapshot = await device.getDeviceSnapshot();
-    if (snapshot == null) return false;
+    if (snapshot == null) {
+      debugPrint('[fnthink] 设备状态推送跳过：设备快照读不到');
+      return false;
+    }
+    var deviceName = device.deviceName;
+    if (deviceName.isEmpty) {
+      try {
+        deviceName =
+            (await SharedPreferences.getInstance()).getString('device_name') ??
+            '';
+      } catch (_) {}
+    }
     await getIt<NotificationService>().pushSynthesizedRecord(
       title: 'device-state',
-      content: jsonEncode(snapshot),
-      deviceName: device.deviceName,
+      content: jsonEncode(snapshot.toJson()),
+      deviceName: deviceName,
     );
     return true;
   } catch (e) {
+    debugPrint('[fnthink] 设备状态推送失败：$e');
     return false;
   }
 }
@@ -836,12 +843,10 @@ Future<({String? payload, String? reason})> _fnthinkSnapPhotoOnce() async {
     final snap = Map<String, Object?>.from(raw);
     if (snap['snap'] != true) {
       final why = '${snap['why'] ?? ''}';
-      return (
-        payload: null,
-        reason: why == 'no-foreground'
-            ? 'camera-snap-no-foreground'
-            : 'camera-snap-failed',
-      );
+      if (why == 'no-foreground') {
+        return (payload: null, reason: 'camera-snap-no-foreground');
+      }
+      return (payload: null, reason: 'camera-snap-failed');
     }
     final contract = getIt<FnthinkContractLoader>().cached;
     if (contract == null) {
@@ -905,8 +910,8 @@ Future<({bool ok, String? reason})> _fnthinkLaunchShortcutOnce(
       'launchFnthinkTarget',
       {'target': hit.target},
     );
-    final ok = launched ?? false;
-    return (ok: ok, reason: ok ? null : 'app-launch-refused');
+    if (launched == true) return (ok: true, reason: null);
+    return (ok: false, reason: 'app-launch-refused');
   } catch (e) {
     return (ok: false, reason: 'app-launch-failed');
   }

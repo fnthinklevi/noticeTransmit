@@ -73,14 +73,6 @@ internal class StatsChannelHandler(activity: MainActivity) : ChannelHandler(acti
                     )
                 }
             }
-            "pushRecordNow" -> {
-                // 历史记录"现在推送"：把记录转发给服务手动补推（忽略推送暂停开关）
-                val record = call.argument<Map<String, Any?>>("record") ?: emptyMap()
-                // 补推范围（T133 片4）。缺键 = null = 不限定；空列表原样传下去 = 谁都不发。
-                val onlySlugs = call.argument<List<String>>("onlySlugs")
-                activity.pushRecordNow(record, onlySlugs)
-                result.success(true)
-            }
             "getInstalledApps" -> {
                 // P3：全量扫描在 IO 线程执行（300+ 应用时 getApplicationLabel 累计可达 2 秒，
                 // 放 UI 线程会直接冻结界面，表现为进入应用筛选页明显卡顿）。

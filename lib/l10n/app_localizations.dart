@@ -7968,6 +7968,18 @@ abstract class AppLocalizations {
   /// **'允许后，对方可以在这台设备上执行这一项。'**
   String get fnthinkPeerGrantImpact;
 
+  /// No description provided for @fnthinkPeerGrantArgumentRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先填好下面的参数，再开启这一项。'**
+  String get fnthinkPeerGrantArgumentRequired;
+
+  /// No description provided for @fnthinkPeerGrantArgumentInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'参数格式或范围不对，请按提示修改后再开启。'**
+  String get fnthinkPeerGrantArgumentInvalid;
+
   /// No description provided for @fnthinkPeerGrantAdvanced.
   ///
   /// In zh, this message translates to:
@@ -10679,11 +10691,35 @@ abstract class AppLocalizations {
   /// **'报告这一发没做成'**
   String get remoteReasonReportFailed;
 
+  /// No description provided for @remoteReasonSmsDisabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'短信检索被本机开关关着'**
+  String get remoteReasonSmsDisabled;
+
+  /// No description provided for @remoteReasonSmsRefused.
+  ///
+  /// In zh, this message translates to:
+  /// **'短信读取被拒（对端没给短信权限）'**
+  String get remoteReasonSmsRefused;
+
   /// No description provided for @remoteReasonSmsFailed.
   ///
   /// In zh, this message translates to:
   /// **'短信检索没做成'**
   String get remoteReasonSmsFailed;
+
+  /// No description provided for @remoteReasonCallsDisabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'通话记录读取被本机开关关着'**
+  String get remoteReasonCallsDisabled;
+
+  /// No description provided for @remoteReasonCallsRefused.
+  ///
+  /// In zh, this message translates to:
+  /// **'通话记录读取被拒（对端没给通话记录权限）'**
+  String get remoteReasonCallsRefused;
 
   /// No description provided for @remoteReasonCallsFailed.
   ///
@@ -10691,11 +10727,47 @@ abstract class AppLocalizations {
   /// **'通话记录检索没做成'**
   String get remoteReasonCallsFailed;
 
+  /// No description provided for @remoteReasonLocationDisabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'定位读取被本机开关关着'**
+  String get remoteReasonLocationDisabled;
+
+  /// No description provided for @remoteReasonLocationRefused.
+  ///
+  /// In zh, this message translates to:
+  /// **'定位读取被拒（对端没给定位权限）'**
+  String get remoteReasonLocationRefused;
+
+  /// No description provided for @remoteReasonLocationUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'对端现在没有可读的最近定位（可能在后台被系统限制）'**
+  String get remoteReasonLocationUnavailable;
+
   /// No description provided for @remoteReasonLocationFailed.
   ///
   /// In zh, this message translates to:
   /// **'定位没拿到'**
   String get remoteReasonLocationFailed;
+
+  /// No description provided for @remoteReasonCameraDisabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'拍照被本机开关关着'**
+  String get remoteReasonCameraDisabled;
+
+  /// No description provided for @remoteReasonCameraRefused.
+  ///
+  /// In zh, this message translates to:
+  /// **'拍照被拒（对端没给相机权限）'**
+  String get remoteReasonCameraRefused;
+
+  /// No description provided for @remoteReasonCameraNoForeground.
+  ///
+  /// In zh, this message translates to:
+  /// **'对端现在没有可见界面，系统不允许后台拍照'**
+  String get remoteReasonCameraNoForeground;
 
   /// No description provided for @remoteReasonCameraFailed.
   ///
@@ -10703,11 +10775,41 @@ abstract class AppLocalizations {
   /// **'拍照没成功'**
   String get remoteReasonCameraFailed;
 
+  /// No description provided for @remoteReasonContactsDisabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'通讯录读取被本机开关关着'**
+  String get remoteReasonContactsDisabled;
+
+  /// No description provided for @remoteReasonContactsRefused.
+  ///
+  /// In zh, this message translates to:
+  /// **'通讯录读取被拒（对端没给通讯录权限）'**
+  String get remoteReasonContactsRefused;
+
   /// No description provided for @remoteReasonContactsFailed.
   ///
   /// In zh, this message translates to:
   /// **'联系人检索没做成'**
   String get remoteReasonContactsFailed;
+
+  /// No description provided for @remoteReasonAppLaunchUnknownName.
+  ///
+  /// In zh, this message translates to:
+  /// **'对端没有登记这个应用名'**
+  String get remoteReasonAppLaunchUnknownName;
+
+  /// No description provided for @remoteReasonAppLaunchRefused.
+  ///
+  /// In zh, this message translates to:
+  /// **'对端系统拒绝打开这个应用'**
+  String get remoteReasonAppLaunchRefused;
+
+  /// No description provided for @remoteReasonAppLaunchFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'对端打开应用时出错了'**
+  String get remoteReasonAppLaunchFailed;
 
   /// No description provided for @remoteReasonDeviceStateRefused.
   ///
@@ -11312,7 +11414,7 @@ abstract class AppLocalizations {
   /// No description provided for @remoteReasonAdviceRemoteSettings.
   ///
   /// In zh, this message translates to:
-  /// **'到本机「远程控制 → 凭据与窗口」核对远程执行总开关、本机通知触发与可触发的应用清单。'**
+  /// **'到本机「远程控制 → 远程执行设置」核对远程执行总开关、本机通知触发与可触发的应用清单。'**
   String get remoteReasonAdviceRemoteSettings;
 
   /// No description provided for @remoteReasonAdvicePairing.
@@ -11330,7 +11432,7 @@ abstract class AppLocalizations {
   /// No description provided for @remoteReasonAdviceCredential.
   ///
   /// In zh, this message translates to:
-  /// **'到本机「远程控制 → 凭据与窗口」核对或重新生成高级密钥或 TOTP 种子，再把新值带上重发。'**
+  /// **'到本机「远程控制 → 远程执行设置」核对或重新生成高级密钥或 TOTP 种子，再把新值带上重发。'**
   String get remoteReasonAdviceCredential;
 
   /// No description provided for @remoteReasonAdviceCredentialMode.
@@ -11390,13 +11492,13 @@ abstract class AppLocalizations {
   /// No description provided for @remoteReasonAdviceExecution.
   ///
   /// In zh, this message translates to:
-  /// **'到对端设备确认该动作依赖的系统权限、功能开关或凭据要求后再重发。'**
+  /// **'到对端设备确认该动作依赖的系统权限、功能开关与前台状态（定位/拍照等后台可能被系统拦下）后再重发。'**
   String get remoteReasonAdviceExecution;
 
   /// No description provided for @remoteReasonAdviceLocalData.
   ///
   /// In zh, this message translates to:
-  /// **'到对端设备确认对应数据源可读（短信、通话记录、联系人等权限）后再重发。'**
+  /// **'到对端设备确认对应功能/读取开关已打开、所需权限已授予（位置、拍照、通话记录、通讯录在「远程控制 → 可被远程读取的内容」）后再重发。'**
   String get remoteReasonAdviceLocalData;
 
   /// No description provided for @remoteReasonAdviceChannel.

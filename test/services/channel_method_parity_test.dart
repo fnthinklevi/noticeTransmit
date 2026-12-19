@@ -172,10 +172,17 @@ void main() {
         'PermissionChannelHandler': 44,
         // 首页第三态那两发挂在这一域（读推送开关 + 恢复推送）。15 → 17。
         // T253 起 18：`restartApp`（启动页卡死时的一键重启，杀进程清残留连接）。
-        'DeviceChannelHandler': 18,
+        // 2026-12-19 起 17：`getDeviceSnapshot` 移到只依赖 Context 的
+        // RemoteActionChannelHandler，服务引擎后台也能直接读快照。
+        'DeviceChannelHandler': 17,
         'FileChannelHandler': 12,
         // 9 → 8（T131）：`syncDailyPushCount` 已删（见上面总数那段的理由）。
-        'StatsChannelHandler': 8,
+        // 2026-12-19 起 7：`pushRecordNow` 移到 RemoteActionChannelHandler，
+        // 让后台服务引擎也能把「推送设备状态」送进通知服务。
+        'StatsChannelHandler': 7,
+        // 2026-12-19：`getDeviceSnapshot` + `pushRecordNow` 两发从
+        // Device/Stats 两个需要 Activity 的 handler 移来，主引擎与服务引擎双端注册。
+        'RemoteActionChannelHandler': 2,
         // T124 片B-2 起 9（`showFnthinkAlert`）；片B-3 起 10（`searchFnthinkSms`）；
         // 片B-4 起 11（`launchFnthinkTarget`）；片C-1 起 12（`searchFnthinkCallLog`）；
         // 片C-2 起 13（`getFnthinkLocation`）；片C-3 起 14（`snapFnthinkPhoto`）；

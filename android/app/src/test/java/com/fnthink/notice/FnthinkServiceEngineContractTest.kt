@@ -84,6 +84,12 @@ class FnthinkServiceEngineContractTest {
             "FnthinkFanoutNow 没有退回 WorkManager 的兜底 ⇒ 引擎没起来时这一条会丢在队列里",
             engine.contains("FnthinkFanoutWorker.schedule("),
         )
+        val fanout = engine.substringAfter("fun requestFanout(").substringBefore("private fun fallback(")
+        ok(
+            "requestFanout 没有切主线程调 MethodChannel ⇒ 后台线程必抛 @UiThread 并退回 WorkManager",
+            fanout.contains("Looper.myLooper() == Looper.getMainLooper()") &&
+                fanout.contains("mainHandler.post("),
+        )
     }
 
     @Test

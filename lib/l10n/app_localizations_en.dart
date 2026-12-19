@@ -4599,6 +4599,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'If allowed, this peer may perform this item on this device.';
 
   @override
+  String get fnthinkPeerGrantArgumentRequired =>
+      'Fill in the argument below before turning this item on.';
+
+  @override
+  String get fnthinkPeerGrantArgumentInvalid =>
+      'The argument format or range is not valid; fix it as prompted before turning this item on.';
+
+  @override
   String get fnthinkPeerGrantAdvanced => 'Advanced (collapsed by default)';
 
   @override
@@ -6330,21 +6338,81 @@ class AppLocalizationsEn extends AppLocalizations {
   String get remoteReasonReportFailed => 'That report attempt failed';
 
   @override
+  String get remoteReasonSmsDisabled =>
+      'SMS search is switched off on that device';
+
+  @override
+  String get remoteReasonSmsRefused =>
+      'SMS access was refused (no SMS permission on that device)';
+
+  @override
   String get remoteReasonSmsFailed => 'The SMS search did not go through';
+
+  @override
+  String get remoteReasonCallsDisabled =>
+      'Call-log access is switched off on that device';
+
+  @override
+  String get remoteReasonCallsRefused =>
+      'Call-log access was refused (no call-log permission on that device)';
 
   @override
   String get remoteReasonCallsFailed =>
       'The call-log search did not go through';
 
   @override
+  String get remoteReasonLocationDisabled =>
+      'Location access is switched off on that device';
+
+  @override
+  String get remoteReasonLocationRefused =>
+      'Location access was refused (no location permission on that device)';
+
+  @override
+  String get remoteReasonLocationUnavailable =>
+      'No recent location is readable on that device right now (background restrictions can block it)';
+
+  @override
   String get remoteReasonLocationFailed => 'No location came back';
+
+  @override
+  String get remoteReasonCameraDisabled =>
+      'Camera access is switched off on that device';
+
+  @override
+  String get remoteReasonCameraRefused =>
+      'Camera access was refused (no camera permission on that device)';
+
+  @override
+  String get remoteReasonCameraNoForeground =>
+      'That device has no visible UI right now, so the system blocks background photos';
 
   @override
   String get remoteReasonCameraFailed => 'The camera did not produce a shot';
 
   @override
+  String get remoteReasonContactsDisabled =>
+      'Contacts access is switched off on that device';
+
+  @override
+  String get remoteReasonContactsRefused =>
+      'Contacts access was refused (no contacts permission on that device)';
+
+  @override
   String get remoteReasonContactsFailed =>
       'The contact search did not go through';
+
+  @override
+  String get remoteReasonAppLaunchUnknownName =>
+      'That app name is not registered on the other device';
+
+  @override
+  String get remoteReasonAppLaunchRefused =>
+      'The other device\'s system refused to open that app';
+
+  @override
+  String get remoteReasonAppLaunchFailed =>
+      'The other device failed to open that app';
 
   @override
   String get remoteReasonDeviceStateRefused =>
@@ -6749,7 +6817,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get remoteReasonAdviceRemoteSettings =>
-      'On this device, open Remote control > Credentials and window and check the remote execution switch, local notification trigger, and allowed apps.';
+      'On this device, open Remote control > Remote execution settings and check the remote execution switch, local notification trigger, and allowed apps.';
 
   @override
   String get remoteReasonAdvicePairing =>
@@ -6761,7 +6829,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get remoteReasonAdviceCredential =>
-      'On this device, open Remote control > Credentials and window, check or regenerate the advanced key or TOTP secret, then send again with the new value.';
+      'On this device, open Remote control > Remote execution settings, check or regenerate the advanced key or TOTP secret, then send again with the new value.';
 
   @override
   String get remoteReasonAdviceCredentialMode =>
@@ -6801,11 +6869,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get remoteReasonAdviceExecution =>
-      'On the other device, confirm the system permissions, feature switches, or credentials this action depends on, then resend.';
+      'On the other device, confirm the system permissions, feature switches, and foreground state this action depends on (location or camera can be blocked in the background), then resend.';
 
   @override
   String get remoteReasonAdviceLocalData =>
-      'On the other device, confirm the relevant data source is readable (SMS, call log, contacts permissions), then resend.';
+      'On the other device, confirm the matching feature/read switch is on and the required permission is granted (location, camera, call log, and contacts are under Remote control > Content readable remotely), then resend.';
 
   @override
   String get remoteReasonAdviceChannel =>

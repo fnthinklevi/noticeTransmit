@@ -264,6 +264,20 @@ RemoteReceipt? remoteExecutionReceiptFor({
   );
 }
 
+/// 把一段回执拼成线上载荷（**唯一生产作者**）。
+///
+/// ⚠ 必须把 `exec` 关联键一并抄回去：对面发起端靠它认领自己那一行；漏了的话
+///   `remoteOutRowForReceipt` 会按「旧版对端没带键」拒收，发起端永远停在等执行。
+String encodeRemoteReceiptWire(RemoteReceipt receipt) =>
+    RemoteReceiptEnvelope.encode(
+      result: receipt.result,
+      level: receipt.level,
+      item: receipt.item,
+      argument: receipt.argument,
+      state: receipt.state,
+      exec: receipt.exec,
+    );
+
 /// 这段回执该不该**发出去**（本机触发那一路不发 —— 契约 `localTriggerReceipt = none`）。
 ///
 /// ⚠ 判的是「**是不是本机那一路**」，不是「这个来源在不在词表里」：

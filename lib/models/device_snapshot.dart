@@ -99,6 +99,32 @@ class DeviceSnapshot {
     );
   }
 
+  /// 序列化成和原生 `DeviceSnapshot.normalize()` 同一套字段名的 Map。
+  /// 远程执行「推送设备状态」会把快照编码进通知正文；没有 `toJson` 时
+  /// `jsonEncode(snapshot)` 直接抛 `JsonUnsupportedObjectError`，被上层吞成
+  /// `device-state-push-refused`（2026-12-19 两台真机复现）。
+  Map<String, Object?> toJson() => {
+    'model': model,
+    'brand': brand,
+    'manufacturer': manufacturer,
+    'osVersion': osVersion,
+    'sdkInt': sdkInt,
+    'network': network,
+    'batteryLevel': batteryLevel,
+    'batteryCharging': batteryCharging,
+    'batteryChargingState': batteryChargingState,
+    'batteryTemperatureC': batteryTemperatureC,
+    'storageTotalMb': storageTotalMb,
+    'storageFreeMb': storageFreeMb,
+    'memoryTotalMb': memoryTotalMb,
+    'memoryAvailableMb': memoryAvailableMb,
+    'brightnessPercent': brightnessPercent,
+    'brightnessMode': brightnessMode,
+    'uptimeSeconds': uptimeSeconds,
+    'capturedAtMs': capturedAtMs,
+    'unavailable': unavailable,
+  };
+
   /// 存储已用（MB）：两端都读到才有意义，一边缺就返回 null（不做"总量-可用≈已用"的猜测，
   /// 因为读不到的那侧会被当成 0）。
   double? get storageUsedMb {

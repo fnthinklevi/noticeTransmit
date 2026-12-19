@@ -7,6 +7,8 @@ import android.util.Log
 import com.fnthink.notice.channels.ChannelDispatcher
 import com.fnthink.notice.channels.ChannelMirrorInvalidationHandler
 import com.fnthink.notice.channels.FnthinkChannelHandler
+import com.fnthink.notice.channels.RemoteActionChannelHandler
+import com.fnthink.notice.channels.RemoteExecChannelHandler
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.dart.DartExecutor
 import io.flutter.embedding.engine.loader.FlutterLoader
@@ -165,40 +167,49 @@ object FnthinkServiceEngine {
             return true
         }
         fanoutBusy = true
-        try {
-            MethodChannel(current.dartExecutor.binaryMessenger, SERVICE_CHANNEL).invokeMethod(
-                "fanoutNow",
-                null,
-                object : MethodChannel.Result {
-                    override fun success(result: Any?) {
-                        fanoutBusy = false
-                        val pending = FnthinkFanoutQueue(context.applicationContext).pendingCount()
-                        if (fanoutAgain || pending > 0) {
-                            fanoutAgain = false
-                            if (pending > 0) requestFanout(context)
-                        }
-                    }
+        // MethodChannel.invokeMethod 标了 @UiThread，后台线程直接调会抛 RuntimeException
+        // 被 catch 成「call-failed」再退回 WorkManager；统一切到主线程，别靠兜底工作。
+        val invoke =
+            Runnable {
+                try {
+                    MethodChannel(current.dartExecutor.binaryMessenger, SERVICE_CHANNEL).invokeMethod(
+                        "fanoutNow",
+                        null,
+                        object : MethodChannel.Result {
+                            override fun success(result: Any?) {
+                                fanoutBusy = false
+                                val pending = FnthinkFanoutQueue(context.applicationContext).pendingCount()
+                                if (fanoutAgain || pending > 0) {
+                                    fanoutAgain = false
+                                    if (pending > 0) requestFanout(context)
+                                }
+                            }
 
-                    override fun error(code: String, message: String?, details: Any?) {
-                        fanoutBusy = false
-                        Log.w(TAG, "fanout-now-failed: $code $message（退回 WorkManager）")
-                        fallback(context)
-                    }
+                            override fun error(code: String, message: String?, details: Any?) {
+                                fanoutBusy = false
+                                Log.w(TAG, "fanout-now-failed: $code $message（退回 WorkManager）")
+                                fallback(context)
+                            }
 
-                    override fun notImplemented() {
-                        fanoutBusy = false
-                        Log.w(TAG, "fanout-now-not-implemented（退回 WorkManager）")
-                        fallback(context)
-                    }
-                },
-            )
-            return true
-        } catch (e: Exception) {
-            fanoutBusy = false
-            Log.w(TAG, "fanout-now-call-failed（退回 WorkManager）", e)
-            fallback(context)
-            return false
+                            override fun notImplemented() {
+                                fanoutBusy = false
+                                Log.w(TAG, "fanout-now-not-implemented（退回 WorkManager）")
+                                fallback(context)
+                            }
+                        },
+                    )
+                } catch (e: Exception) {
+                    fanoutBusy = false
+                    Log.w(TAG, "fanout-now-call-failed（退回 WorkManager）", e)
+                    fallback(context)
+                }
+            }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            invoke.run()
+        } else {
+            mainHandler.post(invoke)
         }
+        return true
     }
 
     private fun fallback(context: Context) {
@@ -336,6 +347,11 @@ object FnthinkServiceEngine {
             ChannelDispatcher(
                 listOf(
                     FnthinkChannelHandler(context),
+                    // 远程执行的后台那一半：窗口通知/撤销读口与「推送设备状态」用到的
+                    // 快照/补推都只依赖 Context，必须挂进服务引擎，否则后台收到的指令
+                    // 会以 MissingPluginException 静默失败（2026-12-19 真机复现）。
+                    RemoteExecChannelHandler(context),
+                    RemoteActionChannelHandler(context),
                     ChannelMirrorInvalidationHandler(context),
                 ),
             )

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -92,6 +93,17 @@ void main() {
     test('空白字符串按未读到处理（原生同样处理，两端必须同口径）', () {
       final s = DeviceSnapshot.fromMap({...fullMap(), 'model': '   '});
       expect(s.model, isNull);
+    });
+
+    test('toJson 可被 jsonEncode 编码（远程推送设备状态的根因回归）', () {
+      final s = DeviceSnapshot.fromMap(fullMap());
+      final encoded = jsonEncode(s);
+      expect(encoded, contains('"model"'));
+      final decoded = jsonDecode(encoded) as Map<String, dynamic>;
+      final roundTrip = DeviceSnapshot.fromMap(decoded);
+      expect(roundTrip.model, s.model);
+      expect(roundTrip.batteryLevel, s.batteryLevel);
+      expect(roundTrip.unavailable, s.unavailable);
     });
   });
 

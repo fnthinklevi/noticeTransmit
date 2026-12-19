@@ -263,7 +263,7 @@ class _FnthinkGrantEditorState extends State<FnthinkGrantEditor> {
     return [
       if (problem != null)
         Text(
-          problem,
+          _grantProblemText(l10n, problem),
           key: ValueKey('fnthink-grant-problem-${row.base}'),
           style: const TextStyle(fontSize: 11, color: AppColors.orange),
         ),
@@ -365,6 +365,20 @@ class _FnthinkGrantEditorState extends State<FnthinkGrantEditor> {
     return '${widget.contract.l2ReportMinChars(row.base) ?? 1}–'
         '${widget.contract.l2ReportMaxChars(row.base) ?? 1}';
   }
+}
+
+/// 把 `grantItemProblem` 的机器码翻成给用户看的话。
+///
+/// 那些 `item-argument-required:*` / `bad-channel-argument:*` 等是内部契约拒绝码，
+/// 不是文案；空参数时每个要参数的行都会命中，直接画出来就是屏幕上的一串英文机器词
+/// （2026-12-19 生产设备 L2 权限页复现）。
+String _grantProblemText(AppLocalizations l10n, String problem) {
+  if (problem.startsWith('item-argument-required:') ||
+      problem.startsWith('bad-channel-argument:') ||
+      problem.startsWith('unknown-target-word:')) {
+    return l10n.fnthinkPeerGrantArgumentRequired;
+  }
+  return l10n.fnthinkPeerGrantArgumentInvalid;
 }
 
 /// 一个「要参数」的项填到哪儿了（编辑器私有草稿，不是协议类型）。

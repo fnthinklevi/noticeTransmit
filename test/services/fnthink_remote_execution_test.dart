@@ -394,6 +394,22 @@ void main() {
       expect(back.argument, r.argument);
       expect(back.state, r.state);
     });
+
+    test('生产回执编码保留 exec 关联键（漏了发起端永远停在等执行）', () {
+      final r = remoteExecutionReceiptFor(
+        contract: contract,
+        level: 'L2',
+        item: 'device-state:push',
+        argument: '',
+        state: 'done',
+        exec: 'exec-abc-123',
+      )!;
+      final back = RemoteReceiptEnvelope.decode(encodeRemoteReceiptWire(r));
+      expect(back, isNotNull);
+      expect(back!.exec, 'exec-abc-123');
+      expect(back.state, 'done');
+      expect(back.result, r.result);
+    });
   });
 
   group('这一条该不该回回执（片3c-1）', () {

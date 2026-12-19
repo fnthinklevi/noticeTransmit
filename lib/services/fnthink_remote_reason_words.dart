@@ -253,11 +253,26 @@ final Map<String, String Function(AppLocalizations)> _exact = {
   'cancelled-from-status-bar': (l) => l.remoteReasonCancelledStatusBar,
   'report-not-sent': (l) => l.remoteReasonReportNotSent,
   'report-failed': (l) => l.remoteReasonReportFailed,
+  'sms-search-disabled': (l) => l.remoteReasonSmsDisabled,
+  'sms-search-refused': (l) => l.remoteReasonSmsRefused,
   'sms-search-failed': (l) => l.remoteReasonSmsFailed,
+  'calls-search-disabled': (l) => l.remoteReasonCallsDisabled,
+  'calls-search-refused': (l) => l.remoteReasonCallsRefused,
   'calls-search-failed': (l) => l.remoteReasonCallsFailed,
+  'location-disabled': (l) => l.remoteReasonLocationDisabled,
+  'location-refused': (l) => l.remoteReasonLocationRefused,
+  'location-unavailable': (l) => l.remoteReasonLocationUnavailable,
   'location-failed': (l) => l.remoteReasonLocationFailed,
+  'camera-snap-disabled': (l) => l.remoteReasonCameraDisabled,
+  'camera-snap-refused': (l) => l.remoteReasonCameraRefused,
+  'camera-snap-no-foreground': (l) => l.remoteReasonCameraNoForeground,
   'camera-snap-failed': (l) => l.remoteReasonCameraFailed,
+  'contacts-search-disabled': (l) => l.remoteReasonContactsDisabled,
+  'contacts-search-refused': (l) => l.remoteReasonContactsRefused,
   'contacts-search-failed': (l) => l.remoteReasonContactsFailed,
+  'app-launch-unknown-name': (l) => l.remoteReasonAppLaunchUnknownName,
+  'app-launch-refused': (l) => l.remoteReasonAppLaunchRefused,
+  'app-launch-failed': (l) => l.remoteReasonAppLaunchFailed,
   'device-state-push-refused': (l) => l.remoteReasonDeviceStateRefused,
   'alert-ring-refused': (l) => l.remoteReasonAlertRefused,
   'listener:start': (l) => l.remoteReasonListenerStart,
@@ -401,7 +416,23 @@ const Map<String, _ReasonMeta> _exactMeta = {
     RemoteReasonStage.report,
     RemoteReasonAdvice.delivery,
   ),
+  'sms-search-disabled': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.localData,
+  ),
+  'sms-search-refused': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.localData,
+  ),
   'sms-search-failed': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.localData,
+  ),
+  'calls-search-disabled': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.localData,
+  ),
+  'calls-search-refused': _ReasonMeta(
     RemoteReasonStage.execute,
     RemoteReasonAdvice.localData,
   ),
@@ -409,7 +440,31 @@ const Map<String, _ReasonMeta> _exactMeta = {
     RemoteReasonStage.execute,
     RemoteReasonAdvice.localData,
   ),
+  'location-disabled': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.localData,
+  ),
+  'location-refused': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.localData,
+  ),
+  'location-unavailable': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.execution,
+  ),
   'location-failed': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.execution,
+  ),
+  'camera-snap-disabled': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.localData,
+  ),
+  'camera-snap-refused': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.localData,
+  ),
+  'camera-snap-no-foreground': _ReasonMeta(
     RemoteReasonStage.execute,
     RemoteReasonAdvice.execution,
   ),
@@ -417,9 +472,29 @@ const Map<String, _ReasonMeta> _exactMeta = {
     RemoteReasonStage.execute,
     RemoteReasonAdvice.execution,
   ),
+  'contacts-search-disabled': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.localData,
+  ),
+  'contacts-search-refused': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.localData,
+  ),
   'contacts-search-failed': _ReasonMeta(
     RemoteReasonStage.execute,
     RemoteReasonAdvice.localData,
+  ),
+  'app-launch-unknown-name': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.execution,
+  ),
+  'app-launch-refused': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.execution,
+  ),
+  'app-launch-failed': _ReasonMeta(
+    RemoteReasonStage.execute,
+    RemoteReasonAdvice.execution,
   ),
   'device-state-push-refused': _ReasonMeta(
     RemoteReasonStage.execute,

@@ -2,7 +2,6 @@ package com.fnthink.notice.channels
 
 import android.os.Build
 import com.fnthink.notice.BatteryMonitor
-import com.fnthink.notice.DeviceSnapshot
 import com.fnthink.notice.MainActivity
 import com.fnthink.notice.NotificationMonitorService
 import com.fnthink.notice.PrefsHelper
@@ -108,18 +107,6 @@ internal class DeviceChannelHandler(activity: MainActivity) : ChannelHandler(act
             }
             "getBatteryStatus" -> {
                 result.success(activity.getBatteryStatus())
-            }
-            "getDeviceSnapshot" -> {
-                // T17：一次调用读全（型号/版本/网络/电量与温度/存储/内存/亮度/运行时长）。
-                // StatFs、ActivityManager、Settings 都是跨进程或 syscall ⇒ 不能在平台线程读
-                // （handle 跑在主线程，这是本 handler 里唯一会卡 UI 的方法）。
-                ioScope.launch {
-                    val raw = DeviceSnapshot.readRaw(activity.applicationContext)
-                    postSuccess(
-                        result,
-                        DeviceSnapshot.normalize(raw, System.currentTimeMillis()),
-                    )
-                }
             }
             "previewTemperatureRule" -> {
                 // T25：温度规则试跑。三锥读数要 registerReceiver + 读 thermal_zone sysfs，

@@ -4369,6 +4369,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fnthinkPeerGrantImpact => '允许后，对方可以在这台设备上执行这一项。';
 
   @override
+  String get fnthinkPeerGrantArgumentRequired => '请先填好下面的参数，再开启这一项。';
+
+  @override
+  String get fnthinkPeerGrantArgumentInvalid => '参数格式或范围不对，请按提示修改后再开启。';
+
+  @override
   String get fnthinkPeerGrantAdvanced => '高级项（默认收起）';
 
   @override
@@ -5965,19 +5971,64 @@ class AppLocalizationsZh extends AppLocalizations {
   String get remoteReasonReportFailed => '报告这一发没做成';
 
   @override
+  String get remoteReasonSmsDisabled => '短信检索被本机开关关着';
+
+  @override
+  String get remoteReasonSmsRefused => '短信读取被拒（对端没给短信权限）';
+
+  @override
   String get remoteReasonSmsFailed => '短信检索没做成';
+
+  @override
+  String get remoteReasonCallsDisabled => '通话记录读取被本机开关关着';
+
+  @override
+  String get remoteReasonCallsRefused => '通话记录读取被拒（对端没给通话记录权限）';
 
   @override
   String get remoteReasonCallsFailed => '通话记录检索没做成';
 
   @override
+  String get remoteReasonLocationDisabled => '定位读取被本机开关关着';
+
+  @override
+  String get remoteReasonLocationRefused => '定位读取被拒（对端没给定位权限）';
+
+  @override
+  String get remoteReasonLocationUnavailable => '对端现在没有可读的最近定位（可能在后台被系统限制）';
+
+  @override
   String get remoteReasonLocationFailed => '定位没拿到';
+
+  @override
+  String get remoteReasonCameraDisabled => '拍照被本机开关关着';
+
+  @override
+  String get remoteReasonCameraRefused => '拍照被拒（对端没给相机权限）';
+
+  @override
+  String get remoteReasonCameraNoForeground => '对端现在没有可见界面，系统不允许后台拍照';
 
   @override
   String get remoteReasonCameraFailed => '拍照没成功';
 
   @override
+  String get remoteReasonContactsDisabled => '通讯录读取被本机开关关着';
+
+  @override
+  String get remoteReasonContactsRefused => '通讯录读取被拒（对端没给通讯录权限）';
+
+  @override
   String get remoteReasonContactsFailed => '联系人检索没做成';
+
+  @override
+  String get remoteReasonAppLaunchUnknownName => '对端没有登记这个应用名';
+
+  @override
+  String get remoteReasonAppLaunchRefused => '对端系统拒绝打开这个应用';
+
+  @override
+  String get remoteReasonAppLaunchFailed => '对端打开应用时出错了';
 
   @override
   String get remoteReasonDeviceStateRefused => '设备状态推送被拒';
@@ -6344,7 +6395,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get remoteReasonAdviceRemoteSettings =>
-      '到本机「远程控制 → 凭据与窗口」核对远程执行总开关、本机通知触发与可触发的应用清单。';
+      '到本机「远程控制 → 远程执行设置」核对远程执行总开关、本机通知触发与可触发的应用清单。';
 
   @override
   String get remoteReasonAdvicePairing =>
@@ -6355,7 +6406,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get remoteReasonAdviceCredential =>
-      '到本机「远程控制 → 凭据与窗口」核对或重新生成高级密钥或 TOTP 种子，再把新值带上重发。';
+      '到本机「远程控制 → 远程执行设置」核对或重新生成高级密钥或 TOTP 种子，再把新值带上重发。';
 
   @override
   String get remoteReasonAdviceCredentialMode =>
@@ -6388,11 +6439,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get remoteReasonAdviceCancelled => '这条已被撤销，不需要再处理；如仍需要执行，请重新发一条。';
 
   @override
-  String get remoteReasonAdviceExecution => '到对端设备确认该动作依赖的系统权限、功能开关或凭据要求后再重发。';
+  String get remoteReasonAdviceExecution =>
+      '到对端设备确认该动作依赖的系统权限、功能开关与前台状态（定位/拍照等后台可能被系统拦下）后再重发。';
 
   @override
   String get remoteReasonAdviceLocalData =>
-      '到对端设备确认对应数据源可读（短信、通话记录、联系人等权限）后再重发。';
+      '到对端设备确认对应功能/读取开关已打开、所需权限已授予（位置、拍照、通话记录、通讯录在「远程控制 → 可被远程读取的内容」）后再重发。';
 
   @override
   String get remoteReasonAdviceChannel => '到对端设备确认这条通道存在且启用，再核对通道号后重发。';

@@ -64,7 +64,7 @@ void main() {
       );
       expect(
         nativeSide,
-        ['channels/StatsChannelHandler.kt'],
+        ['channels/RemoteActionChannelHandler.kt'],
         reason:
             '原生侧读这个键的地方必须只有一处（MethodChannel 入口）。'
             '改名不会报错：另一侧安静地读到 null，而 null 的语义是"不限定"⇒ 多发一遍。',
@@ -73,7 +73,7 @@ void main() {
 
     test('两侧都不许把空范围折叠成"不限定"', () {
       final dart = read('lib/services/notification_service.dart');
-      final main = native('MainActivity.kt');
+      final handler = native('channels/RemoteActionChannelHandler.kt');
       // Dart：空集必须在递给原生之前就返回，而不是被 `ifEmpty`/`?? ` 之类折掉
       expect(
         RegExp(r'onlyDeliveryKeys != null && onlyDeliveryKeys\.isEmpty')
@@ -83,7 +83,7 @@ void main() {
       );
       // 原生：extra 只在非 null 时写入，空列表要原样传下去
       expect(
-        main,
+        handler,
         contains('onlySlugs?.let'),
         reason:
             '原生侧要"缺键=不限定 / 空列表=谁都不发"两种形状，'
@@ -91,9 +91,10 @@ void main() {
       );
       for (final dead in ['takeIf { it.isNotEmpty }', 'ifEmpty { null }']) {
         expect(
-          main.contains(dead),
+          handler.contains(dead),
           isFalse,
-          reason: 'MainActivity 里出现「$dead」= 空范围被折成 null（不限定），会全部重发',
+          reason:
+              'RemoteActionChannelHandler 里出现「$dead」= 空范围被折成 null（不限定），会全部重发',
         );
       }
     });

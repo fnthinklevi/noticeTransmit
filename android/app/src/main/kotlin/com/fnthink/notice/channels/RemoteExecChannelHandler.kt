@@ -1,9 +1,9 @@
 package com.fnthink.notice.channels
 
+import android.content.Context
 import com.fnthink.notice.FnthinkRemoteExecDisplay
 import com.fnthink.notice.I18n
 import com.fnthink.notice.LocalRemoteCommandInbox
-import com.fnthink.notice.MainActivity
 import com.fnthink.notice.NotificationMonitorService
 import com.fnthink.notice.RemoteExecutionCancelStore
 import io.flutter.plugin.common.MethodCall
@@ -16,7 +16,7 @@ import io.flutter.plugin.common.MethodChannel
  *   一个"到点动手前问一句原生"之外的东西都不该落在这侧，
  *   否则同一个状态就有两个读者，而它们对不齐的时候没有任何症状。
  */
-internal class RemoteExecChannelHandler(activity: MainActivity) : ChannelHandler(activity) {
+internal class RemoteExecChannelHandler(context: Context) : ChannelScope(context) {
 
     override fun handle(call: MethodCall, result: MethodChannel.Result): Boolean {
         when (call.method) {
@@ -32,13 +32,13 @@ internal class RemoteExecChannelHandler(activity: MainActivity) : ChannelHandler
                 }
                 result.success(
                     FnthinkRemoteExecDisplay.show(
-                        activity,
+                        context,
                         FnthinkRemoteExecDisplay.Spec(
                             execId = execId,
-                            title = activity.getString(
+                            title = context.getString(
                                 com.fnthink.notice.R.string.fnthink_remote_exec_title
                             ),
-                            text = activity.getString(
+                            text = context.getString(
                                 com.fnthink.notice.R.string.fnthink_remote_exec_text,
                                 item,
                                 seconds,
@@ -51,7 +51,7 @@ internal class RemoteExecChannelHandler(activity: MainActivity) : ChannelHandler
 
             "fnthinkRemoteExecClear" -> {
                 val execId = call.argument<String>("execId").orEmpty()
-                if (execId.isNotEmpty()) FnthinkRemoteExecDisplay.clear(activity, execId)
+                if (execId.isNotEmpty()) FnthinkRemoteExecDisplay.clear(context, execId)
                 result.success(true)
             }
 
@@ -60,12 +60,12 @@ internal class RemoteExecChannelHandler(activity: MainActivity) : ChannelHandler
             //   于是重投的那一次静默不执行 —— 而界面上一个字都看不出来。
             "fnthinkRemoteExecTakeCancelled" -> {
                 val execId = call.argument<String>("execId").orEmpty()
-                result.success(RemoteExecutionCancelStore.consume(activity, execId))
+                result.success(RemoteExecutionCancelStore.consume(context, execId))
             }
 
             "fnthinkRemoteExecForget" -> {
                 val execId = call.argument<String>("execId").orEmpty()
-                RemoteExecutionCancelStore.forget(activity, execId)
+                RemoteExecutionCancelStore.forget(context, execId)
                 result.success(true)
             }
 

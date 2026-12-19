@@ -32,6 +32,7 @@ import com.fnthink.notice.channels.DeviceChannelHandler
 import com.fnthink.notice.channels.FileChannelHandler
 import com.fnthink.notice.channels.FnthinkChannelHandler
 import com.fnthink.notice.channels.PermissionChannelHandler
+import com.fnthink.notice.channels.RemoteActionChannelHandler
 import com.fnthink.notice.channels.RemoteExecChannelHandler
 import com.fnthink.notice.channels.StatsChannelHandler
 import com.tencent.bugly.crashreport.CrashReport
@@ -66,7 +67,7 @@ class MainActivity : FlutterActivity() {
         // 回退版本号：getAppVersion 原生获取失败时使用。
         // 发版时须与 lib/update_manager.dart 中的 _fallbackVersion / _fallbackBuild 同步更新。
         const val FALLBACK_VERSION = "1.6.12"
-        const val FALLBACK_BUILD = 215
+        const val FALLBACK_BUILD = 218
 
         // 推送历史自动归档目录（SAF treeUri），持久化在 FlutterSharedPreferences
         const val KEY_ARCHIVE_DIR_URI = "archive_dir_uri"
@@ -512,6 +513,7 @@ class MainActivity : FlutterActivity() {
                 // ⚠ 放在**最后**：它是新加的一格，而未消费方法回 notImplemented 与拆分前一致 ——
                 //   顺序只影响"谁先认领"，不影响别的域。
                 RemoteExecChannelHandler(this),
+                RemoteActionChannelHandler(applicationContext),
             )
         )
         methodChannel?.setMethodCallHandler { call, result ->
@@ -1314,33 +1316,6 @@ class MainActivity : FlutterActivity() {
             }
         } catch (_: Exception) {
             1
-        }
-    }
-
-    /**
-     * 历史记录"现在推送"：把单条记录以 JSON 转发给前台服务手动补推。
-     * 服务侧 pushRecordNow 会忽略推送暂停开关，按当前配置立即推送 webhook + 邮件。
-     *
-     * @param onlySlugs 补推范围（送达键里那一段 slug，见 [RepushScope]）。
-     *   **null = 不限定**（新落的那一条，欠全部启用通道各一发）；
-     *   ⚠ 空列表要原样传下去 = 谁都不发，不许在这里折成 null —— 折成"不限定"就变回
-     *   "这一条没有可再发的通道，却把全部通道重发一遍"（片4 修的就是这一句）。
-     */
-    internal fun pushRecordNow(record: Map<String, Any?>, onlySlugs: List<String>? = null) {
-        try {
-            val intent = Intent(this, NotificationMonitorService::class.java).apply {
-                action = NotificationMonitorService.ACTION_PUSH_RECORD_NOW
-                putExtra(NotificationMonitorService.EXTRA_RECORD_DATA, JSONObject(record).toString())
-                onlySlugs?.let {
-                    putStringArrayListExtra(
-                        NotificationMonitorService.EXTRA_REPUSH_SLUGS,
-                        ArrayList(it),
-                    )
-                }
-            }
-            startService(intent)
-        } catch (e: Exception) {
-            Log.e("MainActivity", "pushRecordNow failed", e)
         }
     }
 

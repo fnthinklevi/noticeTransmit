@@ -43,6 +43,9 @@ void main() {
     'services/fnthink_send_failure_reason.dart',
     'services/fnthink_endpoint_send.dart',
     'services/fnthink_webhook_targets.dart',
+    // 2026-12-19：`sms/calls/location/camera/contacts/app-launch` 那一批细分失败码
+    // 是在 di/service_locator.dart 的执行回调里造的；不扫它就会漏在词表外。
+    'di/service_locator.dart',
   ];
 
   /// 包装前缀：`item:` 只是"这一项的问题"这层包装，不是一族（表在 `remoteReasonText` 里剥）。

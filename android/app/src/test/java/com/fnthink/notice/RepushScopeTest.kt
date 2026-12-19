@@ -40,8 +40,8 @@ class RepushScopeTest {
     private val service = serviceFanoutSource(
         File("$root/android/app/src/main/kotlin/com/fnthink/notice/NotificationMonitorService.kt"),
     )
-    private val mainActivity =
-        src("android/app/src/main/kotlin/com/fnthink/notice/MainActivity.kt")
+    private val actionHandler =
+        src("android/app/src/main/kotlin/com/fnthink/notice/channels/RemoteActionChannelHandler.kt")
 
     // ── 1. 三档语义 ────────────────────────────────────────────────────────
 
@@ -89,8 +89,8 @@ class RepushScopeTest {
             service.contains("getStringArrayListExtra(EXTRA_REPUSH_SLUGS)"),
         )
         assertTrue(
-            "MainActivity 那一侧必须写同一个常量（第二份键名会各自漂开）",
-            mainActivity.contains("EXTRA_REPUSH_SLUGS"),
+            "RemoteActionChannelHandler 那一侧必须写同一个常量（第二份键名会各自漂开）",
+            actionHandler.contains("EXTRA_REPUSH_SLUGS"),
         )
         // 服务内部：ACTION → pushRecordNow → dispatchToChannels 三环都要把范围递下去
         assertTrue(

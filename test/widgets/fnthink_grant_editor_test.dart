@@ -67,6 +67,15 @@ void main() {
     expect(kFnthinkGrantCollapsedGroups.contains('search'), isTrue);
   });
 
+  testWidgets('要参数的项空着时画人话提示，不直出内部拒绝码', (tester) async {
+    final l10n = await pump(tester);
+    expect(
+      find.byKey(const ValueKey('fnthink-grant-problem-channel:toggle')),
+      findsOneWidget,
+    );
+    expect(find.text(l10n.fnthinkPeerGrantArgumentRequired), findsWidgets);
+    expect(find.textContaining('item-argument-required'), findsNothing);
+  });
   testWidgets('展开高级组 ⇒ 那一项出现，开关默认是「不允许」', (tester) async {
     await pump(tester);
     await tester.tap(find.byKey(const ValueKey('fnthink-grant-group-search')));

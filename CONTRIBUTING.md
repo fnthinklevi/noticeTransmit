@@ -225,19 +225,19 @@ PR / fork 场景判红、要求本地 `--fix`。不要再手抄数字，也不�
 <!-- readings:v1（tools/gen_readings.py 生成与校验；手改会被 CI --check 拦下）
 | 读数 | 值 |
 |---|---|
-| App 全量测试（flutter test） | 4175 例 <!--k:dart_tests--> |
-| App 测试文件数（test/） | 365 个 <!--k:dart_test_files--> |
+| App 全量测试（flutter test） | 4191 例 <!--k:dart_tests--> |
+| App 测试文件数（test/） | 366 个 <!--k:dart_test_files--> |
 | 幻念推送包测试（fnthink_push） | 614 例 <!--k:push_tests--> |
 | Kotlin JVM 单元测试 | 1102 例 <!--k:kotlin_tests--> |
 | Kotlin 测试类数 | 145 类 <!--k:kotlin_classes--> |
 | 服务端契约测试（jest） | 1059 例 <!--k:jest_tests--> |
 | 服务端测试套件数 | 54 套件 <!--k:jest_suites--> |
-| l10n 词条（zh；en 同数锁定） | 1857 条 <!--k:l10n_keys--> |
-| Dart 源码行数（lib/） | 102485 行 <!--k:dart_loc_lib--> |
-| Dart 测试行数（test/） | 105560 行 <!--k:dart_loc_test--> |
-| Kotlin 源码行数（android main） | 29014 行 <!--k:kotlin_loc_main--> |
-| Kotlin 测试行数（android test） | 23093 行 <!--k:kotlin_loc_test--> |
-| 应用版本（pubspec） | 1.6.12+215 <!--k:app_version--> |
+| l10n 词条（zh；en 同数锁定） | 1962 条 <!--k:l10n_keys--> |
+| Dart 源码行数（lib/） | 105216 行 <!--k:dart_loc_lib--> |
+| Dart 测试行数（test/） | 106185 行 <!--k:dart_loc_test--> |
+| Kotlin 源码行数（android main） | 29056 行 <!--k:kotlin_loc_main--> |
+| Kotlin 测试行数（android test） | 23099 行 <!--k:kotlin_loc_test--> |
+| 应用版本（pubspec） | 1.6.12+218 <!--k:app_version--> |
 | 数据库 schema 版本 | 31 v <!--k:db_version--> |
 | Flutter（CI pin） | 3.47.7 <!--k:flutter_version--> |
 | Dart SDK 地板（pubspec） | 3.13.0 <!--k:dart_sdk--> |
