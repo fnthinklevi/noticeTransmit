@@ -4891,6 +4891,36 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fnthinkScreenKeepaliveDesc => '锁屏后仍保持 CPU 唤醒，可更及时收取消息；耗电会明显增加。';
 
   @override
+  String get fnthinkBypassWakeTitle => '旁路唤醒（通知门铃）';
+
+  @override
+  String get fnthinkBypassWakeDesc =>
+      '选一个能稳定收到消息的应用当「门铃」：它来了符合条件的新通知，只叫醒幻念去服务器取真消息，不转发、不记历史；命中通知会被静默消掉。建议用专用机器人 / 专用主题并填固定关键词。';
+
+  @override
+  String get fnthinkBypassWakeAppTitle => '门铃应用';
+
+  @override
+  String get fnthinkBypassWakeAppUnset => '未选择';
+
+  @override
+  String get fnthinkBypassWakePickApp => '选择应用';
+
+  @override
+  String get fnthinkBypassWakeKeywordTitle => '门铃关键词（可选）';
+
+  @override
+  String get fnthinkBypassWakeKeywordDesc =>
+      '只有标题或正文含这个词的通知才叫醒；留空 = 该应用任意通知都算门铃';
+
+  @override
+  String get fnthinkBypassWakeReceiveOff => '幻念接收总开关关着，门铃不会触发叫醒。';
+
+  @override
+  String get fnthinkBypassWakePrivacy =>
+      '只比较包名与关键词，不保存通知内容；门铃消息经门铃 App 及其服务器（不含幻念内容）。';
+
+  @override
   String fnthinkDiagScreenLock(String enabled, String held) {
     return '锁屏持续接收：开关 $enabled · 唤醒锁 $held';
   }

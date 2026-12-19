@@ -1,0 +1,138 @@
+import 'dart:io';
+
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:notice_transmit/l10n/app_localizations.dart';
+import 'package:notice_transmit/pages/fnthink_receive_page.dart';
+import 'package:notice_transmit/services/fnthink_bypass_wake_settings.dart';
+import 'package:notice_transmit/services/fnthink_contract_loader.dart';
+import 'package:notice_transmit/services/fnthink_presence_scheduler.dart';
+import 'package:notice_transmit/services/fnthink_receive_coordinator.dart';
+import 'package:notice_transmit/services/fnthink_receiver_service.dart';
+import 'package:notice_transmit/services/fnthink_settings.dart';
+import 'package:notice_transmit/widgets/app_root.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// 幻念旁路唤醒（通知门铃）设置块：默认关、开关只写自己的键、关键词失焦/回车落盘、
+/// 接收总开关关闭时只提示不联动禁用。
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  Future<AppLocalizations> pumpPage(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final loader = FnthinkContractLoader(
+      readAsset: (_) async =>
+          File('server/protocol/fnthink-v1.json').readAsStringSync(),
+    );
+    final coordinator = FnthinkReceiveCoordinator(
+      contracts: loader,
+      signer: _StubSigner(),
+      persist: (_) async => true,
+    );
+    await tester.pumpWidget(
+      AppRoot(
+        locale: const Locale('zh'),
+        dark: false,
+        home: FnthinkReceivePage(
+          deps: FnthinkReceiveDeps(
+            contracts: loader,
+            coordinator: coordinator,
+            presence: FnthinkPresenceScheduler(contracts: loader),
+            loadPeers: () async => const [],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return AppLocalizations.of(tester.element(find.byType(FnthinkReceivePage)));
+  }
+
+  Future<void> revealTo(WidgetTester tester, Finder target) async {
+    if (target.evaluate().isEmpty) {
+      await tester.scrollUntilVisible(
+        target,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+    } else {
+      await tester.ensureVisible(target);
+    }
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('默认关、应用未选择、关键词为空，三个控件都在', (tester) async {
+    final l10n = await pumpPage(tester);
+    final sw = find.byKey(const ValueKey('fnthink-bypass-wake-switch'));
+    await revealTo(tester, sw);
+
+    expect(tester.widget<CupertinoSwitch>(sw).value, isFalse);
+    expect(l10n.fnthinkBypassWakeAppUnset, '未选择');
+    expect(find.text(l10n.fnthinkBypassWakeAppUnset), findsOneWidget);
+    expect(sw, findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('fnthink-bypass-wake-pick-app')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('fnthink-bypass-wake-keyword')),
+      findsOneWidget,
+    );
+    expect(find.text(l10n.fnthinkBypassWakePrivacy), findsOneWidget);
+  });
+
+  testWidgets('翻门铃开关只写 bypass_wake.enabled，不碰 receive_enabled', (tester) async {
+    await pumpPage(tester);
+    final sw = find.byKey(const ValueKey('fnthink-bypass-wake-switch'));
+    await revealTo(tester, sw);
+    await tester.tap(sw);
+    await tester.pumpAndSettle();
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(
+      prefs.getBool(FnthinkBypassWakeSettings.keyBypassWakeEnabled),
+      isTrue,
+    );
+    expect(prefs.getBool(FnthinkSettings.keyReceiveEnabled), isNull);
+    expect(tester.widget<CupertinoSwitch>(sw).value, isTrue);
+  });
+
+  testWidgets('填关键词并回车 ⇒ 写入 bypass_wake.keyword', (tester) async {
+    await pumpPage(tester);
+    final field = find.byKey(const ValueKey('fnthink-bypass-wake-keyword'));
+    await revealTo(tester, field);
+    await tester.enterText(field, 'PING');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(
+      prefs.getString(FnthinkBypassWakeSettings.keyBypassWakeKeyword),
+      'PING',
+    );
+  });
+
+  testWidgets('接收总开关关着 ⇒ 出现不叫醒提示，但门铃开关仍可操作', (tester) async {
+    final l10n = await pumpPage(tester);
+    final sw = find.byKey(const ValueKey('fnthink-bypass-wake-switch'));
+    await revealTo(tester, sw);
+
+    expect(find.text(l10n.fnthinkBypassWakeReceiveOff), findsOneWidget);
+    expect(tester.widget<CupertinoSwitch>(sw).onChanged, isNotNull);
+  });
+}
+
+class _StubSigner implements FnthinkIdentitySigner {
+  @override
+  Future<String> call(List<int> canonicalBytes) async => 'AAAAc2ln';
+
+  @override
+  Future<bool> probe() async => true;
+
+  @override
+  Future<String?> publicKey() async => 'cHVibGljLWtleQ==';
+}

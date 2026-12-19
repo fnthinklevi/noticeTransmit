@@ -5160,6 +5160,37 @@ class AppLocalizationsEn extends AppLocalizations {
       'Keeps the CPU awake while the screen is off so messages arrive sooner; battery use increases noticeably.';
 
   @override
+  String get fnthinkBypassWakeTitle => 'Bypass wake (notification doorbell)';
+
+  @override
+  String get fnthinkBypassWakeDesc =>
+      'Pick a reliable app as a \"doorbell\": a matching new notification only wakes Fnthink to fetch real messages; it is not forwarded or logged. Matched notifications are dismissed silently.';
+
+  @override
+  String get fnthinkBypassWakeAppTitle => 'Doorbell app';
+
+  @override
+  String get fnthinkBypassWakeAppUnset => 'Not selected';
+
+  @override
+  String get fnthinkBypassWakePickApp => 'Choose app';
+
+  @override
+  String get fnthinkBypassWakeKeywordTitle => 'Doorbell keyword (optional)';
+
+  @override
+  String get fnthinkBypassWakeKeywordDesc =>
+      'Only notifications whose title or text contains this keyword wake Fnthink; leave empty to treat any notification from the app as a doorbell';
+
+  @override
+  String get fnthinkBypassWakeReceiveOff =>
+      'Fnthink receiving is off, so the doorbell will not trigger a wake.';
+
+  @override
+  String get fnthinkBypassWakePrivacy =>
+      'Only package name and keyword are compared; doorbell notification content is not stored. The ping itself passes through the doorbell app and its servers (it carries no Fnthink content).';
+
+  @override
   String fnthinkDiagScreenLock(String enabled, String held) {
     return 'Keep receiving while locked: switch $enabled · wake lock $held';
   }

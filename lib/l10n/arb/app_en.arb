@@ -2901,6 +2901,15 @@
   "fnthinkDiagNo": "No",
   "fnthinkScreenKeepalive": "Keep receiving while locked (increases battery use)",
   "fnthinkScreenKeepaliveDesc": "Keeps the CPU awake while the screen is off so messages arrive sooner; battery use increases noticeably.",
+  "fnthinkBypassWakeTitle": "Bypass wake (notification doorbell)",
+  "fnthinkBypassWakeDesc": "Pick a reliable app as a \"doorbell\": a matching new notification only wakes Fnthink to fetch real messages; it is not forwarded or logged. Matched notifications are dismissed silently.",
+  "fnthinkBypassWakeAppTitle": "Doorbell app",
+  "fnthinkBypassWakeAppUnset": "Not selected",
+  "fnthinkBypassWakePickApp": "Choose app",
+  "fnthinkBypassWakeKeywordTitle": "Doorbell keyword (optional)",
+  "fnthinkBypassWakeKeywordDesc": "Only notifications whose title or text contains this keyword wake Fnthink; leave empty to treat any notification from the app as a doorbell",
+  "fnthinkBypassWakeReceiveOff": "Fnthink receiving is off, so the doorbell will not trigger a wake.",
+  "fnthinkBypassWakePrivacy": "Only package name and keyword are compared; doorbell notification content is not stored. The ping itself passes through the doorbell app and its servers (it carries no Fnthink content).",
   "fnthinkDiagScreenLock": "Keep receiving while locked: switch {enabled} · wake lock {held}",
   "@fnthinkDiagScreenLock": {
     "placeholders": {

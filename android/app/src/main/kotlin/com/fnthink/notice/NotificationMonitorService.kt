@@ -1149,6 +1149,9 @@ class NotificationMonitorService : NotificationListenerService() {
     // 单条通知完整处理管道：提取 → 过滤 → 规则决策 → 分发
     // （onNotificationPosted 与重连补漏 recoverMissedNotifications 共用）
     private fun dispatchPosted(sbn: StatusBarNotification) {
+        // 旁路门铃：匹配就触发一轮叫醒并吞掉，不进转发 / 过滤 / 规则 / 历史任何一路；
+        // 必须放在 monitoringEnabled 之前——关转发不代表关幻念收件，门铃与转发开关独立。
+        if (FnthinkDoorbell.handle(this, sbn)) return
         if (!monitoringEnabled) return
         Log.d(TAG, "Notification posted: ${sbn.packageName}")
 

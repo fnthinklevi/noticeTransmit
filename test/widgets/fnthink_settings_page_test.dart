@@ -638,9 +638,11 @@ void main() {
       final h = harness();
       await pumpReceive(tester, h);
 
-      await tester.tap(
-        find.byKey(const ValueKey('fnthink-channel-disclosure-help')),
+      final help = find.byKey(
+        const ValueKey('fnthink-channel-disclosure-help'),
       );
+      await revealTo(tester, help);
+      await tester.tap(help);
       await tester.pumpAndSettle();
 
       expect(
@@ -655,9 +657,11 @@ void main() {
       final h = harness();
       final l10n = await pumpReceive(tester, h);
 
-      await tester.tap(
-        find.byKey(const ValueKey('fnthink-channel-disclosure-help')),
+      final help = find.byKey(
+        const ValueKey('fnthink-channel-disclosure-help'),
       );
+      await revealTo(tester, help);
+      await tester.tap(help);
       await tester.pumpAndSettle();
 
       expect(
@@ -726,6 +730,10 @@ void main() {
       );
       expect(find.text(l10n.fnthinkConsentPending), findsOneWidget);
 
+      await revealTo(
+        tester,
+        find.byKey(const ValueKey('fnthink-consent-agree')),
+      );
       await tester.tap(find.byKey(const ValueKey('fnthink-consent-agree')));
       await tester.pumpAndSettle();
       // 确认弹层必须真的开出来：这是"一次性显式同意"里"显式"两个字唯一的落点。
@@ -755,6 +763,10 @@ void main() {
       final h = harness();
       final l10n = await pumpReceive(tester, h);
 
+      await revealTo(
+        tester,
+        find.byKey(const ValueKey('fnthink-consent-agree')),
+      );
       await tester.tap(find.byKey(const ValueKey('fnthink-consent-agree')));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l10n.cancel));
@@ -820,6 +832,7 @@ void main() {
       await pumpReceive(tester, h);
       await tester.tap(find.byKey(const ValueKey('fnthink-receive-switch')));
       await tester.pumpAndSettle();
+      await revealTo(tester, find.byKey(const ValueKey('fnthink-receive-now')));
       await tester.tap(find.byKey(const ValueKey('fnthink-receive-now')));
       await tester.pumpAndSettle();
       final text = tester
@@ -839,6 +852,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('fnthink-receive-switch')));
       await tester.pumpAndSettle();
       // 起循环的那一轮此刻卡在 poll 上，这一发拿回的是"整轮跳过"那份账。
+      await revealTo(tester, find.byKey(const ValueKey('fnthink-receive-now')));
       await tester.tap(find.byKey(const ValueKey('fnthink-receive-now')));
       await tester.pumpAndSettle();
       expect(find.text(l10n.fnthinkReceiveSkipped), findsOneWidget);

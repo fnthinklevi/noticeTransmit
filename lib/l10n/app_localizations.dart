@@ -8783,6 +8783,60 @@ abstract class AppLocalizations {
   /// **'锁屏后仍保持 CPU 唤醒，可更及时收取消息；耗电会明显增加。'**
   String get fnthinkScreenKeepaliveDesc;
 
+  /// No description provided for @fnthinkBypassWakeTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'旁路唤醒（通知门铃）'**
+  String get fnthinkBypassWakeTitle;
+
+  /// No description provided for @fnthinkBypassWakeDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'选一个能稳定收到消息的应用当「门铃」：它来了符合条件的新通知，只叫醒幻念去服务器取真消息，不转发、不记历史；命中通知会被静默消掉。建议用专用机器人 / 专用主题并填固定关键词。'**
+  String get fnthinkBypassWakeDesc;
+
+  /// No description provided for @fnthinkBypassWakeAppTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'门铃应用'**
+  String get fnthinkBypassWakeAppTitle;
+
+  /// No description provided for @fnthinkBypassWakeAppUnset.
+  ///
+  /// In zh, this message translates to:
+  /// **'未选择'**
+  String get fnthinkBypassWakeAppUnset;
+
+  /// No description provided for @fnthinkBypassWakePickApp.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择应用'**
+  String get fnthinkBypassWakePickApp;
+
+  /// No description provided for @fnthinkBypassWakeKeywordTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'门铃关键词（可选）'**
+  String get fnthinkBypassWakeKeywordTitle;
+
+  /// No description provided for @fnthinkBypassWakeKeywordDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'只有标题或正文含这个词的通知才叫醒；留空 = 该应用任意通知都算门铃'**
+  String get fnthinkBypassWakeKeywordDesc;
+
+  /// No description provided for @fnthinkBypassWakeReceiveOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'幻念接收总开关关着，门铃不会触发叫醒。'**
+  String get fnthinkBypassWakeReceiveOff;
+
+  /// No description provided for @fnthinkBypassWakePrivacy.
+  ///
+  /// In zh, this message translates to:
+  /// **'只比较包名与关键词，不保存通知内容；门铃消息经门铃 App 及其服务器（不含幻念内容）。'**
+  String get fnthinkBypassWakePrivacy;
+
   /// No description provided for @fnthinkDiagScreenLock.
   ///
   /// In zh, this message translates to:
