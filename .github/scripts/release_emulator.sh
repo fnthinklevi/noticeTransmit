@@ -79,20 +79,50 @@ running_serial_for() {
     done
     return 1
 }
-SERIAL=$(running_serial_for "$AVD" || true)
-if [ -z "$SERIAL" ]; then
+wait_emulator_boot() {
+    local boot=""
+    for _ in $(seq 1 90); do
+        boot=$("$ADB" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+        [ "$boot" = "1" ] && return 0
+        sleep 2
+    done
+    return 1
+}
+launch_emulator() {
     ok "启动模拟器 $AVD（headless，无音频、无启动动画；GPU=${GATE_GPU:-auto}）"
     # GATE_GPU=swiftshader_indirect 用来**对齐 CI 的渲染后端**（integration_test.yml 用的是软件渲染，
     # 比本机 -gpu auto 慢）。怀疑"本地绿 CI 红"是设备画像差异时，就按 CI 的画像跑一遍复现。
     ( "$EMULATOR" -avd "$AVD" -no-window -no-audio -no-boot-anim \
         -gpu "${GATE_GPU:-auto}" -no-snapshot-save > /tmp/release_emulator.log 2>&1 & )
     STARTED_BY_US=1
+    SERIAL=""
     for _ in $(seq 1 90); do
         SERIAL=$(running_serial_for "$AVD" || true)
         [ -n "$SERIAL" ] && break
         sleep 2
     done
-    [ -n "$SERIAL" ] || { fail "180s 内 $AVD 没出现在 adb devices（见 /tmp/release_emulator.log）"; exit 1; }
+    [ -n "$SERIAL" ] || { fail "180s 内 $AVD 没出现在 adb devices（见 /tmp/release_emulator.log）"; return 1; }
+    case "$SERIAL" in
+        emulator-*) : ;;
+        *) fail "目标设备不是模拟器（$SERIAL）—— 本闸门禁止在真机上跑，会清掉真机数据"; return 1 ;;
+    esac
+    export ANDROID_SERIAL="$SERIAL"
+    ok "adb 目标：$SERIAL（AVD=$AVD）"
+    wait_emulator_boot || { fail "180s 内 sys.boot_completed 仍不为 1（$SERIAL）"; return 1; }
+    ok "模拟器已就绪（$SERIAL）"
+}
+SERIAL=$(running_serial_for "$AVD" || true)
+if [ -z "$SERIAL" ]; then
+    launch_emulator || exit 1
+else
+    case "$SERIAL" in
+        emulator-*) : ;;
+        *) fail "目标设备不是模拟器（$SERIAL）—— 本闸门禁止在真机上跑，会清掉真机数据"; exit 1 ;;
+    esac
+    export ANDROID_SERIAL="$SERIAL"
+    ok "adb 目标：$SERIAL（AVD=$AVD）"
+    wait_emulator_boot || { fail "180s 内 sys.boot_completed 仍不为 1（$SERIAL）"; exit 1; }
+    ok "模拟器已就绪（$SERIAL）"
 fi
 # 闸门：拿到 serial 就登记清理，**任何出口**（boot 超时、测试失败、Ctrl-C）都不把模拟器留在后台。
 cleanup_emulator() {
@@ -108,22 +138,18 @@ cleanup_emulator() {
 trap cleanup_emulator EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-case "$SERIAL" in
-    emulator-*) : ;;
-    *) fail "目标设备不是模拟器（$SERIAL）—— 本闸门禁止在真机上跑，会清掉真机数据"; exit 1 ;;
-esac
-export ANDROID_SERIAL="$SERIAL"
-ok "adb 目标：$SERIAL（AVD=$AVD）"
 
-# ── 等 boot_completed ─────────────────────────────────────────────────────
-BOOT=""
-for _ in $(seq 1 90); do
-    BOOT=$("$ADB" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
-    [ "$BOOT" = "1" ] && break
-    sleep 2
-done
-[ "$BOOT" = "1" ] || { fail "180s 内 sys.boot_completed 仍不为 1"; exit 1; }
-ok "模拟器已就绪（$SERIAL）"
+restart_offline_emulator() {
+    warn "模拟器 $AVD（$SERIAL）已离线/退出 ⇒ 重启模拟器并重跑当前用例一次"
+    # 复用唯一收尾口（不为重试另写第二处关闭逻辑；离线进程可能已自己退出）
+    cleanup_emulator
+    for _ in $(seq 1 30); do
+        [ -z "$(running_serial_for "$AVD" || true)" ] && break
+        sleep 1
+    done
+    SERIAL=""
+    launch_emulator
+}
 
 # ── 起跑前清空被测应用的数据 ──────────────────────────────────────────────
 # AVD 的 /data 是**跨启动保留**的，`flutter test` 也只是覆盖安装：上一次跑完（或被 Ctrl-C
@@ -278,6 +304,19 @@ if [ -n "$GATE_PLAN" ]; then
         [ -n "$case_name" ] || continue
         run_case "$case_name" "$walk_file" --plain-name "$case_name"
         case_rc=$?
+        # 模拟器中途掉线/崩溃不是业务断言失败：重启同一 AVD 后把当前用例完整重跑一次
+        # （最多一次；仍失败则按真红记）。API 31 实跑中出现过 emulator-5554 在用例中途离线。
+        offline_attempt=0
+        while [ "$case_rc" -ne 0 ] && [ "$offline_attempt" -lt 1 ]; do
+            if "$ADB" -s "$SERIAL" get-state 2>/dev/null | tr -d '\r' | grep -qx device; then
+                break
+            fi
+            offline_attempt=$((offline_attempt + 1))
+            restart_offline_emulator || break
+            run_case "$case_name 离线重跑$offline_attempt" "$walk_file" --plain-name "$case_name"
+            case_rc=$?
+            [ "$case_rc" -eq 0 ] && ok "$case_name 模拟器离线重启后第 $offline_attempt 次重跑通过"
+        done
         attempt=0
         while [ "$case_rc" -ne 0 ] && [ "$attempt" -lt "$GATE_HANG_RETRIES" ] \
                 && case_hang_only "$case_name"; do
