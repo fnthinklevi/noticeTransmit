@@ -13,6 +13,10 @@
 # 不覆盖（人工步骤）：update.md / docs/base/base.md / base_audit.md 文案撰写、官网内容完备性判断、git 操作、部署、
 #       真机（实体手机）覆盖升级与真实推送自检。
 set -uo pipefail
+# 统一 Python 流编码为 UTF-8，避免 Windows 控制台 cp936 下 tools/extract_changelog.py 打印 emoji 抛
+# UnicodeEncodeError 被阶段 2.5 误判为更新条目缺失（2026-12-20 1.6.13+224 首次构建实测）。
+export PYTHONIOENCODING=utf-8
+export PYTHONUTF8=1
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[0;33m'; NC='\033[0m'
 VER="${1:-}"
