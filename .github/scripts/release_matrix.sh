@@ -148,9 +148,9 @@ running_serial_for() {
 }
 SERIAL=$(running_serial_for "$AVD" || true)
 if [ -z "$SERIAL" ]; then
-    echo "启动模拟器 $AVD（headless，无音频、无启动动画；GPU=${MATRIX_GPU:-auto}）"
+    echo "启动模拟器 $AVD（headless，无音频、无启动动画；GPU=${MATRIX_GPU:-host}）"
     ( "$EMULATOR" -avd "$AVD" -no-window -no-audio -no-boot-anim \
-        -gpu "${MATRIX_GPU:-auto}" -no-snapshot-save > "$TMP/emulator.log" 2>&1 & )
+        -gpu "${MATRIX_GPU:-host}" -no-snapshot-save > "$TMP/emulator.log" 2>&1 < /dev/null & )
     STARTED_BY_US=1
     for _ in $(seq 1 90); do
         SERIAL=$(running_serial_for "$AVD" || true)

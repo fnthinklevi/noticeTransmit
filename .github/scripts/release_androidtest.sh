@@ -83,9 +83,9 @@ trap 'exit 143' TERM
 
 SERIAL=$(running_serial_for "$AVD" || true)
 if [ -z "$SERIAL" ]; then
-    echo "启动模拟器 $AVD（headless，无音频、无启动动画；GPU=${ANDROIDTEST_GPU:-auto}）"
+    echo "启动模拟器 $AVD（headless，无音频、无启动动画；GPU=${ANDROIDTEST_GPU:-host}）"
     ( "$EMULATOR" -avd "$AVD" -no-window -no-audio -no-boot-anim \
-        -gpu "${ANDROIDTEST_GPU:-auto}" -no-snapshot-save \
+        -gpu "${ANDROIDTEST_GPU:-host}" -no-snapshot-save \
         > "/tmp/release_androidtest_emulator_${AVD}.log" 2>&1 & )
     STARTED_BY_US=1
     for _ in $(seq 1 90); do

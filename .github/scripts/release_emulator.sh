@@ -89,13 +89,15 @@ wait_emulator_boot() {
     return 1
 }
 launch_emulator() {
-    ok "启动模拟器 $AVD（headless，无音频、无启动动画；GPU=${GATE_GPU:-auto}）"
+    ok "启动模拟器 $AVD（headless，无音频、无启动动画；GPU=${GATE_GPU:-host}）"
+    # 本地默认 host（宿主有 GPU 时）；API31 实测 auto→swiftshader/lavapipe 在打开通知引擎页时
+    # 会宿主级崩溃（模拟器进程直接消失，adb offline）；host 全量用例稳定通过。
     # GATE_GPU=swiftshader_indirect 用来**对齐 CI 的渲染后端**（integration_test.yml 用的是软件渲染，
-    # 比本机 -gpu auto 慢）。怀疑"本地绿 CI 红"是设备画像差异时，就按 CI 的画像跑一遍复现。
+    # 比 host 慢）。怀疑"本地绿 CI 红"是设备画像差异时，就按 CI 的画像跑一遍复现。
     # stdin 接 /dev/null：离线重试会在用例循环内部重启模拟器，若继承循环的 heredoc，
     # emulator 进程会把 GATE_PLAN 剩下的行读走（实测：只跑了 2/9 条就"正常"结束循环）。
     ( "$EMULATOR" -avd "$AVD" -no-window -no-audio -no-boot-anim \
-        -gpu "${GATE_GPU:-auto}" -no-snapshot-save < /dev/null >> /tmp/release_emulator.log 2>&1 & )
+        -gpu "${GATE_GPU:-host}" -no-snapshot-save < /dev/null >> /tmp/release_emulator.log 2>&1 & )
     STARTED_BY_US=1
     SERIAL=""
     for _ in $(seq 1 90); do
