@@ -387,6 +387,10 @@ void main() {
     expect(find.byType(CupertinoSwitch), findsNWidgets(4));
     final codeSwitch = find.byKey(const ValueKey('code-monitor-switch'));
     expect(codeSwitch, findsOneWidget);
+    // ⚠ 验证码开关是页面最后一项：小屏（API36 等）首屏外，直接 tap 只会打空且不报错
+    // （Hit test outside the bounds），必须像 release_walkthrough_test 一样先居中滚进视口。
+    await Scrollable.ensureVisible(tester.element(codeSwitch), alignment: 0.5);
+    await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(codeSwitch); // 监听验证码开关
     await pumpFor(tester, const Duration(seconds: 1));
     final smsCalls = capturedCalls['setSmsSetting'] ?? const [];
