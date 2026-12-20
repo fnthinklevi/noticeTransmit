@@ -128,6 +128,11 @@ done
 [ "$BOOT" = "1" ] || { fail "180s 内 sys.boot_completed 仍不为 1"; exit 1; }
 ok "模拟器已就绪（$SERIAL，AVD=$AVD）"
 
+# 单阶段补跑时，6.5 稳定性矩阵可能已在同一台 AVD 上装了 release 签名的融合包；
+# connectedDebugAndroidTest 要装 debug 包，签名不同会 INSTALL_FAILED_UPDATE_INCOMPATIBLE。
+# 这里只操作模拟器，先卸载残留被测包，保证 debug/test 包能干净装上。
+"$ADB" -s "$SERIAL" uninstall com.fnthink.notice > /dev/null 2>&1 || true
+
 # ── 跑 Android 仪器测试（7 个 androidTest 类）───────────────────────────
 ANDROIDTEST_TIMEOUT=${ANDROIDTEST_TIMEOUT:-1200}
 LOG="/tmp/release_androidtest_${AVD}.log"
