@@ -92,8 +92,10 @@ launch_emulator() {
     ok "启动模拟器 $AVD（headless，无音频、无启动动画；GPU=${GATE_GPU:-auto}）"
     # GATE_GPU=swiftshader_indirect 用来**对齐 CI 的渲染后端**（integration_test.yml 用的是软件渲染，
     # 比本机 -gpu auto 慢）。怀疑"本地绿 CI 红"是设备画像差异时，就按 CI 的画像跑一遍复现。
+    # stdin 接 /dev/null：离线重试会在用例循环内部重启模拟器，若继承循环的 heredoc，
+    # emulator 进程会把 GATE_PLAN 剩下的行读走（实测：只跑了 2/9 条就"正常"结束循环）。
     ( "$EMULATOR" -avd "$AVD" -no-window -no-audio -no-boot-anim \
-        -gpu "${GATE_GPU:-auto}" -no-snapshot-save > /tmp/release_emulator.log 2>&1 & )
+        -gpu "${GATE_GPU:-auto}" -no-snapshot-save < /dev/null >> /tmp/release_emulator.log 2>&1 & )
     STARTED_BY_US=1
     SERIAL=""
     for _ in $(seq 1 90); do
@@ -300,7 +302,9 @@ case_hang_only() {  # $1=日志标签
 GATE_HANG_RETRIES=${GATE_HANG_RETRIES:-1}
 
 if [ -n "$GATE_PLAN" ]; then
-    while IFS='|' read -r walk_file case_name; do
+    # 用例清单走 fd 3，不占 stdin：循环体里任何子进程（模拟器 / adb / flutter）
+    # 都不可能把后面还没跑的用例名读走。
+    while IFS='|' read -r walk_file case_name <&3; do
         [ -n "$case_name" ] || continue
         run_case "$case_name" "$walk_file" --plain-name "$case_name"
         case_rc=$?
@@ -332,7 +336,7 @@ if [ -n "$GATE_PLAN" ]; then
         if [ "$case_rc" -eq 124 ]; then
             fail "$case_name 跑满单次回退上限（${GATE_CASE_TIMEOUT}s）被 timeout 掐掉 ⇒ 不是功能红，是没返回"
         fi
-    done <<< "$GATE_PLAN"
+    done 3<<< "$GATE_PLAN"
     # 跑没跑到，比跑成什么颜色更基本：数一下每条用例的收尾行。
     # （第 20 轮实测：`while read` 的循环体里 `adb shell` / `flutter test` 从 stdin 把
     #  剩下的三个用例名吃掉了，循环"成功地跑完"却只执行了 1/4 —— 那种轮次看起来全绿。）
