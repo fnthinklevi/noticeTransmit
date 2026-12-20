@@ -483,13 +483,17 @@ done
 hr
 if [ $FAIL -eq 0 ]; then
     echo -e "${GREEN}🎉 v$VER 发版机械步骤全部通过（$PASS 项）${NC}"
-    echo "剩余人工步骤：docs/base/base_audit.md 审计条目/官网完备性确认 → git 提交打 tag → 部署 server/public"
-    # 口径（2026-12-06 维护者确认）：tag 带 v 前缀，触发 build-apk.yml 的 `v*` 过滤器，
+    echo "剩余人工步骤：docs/base/base_audit.md 审计条目/官网完备性确认 → 先 push 本版本全部提交到当前分支 → git tag v$VER 并 push tag → 部署 server/public"
+    # 口径（2026-12-06 维护者确认；2026-12-20 R399 补先后顺序）：tag 带 v 前缀，触发 build-apk.yml 的 `v*` 过滤器，
     # 由 GitHub Actions 构建 4 包并创建 Release；本地包只做真机验证与 server/public 归档。
+    # 必须先 push 本版本全部提交到远端分支，再打 tag / push tag（或手动 workflow_dispatch）；
+    # 禁止只推 tag 而本版本提交代码尚未 push（CI 会检出旧提交或漏改）。
     if git rev-parse -q --verify "refs/tags/v$VER" >/dev/null; then
         ok "tag v$VER 已存在"
     else
-        warn "下一步请打 tag：git tag v$VER && git push origin v$VER"
+        BRANCH="$(git rev-parse --abbrev-ref HEAD)"
+        warn "下一步先推送本版本全部提交：git push origin $BRANCH"
+        warn "再打 tag 并推送：git tag v$VER && git push origin v$VER"
         warn "  push tag 后 build-apk.yml 自动构建 4 包并创建 GitHub Release。"
     fi
     exit 0
