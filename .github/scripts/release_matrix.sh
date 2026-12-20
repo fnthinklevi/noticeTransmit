@@ -218,16 +218,28 @@ wait_displayed() { # $1=标签 $2=超时秒（可选）
     ashell logcat -c > /dev/null 2>&1 || true
     # 先回桌面再 force-stop：让上一轮的 onStop 有机会把「首启延迟收敛」的 alias 状态落地；
     # 直接 force-stop 不会走生命周期，两枚 alias 同时启用时 resolve 会变成 ResolverActivity。
+    # ⚠ 不能 HOME 后只 sleep 1 就 force-stop：冷启动刚过的模拟器（API37 实测）onStop 可能晚于 1s，
+    #   pendingAliasSweep 随进程一起被杀 ⇒ 两枚 alias 同时启用，后面每次 resolve 都落空。
+    #   这里轮询等 alias 收敛完（resolve 回真实组件）再 force-stop。
     ashell input keyevent KEYCODE_HOME > /dev/null 2>&1 || true
-    sleep 1
+    component=""
+    for _ in $(seq 1 20); do
+        component=$(resolve_launch_component)
+        [ -n "$component" ] && break
+        sleep 1
+    done
     ashell am force-stop "$PKG" > /dev/null 2>&1 || true
     wake_screen
-    component=$(resolve_launch_component)
     if [ -z "$component" ]; then
         fail "$label：解析不到 $PKG 的启动组件（activity-alias 可能全被禁用）"
         return 1
     fi
     sleep 1
+    component=$(resolve_launch_component)
+    if [ -z "$component" ]; then
+        fail "$label：force-stop 后解析不到 $PKG 的启动组件（activity-alias 可能全被禁用）"
+        return 1
+    fi
     if ! timeout 30 "$ADB" -s "$SERIAL" shell am start -W -n "$component" \
             < /dev/null > "$TMP/start.log" 2>&1; then
         fail "$label：am start 失败（见 $TMP/start.log）"
