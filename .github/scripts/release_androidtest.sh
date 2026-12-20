@@ -141,6 +141,13 @@ echo "──── connectedDebugAndroidTest：$AVD（$SERIAL）" >> "$LOG"
 (cd "$ROOT/android" && timeout "$ANDROIDTEST_TIMEOUT" bash ./gradlew \
     :app:connectedDebugAndroidTest --console=plain) < /dev/null >> "$LOG" 2>&1
 RC=$?
+# AGP 9.4 的 connectedDebugAndroidTest 在 instrument runner 安装失败时可能仍打印 BUILD SUCCESSFUL
+# （实测 INSTALL_FAILED_UPDATE_INCOMPATIBLE 时 `Failed to install APK` / `AndroidTestRunner failed`
+# 却在末尾返回 rc=0），不能只信退出码；命中 runner 失败一律判红，避免假绿。
+if [ "$RC" -eq 0 ] && grep -qE "AndroidTestRunner failed|Failed to install APK|Failed to uninstall package" "$LOG"; then
+    echo "──── 检测到 AndroidTestRunner 失败但 Gradle 误报成功 ⇒ 判红" >> "$LOG"
+    RC=1
+fi
 echo "──── 结束：rc=$RC" >> "$LOG"
 tail -30 "$LOG"
 if [ "$RC" -eq 0 ]; then
