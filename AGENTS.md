@@ -168,7 +168,7 @@ $env:RELEASE_REUSE_BUILD="1"; & "d:\Program Files\Git\bin\bash.exe" .github/scri
 5. APK 纯净度 + `aapt` 版本号逐个核对；两站清单回填真实 fileSize / sha256（旧 `version.json` 同步兜底）。
 6. `update.md` 中英条目（中文在前、`---` 分隔、英文逐条对应）；「更新内容」弹窗的发版前确认（§10.2 步骤 8.1）。
 7. **更新 `docs/base/base.md` 与 `docs/base/base_audit.md`**（§10.2 步骤 12）：主册改版本号/文档版本/技术栈新增项；审计分册追加本批条目 + 索引一行。
-8. 检查所有对外 markdown 是否过时；`git tag vA.B.C` 并 push tag 才会触发 CI 出 Release（本地 `release_local.sh` 不推 tag、不触 CI）。
+8. 检查所有对外 markdown 是否过时；本地 `release_local.sh` 机械步骤全部通过后，**必须先 push 本版本所有提交到远端分支**（`git push origin <当前分支>`，确认远端已包含本版本全部提交），**再** `git tag vA.B.C && git push origin vA.B.C` 触发 GitHub `Build Release APK` CI（手动 `workflow_dispatch` 同样必须先 push 本版本提交；禁止只推送 tag 而本版本提交代码尚未 push）。本地 `release_local.sh` 不推 tag、不触 CI。
 
 ---
 
