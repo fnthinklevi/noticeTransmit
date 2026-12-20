@@ -3,8 +3,11 @@
 #
 # 用法：bash .github/scripts/release_local.sh <A.B.C>
 #   例：bash .github/scripts/release_local.sh 1.5.64
+#   RELEASE_REUSE_BUILD=1 bash .github/scripts/release_local.sh 1.6.13
+#     → 仅当生产代码/版本未变且 build/app/outputs/flutter-apk/v<VER>/ 下已有 4 个 APK 时复用，
+#       跳过 4 包编译，但仍复核纯净度/版本、回填与全量自检（失败续跑用，见 base.md §10.2）。
 #
-# 覆盖：版本一致性预检 → 服务端版本统一盖章 → format/analyze → 4 APK 构建+纯净度验证 → fileSize 回填
+# 覆盖：版本一致性预检 → 服务端版本统一盖章 → 快速预检 → format/analyze → 4 APK 构建+纯净度验证 → fileSize 回填
 #       version.json + 归档同步 → update.md/徽章缺项检查 → CI 等价自检
 #       → **模拟器全功能点击 + 备份导入导出往返（阶段 6，硬闸门）** → 汇总报告。
 # 不覆盖（人工步骤）：update.md / docs/base/base.md / base_audit.md 文案撰写、官网内容完备性判断、git 操作、部署、
@@ -169,6 +172,28 @@ else
     exit 1
 fi
 
+# ── 阶段 0.8：发版前置快速预检（1.6.13 起硬性；防长构建后才发现断言/文案问题）──
+hr; echo "── 阶段 0.8：发版前置快速预检 ──"
+PREFLIGHT_OK=1
+if flutter test test/services/whats_new_test.dart test/architecture/whats_new_guard_test.dart test/architecture/doc_readings_consistency_test.dart test/architecture/release_gate_emulator_test.dart > /tmp/rel_preflight_flutter.log 2>&1; then
+    ok "快速预检：更新弹窗/文档读数/发版闸门守卫通过"
+else
+    fail "快速预检失败：Flutter 关键断言（见 /tmp/rel_preflight_flutter.log）—— 先修再跑，尚未进入构建"
+    PREFLIGHT_OK=0
+fi
+if (cd "$ROOT/server" && npm test -- --runInBand test/fnthink-landing-copy.test.js > /tmp/rel_preflight_server.log 2>&1); then
+    ok "快速预检：官网文案 i18n 守卫通过"
+else
+    fail "快速预检失败：官网文案 i18n（见 /tmp/rel_preflight_server.log）—— 先修再跑，尚未进入构建"
+    PREFLIGHT_OK=0
+fi
+if ! bash -n .github/scripts/release_local.sh || ! bash -n .github/scripts/release_emulator.sh \
+        || ! bash -n .github/scripts/release_androidtest.sh || ! bash -n .github/scripts/release_matrix.sh; then
+    fail "快速预检失败：发版脚本语法错误"
+    PREFLIGHT_OK=0
+fi
+[ "$PREFLIGHT_OK" -eq 1 ] || { echo -e "${RED}快速预检未通过，未进入构建；按 base.md §10.2 失败分类先修根因${NC}"; exit 1; }
+
 # ── 阶段 1：format + analyze（步骤 2/2.1/3）──────────────────────────────
 hr; echo "── 阶段 1：format + analyze ──"
 dart format lib/ test/ > /dev/null 2>&1
@@ -201,11 +226,27 @@ build_one() { # $1=flutter target  $2=env 值  $3=归档名
     cp "$APKDIR/app-release.apk" "$APKDIR/v$VER/$3"
     ok "$3 构建完成"
 }
+if [ "${RELEASE_REUSE_BUILD:-0}" = "1" ]; then
+    # 失败续跑用：仅当生产代码/版本未变、且上一轮已产出同一版本的 4 个 APK 时跳过 13 分钟的重复编译；
+    # 下面的纯净度/版本验证、回填与阶段 4/5 自检仍照常执行，绝不能把"复用"当成跳过校验。
+    REUSE_OK=1
+    for f in "notice_arm64_$VER.apk" "notice_arm32_$VER.apk" "notice_x86_$VER.apk" "notice_all_$VER.apk"; do
+        if [ -f "$APKDIR/v$VER/$f" ]; then
+            ok "复用已有 $f（未重编译）"
+        else
+            fail "RELEASE_REUSE_BUILD=1 但缺少已有 APK：$APKDIR/v$VER/$f"
+            REUSE_OK=0
+        fi
+    done
+    [ "$REUSE_OK" -eq 1 ] || { echo -e "${RED}复用构建条件不满足：先正常构建四包${NC}"; exit 1; }
+    warn "RELEASE_REUSE_BUILD=1：复用已有 4 个 APK；仅限生产代码/版本未变，若改了 lib/android/packages/pubspec 必须去掉该变量重新构建"
+else
 build_one "android-arm64" "android-arm64" "notice_arm64_$VER.apk"  || exit 1
 build_one "android-arm"   "android-arm"   "notice_arm32_$VER.apk"  || exit 1
 build_one "android-x64"   "android-x64"   "notice_x86_$VER.apk"    || exit 1
 unset FLUTTER_TARGET_PLATFORM
 build_one "android-arm,android-arm64,android-x64" "" "notice_all_$VER.apk" || exit 1
+fi
 
 # 纯净度 + versionName 验证（步骤 6.5；Git Bash 无 zip 格式 tar，用 python zipfile）
 PY=""; for c in python python3; do p=$(command -v "$c" 2>/dev/null) || p=""; case "$p" in *WindowsApps*) p="" ;; esac; [ -z "$PY" ] && [ -n "$p" ] && PY="$p"; done
@@ -373,6 +414,20 @@ fi
 
 # ── 阶段 6：模拟器全功能点击 + 导入导出往返（步骤 6.7，硬闸门）────────────
 hr; echo "── 阶段 6：模拟器全功能点击 + 备份导入导出往返（5 个 AVD）──"
+# 阶段 6 前置检查：6.2 的安全守卫会拒绝任何非模拟器在线；若真机中途连上，等到 6.2 才红会浪费整段
+# 模拟器全功能闸门时间。开跑前先拦截；真机只允许在 6.6/真机验证时接入，阶段 6 期间必须断开。
+ADB_BIN=$(command -v adb 2>/dev/null || true)
+if [ -n "$ADB_BIN" ]; then
+    NON_EMU=$("$ADB_BIN" devices | awk '$2=="device" && $1 !~ /^emulator-/ {print $1}' | tr '\n' ' ')
+    if [ -n "${NON_EMU// /}" ]; then
+        echo -e "${RED}❌ 阶段 6 前置检查：检测到在线真机（$NON_EMU）${NC}"
+        echo "请先断开真机（USB 拔线 / 关闭无线调试）再跑阶段 6；6.2 安全守卫会拒绝任何非模拟器设备。"
+        exit 1
+    fi
+    ok "阶段 6 前置检查：无真机在线（仅允许 emulator-*）"
+else
+    warn "阶段 6 前置检查：PATH 中未找到 adb，跳过真机在线检查"
+fi
 # 为什么不可跳过：1.5.74 上线后"备份导入后打不开 webhook 设置页"是维护者手点撞出来的，
 # 而当时前 5 个阶段全绿。单测/构建/一致性自检都覆盖不到"每个页面进去一次、导入导出真做一次"。
 # 本地发版固定五版本全跑：API 24（minSdk）/ 31（Android 12 边界）/ 34（CI 基线）/

@@ -31,6 +31,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT" || exit 2
 
 AVD="${1:-${ANDROID_AVD_NAME:-ci_api34_pixel6}}"
+EMU_LOG="/tmp/release_emulator_${AVD}.log"
 # SDK 位置优先级：android/local.properties（本仓库权威，实测装在 D:\fnthinklevi\Android\sdk，
 # 且 emulator.exe 不在 PATH 上）→ ANDROID_SDK_ROOT → ANDROID_HOME → 默认用户目录。
 sdk_from_local_props() {
@@ -97,7 +98,7 @@ launch_emulator() {
     # stdin 接 /dev/null：离线重试会在用例循环内部重启模拟器，若继承循环的 heredoc，
     # emulator 进程会把 GATE_PLAN 剩下的行读走（实测：只跑了 2/9 条就"正常"结束循环）。
     ( "$EMULATOR" -avd "$AVD" -no-window -no-audio -no-boot-anim \
-        -gpu "${GATE_GPU:-host}" -no-snapshot-save < /dev/null >> /tmp/release_emulator.log 2>&1 & )
+        -gpu "${GATE_GPU:-host}" -no-snapshot-save < /dev/null >> "$EMU_LOG" 2>&1 & )
     STARTED_BY_US=1
     SERIAL=""
     for _ in $(seq 1 90); do
@@ -105,7 +106,7 @@ launch_emulator() {
         [ -n "$SERIAL" ] && break
         sleep 2
     done
-    [ -n "$SERIAL" ] || { fail "180s 内 $AVD 没出现在 adb devices（见 /tmp/release_emulator.log）"; return 1; }
+    [ -n "$SERIAL" ] || { fail "180s 内 $AVD 没出现在 adb devices（见 $EMU_LOG）"; return 1; }
     case "$SERIAL" in
         emulator-*) : ;;
         *) fail "目标设备不是模拟器（$SERIAL）—— 本闸门禁止在真机上跑，会清掉真机数据"; return 1 ;;
@@ -323,6 +324,14 @@ if [ -n "$GATE_PLAN" ]; then
             case_rc=$?
             [ "$case_rc" -eq 0 ] && ok "$case_name 模拟器离线重启后第 $offline_attempt 次重跑通过"
         done
+        # 离线重启失败（模拟器没起来/端口冲突/adb 仍看不到设备）时，继续跑剩余用例只会产生一串
+        # "No supported devices" 噪声，掩盖"这是模拟器/adb 掉线，不是业务红"的结论。立即停本 AVD，
+        # 已完成的用例保留日志；修好模拟器后只需单独重跑本 AVD，不必重跑其他 AVD 或重打 APK。
+        if [ "$case_rc" -ne 0 ] && ! "$ADB" -s "$SERIAL" get-state 2>/dev/null | tr -d '\r' | grep -qx device; then
+            fail "模拟器 $AVD（${SERIAL:-无 serial}）在 $case_name 后仍离线 ⇒ 停止本 AVD 剩余用例（模拟器/adb 环境问题，不是业务断言红；见 $EMU_LOG）"
+            RC=1
+            break
+        fi
         attempt=0
         while [ "$case_rc" -ne 0 ] && [ "$attempt" -lt "$GATE_HANG_RETRIES" ] \
                 && case_hang_only "$case_name"; do

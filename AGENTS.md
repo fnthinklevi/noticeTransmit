@@ -103,6 +103,11 @@ python tools/gen_readings.py --collect
 
 # 本地半自动发版（构建 4 包 + 纯净度/版本号/模拟器闸门 + 回填两站清单）
 & "d:\Program Files\Git\bin\bash.exe" .github/scripts/release_local.sh A.B.C
+
+# 失败续跑：生产代码与版本未变时复用已有四包（仍跑阶段 4/5 全量自检与纯净度/版本验证）
+# 只修失败阶段/AVD、不整轮重跑；分层与单项补跑命令见 docs/base/base.md §10.2「失败分类与断点续跑」
+# （Git Bash 写法：RELEASE_REUSE_BUILD=1 bash .github/scripts/release_local.sh A.B.C）
+$env:RELEASE_REUSE_BUILD="1"; & "d:\Program Files\Git\bin\bash.exe" .github/scripts/release_local.sh A.B.C; Remove-Item Env:RELEASE_REUSE_BUILD
 ```
 
 口径要点：
