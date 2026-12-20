@@ -54,14 +54,14 @@ class ChannelDescriptorsInstrumentedTest {
         // ⚠ 不要用 `?: org.junit.Assert.fail(...)` 做兜底 —— JUnit 的 fail 返回 void，
         //   elvis 会把元素静态类型推成 Any?，后面每个 `it["key"]` 都编不过。
         val rows = (map["descriptors"] as List<*>).map { it as Map<String, Any?> }
-        assertEquals("webhook 12 + 应用通道 2 + 邮件 1", 15, rows.size)
+        assertEquals("webhook 13 + 应用通道 2 + 邮件 1", 16, rows.size)
         assertEquals(TemplateEngine.formatOptions, map["messageFormats"])
         // T188 片1：请求方法档位同样**只能由原生给**（Dart 不抄第二份动词表）。
         assertEquals(HttpMethods.configurable, map["httpMethods"])
 
         // 逐条核对解码后的类型：codec 会把 Int 收成 32/64 位两种，Dart 侧统一按 num 取
         val byKey = rows.associateBy { it["key"] as String }
-        assertEquals(15, byKey.size)
+        assertEquals(16, byKey.size)
         // 邮件族第一次让 family 长出第三种：Dart 按 family 分页渲染，漏一族 = 那族表单没数据
         assertEquals(
             setOf("webhook", "app", "email"),

@@ -7,6 +7,7 @@ import android.os.Build
 import android.util.Log
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -28,6 +29,7 @@ import org.junit.runner.RunWith
  *     而 FGS 类型是 Google Play 审核会逐条读的字段。
  */
 @RunWith(AndroidJUnit4::class)
+@SdkSuppress(minSdkVersion = Build.VERSION_CODES.Q) // ServiceInfo.foregroundServiceType 是 API 29+ 字段；API 24 上读它会 NoSuchFieldError
 class ForegroundServiceTypeProbeTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()

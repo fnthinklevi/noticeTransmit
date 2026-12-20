@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -33,6 +34,7 @@ import java.io.FileInputStream
  * 降的不是"该不该写 PUBLIC"（JVM 单测钉着那行还在），是"设备能不能把这一层读回来"。
  */
 @RunWith(AndroidJUnit4::class)
+@SdkSuppress(minSdkVersion = Build.VERSION_CODES.O) // getNotificationChannel 是 API 26+；API 24 由 runner 过滤，不计失败
 class FnthinkInboxChannelInstrumentedTest {
 
     private fun context(): Context =

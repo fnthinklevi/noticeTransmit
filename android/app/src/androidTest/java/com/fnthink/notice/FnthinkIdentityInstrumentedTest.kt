@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import android.util.Base64
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -11,7 +12,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
-import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -119,10 +119,10 @@ class FnthinkIdentityInstrumentedTest {
     }
 
     @Test
+    @SdkSuppress(minSdkVersion = 33) // 原生 Ed25519 路径只存在于 API 33+；用注解让 runner 在旧系统过滤，assume 在这里会被计成失败
     fun existingIdentityWinsOverPreferredPlan() {
         val wrapped = FnthinkIdentityStore.identityOn(context, IdentityKeyPlan.KEYSTORE_WRAPPED)
         assertEquals(IdentityKeyPlan.KEYSTORE_WRAPPED, FnthinkIdentityStore.existingPlan(context))
-        assumeTrue("只有在偏好原生路径的设备上，这条才有内容", Build.VERSION.SDK_INT >= 33)
         assertEquals("已有身份优先于当前偏好：否则原生一抽风就换身份", wrapped.publicKeyBase64,
             FnthinkIdentityStore.identity(context).publicKeyBase64)
     }
@@ -130,8 +130,8 @@ class FnthinkIdentityInstrumentedTest {
     // ── 原生路径（探测换来的写法就钉在这几条里） ──
 
     @Test
+    @SdkSuppress(minSdkVersion = 33) // KeyStore Ed25519 只在 API 33+ 上试
     fun nativeIdentity_signsAndCrossVerifies() {
-        assumeTrue("KeyStore Ed25519 只在 API 33+ 上试", Build.VERSION.SDK_INT >= 33)
         val identity = FnthinkIdentityStore.identityOn(context, IdentityKeyPlan.NATIVE)
         assertEquals(IdentityKeyPlan.NATIVE, identity.plan)
         assertTrue("原生路径才配得上 keystoreBacked", identity.keystoreBacked)
@@ -147,8 +147,8 @@ class FnthinkIdentityInstrumentedTest {
     }
 
     @Test
+    @SdkSuppress(minSdkVersion = 33)
     fun nativeAndWrappedIdentitiesAreDifferentKeys() {
-        assumeTrue(Build.VERSION.SDK_INT >= 33)
         val nativeId = FnthinkIdentityStore.identityOn(context, IdentityKeyPlan.NATIVE)
         val wrappedId = FnthinkIdentityStore.identityOn(context, IdentityKeyPlan.KEYSTORE_WRAPPED)
         assertNotEquals(nativeId.publicKeyBase64, wrappedId.publicKeyBase64)
@@ -161,8 +161,8 @@ class FnthinkIdentityInstrumentedTest {
     }
 
     @Test
+    @SdkSuppress(minSdkVersion = 33)
     fun peekDoesNotCreateAnIdentity() {
-        assumeTrue(Build.VERSION.SDK_INT >= 33)
         // 页面首帧会调它：不能因为"看了一眼设置页"就生成了身份
         assertEquals(null, FnthinkIdentityStore.peekPublicKeyBase64(context))
         FnthinkIdentityStore.identityOn(context, IdentityKeyPlan.NATIVE)
