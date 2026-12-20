@@ -1314,9 +1314,10 @@ String whatsNewIdentity(String version, int build) {
 ///
 /// 只影响首启弹窗这一处；「更多 → 更新内容」仍读完整的 `update.md` 条目。
 /// 两项都留空 = 弹窗直接展示完整日志的默认摘要（与旧版一致）。
-const String kWhatsNewBriefZh = '新增 L1/L2/L3 远程控制与旁路唤醒，并修复通知转发稳定性问题。';
+const String kWhatsNewBriefZh =
+    '新增 L1/L2/L3 远程控制与旁路唤醒，并修复通知转发稳定性问题；升级后请将位置开关关闭再重新打开，完成「始终允许」后台定位授权。';
 const String kWhatsNewBriefEn =
-    'Added L1/L2/L3 remote control and bypass wake, with notification forwarding stability fixes.';
+    'Added L1/L2/L3 remote control and bypass wake, with notification forwarding stability fixes; after upgrading, toggle Location off and on again to grant background location ("Allow all the time").';
 
 /// 本版是否在升级后首启**主动**弹「这次更新带来了什么」。
 ///

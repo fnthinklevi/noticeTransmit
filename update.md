@@ -28,7 +28,7 @@
 - 应用选择弹层修复灰块问题；缺少读取已安装应用列表权限时，提供说明并跳转系统设置授权
 - 液态玻璃顶栏与页面底色统一；配对历史支持长按删除、多选批量删除与全部清空
 - 隐私政策同步最新说明，补充 L1 / L2 / L3 远程控制、旁路唤醒、最近通知原文回传与应用列表权限用途
-- 修复后台远程定位权限：支持将位置权限设为「始终允许」，收到定位指令后可在后台获取并回传位置
+- 修复后台远程定位权限：支持将位置权限设为「始终允许」，收到定位指令后可在后台获取并回传位置；若位置开关此前已开启，升级后需先关闭再重新打开，完成「前台定位 → 始终允许」两段授权
 
 现在非常欢迎各位来参与项目给我支持和改进建议！
 
@@ -58,7 +58,7 @@
 - Fixed the gray-block issue in the app picker; when the installed-apps list permission is missing, show an explanation and link to system settings
 - Unified liquid-glass top bars with page backgrounds; pairing history now supports long-press delete, multi-select batch delete and clear all
 - Updated the privacy policy for L1 / L2 / L3 remote control, bypass wake, recent notification text returns and installed-apps permission usage
-- Fixed background remote location permission: location can be set to "Allow all the time" so location requests can be fulfilled in the background
+- Fixed background remote location permission: location can be set to "Allow all the time" so location requests can be fulfilled in the background; if the Location switch was already on before upgrading, turn it off and on again to complete the two-step authorization (foreground → Allow all the time)
 
 Everyone is very welcome to join the project and share support and improvement suggestions!
 

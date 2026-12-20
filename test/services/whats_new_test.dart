@@ -429,11 +429,11 @@ void main() {
 
       expect(
         await manager.readWhatsNewChangelog(locale: zh),
-        '新增 L1/L2/L3 远程控制与旁路唤醒，并修复通知转发稳定性问题。',
+        '新增 L1/L2/L3 远程控制与旁路唤醒，并修复通知转发稳定性问题；升级后请将位置开关关闭再重新打开，完成「始终允许」后台定位授权。',
       );
       expect(
         await manager.readWhatsNewChangelog(locale: en),
-        'Added L1/L2/L3 remote control and bypass wake, with notification forwarding stability fixes.',
+        'Added L1/L2/L3 remote control and bypass wake, with notification forwarding stability fixes; after upgrading, toggle Location off and on again to grant background location ("Allow all the time").',
       );
       expect(await manager.readWhatsNewEntry(locale: zh), '完整中文更新内容');
       expect(
