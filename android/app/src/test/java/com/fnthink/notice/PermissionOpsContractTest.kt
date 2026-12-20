@@ -75,6 +75,7 @@ class PermissionOpsContractTest {
             "REQUEST_POST_NOTIFICATION_PERMISSION =",
             "REQUEST_CALL_LOG_PERMISSION =",
             "REQUEST_LOCATION_PERMISSION =",
+            "REQUEST_BACKGROUND_LOCATION_PERMISSION =",
         )) {
             assertFalse(
                 "请求码 `$code` 仍写在 MainActivity ⇒ 两处各写一份时回传判据会漂",
@@ -84,7 +85,7 @@ class PermissionOpsContractTest {
     }
 
     @Test
-    fun `PermissionOps 收齐全部权限方法与五个请求码`() {
+    fun `PermissionOps 收齐全部权限方法与六个请求码`() {
         val src = permissionOps()
         for (needle in listOf(
             "class PermissionOps(private val activity: Activity)",
@@ -92,6 +93,7 @@ class PermissionOpsContractTest {
             "fun requestPhonePermission(",
             "fun requestCallLogPermission(",
             "fun requestLocationPermission(",
+            "fun requestBackgroundLocationPermission(",
             "fun requestQueryAllPackagesPermission(",
             "fun isNotificationListenerPermissionGranted(",
             "fun requestNotificationListenerPermission(",
@@ -124,6 +126,7 @@ class PermissionOpsContractTest {
             "REQUEST_POST_NOTIFICATION_PERMISSION = 1003",
             "REQUEST_CALL_LOG_PERMISSION = 1004",
             "REQUEST_LOCATION_PERMISSION = 1005",
+            "REQUEST_BACKGROUND_LOCATION_PERMISSION = 1006",
             "PROMOTED_PERMISSION_REQUEST_CODE = 9101",
         )) {
             assertEquals("请求码 `$code` 必须只定义一次", 1, Regex(Regex.escape(code)).findAll(src).count())
@@ -131,6 +134,12 @@ class PermissionOpsContractTest {
         assertFalse(
             "PermissionOps 不许再依赖 MainActivity（那会把拆分退回原样）",
             src.contains(": MainActivity") || src.contains("MainActivity("),
+        )
+        assertTrue(
+            "Android 11+ 后台定位需引导到应用详情页设置「始终允许」",
+            src.contains("fun requestBackgroundLocationPermission()") &&
+                src.contains("Build.VERSION_CODES.R") &&
+                src.contains("openAppDetailsSettings()"),
         )
     }
 

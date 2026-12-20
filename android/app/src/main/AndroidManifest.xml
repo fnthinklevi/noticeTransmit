@@ -30,9 +30,14 @@
          申请入口在「可被远程读取的内容」那一页，不并进上面那条 READ_PHONE_STATE 的申请） -->
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <!-- T124 片C-2：远程「读最近一次定位」用（默认关的本机开关 + 一次"精确／大致"申请）。
-         ⚠ 不声明 ACCESS_BACKGROUND_LOCATION：后台读不到就诚实失败，不为它多开一条权限面 -->
+         2026-12-20：远程指令由后台服务执行，只给前台定位必定 location-unavailable；
+         补 ACCESS_BACKGROUND_LOCATION，按「先 FINE/COARSE、后单独申请后台」两段走
+         （Android 11+ 不能和前台权限同框申请），用户在系统设置选择「始终允许」。
+         ⚠ 仍不声明 location 类型前台服务：那会要求 FOREGROUND_SERVICE_LOCATION 且无权限时
+         会连带影响通知监听前台服务启动，本功能只需一次性后台定位。 -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <!-- T124 片C-3：远程「让这台拍一张」用（默认关的本机开关 + 一次 CAMERA 申请）。
          ⚠ 只在这台「有可见界面」时拍（Android 9+ 后台不许开相机、11+ 前台服务开相机还要
          专门类型与 while-in-use 许可 —— 那是另一条权限面，不在这一条里顺手开） -->

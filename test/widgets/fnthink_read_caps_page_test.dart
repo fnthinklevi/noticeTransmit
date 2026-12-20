@@ -21,6 +21,7 @@ void main() {
     bool contactsStored = false,
     Future<bool> Function()? isCallsGranted,
     Future<bool> Function()? isLocationGranted,
+    Future<bool> Function()? isLocationForegroundGranted,
     Future<bool> Function()? isCameraGranted,
     Future<bool> Function()? isContactsGranted,
     List<bool>? savedCalls,
@@ -29,6 +30,7 @@ void main() {
     List<bool>? savedContacts,
     List<int>? requestedCalls,
     List<int>? requestedLocation,
+    List<int>? requestedLocationBackground,
     List<int>? requestedCamera,
     List<int>? requestedContacts,
   }) async {
@@ -45,6 +47,10 @@ void main() {
           saveLocation: (v) async => savedLocation?.add(v),
           requestLocationPermission: () async => requestedLocation?.add(1),
           isLocationGranted: isLocationGranted ?? () async => false,
+          requestLocationBackgroundPermission: () async =>
+              requestedLocationBackground?.add(1),
+          isLocationForegroundGranted:
+              isLocationForegroundGranted ?? () async => false,
           loadCamera: () async => cameraStored,
           saveCamera: (v) async => savedCamera?.add(v),
           requestCameraPermission: () async => requestedCamera?.add(1),
@@ -202,6 +208,104 @@ void main() {
     expect(savedCalls, isEmpty);
     expect(switchOf(tester, 'location'), isTrue);
     expect(switchOf(tester, 'calls'), isFalse, reason: '通话记录那枚还该是关的');
+  });
+
+  testWidgets('位置两段式：先要前台，再单独要后台；两段都给了才落开', (tester) async {
+    final savedLocation = <bool>[];
+    final requestedForeground = <int>[];
+    final requestedBackground = <int>[];
+    var foreground = false;
+    var background = false;
+    await pump(
+      tester,
+      isLocationForegroundGranted: () async => foreground,
+      isLocationGranted: () async => foreground && background,
+      savedLocation: savedLocation,
+      requestedLocation: requestedForeground,
+      requestedLocationBackground: requestedBackground,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('fnthink-read-location-switch')),
+    );
+    await tester.pumpAndSettle();
+    expect(requestedForeground.length, 1, reason: '第一段先申请前台定位');
+    expect(requestedBackground, isEmpty, reason: '前台没给之前不许申请后台定位');
+    expect(savedLocation, isEmpty);
+    expect(switchOf(tester, 'location'), isFalse);
+
+    // 前台给了，回前台触发复核 → 补发第二段后台定位，仍不落开。
+    foreground = true;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(requestedForeground.length, 1);
+    expect(requestedBackground.length, 1, reason: '前台已给时单独补发后台定位');
+    expect(savedLocation, isEmpty, reason: '后台定位还没给，不许先落开');
+    expect(switchOf(tester, 'location'), isFalse);
+
+    // 系统设置里选了「始终允许」再回来 → 两段齐了才落开。
+    background = true;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(savedLocation, [true]);
+    expect(switchOf(tester, 'location'), isTrue);
+  });
+
+  testWidgets('位置：前台已有、后台没有 ⇒ 点开关直接要后台定位（不重复弹前台）', (tester) async {
+    final savedLocation = <bool>[];
+    final requestedForeground = <int>[];
+    final requestedBackground = <int>[];
+    var background = false;
+    await pump(
+      tester,
+      isLocationForegroundGranted: () async => true,
+      isLocationGranted: () async => background,
+      savedLocation: savedLocation,
+      requestedLocation: requestedForeground,
+      requestedLocationBackground: requestedBackground,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('fnthink-read-location-switch')),
+    );
+    await tester.pumpAndSettle();
+    expect(requestedForeground, isEmpty, reason: '前台已给，不再重复弹前台');
+    expect(requestedBackground.length, 1);
+    expect(savedLocation, isEmpty);
+    expect(switchOf(tester, 'location'), isFalse);
+
+    background = true;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(savedLocation, [true]);
+    expect(switchOf(tester, 'location'), isTrue);
+  });
+
+  testWidgets('位置后台被拒 ⇒ 保持关、只挂位置说明，且不重复弹后台申请', (tester) async {
+    final savedLocation = <bool>[];
+    final requestedForeground = <int>[];
+    final requestedBackground = <int>[];
+    await pump(
+      tester,
+      isLocationForegroundGranted: () async => true,
+      isLocationGranted: () async => false,
+      savedLocation: savedLocation,
+      requestedLocation: requestedForeground,
+      requestedLocationBackground: requestedBackground,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('fnthink-read-location-switch')),
+    );
+    await tester.pumpAndSettle();
+    expect(requestedBackground.length, 1);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(requestedBackground.length, 1, reason: '被拒后不自动重复拉起系统设置');
+    expect(savedLocation, isEmpty);
+    expect(switchOf(tester, 'location'), isFalse);
+    expect(
+      find.byKey(const ValueKey('fnthink-read-location-denied')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('位置被拒 ⇒ 只挂位置那一条说明，不串到通话记录行底下', (tester) async {

@@ -48,7 +48,9 @@ class FnthinkReadCapsPage extends StatefulWidget {
     this.loadLocation,
     this.saveLocation,
     this.requestLocationPermission,
+    this.requestLocationBackgroundPermission,
     this.isLocationGranted,
+    this.isLocationForegroundGranted,
     this.loadCamera,
     this.saveCamera,
     this.requestCameraPermission,
@@ -71,7 +73,11 @@ class FnthinkReadCapsPage extends StatefulWidget {
   final Future<bool> Function()? loadLocation;
   final Future<void> Function(bool enabled)? saveLocation;
   final Future<void> Function()? requestLocationPermission;
+  final Future<void> Function()? requestLocationBackgroundPermission;
   final Future<bool> Function()? isLocationGranted;
+
+  /// 仅前台定位是否已授予（两段式定位权限的第一段；生产默认走 PermissionService）。
+  final Future<bool> Function()? isLocationForegroundGranted;
 
   final Future<bool> Function()? loadCamera;
   final Future<void> Function(bool enabled)? saveCamera;
@@ -105,6 +111,7 @@ class _ReadCapRowSpec {
     required this.save,
     required this.requestPermission,
     required this.isGranted,
+    this.requestFollowUpPermission,
   });
 
   final String id;
@@ -119,6 +126,10 @@ class _ReadCapRowSpec {
   final Future<void> Function(bool enabled) save;
   final Future<void> Function() requestPermission;
   final Future<bool> Function() isGranted;
+
+  /// 两段式权限的补发口（仅位置行）：首段已给但终态未 ready 时调用；
+  /// 回 true = 已发起第二段并继续等 resumed；回 false = 不再补发，按被拒处理。
+  final Future<bool> Function()? requestFollowUpPermission;
 }
 
 /// 一行的运行态。`value == null` = 还没读出来（第一帧画**关** —— 默认关是这条纪律的基数，
@@ -134,6 +145,11 @@ class _FnthinkReadCapsPageState extends State<FnthinkReadCapsPage>
 
   /// 系统权限框正开着的那一行（等用户答复）。resumed 那一路用它决定要不要复核、复核谁。
   String? _awaitingId;
+
+  /// 本轮是否已经发起过后台定位申请（位置行两段式用）：
+  /// 前台权限已有 → 首次点开关直接申请后台；前台刚拿到 → resumed 后再补发一次后台。
+  /// 防止被拒返回时重复弹第二段，也避免无关 resumed 重复拉起系统设置。
+  bool _locationBackgroundRequested = false;
 
   /// 行描述（在 build 里按 l10n 建一次）。resumed 那一路也要用它，所以缓存住。
   List<_ReadCapRowSpec>? _specs;
@@ -183,10 +199,12 @@ class _FnthinkReadCapsPageState extends State<FnthinkReadCapsPage>
           st.value = false;
           st.note = null;
           if (_awaitingId == spec.id) _awaitingId = null;
+          if (spec.id == 'location') _locationBackgroundRequested = false;
         });
       }
       return;
     }
+    if (spec.id == 'location') _locationBackgroundRequested = false;
     // 已经有权限（上一次会话给的）⇒ 不重复弹框，直接落开。
     final already = await spec.isGranted();
     if (!already) {
@@ -210,6 +228,7 @@ class _FnthinkReadCapsPageState extends State<FnthinkReadCapsPage>
         st.value = true;
         st.note = null;
         if (_awaitingId == spec.id) _awaitingId = null;
+        if (spec.id == 'location') _locationBackgroundRequested = false;
       });
     }
   }
@@ -225,13 +244,26 @@ class _FnthinkReadCapsPageState extends State<FnthinkReadCapsPage>
         st.value = true;
         st.note = null;
         _awaitingId = null;
+        if (spec.id == 'location') _locationBackgroundRequested = false;
       });
-    } else {
-      setState(() {
-        _awaitingId = null;
-        st.note = spec.deniedText;
-      });
+      return;
     }
+    // 两段式（仅位置）：前台已给但后台未给 → 补发后台定位申请，继续等下一次 resumed。
+    final advance = spec.requestFollowUpPermission;
+    if (advance != null &&
+        !(spec.id == 'location' && _locationBackgroundRequested)) {
+      final launched = await advance();
+      if (!mounted) return;
+      if (launched) {
+        setState(() => st.note = null);
+        return;
+      }
+    }
+    setState(() {
+      _awaitingId = null;
+      st.note = spec.deniedText;
+      if (spec.id == 'location') _locationBackgroundRequested = false;
+    });
   }
 
   Future<bool> _callsGranted() async {
@@ -248,14 +280,45 @@ class _FnthinkReadCapsPageState extends State<FnthinkReadCapsPage>
 
   Future<bool> _locationGranted() async {
     if (widget.isLocationGranted != null) return widget.isLocationGranted!();
+    return GetIt.instance<PermissionService>().isLocationPermissionGranted(
+      requireBackground: true,
+    );
+  }
+
+  Future<bool> _locationForegroundGranted() async {
+    if (widget.isLocationForegroundGranted != null) {
+      return widget.isLocationForegroundGranted!();
+    }
     return GetIt.instance<PermissionService>().isLocationPermissionGranted();
   }
 
+  Future<void> _requestLocationBackgroundPermission() async {
+    if (widget.requestLocationBackgroundPermission != null) {
+      return widget.requestLocationBackgroundPermission!();
+    }
+    await GetIt.instance<PermissionService>()
+        .requestLocationBackgroundPermission();
+  }
+
   Future<void> _requestLocationPermission() async {
+    // 两段式：没前台先要前台；前台已有则直接补后台定位（「始终允许」）。
+    if (await _locationForegroundGranted()) {
+      _locationBackgroundRequested = true;
+      await _requestLocationBackgroundPermission();
+      return;
+    }
     if (widget.requestLocationPermission != null) {
       return widget.requestLocationPermission!();
     }
     await GetIt.instance<PermissionService>().requestLocationPermission();
+  }
+
+  Future<bool> _requestLocationFollowUp() async {
+    if (_locationBackgroundRequested) return false;
+    if (!await _locationForegroundGranted()) return false;
+    _locationBackgroundRequested = true;
+    await _requestLocationBackgroundPermission();
+    return true;
   }
 
   Future<bool> _cameraGranted() async {
@@ -307,6 +370,7 @@ class _FnthinkReadCapsPageState extends State<FnthinkReadCapsPage>
         save: widget.saveLocation ?? setFnthinkReadLocationEnabled,
         requestPermission: _requestLocationPermission,
         isGranted: _locationGranted,
+        requestFollowUpPermission: _requestLocationFollowUp,
       ),
       _ReadCapRowSpec(
         id: 'camera',

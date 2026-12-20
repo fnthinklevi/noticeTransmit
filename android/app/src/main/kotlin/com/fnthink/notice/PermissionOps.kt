@@ -39,8 +39,12 @@ internal class PermissionOps(private val activity: Activity) {
 
         // T124 片C-2：定位那一档（FINE+COARSE **一起**申请是系统的形状 —— Android 12+ 的
         // "精确／大致"二选一就长在那一次弹框里；这不是"打包两条面"，而是一条面的两种精度）。
-        // ⚠ 不申请 ACCESS_BACKGROUND_LOCATION：后台读不到就诚实失败（location-unavailable）。
+        // 2026-12-20：远程指令由后台服务执行，只给前台定位会被 Android 10+ 拒绝；后台定位
+        // 必须**另起一次**申请（Android 11+ 同框申请会被系统忽略），故有第二个请求码。
         internal const val REQUEST_LOCATION_PERMISSION = 1005
+
+        /** T124 片C-2 第二段：后台定位（ACCESS_BACKGROUND_LOCATION），前台定位已授予后才发起。 */
+        internal const val REQUEST_BACKGROUND_LOCATION_PERMISSION = 1006
 
         /** T55：提升/悬浮通知的请求码；与 T84 那批 71–78 不重叠。 */
         internal const val PROMOTED_PERMISSION_REQUEST_CODE = 9101
@@ -78,7 +82,7 @@ internal class PermissionOps(private val activity: Activity) {
     }
 
     /**
-     * T124 片C-2：定位的**一次**申请（FINE+COARSE 同框 —— 见 [REQUEST_LOCATION_PERMISSION] 上那句）。
+     * T124 片C-2：定位第一段申请（FINE+COARSE 同框 —— 见 [REQUEST_LOCATION_PERMISSION] 上那句）。
      */
     fun requestLocationPermission() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -91,6 +95,28 @@ internal class PermissionOps(private val activity: Activity) {
                 REQUEST_LOCATION_PERMISSION,
             )
         }
+    }
+
+    /**
+     * T124 片C-2 第二段：申请后台定位。Android 11+ 不再弹「始终允许」同框权限框，
+     * 直接打开本应用系统详情页让用户把位置权限改成「始终允许」；Android 10 走权限弹框。
+     * 调用前必须已有前台定位权限（否则系统会直接忽略，见 [hasForegroundLocationPermission]）。
+     */
+    fun requestBackgroundLocationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+            !hasForegroundLocationPermission()
+        ) {
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            openAppDetailsSettings()
+            return
+        }
+        ActivityCompat.requestPermissions(
+            activity,
+            arrayOf(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION),
+            REQUEST_BACKGROUND_LOCATION_PERMISSION,
+        )
     }
 
     fun requestQueryAllPackagesPermission() {
@@ -218,8 +244,8 @@ internal class PermissionOps(private val activity: Activity) {
         }
     }
 
-    /** T124 片C-2：FINE 或 COARSE **任一**给了就算给了（"大致位置"是能用的一种，不是拒绝）。 */
-    fun isLocationPermissionGranted(): Boolean {
+    /** 前台定位：FINE 或 COARSE **任一**给了就算给了（"大致位置"是能用的一种，不是拒绝）。 */
+    private fun hasForegroundLocationPermission(): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
         val fine = ContextCompat.checkSelfPermission(
             activity,
@@ -230,6 +256,27 @@ internal class PermissionOps(private val activity: Activity) {
             android.Manifest.permission.ACCESS_COARSE_LOCATION,
         ) == PackageManager.PERMISSION_GRANTED
         return fine || coarse
+    }
+
+    /** Android 10+ 的后台定位权限；10 以下没有这一档，给了前台就算完整。 */
+    private fun hasBackgroundLocationPermission(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return true
+        return ContextCompat.checkSelfPermission(
+            activity,
+            android.Manifest.permission.ACCESS_BACKGROUND_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    /**
+     * 定位权限状态。
+     * - 默认只问前台（FINE/COARSE 任一），兼容旧调用；
+     * - [requireBackground] = true：同时要求 Android 10+ 后台定位已授予，读页开关据此决定
+     *   是否还能在后台执行远程 `location:get`。
+     */
+    fun isLocationPermissionGranted(requireBackground: Boolean = false): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
+        if (!hasForegroundLocationPermission()) return false
+        return !requireBackground || hasBackgroundLocationPermission()
     }
 
     fun requestBatteryOptimization() {

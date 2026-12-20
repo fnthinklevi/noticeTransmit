@@ -72,12 +72,19 @@ internal class PermissionChannelHandler(activity: MainActivity) : ChannelHandler
                 result.success(true)
             }
             // T124 片C-2：定位那一格（FINE+COARSE 一起申请是系统"精确／大致"那一次弹框的形状；
-            // 判据收在 permissionOps.isLocationPermissionGranted 一枚方法里 —— 大致也算给了）
+            // 判据收在 permissionOps.isLocationPermissionGranted 一枚方法里 —— 大致也算给了）。
+            // 2026-12-20：call.arguments == "background" 时问/申请第二段后台定位（同一方法名，
+            // 不新增通道方法）；无参数仍按前台定位处理，兼容旧调用方。
             "isLocationPermissionGranted" -> {
-                result.success(ops.isLocationPermissionGranted())
+                val requireBackground = call.arguments as? String == "background"
+                result.success(ops.isLocationPermissionGranted(requireBackground))
             }
             "requestLocationPermission" -> {
-                ops.requestLocationPermission()
+                if (call.arguments as? String == "background") {
+                    ops.requestBackgroundLocationPermission()
+                } else {
+                    ops.requestLocationPermission()
+                }
                 result.success(true)
             }
             "canQueryAllPackages" -> {

@@ -87,9 +87,12 @@ class PermissionService {
     }
   }
 
-  Future<void> _requestPermission(String methodName) async {
+  Future<void> _requestPermission(
+    String methodName, [
+    Object? arguments,
+  ]) async {
     try {
-      await _channel.invokeMethod(methodName);
+      await _channel.invokeMethod(methodName, arguments);
     } catch (e) {
       debugPrint('权限请求失败 $methodName: $e');
     }
@@ -254,17 +257,30 @@ class PermissionService {
   /// T124 片C-2：定位那一格（`ACCESS_FINE_LOCATION` + `ACCESS_COARSE_LOCATION`）。
   ///
   /// ⚠ 两枚**一起申请**是系统的形状（Android 12+ 的"精确／大致"二选一就长这一次弹框里），
-  /// 不是"打包两条权限面"；另一条既有的是 `locationAlways`（后台定位）——**不申请它**，
-  /// 后台读不到就诚实失败（`location-unavailable`），不为它多开一条权限面。
+  /// 不是"打包两条权限面"；另一条是 `locationAlways`（后台定位）—— Android 11+ 不能和前台
+  /// 权限同框申请，先 [requestLocationPermission] 拿到前台，再用
+  /// [requestLocationBackgroundPermission] 单独申请/引导到「始终允许」。
+  /// 远程指令在后台服务里执行，两段都拿到才可后台定位；否则诚实失败（`location-unavailable`）。
   /// ⚠ 走原生而不是 `permission_handler`：那一枚的组语义会把"给了大致"读成"没给"，
   /// 而大致位置**能用**（精度随结果带出去）—— 判据收在原生一枚方法里。
   Future<void> requestLocationPermission() =>
       _requestPermission('requestLocationPermission');
 
+  /// T124 片C-2 第二段：申请后台定位（底层复用 `requestLocationPermission` + `"background"` 参数，
+  /// 不新增通道方法）。Android 10+ 才有效，低于 10 由原生直接忽略。
+  Future<void> requestLocationBackgroundPermission() =>
+      _requestPermission('requestLocationPermission', 'background');
+
   /// 定位权限当前给没给（**FINE 或 COARSE 任一**；读不出来按未授予处理）。
-  Future<bool> isLocationPermissionGranted() async {
+  /// [requireBackground] = true 时还要求 Android 10+ 后台定位已授予（「始终允许」）。
+  Future<bool> isLocationPermissionGranted({
+    bool requireBackground = false,
+  }) async {
     try {
-      return await _channel.invokeMethod<bool>('isLocationPermissionGranted') ??
+      return await _channel.invokeMethod<bool>(
+            'isLocationPermissionGranted',
+            requireBackground ? 'background' : null,
+          ) ??
           false;
     } catch (e) {
       debugPrint('检查定位权限失败（按未授予处理）: $e');
