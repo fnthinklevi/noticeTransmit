@@ -390,7 +390,7 @@ noticeTransmit/
 ├── docs/                                 # server_deploy_and_update_guide.md · cert_rotation_runbook.md (internal ledgers stay out of the repo)
 ├── .github/                              # workflows/ (CI) and scripts/ (format, version consistency, local release)
 ├── assets/                               # Resource files
-├── pubspec.yaml                          # Flutter configuration (version: 1.6.13+223)
+├── pubspec.yaml                          # Flutter configuration (version: 1.6.13+224)
 └── README.md
 ```
 
@@ -503,7 +503,7 @@ committed back (`--fix`), while PR / fork runs fail the build and ask for a loca
 | Dart test lines (test/) | 109632 <!--k:dart_loc_test--> |
 | Kotlin lines (android main) | 30001 <!--k:kotlin_loc_main--> |
 | Kotlin test lines (android test) | 24124 <!--k:kotlin_loc_test--> |
-| App version (pubspec) | 1.6.13+223 <!--k:app_version--> |
+| App version (pubspec) | 1.6.13+224 <!--k:app_version--> |
 | Database schema version | 31 <!--k:db_version--> |
 | Flutter (CI pin) | 3.47.7 <!--k:flutter_version--> |
 | Dart SDK floor (pubspec) | 3.13.0 <!--k:dart_sdk--> |

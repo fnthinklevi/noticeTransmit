@@ -2,9 +2,9 @@
 
 > 每个版本条目均为中英双版：先完整中文版，分隔线后为逐条对应的英文翻译。
 
-### v1.6.13+223 - 2026-12-19
+### v1.6.13+224 - 2026-12-20
 
-**远程控制三档与旁路唤醒，通知转发稳定性提升（1.6.13 build 223）**
+**远程控制三档与旁路唤醒，通知转发稳定性提升（1.6.13 build 224）**
 
 🎛️ 远程控制三档细分
 - 新增 L1 只读基础状态查询（电量、电池温度、信号、网络、设备信息、存储与内存），配对后即可使用
@@ -28,12 +28,13 @@
 - 应用选择弹层修复灰块问题；缺少读取已安装应用列表权限时，提供说明并跳转系统设置授权
 - 液态玻璃顶栏与页面底色统一；配对历史支持长按删除、多选批量删除与全部清空
 - 隐私政策同步最新说明，补充 L1 / L2 / L3 远程控制、旁路唤醒、最近通知原文回传与应用列表权限用途
+- 修复后台远程定位权限：支持将位置权限设为「始终允许」，收到定位指令后可在后台获取并回传位置
 
 现在非常欢迎各位来参与项目给我支持和改进建议！
 
 ---
 
-**Three-level remote control, bypass wake, and more reliable notification forwarding (1.6.13 build 223)**
+**Three-level remote control, bypass wake, and more reliable notification forwarding (1.6.13 build 224)**
 
 🎛️ Three-level remote control
 - Added L1 read-only basic status queries (battery, battery temperature, signal, network, device info, storage and memory), available once paired
@@ -57,6 +58,7 @@
 - Fixed the gray-block issue in the app picker; when the installed-apps list permission is missing, show an explanation and link to system settings
 - Unified liquid-glass top bars with page backgrounds; pairing history now supports long-press delete, multi-select batch delete and clear all
 - Updated the privacy policy for L1 / L2 / L3 remote control, bypass wake, recent notification text returns and installed-apps permission usage
+- Fixed background remote location permission: location can be set to "Allow all the time" so location requests can be fulfilled in the background
 
 Everyone is very welcome to join the project and share support and improvement suggestions!
 
