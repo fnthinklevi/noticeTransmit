@@ -47,7 +47,7 @@ Android 端「通知推送助手」：监听通知栏消息 → 规则引擎过�
 | 路径 | 内容 |
 |---|---|
 | `lib/` | Dart：`pages/`（页面）、`services/`（服务层，业务主体）、`models/`、`widgets/`、`database/`、`l10n/` |
-| `android/app/src/main/kotlin/com/fnthink/notice/` | Kotlin：`channels/`（8 Handler + `ChannelDispatcher`，共 153 个方法）、服务、保活、通道发送 |
+| `android/app/src/main/kotlin/com/fnthink/notice/` | Kotlin：`channels/`（9 Handler + `ChannelDispatcher`，另含 worker/engine 独立通道，共 154 个方法）、服务、保活、通道发送 |
 | `android/app/src/test/` | Kotlin 单测（含大量**读源码文本**的静态契约守卫） |
 | `server/` | Express 5 服务端 + `public/`（官网/后台静态页）+ `protocol/fnthink-v1.json`（跨端契约单一真值）+ `tools/`（头块 stamp / manifest） |
 | `packages/fnthink_push/` | 幻念推送协议的共享 Dart 包 |
@@ -129,7 +129,7 @@ $env:RELEASE_REUSE_BUILD="1"; & "d:\Program Files\Git\bin\bash.exe" .github/scri
 - **数据库迁移只向前兼容**：schema 变更走 `onUpgrade` 增量迁移，不许重建空库、不许丢历史记录；迁移脚本要有测试。
 - **契约单真值**：跨端字段以 `server/protocol/fnthink-v1.json` 为准，客户端/服务端/向量表三处断言；不要在一端"顺手"改名。
 - **公开文档不许引用不入库的 `docs/*`**：README / README-en / CONTRIBUTING / server/README 里别写 `docs/...` 链接（`deploy_hygiene_guard_test.dart` 守卫，写了就是死链）；内部文档只在本地文档之间互引。
-- **MethodChannel 双端契约**：新增 / 删除方法要同时改 Kotlin Handler 与 Dart 调用方，并同步 `test/services/channel_method_parity_test.dart` 的总数（153）与按域分布；漏登记必红（方向 1：Dart 调用了 Kotlin 没定义 = 运行时 `MissingPluginException`）。
+- **MethodChannel 双端契约**：新增 / 删除方法要同时改 Kotlin Handler 与 Dart 调用方，并同步 `test/services/channel_method_parity_test.dart` 的总数（154）与按域分布；漏登记必红（方向 1：Dart 调用了 Kotlin 没定义 = 运行时 `MissingPluginException`）。
 - **注释与文档写事实**：写明「为什么」和踩过的坑；不确定的数字先跑命令再写。
 - **六份治理文档的职责边界（每次会话开工读、收尾按需更新）**：
   - `AGENTS.md`（入库）：**工作规则与入口**。只写怎么干活、常用命令、硬规矩与文档职责；流程/规则变化时更新；不写技术细节、任务清单与历史流水。

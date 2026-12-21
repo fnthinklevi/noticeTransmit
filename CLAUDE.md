@@ -42,7 +42,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - 主通道 `com.fnthink.notice/notification`，由 `MainActivity.configureFlutterEngine` 装配，`channels/ChannelDispatcher.kt` 按方法名依序分发给各域 Handler。继承 `ChannelScope(context)` 的 Handler 不依赖 Activity，也会注册进后台 `FnthinkServiceEngine`；继承 `ChannelHandler(activity)` 的才可跳系统页/申请权限。
 - 另有不走分发器的独立通道：`FnthinkPresenceWorker`、`FnthinkFanoutWorker`、`FnthinkServiceEngine` 自己注册的回调。
-- 方法总数与按域分布由 `test/services/channel_method_parity_test.dart` 锁定（现读期望 **154**，含 worker/engine 的 5 枚；`AGENTS.md` 里写的 153 已过时）。同一测试还断言「Dart 调用的方法名 ⊆ Kotlin 已定义」——新增/改名必须双端同步并更新该测试。
+- 方法总数与按域分布由 `test/services/channel_method_parity_test.dart` 锁定（现读期望 **154**，含 worker/engine 的 5 枚）。同一测试还断言「Dart 调用的方法名 ⊆ Kotlin 已定义」——新增/改名必须双端同步并更新该测试。
 
 ### 单一真值（改这里，不要改调用点）
 
