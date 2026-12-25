@@ -91,6 +91,18 @@ void main() {
     }
   });
 
+  test('主页三个 tab 走横向 PageView：支持左右滑动、平滑切页并保留各页状态', () {
+    final src = source('lib/pages/main_page.dart');
+    expect(src, contains('PageView('));
+    expect(src, contains('controller: _pageController'));
+    expect(src, contains('onPageChanged: _onPageChanged'));
+    expect(src, contains('allowImplicitScrolling: true'));
+    expect(src, contains('_KeepAlivePage'));
+    expect(src, contains('AutomaticKeepAliveClientMixin'));
+    expect(src, contains('animateToPage('));
+    expect(src, contains('_pageController.dispose()'));
+  });
+
   test('每个被点的 tab 都存在"限定 GlassTabBar"的写法', () {
     // 比对前折叠空白：格式化器会把 finder 折行或并成一行，按字面多行匹配会静默失效。
     final files = {

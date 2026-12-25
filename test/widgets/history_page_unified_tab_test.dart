@@ -674,7 +674,7 @@ void main() {
       expect(find.text('机箱温度 50度'), findsOneWidget, reason: '速度不够时按累计位移判方向');
     });
 
-    testWidgets('切档有过渡动画：旧档先滑出，过半才换内容', (tester) async {
+    testWidgets('切档平滑动效：新旧两档同屏横向滑动，结束后只留新档', (tester) async {
       await pump(tester);
       await tester.fling(find.text('微信消息'), const Offset(-400, 0), 1200);
       await tester.pump();
@@ -684,12 +684,12 @@ void main() {
         reason: '动画第 0 帧就换了内容 ⇒ 又退化成硬切',
       );
       await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('微信消息'), findsOneWidget, reason: '过渡中旧档应保留在画面里向左滑出');
       expect(
-        find.text('微信消息'),
+        find.text('机箱温度 50度'),
         findsOneWidget,
-        reason: '中点（160ms）之前不该换档 —— 旧档要完整滑出去',
+        reason: '新档应同时从另一侧滑入，而不是等旧档滑出整屏后再出现（避免中间露白）',
       );
-      await tester.pump(const Duration(milliseconds: 100));
       await tester.pumpAndSettle();
       expect(find.text('机箱温度 50度'), findsOneWidget);
       expect(find.text('微信消息'), findsNothing);

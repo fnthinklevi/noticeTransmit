@@ -85,8 +85,76 @@ class MainPage extends StatefulWidget {
   State<MainPage> createState() => _MainPageState();
 }
 
+/// PageView 里的 tab 页保活壳：滑走/切走再回来时保留页面 State 与滚动位置。
+class _KeepAlivePage extends StatefulWidget {
+  const _KeepAlivePage({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_KeepAlivePage> createState() => _KeepAlivePageState();
+}
+
+class _KeepAlivePageState extends State<_KeepAlivePage>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
+}
+
 class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   int _currentIndex = 0;
+
+  /// 三个 tab 的横向分页容器：支持左右滑动切换，也承载底栏点击时的平滑动效。
+  final PageController _pageController = PageController();
+
+  /// 程序化跨页动画（如首页直接点「更多」）会途经中间页，期间不让 onPageChanged
+  /// 把选中态改回中间页；每次点击递增序号，旧动画结束时不覆盖新目标。
+  bool _programmaticTabSwitch = false;
+  int _tabAnimationSerial = 0;
+
+  /// 底栏点击切 tab：更新选中态并平滑滚到目标页（而不是硬切）。
+  void _selectTab(int index) {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    if (index == 2) unawaited(_refreshFnthinkChannels());
+    final changed = index != _currentIndex;
+    if (changed) {
+      setState(() => _currentIndex = index);
+    }
+    if (changed && _pageController.hasClients) {
+      final serial = ++_tabAnimationSerial;
+      _programmaticTabSwitch = true;
+      _pageController
+          .animateToPage(
+            index,
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeOutCubic,
+          )
+          .whenComplete(() {
+            if (!mounted || serial != _tabAnimationSerial) return;
+            _programmaticTabSwitch = false;
+            final settled = _pageController.hasClients
+                ? _pageController.page?.round()
+                : index;
+            if (settled != null && settled != _currentIndex) {
+              setState(() => _currentIndex = settled);
+            }
+          });
+    }
+  }
+
+  /// 左右滑动落到某一页时，与底栏点击共用同一套选中态/刷新副作用。
+  void _onPageChanged(int index) {
+    if (_programmaticTabSwitch || index == _currentIndex) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    if (index == 2) unawaited(_refreshFnthinkChannels());
+    setState(() => _currentIndex = index);
+  }
 
   /// 幻念远程控制那一页的依赖（T97 片C）。**在 State 上建一次**：hub 那一行的前置
   /// 与"点进去要推的那张页"用的是同一份 —— 两份就迟早一个读 prefs 一个读另一处。
@@ -578,6 +646,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _batteryService.stopRefreshTimer();
     _healthProbeTimer?.cancel();
+    _pageController.dispose();
     super.dispose();
   }
 
@@ -845,7 +914,15 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
               clock: DateTime.now,
             ),
           Expanded(
-            child: IndexedStack(index: _currentIndex, children: pages),
+            // PageView：三页横向排布，左右滑动可按页切换；KeepAlive 保留每页状态
+            // （离开 tab 再回来不重建、不丢滚动位置）。allowImplicitScrolling 让
+            // 相邻 tab 提前构建，起滑时不卡在首帧构建上。
+            child: PageView(
+              controller: _pageController,
+              allowImplicitScrolling: true,
+              onPageChanged: _onPageChanged,
+              children: [for (final page in pages) _KeepAlivePage(child: page)],
+            ),
           ),
         ],
       ),
@@ -855,13 +932,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
         // 用户看到的那层遮罩）。lens 仍用 premium，保住 demo 的折射效果。
         backgroundQuality: GlassQuality.minimal,
         selectedIndex: _currentIndex,
-        onTabSelected: (index) {
-          ScaffoldMessenger.of(context).hideCurrentSnackBar();
-          // 切到「更多」那一tab 时重取幻念通道那一份读数（T103）：新建／删除／启停都发生在
-          // 从引擎 hub 或从这一页本身 push 出去的页面里，回到这一tab 就得报最新的数。
-          if (index == 2) unawaited(_refreshFnthinkChannels());
-          setState(() => _currentIndex = index);
-        },
+        onTabSelected: _selectTab,
         // demo 同款：显式铺满整行，否则 GlassTabBar 默认 ~70dp 会把三格居中、指示器偏左。
         tabWidth: (MediaQuery.sizeOf(context).width - 58) / 3,
         tabs: [

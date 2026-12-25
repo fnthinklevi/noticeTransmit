@@ -1,29 +1,23 @@
 part of 'history_page.dart';
 
-// 内容区左右滑切档：速度/位移判据、两段式动画与方向切换。
+// 内容区左右滑切档：速度/位移判据、平滑横向滑动动画与方向切换。
 // R3 拆分：extension 挂在 _HistoryPageState 上（同 library），行为与拆分前完全一致。
 // ignore_for_file: invalid_use_of_protected_member
 extension _HistoryPageSwipe on _HistoryPageState {
-  void _onSwipeTick() {
-    if (!_swipeAnimating || _swipeSwitched) return;
-    if (_swipeController.value < 0.5) return;
-    _swipeSwitched = true;
-    final target = _swipeTarget;
-    if (target != null) _setDirection(target);
-  }
-
   void _animateDirectionSwitch(String target, {required bool forward}) {
     if (_swipeAnimating) return;
+    final context = this.context;
+    final oldBody = _buildSwipeBody(context, AppLocalizations.of(context));
     _swipeAnimating = true;
-    _swipeSwitched = false;
-    _swipeTarget = target;
     _swipeForward = forward;
+    _swipeOldBody = oldBody;
+    // 先换账本取新档数据；旧档内容已冻结在 _swipeOldBody 里，动画期间两档同时平移。
+    _setDirection(target);
     _swipeController.forward(from: 0).whenComplete(() {
       if (!mounted) return;
       setState(() {
         _swipeAnimating = false;
-        _swipeSwitched = false;
-        _swipeTarget = null;
+        _swipeOldBody = null;
         _swipeController.value = 0;
       });
     });
@@ -33,23 +27,9 @@ extension _HistoryPageSwipe on _HistoryPageState {
   void _cancelSwipeAnimation() {
     if (!_swipeAnimating) return;
     _swipeAnimating = false;
-    _swipeSwitched = true;
-    _swipeTarget = null;
+    _swipeOldBody = null;
     _swipeController.stop();
     _swipeController.value = 0;
-  }
-
-  /// 当前动画帧的横向位移（以屏宽为 1）。
-  double _swipeOffsetFraction() {
-    if (!_swipeAnimating) return 0;
-    final t = _swipeController.value;
-    final dir = _swipeForward ? 1.0 : -1.0;
-    if (t <= 0.5) {
-      final p = Curves.easeOutCubic.transform(t / 0.5);
-      return -dir * p;
-    }
-    final p = Curves.easeOutCubic.transform((t - 0.5) / 0.5);
-    return dir * (1 - p);
   }
 
   /// 内容区左右滑切档。走的是与点顶部芯片**同一条** `_setDirection`：

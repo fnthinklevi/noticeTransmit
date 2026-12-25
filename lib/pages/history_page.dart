@@ -353,7 +353,7 @@ class _HistoryPageState extends State<HistoryPage>
     _swipeController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 320),
-    )..addListener(_onSwipeTick);
+    );
     // 点通知跳进来时带上的那一条（T83）。抄进 State 而不是每次读 widget：
     // 它是一次**待兑现的意图**，兑现过就要能清空，而 widget 的字段是不变的。
     _pendingFocusMessageId = widget.focusMessageId;
@@ -430,14 +430,13 @@ class _HistoryPageState extends State<HistoryPage>
   /// 轻扫有速度看速度，慢慢拖到半屏也有位移可看 —— 只认速度会让慢拖失灵。
   double _swipeDx = 0;
 
-  /// 左右滑切档的过渡动画：旧内容滑出（0→0.5）→ 中点换档 → 新内容滑入（0.5→1）。
-  ///
-  /// 为什么在中点才换：_setDirection 会换数据源并触发异步读表，若一开始就换，
-  /// 滑出的是"新档的加载中"而不是用户眼前那一屏；中点换能让旧档完整滑走。
+  /// 左右滑切档的过渡动画：旧档快照与新档内容同时横向平移（旧档向左滑出、
+  /// 新档从右侧滑入），不再等旧档滑完一整屏才换内容，避免中间露出整屏空白。
   late final AnimationController _swipeController;
   bool _swipeAnimating = false;
-  bool _swipeSwitched = false;
-  String? _swipeTarget;
+
+  /// 动画期间冻结的旧档内容（同一 Widget 实例不会再被重建）；动画结束清空。
+  Widget? _swipeOldBody;
 
   /// 动画方向：true = 左滑切下一档（旧内容向左、新内容从右入），false 反之。
   bool _swipeForward = true;
@@ -451,6 +450,95 @@ class _HistoryPageState extends State<HistoryPage>
     super.dispose();
   }
 
+  /// 当前档的内容区（转发行 / 收件 / 发出 / 加载态 / 空态）。
+  /// 抽成方法是为了滑切动画开始时能先把**旧档**这一整棵 Widget 冻结成快照。
+  Widget _buildSwipeBody(BuildContext context, AppLocalizations l10n) {
+    final searchMode = _hasActiveFilter;
+    final records = _displayedRecords;
+    // 批量模式下转发行只显示记录（不混排组行）
+    final rows = _selectMode && !_isFnthinkTab ? records : _forwardedRows;
+    if (_direction == 'received' || _direction == 'sent') {
+      return _buildInboxView(l10n);
+    }
+    if (_searchResults == null) {
+      // 头一页还没回来（T133 量级①：无筛选也要当场拉第一页）。
+      // 不给"空列表"闪一下：那一闪读起来就是"历史被清了"。
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (rows.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.inbox_outlined,
+              size: 56,
+              color: AppColors.tertiaryLabel(context),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              // 挂着筛选筛出 0 条 = "没匹配上"；没筛选而空 = "从来没有"。
+              // （分页取数循环保证取尽之前不会以空页收场 —— 停在这里的空
+              //   一定是粗筛取尽后的空。）
+              searchMode ? l10n.noMatchRecords : l10n.noRecords,
+              style: TextStyle(
+                color: AppColors.secondaryLabel(context),
+                fontSize: 15,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return ListView.separated(
+      controller: _scrollController,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      itemCount: rows.length + (_hasMore ? 1 : 0),
+      separatorBuilder: (_, _) => Padding(
+        padding: const EdgeInsets.only(left: 56),
+        child: Divider(
+          height: 0.5,
+          thickness: 0.5,
+          color: AppColors.separator(context),
+        ),
+      ),
+      itemBuilder: (context, index) {
+        // 末尾加载指示：粗筛还没取尽（T133 量级① 两条读路都有下一页）
+        if (index >= rows.length) {
+          return Padding(
+            key: const ValueKey('history-load-more'),
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Center(
+              child: _loadingMore
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(
+                      l10n.loadMoreHint,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.tertiaryLabel(context),
+                      ),
+                    ),
+            ),
+          );
+        }
+        final row = rows[index];
+        if (row is _HistoryGroupView) {
+          return _buildGroupRow(context, row, index, rows.length);
+        }
+        return _buildRecordItem(
+          context,
+          row as NotificationRecord,
+          index,
+          rows.length,
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -458,8 +546,6 @@ class _HistoryPageState extends State<HistoryPage>
     // 挂着筛选（标题数是"已加载的筛选结果"，不是全表总数）。
     final searchMode = _hasActiveFilter;
     final records = _displayedRecords;
-    // 批量模式下转发行只显示记录（不混排组行）
-    final rows = _selectMode && !_isFnthinkTab ? records : _forwardedRows;
     final topInset = kToolbarHeight + MediaQuery.paddingOf(context).top;
     return Scaffold(
       extendBodyBehindAppBar: true,
@@ -632,102 +718,37 @@ class _HistoryPageState extends State<HistoryPage>
                 child: AnimatedBuilder(
                   animation: _swipeController,
                   builder: (context, child) {
+                    if (!_swipeAnimating || _swipeOldBody == null) {
+                      return child!;
+                    }
                     final width = MediaQuery.sizeOf(context).width;
-                    return Transform.translate(
-                      offset: Offset(_swipeOffsetFraction() * width, 0),
-                      child: child,
+                    final t = Curves.easeOutCubic.transform(
+                      _swipeController.value,
                     );
-                  },
-                  child: _direction == 'received' || _direction == 'sent'
-                      ? _buildInboxView(l10n)
-                      : _searchResults == null
-                      ? // 头一页还没回来（T133 量级①：无筛选也要当场拉第一页）。
-                        // 不给"空列表"闪一下：那一闪读起来就是"历史被清了"。
-                        const Center(child: CircularProgressIndicator())
-                      : rows.isEmpty
-                      ? Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.inbox_outlined,
-                                size: 56,
-                                color: AppColors.tertiaryLabel(context),
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                // 挂着筛选筛出 0 条 = "没匹配上"；没筛选而空 = "从来没有"。
-                                // （分页取数循环保证取尽之前不会以空页收场 —— 停在这里的空
-                                //   一定是粗筛取尽后的空。）
-                                searchMode
-                                    ? l10n.noMatchRecords
-                                    : l10n.noRecords,
-                                style: TextStyle(
-                                  color: AppColors.secondaryLabel(context),
-                                  fontSize: 15,
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
-                      : ListView.separated(
-                          controller: _scrollController,
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          itemCount: rows.length + (_hasMore ? 1 : 0),
-                          separatorBuilder: (_, _) => Padding(
-                            padding: const EdgeInsets.only(left: 56),
-                            child: Divider(
-                              height: 0.5,
-                              thickness: 0.5,
-                              color: AppColors.separator(context),
+                    final dir = _swipeForward ? 1.0 : -1.0;
+                    return Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Transform.translate(
+                          offset: Offset(-dir * t * width, 0),
+                          child: IgnorePointer(
+                            child: KeyedSubtree(
+                              key: const ValueKey('history-swipe-old'),
+                              child: _swipeOldBody!,
                             ),
                           ),
-                          itemBuilder: (context, index) {
-                            // 末尾加载指示：粗筛还没取尽（T133 量级① 两条读路都有下一页）
-                            if (index >= rows.length) {
-                              return Padding(
-                                key: const ValueKey('history-load-more'),
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 12,
-                                ),
-                                child: Center(
-                                  child: _loadingMore
-                                      ? const SizedBox(
-                                          width: 20,
-                                          height: 20,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                          ),
-                                        )
-                                      : Text(
-                                          l10n.loadMoreHint,
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: AppColors.tertiaryLabel(
-                                              context,
-                                            ),
-                                          ),
-                                        ),
-                                ),
-                              );
-                            }
-                            final row = rows[index];
-                            if (row is _HistoryGroupView) {
-                              return _buildGroupRow(
-                                context,
-                                row,
-                                index,
-                                rows.length,
-                              );
-                            }
-                            return _buildRecordItem(
-                              context,
-                              row as NotificationRecord,
-                              index,
-                              rows.length,
-                            );
-                          },
                         ),
+                        Transform.translate(
+                          offset: Offset(dir * (1 - t) * width, 0),
+                          child: KeyedSubtree(
+                            key: const ValueKey('history-swipe-new'),
+                            child: child!,
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                  child: _buildSwipeBody(context, l10n),
                 ),
               ),
             ),
