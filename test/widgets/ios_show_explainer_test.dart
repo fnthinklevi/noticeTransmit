@@ -114,6 +114,32 @@ void main() {
       expect(find.text('好的'), findsOneWidget);
     });
 
+    testWidgets('长正文默认封顶 300 并在框内滚动', (tester) async {
+      await pumpHost(tester);
+      final longText = List.generate(80, (i) => '第${i + 1}行说明').join('\n');
+      unawaited(
+        IosDialogActions.showExplainer(
+          hostContext,
+          title: '长说明',
+          body: Text(longText),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final viewport = find.byKey(const ValueKey('explainer-body-viewport'));
+      expect(tester.getSize(viewport).height, lessThanOrEqualTo(300));
+      final scrollFinder = find.byKey(const ValueKey('explainer-body-scroll'));
+      final scrollView = tester.widget<SingleChildScrollView>(scrollFinder);
+      expect(scrollView.controller!.offset, 0);
+      await tester.drag(scrollFinder, const Offset(0, -200));
+      await tester.pumpAndSettle();
+      expect(
+        scrollView.controller!.offset,
+        greaterThan(0),
+        reason: '长说明应在固定视口内滚动，而不是把整个弹层拉成整屏高',
+      );
+    });
+
     // ⚠ **两条分开写**，不要在同一条里连开两枚：第二枚弹层是叠在第一枚
     //   之上的，**第一枚那条可点穿的屏障还在树上** ⇒ `where(dismissible)` 仍然非空，
     //   断言会报成「显式传 false 没生效」——那是测试自己的问题。

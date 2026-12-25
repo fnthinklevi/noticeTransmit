@@ -232,90 +232,88 @@ class ModuleGuideBody extends StatelessWidget {
       for (final step in copy.steps)
         step.replaceFirst(RegExp(r'^\d+\.\s*'), ''),
     ];
-    return SingleChildScrollView(
+    return Column(
       key: ValueKey('module-guide-content-${topic.id}'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _section(
-            context,
-            l10n.moduleGuideWhat,
-            Text(
-              copy.what,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.45,
-                color: AppColors.primaryLabel(context),
-              ),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _section(
+          context,
+          l10n.moduleGuideWhat,
+          Text(
+            copy.what,
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.45,
+              color: AppColors.primaryLabel(context),
             ),
           ),
-          const SizedBox(height: 14),
-          _section(
-            context,
-            l10n.moduleGuideSteps,
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (var i = 0; i < cleanedSteps.length; i++)
-                  Padding(
-                    padding: EdgeInsets.only(
-                      bottom: i == cleanedSteps.length - 1 ? 0 : 6,
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(
-                          width: 18,
-                          child: Text(
-                            '${i + 1}.',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.blue,
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          child: Text(
-                            cleanedSteps[i],
-                            style: TextStyle(
-                              fontSize: 13,
-                              height: 1.4,
-                              color: AppColors.primaryLabel(context),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+        ),
+        const SizedBox(height: 14),
+        _section(
+          context,
+          l10n.moduleGuideSteps,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < cleanedSteps.length; i++)
+                Padding(
+                  padding: EdgeInsets.only(
+                    bottom: i == cleanedSteps.length - 1 ? 0 : 6,
                   ),
-              ],
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: 18,
+                        child: Text(
+                          '${i + 1}.',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.blue,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          cleanedSteps[i],
+                          style: TextStyle(
+                            fontSize: 13,
+                            height: 1.4,
+                            color: AppColors.primaryLabel(context),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        _section(
+          context,
+          l10n.moduleGuideNote,
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: AppColors.blue.withAlpha(16),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              copy.note,
+              style: TextStyle(fontSize: 12.5, height: 1.4, color: secondary),
             ),
           ),
-          const SizedBox(height: 14),
-          _section(
-            context,
-            l10n.moduleGuideNote,
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: AppColors.blue.withAlpha(16),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                copy.note,
-                style: TextStyle(fontSize: 12.5, height: 1.4, color: secondary),
-              ),
-            ),
-          ),
-          if (extraBody != null) ...[
-            const SizedBox(height: 16),
-            Container(height: 1, color: AppColors.separator(context)),
-            const SizedBox(height: 12),
-            extraBody!,
-          ],
+        ),
+        if (extraBody != null) ...[
+          const SizedBox(height: 16),
+          Container(height: 1, color: AppColors.separator(context)),
+          const SizedBox(height: 12),
+          extraBody!,
         ],
-      ),
+      ],
     );
   }
 

@@ -109,7 +109,28 @@ class UpdateChangelogBlock extends StatefulWidget {
 }
 
 class _UpdateChangelogBlockState extends State<UpdateChangelogBlock> {
+  /// 展开后的日志视口高度：固定高度、内部滚动，避免整篇日志把弹层拉成整屏。
+  static const double _expandedViewportHeight = 260;
+
+  final ScrollController _scrollController = ScrollController();
   bool _expanded = false;
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _toggleExpanded() {
+    setState(() => _expanded = !_expanded);
+    if (_expanded) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _scrollController.hasClients) {
+          _scrollController.jumpTo(0);
+        }
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -139,7 +160,7 @@ class _UpdateChangelogBlockState extends State<UpdateChangelogBlock> {
                 key: const ValueKey('update-changelog-toggle'),
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 minimumSize: Size.zero,
-                onPressed: () => setState(() => _expanded = !_expanded),
+                onPressed: _toggleExpanded,
                 child: Text(
                   _expanded
                       ? l10n.updateChangelogCollapse
@@ -151,20 +172,31 @@ class _UpdateChangelogBlockState extends State<UpdateChangelogBlock> {
         ),
         const SizedBox(height: 6),
         Container(
+          key: const ValueKey('update-changelog-viewport'),
           width: double.infinity,
+          height: _expanded ? _expandedViewportHeight : null,
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: AppColors.inputBg(context),
             borderRadius: BorderRadius.circular(8),
           ),
           child: _expanded
-              ? Text(
-                  normalizeUpdateChangelog(widget.changelog),
-                  key: const ValueKey('update-changelog-full'),
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.4,
-                    color: AppColors.primaryLabel(context),
+              ? CupertinoScrollbar(
+                  controller: _scrollController,
+                  thumbVisibility: true,
+                  child: SingleChildScrollView(
+                    key: const ValueKey('update-changelog-scroll'),
+                    controller: _scrollController,
+                    primary: false,
+                    child: Text(
+                      normalizeUpdateChangelog(widget.changelog),
+                      key: const ValueKey('update-changelog-full'),
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 1.4,
+                        color: AppColors.primaryLabel(context),
+                      ),
+                    ),
                   ),
                 )
               : Column(

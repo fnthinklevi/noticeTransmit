@@ -79,6 +79,39 @@ void main() {
     expect(find.byKey(const ValueKey('update-changelog-full')), findsNothing);
   });
 
+  testWidgets('展开后全文框固定 260 高，内容在框内滚动', (tester) async {
+    final longLog = List.generate(80, (i) => '第${i + 1}条更新内容').join('\n');
+    await pumpBody(tester, changelog: longLog);
+
+    await tester.tap(find.byKey(const ValueKey('update-changelog-toggle')));
+    await tester.pumpAndSettle();
+
+    final viewport = find.byKey(const ValueKey('update-changelog-viewport'));
+    expect(tester.getSize(viewport).height, closeTo(260, 0.1));
+    expect(find.textContaining('第80条更新内容'), findsOneWidget);
+
+    final scrollFinder = find.byKey(const ValueKey('update-changelog-scroll'));
+    final scrollView = tester.widget<SingleChildScrollView>(scrollFinder);
+    expect(scrollView.controller!.offset, 0);
+    await tester.drag(scrollFinder, const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(
+      scrollView.controller!.offset,
+      greaterThan(0),
+      reason: '长日志必须能在固定高度的内容框内滚动，而不是把弹层撑成整屏',
+    );
+
+    await tester.tap(find.byKey(const ValueKey('update-changelog-toggle')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('update-changelog-toggle')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<SingleChildScrollView>(scrollFinder).controller!.offset,
+      0,
+      reason: '再次展开应从顶部开始，不能停在收起前的旧滚动位置',
+    );
+  });
+
   testWidgets('四行以内不画展开入口（没有更多内容可看）', (tester) async {
     await pumpBody(tester, changelog: '第一行\n第二行');
     expect(find.byKey(const ValueKey('update-changelog-toggle')), findsNothing);

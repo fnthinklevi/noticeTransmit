@@ -257,6 +257,9 @@ class IosDialogActions {
   /// 一组「小标题 + 描述」的条目 + 一个提示框（T90 片26 的规则引导）。
   /// 把它压进 `showInfo` 就得给 `message` 开一个 `Widget?` 口 —— 那样的参数面开始能接
   /// 任何东西，而本来只能表达「一句说明」。
+  ///
+  /// 未传 [bodyHeight] 时，正文默认限制为最高 [_explainerBodyMaxHeight] 并在框内滚动：
+  /// 长文不能把整个弹层拉到整屏高、比例失调；短正文仍按自身高度收缩。
   static Future<T?> showExplainer<T>(
     BuildContext context, {
     required String title,
@@ -264,7 +267,7 @@ class IosDialogActions {
     String? gotItText,
 
     /// 正文固定高度（给自带高度的正文用，例如规则测试器那枚应用选择器的 420）。
-    /// 不给的话高度由内容自己决定 —— `CupertinoAlertDialog` 自己给 content 有界且可滚的位置。
+    /// 不给的话高度由内容自己决定（封顶为 [_explainerBodyMaxHeight]，超出则内部滚动）。
     double? bodyHeight,
     bool barrierDismissible = true,
   }) {
@@ -279,7 +282,7 @@ class IosDialogActions {
         content: Padding(
           padding: const EdgeInsets.only(top: 8),
           child: bodyHeight == null
-              ? body
+              ? _ExplainerScrollBody(child: body)
               : SizedBox(height: bodyHeight, child: body),
         ),
         actions: [
@@ -526,6 +529,49 @@ class IosDialogActions {
             child: Text(updateText),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 说明型弹层正文的默认视口高度上限（逻辑像素）。
+const double _explainerBodyMaxHeight = 300;
+
+/// 给未指定固定高度的说明正文套一层「最高 300、超出在框内滚动」的视口。
+///
+/// 不直接用外层 [CupertinoAlertDialog] 自带的滚动：那会把标题、正文、按钮整组一起拉成
+/// 整屏高，正文越长框越失调；这里只限制正文区域，标题与按钮保持原位。
+class _ExplainerScrollBody extends StatefulWidget {
+  const _ExplainerScrollBody({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_ExplainerScrollBody> createState() => _ExplainerScrollBodyState();
+}
+
+class _ExplainerScrollBodyState extends State<_ExplainerScrollBody> {
+  final ScrollController _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      key: const ValueKey('explainer-body-viewport'),
+      constraints: const BoxConstraints(maxHeight: _explainerBodyMaxHeight),
+      child: CupertinoScrollbar(
+        controller: _controller,
+        child: SingleChildScrollView(
+          key: const ValueKey('explainer-body-scroll'),
+          controller: _controller,
+          primary: false,
+          child: widget.child,
+        ),
       ),
     );
   }
