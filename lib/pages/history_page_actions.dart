@@ -238,12 +238,13 @@ extension _HistoryPageActions on _HistoryPageState {
       _selectMode = false;
       _selected.clear();
     });
-    // 重新读表/刷新分页
+    // 重新读表/刷新分页。等读完再收尾：顶栏计数跟着这次读表结果走，
+    // 不等的话删除完成后标题还会短暂挂着旧数字（收件/发出档尤其明显）。
     if (_isFnthinkTab) {
       await _loadInbox();
     } else {
-      unawaited(_loadSearch(reset: true));
-      unawaited(_refreshTotal());
+      await _loadSearch(reset: true);
+      await _refreshTotal();
     }
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -649,18 +650,18 @@ extension _HistoryPageActions on _HistoryPageState {
       case 'today':
         deleted = await widget.onClearToday();
         // 删的是分页读数底下那张表：当场重读，不能留着已经不存在的行。
-        unawaited(_loadSearch(reset: true));
-        unawaited(_refreshTotal());
+        await _loadSearch(reset: true);
+        await _refreshTotal();
         break;
       case 'last10':
         deleted = await widget.onClearLastN(10);
-        unawaited(_loadSearch(reset: true));
-        unawaited(_refreshTotal());
+        await _loadSearch(reset: true);
+        await _refreshTotal();
         break;
       case 'last50':
         deleted = await widget.onClearLastN(50);
-        unawaited(_loadSearch(reset: true));
-        unawaited(_refreshTotal());
+        await _loadSearch(reset: true);
+        await _refreshTotal();
         break;
       case 'all':
         // T90 片13：破坏性动作一律走统一确认框（T06 那条判据：确认写在执行那一步里）。
@@ -682,8 +683,8 @@ extension _HistoryPageActions on _HistoryPageState {
         await widget.onClear();
         deleted = total ?? 0;
         // 清空之后当场重读：列表（空了）与总数（0）都要跟上，不能留着旧页。
-        unawaited(_loadSearch(reset: true));
-        unawaited(_refreshTotal());
+        await _loadSearch(reset: true);
+        await _refreshTotal();
         break;
     }
     if (deleted > 0 && mounted) {

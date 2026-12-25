@@ -476,6 +476,13 @@ class _HistoryPageState extends State<HistoryPage>
         title: Text(
           _selectMode
               ? l10n.batchSelectedCount(_selected.length)
+              // 三档各有自己的账本：收件/发出用已取尽的 `_inbox` 计数（关键词搜索时
+              // 跟当前过滤结果走），转发档才用转发全表总数 `_forwardedTotal`。
+              // 之前这里不分档一律读 `_forwardedTotal`，切到收件/发出还挂着转发的数。
+              : _isFnthinkTab
+              ? _searchQuery.isEmpty
+                    ? l10n.historyTitle(_filteredInbox.length)
+                    : l10n.searchResultCount(_filteredInbox.length)
               : searchMode
               ? l10n.searchResultCount(records.length)
               // 无筛选的标题数是**全表总数**（读口注入）—— 分页之后 loaded.length

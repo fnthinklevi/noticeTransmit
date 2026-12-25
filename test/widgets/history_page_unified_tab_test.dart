@@ -14,6 +14,16 @@ import 'package:notice_transmit/widgets/app_root.dart';
 
 import '../test_setup.dart';
 
+/// 转发档批量删除用：把删除写口接到测试内存表上（页面写路径经 GetIt 取服务）。
+class _FakeNotificationService extends NotificationService {
+  _FakeNotificationService(this.onDelete);
+
+  final Future<int> Function(List<String>) onDelete;
+
+  @override
+  Future<int> deleteRecords(List<String> ids) => onDelete(ids);
+}
+
 /// HistoryPage 三个 tab 统一选择/搜索/删除功能 widget 测试。
 ///
 /// 钉四件事：
@@ -478,6 +488,109 @@ void main() {
         find.text('CPU 使用率'),
         findsOneWidget,
         reason: '没在搜索结果里的那条不该被全选一起删掉',
+      );
+    });
+  });
+
+  // ────────────── 顶栏标题计数（三档各按当前账本） ──────────────
+
+  group('顶栏标题计数：当前档总记录数', () {
+    testWidgets('切换转发 → 收件 → 发出 ⇒ 标题数字跟着当前档走，不固定显示转发数', (tester) async {
+      sentTable.add(
+        inboxRow(
+          'm_out_3',
+          direction: kFnthinkDirectionOut,
+          title: '第三条发出',
+          body: '测试',
+        ),
+      );
+      await pump(tester);
+      expect(
+        find.text(l10n(tester).historyTitle(2)),
+        findsOneWidget,
+        reason: '转发档初始显示转发总数 2',
+      );
+
+      await tester.fling(find.text('微信消息'), const Offset(-400, 0), 1200);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(l10n(tester).historyTitle(3)),
+        findsOneWidget,
+        reason: '收件档应显示收件总数 3，而不是固定的转发总数 2',
+      );
+
+      await tester.fling(find.text('机箱温度 50度'), const Offset(-400, 0), 1200);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(l10n(tester).historyTitle(3)),
+        findsOneWidget,
+        reason: '发出档应显示发出总数 3，而不是固定的转发总数 2',
+      );
+    });
+
+    testWidgets('收件档批量删除后标题数字立刻减少', (tester) async {
+      await pump(tester, initialDirection: 'received');
+      expect(find.text(l10n(tester).historyTitle(3)), findsOneWidget);
+
+      await tester.longPress(
+        find.byKey(const ValueKey('fnthink-inbox-row-m_in_1')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n(tester).clearRecords));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n(tester).confirm));
+      await tester.pumpAndSettle();
+
+      expect(deletedInboxIds, ['m_in_1']);
+      expect(find.text(l10n(tester).historyTitle(2)), findsOneWidget);
+    });
+
+    testWidgets('发出档批量删除后标题数字立刻减少', (tester) async {
+      await pump(tester, initialDirection: 'sent');
+      expect(find.text(l10n(tester).historyTitle(2)), findsOneWidget);
+
+      await tester.longPress(
+        find.byKey(const ValueKey('fnthink-inbox-row-m_out_1')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n(tester).clearRecords));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n(tester).confirm));
+      await tester.pumpAndSettle();
+
+      expect(deletedInboxIds, ['m_out_1']);
+      expect(find.text(l10n(tester).historyTitle(1)), findsOneWidget);
+    });
+
+    testWidgets('转发档批量删除后标题数字立刻减少', (tester) async {
+      await GetIt.instance.reset();
+      GetIt.instance.registerSingleton<NotificationService>(
+        _FakeNotificationService((ids) async {
+          forwardedTable.removeWhere((r) => ids.contains(r.id));
+          return ids.length;
+        }),
+      );
+      await pump(tester);
+      expect(find.text(l10n(tester).historyTitle(2)), findsOneWidget);
+
+      await tester.longPress(find.text('微信消息'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n(tester).clearRecords));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n(tester).confirm));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n(tester).historyTitle(1)), findsOneWidget);
+    });
+
+    testWidgets('收件档关键词搜索时标题按当前过滤结果计数', (tester) async {
+      await pump(tester, initialDirection: 'received');
+      await enterSearch(tester, 'cpu');
+
+      expect(
+        find.text(l10n(tester).searchResultCount(1)),
+        findsOneWidget,
+        reason: '收件档搜索应数自己过滤后的 1 条，不能借用转发档结果数',
       );
     });
   });
