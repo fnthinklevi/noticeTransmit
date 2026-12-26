@@ -311,13 +311,15 @@ class MyAppState extends State<MyApp> with WidgetsBindingObserver {
             color: AppColors.dialogSurface(ctx),
             child: Padding(
               padding: const EdgeInsets.only(top: 10),
-              child: PrivacyGateBody(
-                // 用 Cupertino 转场推它：全文页本身仍是 Material 的 Scaffold，但
-                // 根组件已是 CupertinoApp，不该再往「AppPageRoute 只许变薄」那本
-                // 台账里加一处（见 ui_style_guards_test.dart 的 kMaterialRouteSites）。
-                onOpenPolicy: () => Navigator.of(
-                  ctx,
-                ).push(AppPageRoute(builder: (_) => const PrivacyPolicyPage())),
+              child: PrivacyGateScrollBody(
+                child: PrivacyGateBody(
+                  // 用 Cupertino 转场推它：全文页本身仍是 Material 的 Scaffold，但
+                  // 根组件已是 CupertinoApp，不该再往「AppPageRoute 只许变薄」那本
+                  // 台账里加一处（见 ui_style_guards_test.dart 的 kMaterialRouteSites）。
+                  onOpenPolicy: () => Navigator.of(ctx).push(
+                    AppPageRoute(builder: (_) => const PrivacyPolicyPage()),
+                  ),
+                ),
               ),
             ),
           ),

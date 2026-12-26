@@ -1,5 +1,5 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/widgets.dart';
 
 import '../l10n/app_localizations.dart';
 import '../theme/app_colors.dart';
@@ -44,6 +44,52 @@ class PrivacyGateBody extends StatelessWidget {
           ),
           TextSpan(text: l10n.privacyGateLinkAfter),
         ],
+      ),
+    );
+  }
+}
+
+/// 首启隐私同意弹层的正文视口：最高 300、超出在框内滚动。
+///
+/// 不直接用外层 [CupertinoAlertDialog] 自带的整组滚动：那会让整篇要点把弹层拉成
+/// 近整屏高、比例失调；这里只限制正文区域，标题与按钮保持原位。口径与
+/// `IosDialogActions.showExplainer` 的说明正文一致（300 逻辑像素上限）。
+class PrivacyGateScrollBody extends StatefulWidget {
+  const PrivacyGateScrollBody({super.key, required this.child});
+
+  final Widget child;
+
+  /// 正文视口高度上限（逻辑像素），与说明型弹层一致。
+  static const double maxHeight = 300;
+
+  @override
+  State<PrivacyGateScrollBody> createState() => _PrivacyGateScrollBodyState();
+}
+
+class _PrivacyGateScrollBodyState extends State<PrivacyGateScrollBody> {
+  final ScrollController _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      key: const ValueKey('privacy-gate-viewport'),
+      constraints: const BoxConstraints(
+        maxHeight: PrivacyGateScrollBody.maxHeight,
+      ),
+      child: CupertinoScrollbar(
+        controller: _controller,
+        child: SingleChildScrollView(
+          key: const ValueKey('privacy-gate-scroll'),
+          controller: _controller,
+          primary: false,
+          child: widget.child,
+        ),
       ),
     );
   }

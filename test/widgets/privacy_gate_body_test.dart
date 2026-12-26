@@ -145,4 +145,41 @@ void main() {
       reason: '三段顺序错了 ⇒ 拼出来不是一句能读的话',
     );
   });
+
+  testWidgets('正文视口封顶 300 并在框内滚动（长文不把弹层拉成整屏）', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      wrap(
+        CupertinoPageScaffold(
+          child: Center(
+            child: SizedBox(
+              width: 300,
+              child: PrivacyGateScrollBody(
+                child: PrivacyGateBody(onOpenPolicy: () {}),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final viewport = find.byKey(const ValueKey('privacy-gate-viewport'));
+    expect(
+      tester.getSize(viewport).height,
+      PrivacyGateScrollBody.maxHeight,
+      reason: '长文没有封顶 300 ⇒ 同意门弹层会被拉到近整屏',
+    );
+    final scrollView = tester.widget<SingleChildScrollView>(
+      find.byKey(const ValueKey('privacy-gate-scroll')),
+    );
+    expect(
+      scrollView.controller!.position.maxScrollExtent,
+      greaterThan(0),
+      reason: '正文超出 300 但滚动范围为 0 ⇒ 后文读不到',
+    );
+  });
 }
