@@ -1,0 +1,370 @@
+'use strict';
+
+// 官网个人中心 server/public/account.js 前端行为测试：
+// 不依赖 jsdom，用 Node 内置 vm + 最小 DOM 桩跑真实脚本，验证后台轮询/手动刷新不清空用户表单草稿。
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const ACCOUNT_JS = path.join(__dirname, '..', 'public', 'account.js');
+
+class FakeNode {
+  constructor() {
+    this.parentNode = null;
+  }
+
+  get isConnected() {
+    let cur = this;
+    while (cur) {
+      if (cur.__isDocumentRoot) return true;
+      cur = cur.parentNode;
+    }
+    return false;
+  }
+
+  contains(other) {
+    let cur = other;
+    while (cur) {
+      if (cur === this) return true;
+      cur = cur.parentNode;
+    }
+    return false;
+  }
+}
+
+class FakeText extends FakeNode {
+  constructor(text) {
+    super();
+    this.nodeType = 3;
+    this._text = String(text);
+  }
+
+  get textContent() {
+    return this._text;
+  }
+
+  set textContent(v) {
+    this._text = String(v);
+  }
+}
+
+class FakeElement extends FakeNode {
+  constructor(tag) {
+    super();
+    this.tagName = String(tag).toUpperCase();
+    this.localName = String(tag).toLowerCase();
+    this.nodeType = 1;
+    this.children = [];
+    this.attributes = {};
+    this.dataset = {};
+    this.listeners = {};
+    this.className = '';
+    this.value = '';
+    this.hidden = false;
+    this.disabled = false;
+    this.checked = false;
+    this.id = '';
+    this.name = '';
+    this.type = '';
+  }
+
+  get textContent() {
+    return this.children.map((c) => c.textContent).join('');
+  }
+
+  set textContent(val) {
+    for (const c of this.children) c.parentNode = null;
+    this.children.length = 0;
+    if (val !== '' && val !== null && val !== undefined) {
+      const t = new FakeText(String(val));
+      t.parentNode = this;
+      this.children.push(t);
+    }
+  }
+
+  appendChild(child) {
+    if (child.parentNode) {
+      const idx = child.parentNode.children.indexOf(child);
+      if (idx >= 0) child.parentNode.children.splice(idx, 1);
+    }
+    child.parentNode = this;
+    this.children.push(child);
+    return child;
+  }
+
+  append(...nodes) {
+    for (const n of nodes) {
+      if (n === null || n === undefined || n === false) continue;
+      if (Array.isArray(n)) this.append(...n);
+      else this.appendChild(n instanceof FakeNode ? n : new FakeText(String(n)));
+    }
+  }
+
+  setAttribute(name, val) {
+    this.attributes[name] = String(val);
+    if (name === 'id') this.id = String(val);
+    else if (name === 'name') this.name = String(val);
+    else if (name === 'type') this.type = String(val);
+  }
+
+  getAttribute(name) {
+    return Object.prototype.hasOwnProperty.call(this.attributes, name)
+      ? this.attributes[name]
+      : null;
+  }
+
+  addEventListener(type, handler) {
+    if (!this.listeners[type]) this.listeners[type] = [];
+    this.listeners[type].push(handler);
+  }
+
+  removeEventListener(type, handler) {
+    if (!this.listeners[type]) return;
+    this.listeners[type] = this.listeners[type].filter((h) => h !== handler);
+  }
+}
+
+function findAll(root, predicate) {
+  const out = [];
+  function walk(node) {
+    if (node.nodeType === 1 && predicate(node)) out.push(node);
+    for (const c of node.children || []) walk(c);
+  }
+  walk(root);
+  return out;
+}
+
+async function waitFor(cond, label) {
+  for (let i = 0; i < 300; i += 1) {
+    if (cond()) return;
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  throw new Error('waitFor timeout: ' + label);
+}
+
+async function bootDashboard({ initialRequests }) {
+  const app = new FakeElement('div');
+  app.id = 'app';
+  const byId = { app };
+  for (const id of ['brandName', 'langToggle', 'homeLink', 'footerText']) {
+    const el = new FakeElement('div');
+    el.id = id;
+    byId[id] = el;
+  }
+
+  const documentElement = new FakeElement('html');
+  const body = new FakeElement('body');
+  body.__isDocumentRoot = true;
+  body.parentNode = documentElement;
+  body.append(app);
+  for (const id of ['brandName', 'langToggle', 'homeLink', 'footerText']) body.append(byId[id]);
+
+  const document = {
+    documentElement,
+    body,
+    head: new FakeElement('head'),
+    title: '',
+    createElement: (tag) => new FakeElement(tag),
+    createTextNode: (text) => new FakeText(text),
+    getElementById: (id) => {
+      if (byId[id]) return byId[id];
+      const found = findAll(body, (el) => el.id === id);
+      return found.length ? found[0] : null;
+    },
+  };
+
+  const timers = [];
+  const fakeSetTimeout = (fn, ms) => {
+    const t = { fn, ms, cancelled: false };
+    timers.push(t);
+    return t;
+  };
+  const fakeClearTimeout = (t) => {
+    if (t && typeof t === 'object') t.cancelled = true;
+  };
+
+  const serverState = {
+    requests: initialRequests.slice(),
+    devices: [
+      {
+        addressCode: 'DEVADDRESSCODE0001',
+        displayName: '手机A',
+        boundAt: 1700000000000,
+        role: 'owner',
+      },
+      {
+        addressCode: 'DEVADDRESSCODE0002',
+        displayName: '手机B',
+        boundAt: 1700000001000,
+        role: 'owner',
+      },
+    ],
+  };
+  const fetchCalls = [];
+  const fakeFetch = async (url, opts = {}) => {
+    fetchCalls.push({ url, method: opts.method || 'GET', body: opts.body });
+    let body = { ok: true };
+    if (url.startsWith('/api/account/config')) {
+      body = { ok: true, captcha: { provider: 'off', configured: false } };
+    } else if (url.startsWith('/api/account/me')) {
+      body = {
+        ok: true,
+        account: {
+          id: 'acct-uuid-1',
+          username: 'alice',
+          email: 'alice@example.test',
+          emailVerifiedAt: 1700000000000,
+          totpEnabled: false,
+        },
+      };
+    } else if (url.startsWith('/api/account/devices')) {
+      body = { ok: true, devices: serverState.devices, serverTime: Date.now() };
+    } else if (url.startsWith('/api/account/archive/status')) {
+      body = {
+        ok: true,
+        unlocked: false,
+        total: 0,
+        mailConfigured: true,
+        retentionDays: 7,
+        maxRecords: 200,
+      };
+    } else if (url.startsWith('/api/account/requests')) {
+      body = { ok: true, requests: serverState.requests };
+    } else {
+      throw new Error('unexpected fetch url: ' + url);
+    }
+    return { ok: true, status: 200, json: async () => body };
+  };
+
+  const sandbox = {
+    document,
+    location: {
+      href: 'https://notice.fnthink.test/account.html',
+      origin: 'https://notice.fnthink.test',
+      protocol: 'https:',
+      host: 'notice.fnthink.test',
+      hostname: 'notice.fnthink.test',
+      pathname: '/account.html',
+      search: '',
+      hash: '',
+      reload: () => {},
+    },
+    history: { replaceState: () => {} },
+    localStorage: {
+      _m: {},
+      getItem(k) {
+        return Object.prototype.hasOwnProperty.call(this._m, k) ? this._m[k] : null;
+      },
+      setItem(k, v) {
+        this._m[k] = String(v);
+      },
+      removeItem(k) {
+        delete this._m[k];
+      },
+    },
+    Node: FakeNode,
+    URL,
+    URLSearchParams,
+    fetch: fakeFetch,
+    setTimeout: fakeSetTimeout,
+    clearTimeout: fakeClearTimeout,
+    setInterval: () => ({}),
+    clearInterval: () => {},
+    console: { log: () => {}, warn: () => {}, error: () => {} },
+  };
+  sandbox.window = sandbox;
+  sandbox.confirm = () => true;
+
+  const context = vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(ACCOUNT_JS, 'utf8'), context, {
+    filename: 'account.js',
+  });
+
+  const pwInput = () => findAll(app, (el) => el.name === 'currentPassword')[0];
+  await waitFor(() => Boolean(pwInput()), 'dashboard password input rendered');
+
+  return { app, body, timers, serverState, fetchCalls, pwInput };
+}
+
+describe('官网个人中心 account.js 快捷请求轮询与表单草稿保护', () => {
+  const pendingReq = (id) => ({
+    id,
+    kind: 'message',
+    senderAddressCode: 'DEVADDRESSCODE0001',
+    targetAddressCode: 'DEVADDRESSCODE0002',
+    payload: { text: '第一条消息' },
+    status: 'pending',
+    result: null,
+    errorCode: null,
+    createdAt: 1700000000000,
+    updatedAt: 1700000000000,
+  });
+
+  test('有待处理请求时每 3 秒轮询只更新请求列表，不清空改密密码、快捷草稿与下拉选择', async () => {
+    const page = await bootDashboard({ initialRequests: [pendingReq('req-1')] });
+    const { app, timers, serverState } = page;
+
+    const pwBefore = page.pwInput();
+    pwBefore.value = 'DraftPass!234';
+    const textArea = findAll(app, (el) => el.localName === 'textarea' && el.name === 'text')[0];
+    expect(textArea).toBeTruthy();
+    textArea.value = '还没发出去的草稿';
+    const senderSel = findAll(
+      app,
+      (el) => el.localName === 'select' && el.name === 'senderAddressCode',
+    )[0];
+    expect(senderSel).toBeTruthy();
+    senderSel.value = 'DEVADDRESSCODE0002';
+
+    // 改成已完成后触发 3s 定时器回调：验证请求列表确实刷新到了新状态
+    serverState.requests = [
+      {
+        ...pendingReq('req-1'),
+        status: 'completed',
+        result: { ok: true, echo: '完成回声123' },
+      },
+    ];
+    const pollTimer = timers.filter((t) => !t.cancelled && t.ms === 3000).pop();
+    expect(pollTimer).toBeTruthy();
+    await pollTimer.fn();
+
+    expect(app.textContent).toContain('完成回声123');
+    expect(app.textContent).toContain('已完成');
+    expect(app.contains(pwBefore)).toBe(true);
+    expect(pwBefore.value).toBe('DraftPass!234');
+    expect(app.contains(textArea)).toBe(true);
+    expect(textArea.value).toBe('还没发出去的草稿');
+    expect(app.contains(senderSel)).toBe(true);
+    expect(senderSel.value).toBe('DEVADDRESSCODE0002');
+  });
+
+  test('手动点击快捷请求刷新按钮同样只刷新列表、不冲掉正在填写的密码与草稿', async () => {
+    const page = await bootDashboard({ initialRequests: [pendingReq('req-1')] });
+    const { app, serverState } = page;
+
+    const pwBefore = page.pwInput();
+    pwBefore.value = 'ManualDraft!99';
+    const textArea = findAll(app, (el) => el.localName === 'textarea' && el.name === 'text')[0];
+    textArea.value = '手刷前草稿';
+
+    const refreshBtn = findAll(
+      app,
+      (el) =>
+        el.localName === 'button' &&
+        (el.textContent === '刷新列表' || el.textContent === 'Refresh'),
+    )[0];
+    expect(refreshBtn).toBeTruthy();
+
+    serverState.requests = [{ ...pendingReq('req-1'), status: 'failed', errorCode: 'switch_off' }];
+    const clickHandlers = refreshBtn.listeners.click || [];
+    expect(clickHandlers).toHaveLength(1);
+    await clickHandlers[0]({ preventDefault: () => {} });
+
+    expect(app.textContent).toContain('switch_off');
+    expect(app.contains(pwBefore)).toBe(true);
+    expect(pwBefore.value).toBe('ManualDraft!99');
+    expect(app.contains(textArea)).toBe(true);
+    expect(textArea.value).toBe('手刷前草稿');
+  });
+});

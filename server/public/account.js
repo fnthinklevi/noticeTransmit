@@ -562,6 +562,7 @@
     requestsError: null,
   };
   let requestsTimer = null;
+  let quickRequestsListEl = null;
 
   function sleep(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
@@ -1486,7 +1487,14 @@
       requestsTimer = null;
       if (state.view !== 'dashboard') return;
       await loadRequests();
-      if (state.view === 'dashboard') render();
+      if (state.view !== 'dashboard') return;
+      // 后台轮询只刷新快捷请求列表节点：原实现每 3s 全量 render()，会把正在输入的
+      // 改密密码、TOTP、换邮箱、归档验证码和快捷草稿清空。其余定时链路由这里接续。
+      if (updateQuickRequestsListInPlace()) {
+        scheduleRequestsRefresh();
+      } else {
+        render();
+      }
     }, 3000);
   }
 
@@ -1852,13 +1860,23 @@
     const refreshBtn = h('button', { class: 'btn small', type: 'button', text: t('quickRefresh') });
     refreshBtn.addEventListener('click', async () => {
       await loadRequests();
-      render();
+      updateQuickRequestsListInPlace();
     });
     card.append(h('div', { class: 'actions' }, refreshBtn));
+    const listHost = h('div', { class: 'quick-requests-list-host' });
+    quickRequestsListEl = listHost;
+    fillQuickRequestsList(listHost);
+    card.append(listHost);
+    return card;
+  }
+
+  function fillQuickRequestsList(container) {
+    if (!container) return;
+    container.textContent = '';
     const requests = state.requests || [];
     if (requests.length === 0) {
-      card.append(h('div', { class: 'empty', text: t('quickNoRequests') }));
-      return card;
+      container.append(h('div', { class: 'empty', text: t('quickNoRequests') }));
+      return;
     }
     const statusLabels = {
       pending: t('quickStatusPending'),
@@ -1885,8 +1903,14 @@
         req.errorCode ? h('div', { class: 'archive-body', text: t('quickErrorCode') + ': ' + req.errorCode }) : null,
       ));
     }
-    card.append(list);
-    return card;
+    container.append(list);
+  }
+
+  function updateQuickRequestsListInPlace() {
+    if (state.view !== 'dashboard') return false;
+    if (!quickRequestsListEl || !app.contains(quickRequestsListEl)) return false;
+    fillQuickRequestsList(quickRequestsListEl);
+    return true;
   }
 
   function renderDashboard() {
