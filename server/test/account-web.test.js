@@ -368,3 +368,68 @@ describe('官网个人中心 account.js 快捷请求轮询与表单草稿保护'
     expect(textArea.value).toBe('手刷前草稿');
   });
 });
+
+describe('官网个人中心 ERR 错误码词典覆盖', () => {
+  function evalObjectLiteral(src, marker) {
+    const start = src.indexOf(marker);
+    expect(start).toBeGreaterThanOrEqual(0);
+    const openBrace = src.indexOf('{', start);
+    let depth = 0;
+    let quote = null;
+    let escaped = false;
+    for (let i = openBrace; i < src.length; i += 1) {
+      const ch = src[i];
+      if (quote) {
+        if (escaped) escaped = false;
+        else if (ch === '\\') escaped = true;
+        else if (ch === quote) quote = null;
+        continue;
+      }
+      if (ch === "'" || ch === '"' || ch === '`') {
+        quote = ch;
+        continue;
+      }
+      if (ch === '{') depth += 1;
+      else if (ch === '}') {
+        depth -= 1;
+        if (depth === 0) {
+          return vm.runInNewContext('(' + src.slice(openBrace, i + 1) + ')');
+        }
+      }
+    }
+    throw new Error('unclosed literal for ' + marker);
+  }
+
+  test('ERR 中英键集合一致，且覆盖服务端账号路由全部错误码', () => {
+    const webSrc = fs.readFileSync(ACCOUNT_JS, 'utf8');
+    const routesSrc = fs.readFileSync(
+      path.join(__dirname, '..', 'lib', 'routes', 'account.js'),
+      'utf8',
+    );
+    const err = evalObjectLiteral(webSrc, 'const ERR =');
+
+    const zhKeys = Object.keys(err.zh).sort();
+    const enKeys = Object.keys(err.en).sort();
+    expect(enKeys).toEqual(zhKeys);
+
+    const codes = new Set();
+    for (const m of routesSrc.matchAll(/fail\(\s*res\s*,\s*\d+\s*,\s*'([^']+)'/g)) {
+      codes.add(m[1]);
+    }
+    for (const m of routesSrc.matchAll(/code:\s*'([a-z0-9_]+)'/g)) {
+      codes.add(m[1]);
+    }
+    const missingZh = [...codes]
+      .filter((c) => !Object.prototype.hasOwnProperty.call(err.zh, c))
+      .sort();
+    const missingEn = [...codes]
+      .filter((c) => !Object.prototype.hasOwnProperty.call(err.en, c))
+      .sort();
+    expect(missingZh).toEqual([]);
+    expect(missingEn).toEqual([]);
+    expect(err.zh.invalid_archive).toBeTruthy();
+    expect(err.en.invalid_archive).toBeTruthy();
+    expect(err.zh.request_expired).toBeTruthy();
+    expect(err.en.request_expired).toBeTruthy();
+  });
+});
