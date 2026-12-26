@@ -401,8 +401,13 @@ void main() {
       );
       expect(
         pubspec,
-        contains('flutter_zxing: 3.1.0'),
-        reason: '3.x 走 Android CMake / camera；4.x 改成 build hook，本机 Windows 无 MSVC 跑不了 flutter test',
+        contains('flutter_zxing: ^4.2.0'),
+        reason: '配对扫码已迁到 flutter_zxing 4.x（zxing-cpp 3.2.x + build hook）',
+      );
+      expect(
+        src,
+        isNot(contains('ReaderWidget')),
+        reason: '3.x 的 ReaderWidget 已废弃，配对扫码页走 4.x 的 BarcodeScanner/ScannerController',
       );
       expect(
         pubspec,

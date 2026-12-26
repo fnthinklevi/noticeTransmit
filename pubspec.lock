@@ -398,10 +398,10 @@ packages:
     dependency: "direct main"
     description:
       name: flutter_zxing
-      sha256: ee2b97bf69b01385b91497501c060f4e3b53686709892e005de10f3ad30eee98
+      sha256: dd85a9ea2adbe19d18479b992e43214fe0e368e723370fd50ed53446258cb0d0
       url: "https://pub.flutter-io.cn"
     source: hosted
-    version: "3.1.0"
+    version: "4.2.0"
   fnthink_push:
     dependency: "direct main"
     description:

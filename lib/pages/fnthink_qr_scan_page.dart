@@ -7,7 +7,7 @@ import '../l10n/app_localizations.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_glass.dart';
 
-/// 取景区的测试口：`null` = 画真的 `ReaderWidget`（zxing-cpp + camera）。
+/// 取景区的测试口：`null` = 画真的 `BarcodeScanner`（zxing-cpp + camera）。
 ///
 /// widget 测试里没有相机平台通道（一碰就是 MissingPluginException），所以用例交出
 /// 「一块假取景框 + 一个能把原始文本喂进来的回调」；页面只走同一条解析路径。
@@ -54,14 +54,32 @@ class _FnthinkQrScanPageState extends State<FnthinkQrScanPage> {
   /// 没有可用相机 / 权限被拒 / 相机初始化失败：走降级屏，不把英文异常糊在屏幕上。
   bool _unavailable = false;
 
+  /// `BarcodeScanner` 的控制器：由本页持有并 dispose（外部传入 controller 时组件不负责释放）。
+  ScannerController? _controller;
+
   @override
   void initState() {
     super.initState();
     // 走测试口时不碰任何相机平台通道；真画相机时先查一次相机列表，
-    // 因为 ReaderWidget 对空列表不回调 onControllerCreated。
+    // 空列表直接落到降级屏，不让扫描器去碰没有摄像头的环境。
     if (widget.scannerBuilder == null) {
+      _controller = ScannerController(
+        // 只认二维码：配对载荷只会印成 QR，认其它 symbology 只会多出误判面。
+        formats: const {BarcodeFormat.qrCode},
+        // camera 档保留 tryHarder=true、tryRotate=true，与旧 ReaderWidget 的
+        // tryHarder/cropPercent:0 等价；扫整个画面，不缩中间取景框。
+        options: const ReaderOptions.camera(),
+        scanWindow: const ScanWindow.full(),
+        maxBarcodes: 1,
+      );
       _checkCameraAvailable();
     }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
   }
 
   Future<void> _checkCameraAvailable() async {
@@ -74,17 +92,12 @@ class _FnthinkQrScanPageState extends State<FnthinkQrScanPage> {
     }
   }
 
-  void _onScan(Code code) {
-    final raw = code.text;
-    if (raw == null || raw.isEmpty) return;
-    _handleRaw(raw);
-  }
-
-  void _onControllerCreated(Object? controller, Exception? error) {
-    if (!mounted) return;
-    if (error != null || controller == null) {
-      setState(() => _unavailable = true);
-    }
+  /// BarcodeScanner 在构建期回调错误界面；真正切到整页降级屏要等这一帧结束。
+  Widget _buildCameraError(BuildContext context, ScannerException error) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_unavailable) setState(() => _unavailable = true);
+    });
+    return const SizedBox.shrink();
   }
 
   /// 一段扫到的原文 → 能填表的那份请求（或一句「这张不行」）。
@@ -133,22 +146,15 @@ class _FnthinkQrScanPageState extends State<FnthinkQrScanPage> {
       context,
       l10n,
       topInset,
-      ReaderWidget(
-        // 只认二维码：配对载荷只会印成 QR，认其它 symbology 只会多出误判面。
-        codeFormat: Format.qrCode,
-        // 扫整个画面：这一页没有取景框，扫中间半块会让举偏一点的码一直判不过。
-        cropPercent: 0,
-        tryHarder: true,
-        onScan: _onScan,
-        onControllerCreated: _onControllerCreated,
-        // 这一页只保留自己的顶栏遮罩和底部提示，不要 ReaderWidget 自带的
+      BarcodeScanner(
+        controller: _controller,
+        onDetect: (capture) => _handleRaw(capture.barcode.text),
+        // 这一页只保留自己的顶栏遮罩和底部提示，不要扫描器自带的取景框、
         // 遮罩、手电筒、切镜头、相册按钮。
-        showScannerOverlay: false,
-        showFlashlight: false,
-        showToggleCamera: false,
-        showGallery: false,
-        actionButtonsPadding: EdgeInsets.zero,
-        loading: const ColoredBox(color: AppColors.cameraScrim),
+        overlayBuilder: (context, layout) => const SizedBox.shrink(),
+        placeholderBuilder: (context) =>
+            const ColoredBox(color: AppColors.cameraScrim),
+        errorBuilder: _buildCameraError,
       ),
     );
   }
