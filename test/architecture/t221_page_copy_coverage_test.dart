@@ -184,9 +184,10 @@ void main() {
     // 2026-12-26 账号体系二期 Android 账号与设备页：+90（账号页/扫码/验证码/绑定/错误映射）⇒ 2208。
     // 2026-12-26 账号体系三期 Android：+30（快捷 L1 / 网页只读收信 / 可信设备与确认 / 错误映射）⇒ 2238。
     // 2026-12-26 隐私政策补可选账号体系章节：+2（可选账号标题 / 正文）⇒ 2240。
+    // 2026-12-26 账号可信授权收紧：+4（待批准提示 / 完成开通按钮 / 首台须网页密码 / 末台须网页密码）⇒ 2244。
     // 这条守的仍是「T221 自己只改值、不偷偷加 key」：跨任务加词条时在这里同步基线。
-    expect(keys(zh).length, 2240, reason: '本任务只改值，不新增/删除词条');
-    expect(keys(en).length, 2240);
+    expect(keys(zh).length, 2244, reason: '本任务只改值，不新增/删除词条');
+    expect(keys(en).length, 2244);
     expect(keys(zh).difference(keys(en)), isEmpty);
     expect(keys(en).difference(keys(zh)), isEmpty);
   });

@@ -143,7 +143,12 @@ async function waitFor(cond, label) {
   throw new Error('waitFor timeout: ' + label);
 }
 
-async function bootDashboard({ initialRequests }) {
+async function bootDashboard({
+  initialRequests,
+  totpEnabled = false,
+  onTrust,
+  onConfirmationPoll,
+} = {}) {
   const app = new FakeElement('div');
   app.id = 'app';
   const byId = { app };
@@ -215,9 +220,35 @@ async function bootDashboard({ initialRequests }) {
           username: 'alice',
           email: 'alice@example.test',
           emailVerifiedAt: 1700000000000,
-          totpEnabled: false,
+          totpEnabled,
         },
       };
+    } else if (
+      url.startsWith('/api/account/devices/') &&
+      url.endsWith('/trust') &&
+      (opts.method || 'GET') === 'POST'
+    ) {
+      const parsed = opts.body ? JSON.parse(opts.body) : {};
+      const res = onTrust
+        ? await onTrust({ url, body: parsed })
+        : {
+            status: 200,
+            body: {
+              ok: true,
+              trusted: parsed.trusted === true,
+              role: parsed.trusted ? 'trusted' : 'owner',
+            },
+          };
+      return {
+        ok: res.status >= 200 && res.status < 300,
+        status: res.status,
+        json: async () => res.body,
+      };
+    } else if (url.startsWith('/api/account/confirmations/')) {
+      const data = onConfirmationPoll
+        ? await onConfirmationPoll(url)
+        : { ok: true, confirmation: { id: 'conf-default', status: 'approved' } };
+      return { ok: true, status: 200, json: async () => data };
     } else if (url.startsWith('/api/account/devices')) {
       body = { ok: true, devices: serverState.devices, serverTime: Date.now() };
     } else if (url.startsWith('/api/account/archive/status')) {
@@ -366,6 +397,143 @@ describe('官网个人中心 account.js 快捷请求轮询与表单草稿保护'
     expect(pwBefore.value).toBe('ManualDraft!99');
     expect(app.contains(textArea)).toBe(true);
     expect(textArea.value).toBe('手刷前草稿');
+  });
+});
+
+describe('官网个人中心可信设备授予/取消表单', () => {
+  test('首台可信设备在设备卡输密码提交：调用专用会话路由并局部更新卡片，不冲掉改密草稿', async () => {
+    const calls = [];
+    const page = await bootDashboard({
+      initialRequests: [],
+      totpEnabled: false,
+      onTrust: async (call) => {
+        calls.push(call);
+        return {
+          status: 200,
+          body: { ok: true, trusted: call.body.trusted, role: 'trusted' },
+        };
+      },
+    });
+    const { app } = page;
+    page.pwInput().value = 'ChangePwDraft!88';
+    const otherAlias = findAll(
+      app,
+      (el) => el.localName === 'input' && el.value === '' && el.getAttribute('maxlength') === '40',
+    )[1];
+    if (otherAlias) otherAlias.value = '另一台设备的别名草稿';
+
+    const trustForm = findAll(
+      app,
+      (el) => el.localName === 'form' && el.dataset.trustFor === 'DEVADDRESSCODE0001',
+    )[0];
+    expect(trustForm).toBeTruthy();
+    expect(trustForm.hidden).toBe(true);
+    const pw = findAll(trustForm, (el) => el.name === 'trustPassword')[0];
+    expect(pw).toBeTruthy();
+    expect(findAll(trustForm, (el) => el.name === 'trustCode')).toHaveLength(0);
+
+    const openBtn = findAll(
+      app,
+      (el) =>
+        el.dataset &&
+        el.dataset.action === 'toggle-trust-editor' &&
+        el.textContent === '设为可信设备',
+    )[0];
+    expect(openBtn).toBeTruthy();
+    await openBtn.listeners.click[0]({ preventDefault: () => {} });
+    expect(trustForm.hidden).toBe(false);
+
+    pw.value = 'TrustPass!123';
+    await trustForm.listeners.submit[0]({ preventDefault: () => {} });
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe('/api/account/devices/DEVADDRESSCODE0001/trust');
+    expect(calls[0].body).toEqual({ trusted: true, password: 'TrustPass!123' });
+    expect(trustForm.hidden).toBe(true);
+    expect(openBtn.textContent).toBe('取消可信');
+    expect(app.textContent).toContain('可信设备状态已更新。');
+    expect(page.pwInput().value).toBe('ChangePwDraft!88');
+    if (otherAlias) expect(otherAlias.value).toBe('另一台设备的别名草稿');
+  });
+
+  test('已有可信设备时网页开启返回 428：自动等待可信手机批准后带 confirmationId 重试，TOTP 码随重试带上', async () => {
+    const calls = [];
+    const confirmPolls = [];
+    const page = await bootDashboard({
+      initialRequests: [],
+      totpEnabled: true,
+      onTrust: async (call) => {
+        calls.push(call);
+        if (!call.body.confirmationId) {
+          return {
+            status: 428,
+            body: {
+              ok: false,
+              error: 'trusted_confirmation_required',
+              confirmationId: 'conf-trust-1',
+              action: 'device_trust_grant',
+              summary: 'DEVADDRESSCODE0001 设为可信设备',
+              expiresAt: Date.now() + 60000,
+            },
+          };
+        }
+        return { status: 200, body: { ok: true, trusted: true, role: 'trusted' } };
+      },
+      onConfirmationPoll: async (url) => {
+        confirmPolls.push(url);
+        return {
+          ok: true,
+          confirmation: { id: 'conf-trust-1', status: 'approved' },
+        };
+      },
+    });
+    const { app, timers } = page;
+    const trustForm = findAll(
+      app,
+      (el) => el.localName === 'form' && el.dataset.trustFor === 'DEVADDRESSCODE0001',
+    )[0];
+    const pw = findAll(trustForm, (el) => el.name === 'trustPassword')[0];
+    const codeInput = findAll(trustForm, (el) => el.name === 'trustCode')[0];
+    expect(pw && codeInput).toBeTruthy();
+    pw.value = 'TrustPass!123';
+    codeInput.value = '654321';
+
+    const done = trustForm.listeners.submit[0]({ preventDefault: () => {} });
+    let settled = false;
+    done.then(
+      () => {
+        settled = true;
+      },
+      () => {
+        settled = true;
+      },
+    );
+    for (let i = 0; i < 200 && !settled; i += 1) {
+      await new Promise((resolve) => setImmediate(resolve));
+      const pendingTimer = timers.find((t) => !t.cancelled);
+      if (pendingTimer) {
+        pendingTimer.cancelled = true;
+        pendingTimer.fn();
+      }
+    }
+    await done;
+    expect(settled).toBe(true);
+
+    expect(calls).toHaveLength(2);
+    expect(calls[0].body).toEqual({
+      trusted: true,
+      password: 'TrustPass!123',
+      code: '654321',
+    });
+    expect(calls[1].body).toEqual({
+      trusted: true,
+      password: 'TrustPass!123',
+      code: '654321',
+      confirmationId: 'conf-trust-1',
+    });
+    expect(confirmPolls.length).toBeGreaterThan(0);
+    expect(confirmPolls[0]).toBe('/api/account/confirmations/conf-trust-1');
+    expect(app.textContent).toContain('可信设备状态已更新。');
   });
 });
 

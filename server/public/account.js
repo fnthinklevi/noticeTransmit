@@ -173,6 +173,12 @@
       archiveDeviceMeta: '{app} · {device} · {time}',
       archiveBodyEmpty: '（无正文）',
       trustedBadge: '可信设备',
+      trustMakeButton: '设为可信设备',
+      trustRemoveButton: '取消可信',
+      trustHintEnable: '首台可信设备验证当前密码（及已开启的 TOTP）即可开通；账号已有可信设备时，还需在已有可信手机上批准本次申请。开通不能绕过幻念配对。',
+      trustHintRemove: '验证当前密码（及已开启的 TOTP）后取消；若取消后仍有其他可信设备，还需由其他可信手机批准。最后一台可信设备可凭密码直接取消。',
+      trustSubmit: '验证并提交',
+      trustSaved: '可信设备状态已更新。',
       trustedWaiting: '等待可信设备确认：{summary}。请在已开启可信设备的手机上批准（每 2 秒自动检查）。',
       trustedRejected: '可信设备已拒绝该操作。',
       trustedExpired: '可信设备确认已过期，请重试。',
@@ -368,6 +374,12 @@
       archiveDeviceMeta: '{app} · {device} · {time}',
       archiveBodyEmpty: '(no body)',
       trustedBadge: 'Trusted device',
+      trustMakeButton: 'Make trusted device',
+      trustRemoveButton: 'Remove trust',
+      trustHintEnable: 'For the first trusted device, verifying your current password (and TOTP if enabled) is enough. If the account already has a trusted device, it must also approve this request. Trust does not bypass Fnthink pairing.',
+      trustHintRemove: 'Verify your current password (and TOTP if enabled) to remove trust. If other trusted devices remain afterwards, one of them must approve. The last trusted device can be removed with your password directly.',
+      trustSubmit: 'Verify and submit',
+      trustSaved: 'Trusted status updated.',
       trustedWaiting: 'Waiting for trusted-device approval: {summary}. Approve on the phone marked as trusted (checking every 2s).',
       trustedRejected: 'The trusted device rejected this action.',
       trustedExpired: 'The trusted-device confirmation expired. Please try again.',
@@ -449,6 +461,8 @@
       request_expired: '请求已过期，请重新发起',
       request_already_finished: '请求已经结束，不能重复回传结果',
       target_not_authorized: '目标设备尚未在幻念配对中授权发送端（快捷 L1 还需目标开启同账号快捷 L1）',
+      trust_grant_requires_password: '首个可信设备需在官网个人中心验证密码（及 TOTP）开通；请在官网本设备卡片中操作',
+      trust_revoke_requires_password: '这是最后一个可信设备，取消将关闭设备确认保护；请在官网本设备卡片中验证密码后取消',
       trusted_device_required: '仅可信设备可以处理该确认请求',
       trusted_confirmation_required: '该操作需要可信设备确认',
       trusted_confirmation_pending: '等待可信设备确认',
@@ -512,6 +526,8 @@
       request_expired: 'Request has expired; please create a new one',
       request_already_finished: 'Request already finished; cannot report result again',
       target_not_authorized: 'Target has not authorized the sender in Fnthink pairing (quick L1 also needs quick L1 enabled on target)',
+      trust_grant_requires_password: 'The first trusted device must be enabled on this website with your password (and TOTP); use this device card in the dashboard',
+      trust_revoke_requires_password: 'Removing the last trusted device turns off device confirmation; verify your password on this device card on the website',
       trusted_device_required: 'Only trusted devices can handle this confirmation',
       trusted_confirmation_required: 'This action requires trusted-device confirmation',
       trusted_confirmation_pending: 'Waiting for trusted-device confirmation',
@@ -1512,13 +1528,19 @@
 
   function buildDeviceItem(device, dashboardNoticeRef) {
     const item = h('article', { class: 'device-item' });
+    const trustBadgeSlot = h('span', { class: 'trust-badge-slot' });
+    const renderTrustBadge = (isTrusted) => {
+      trustBadgeSlot.textContent = '';
+      if (isTrusted) trustBadgeSlot.append(h('span', { class: 'badge ok', text: t('trustedBadge') }));
+    };
+    renderTrustBadge(device.role === 'trusted');
     const presence = device.presence || 'unknown';
     const badgeClass = presence === 'online' ? 'ok' : presence === 'unknown' ? 'warn' : 'off';
     const presenceLabel = presence === 'online' ? t('online') : presence === 'offline' ? t('offline') : t('unknown');
     const name = device.displayName || device.registeredName || device.addressCode;
     const topRight = h('div', { class: 'device-top-right' },
       h('span', { class: 'badge ' + badgeClass, text: presenceLabel }),
-      device.role === 'trusted' ? h('span', { class: 'badge ok', text: t('trustedBadge') }) : null,
+      trustBadgeSlot,
       device.statusVisible === false ? h('span', { class: 'badge off', text: t('statusVisible') + ': —' }) : null,
     );
     item.append(
@@ -1587,6 +1609,97 @@
       snapshot.append(h('p', { class: 'muted', text: t('snapshotEmpty') }));
     }
     item.append(snapshot);
+
+    // 可信设备授予 / 取消（收紧后）：必须网页会话 + 当前密码（+已开启 TOTP），
+    // 已有其他可信设备时还要经 428 由可信设备批准；成功后局部更新本卡片，不冲掉其他表单草稿。
+    const initiallyTrusted = device.role === 'trusted';
+    const trustOpenBtn = h('button', {
+      class: initiallyTrusted ? 'btn danger small' : 'btn small',
+      type: 'button',
+      text: initiallyTrusted ? t('trustRemoveButton') : t('trustMakeButton'),
+    });
+    trustOpenBtn.dataset.action = 'toggle-trust-editor';
+    const trustHint = h('p', {
+      class: 'muted trust-hint',
+      text: initiallyTrusted ? t('trustHintRemove') : t('trustHintEnable'),
+    });
+    const trustPw = textInput('trustPassword', 'password', 'current-password', '');
+    const trustCode =
+      state.me && state.me.totpEnabled
+        ? textInput('trustCode', 'text', 'one-time-code', '')
+        : null;
+    const trustError = h('div', { class: 'form-error notice error', hidden: true });
+    const trustOk = h('div', { class: 'form-error notice ok', hidden: true });
+    const trustSubmit = h('button', {
+      class: 'btn small primary',
+      type: 'submit',
+      text: t('trustSubmit'),
+    });
+    const trustClose = h('button', { class: 'btn ghost small', type: 'button', text: t('cancel') });
+    const trustForm = h(
+      'form',
+      { class: 'trust-editor-form', novalidate: true, hidden: true },
+      trustHint,
+      field(t('currentPassword'), trustPw),
+      trustCode ? field(t('totpOrRecovery'), trustCode) : null,
+      trustError,
+      h('div', { class: 'actions' }, trustSubmit, trustClose),
+    );
+    trustForm.dataset.trustFor = device.addressCode;
+    trustOpenBtn.addEventListener('click', () => {
+      trustForm.hidden = !trustForm.hidden;
+      clearError(trustError);
+    });
+    trustClose.addEventListener('click', () => {
+      trustForm.hidden = true;
+      clearError(trustError);
+    });
+    trustForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearError(trustError);
+      trustOk.hidden = true;
+      const wantTrusted = device.role !== 'trusted';
+      setBusy(trustSubmit, true, t('trustSubmit'), t('submitting'));
+      try {
+        const res = await runWithTrustedConfirmation(
+          (confirmationId) =>
+            api('/devices/' + encodeURIComponent(device.addressCode) + '/trust', {
+              method: 'POST',
+              body: {
+                trusted: wantTrusted,
+                password: trustPw.value,
+                code: trustCode ? trustCode.value : undefined,
+                ...(confirmationId ? { confirmationId } : {}),
+              },
+            }),
+          trustError,
+        );
+        const nextTrusted = Boolean(res && res.trusted);
+        device.role = (res && res.role) || (nextTrusted ? 'trusted' : 'owner');
+        const inState = (state.devices || []).find((d) => d.addressCode === device.addressCode);
+        if (inState) inState.role = device.role;
+        renderTrustBadge(nextTrusted);
+        trustOpenBtn.textContent = nextTrusted ? t('trustRemoveButton') : t('trustMakeButton');
+        trustOpenBtn.className = nextTrusted ? 'btn danger small' : 'btn small';
+        trustHint.textContent = nextTrusted ? t('trustHintRemove') : t('trustHintEnable');
+        trustPw.value = '';
+        if (trustCode) trustCode.value = '';
+        trustForm.hidden = true;
+        trustOk.textContent = t('trustSaved');
+        trustOk.hidden = false;
+      } catch (err) {
+        if (err && err.handled) return;
+        if (handleAuthFailure(err)) return;
+        showError(trustError, err);
+      } finally {
+        if (trustSubmit.isConnected) setBusy(trustSubmit, false, t('trustSubmit'), t('submitting'));
+      }
+    });
+    item.append(
+      h('div', { class: 'actions trust-actions' }, trustOpenBtn),
+      trustOk,
+      trustForm,
+    );
 
     const unbindBtn = h('button', { class: 'btn danger small', type: 'button', text: t('unbind') });
     unbindBtn.addEventListener('click', async () => {

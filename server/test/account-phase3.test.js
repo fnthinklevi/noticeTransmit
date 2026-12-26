@@ -910,7 +910,15 @@ describe('可信设备确认', () => {
     expect(notTrustedPoll.status).toBe(403);
     expect(notTrustedPoll.body.error).toBe('trusted_device_required');
 
-    const trusted = await post('/api/account/devices/trust', signTrust(device, true));
+    // 收紧后：本机签名不能自提权为 trusted；首台可信设备须经网页密码(+TOTP) 开通
+    const selfGrant = await post('/api/account/devices/trust', signTrust(device, true));
+    expect(selfGrant.status).toBe(403);
+    expect(selfGrant.body.error).toBe('trust_grant_requires_password');
+    const trusted = await postAgent(
+      user.agent,
+      `/api/account/devices/${device.addressCode}/trust`,
+      { trusted: true, password: STRONG_PASSWORD },
+    );
     expect(trusted.status).toBe(200);
     expect(trusted.body).toMatchObject({ role: 'trusted', trusted: true });
     const devices = await user.agent.get('/api/account/devices').set('X-Forwarded-For', newIp());
@@ -994,8 +1002,15 @@ describe('可信设备确认', () => {
     expect(reused.status).toBe(400);
     expect(reused.body.error).toBe('trusted_confirmation_invalid');
 
-    // 取消可信设备后，账号回到无 trusted 设备模式，敏感操作直接执行。
-    const untrust = await post('/api/account/devices/trust', signTrust(device, false));
+    // 取消最后一台可信设备：本机自签不能悄悄关掉 428 总闸；网页验证密码取消后回到无 trusted 模式
+    const selfUntrust = await post('/api/account/devices/trust', signTrust(device, false));
+    expect(selfUntrust.status).toBe(403);
+    expect(selfUntrust.body.error).toBe('trust_revoke_requires_password');
+    const untrust = await postAgent(
+      user.agent,
+      `/api/account/devices/${device.addressCode}/trust`,
+      { trusted: false, password: 'N3w!Passw0rd' },
+    );
     expect(untrust.status).toBe(200);
     expect(untrust.body.role).toBe('owner');
     const direct = await postAgent(user.agent, '/api/account/export', {
@@ -1009,7 +1024,11 @@ describe('可信设备确认', () => {
     const user = await registerAccount('trustexp');
     const device = registerDevice('可信二机');
     await bindDevice(user.agent, user.account.id, device);
-    await post('/api/account/devices/trust', signTrust(device, true));
+    const boot = await postAgent(user.agent, `/api/account/devices/${device.addressCode}/trust`, {
+      trusted: true,
+      password: STRONG_PASSWORD,
+    });
+    expect(boot.status).toBe(200);
 
     const exp = await postAgent(user.agent, '/api/account/export', { password: STRONG_PASSWORD });
     expect(exp.status).toBe(428);
@@ -1024,7 +1043,12 @@ describe('可信设备确认', () => {
 
     const otherDevice = registerDevice('别家可信');
     await bindDevice(other.agent, other.account.id, otherDevice);
-    await post('/api/account/devices/trust', signTrust(otherDevice, true));
+    const bootOther = await postAgent(
+      other.agent,
+      `/api/account/devices/${otherDevice.addressCode}/trust`,
+      { trusted: true, password: STRONG_PASSWORD },
+    );
+    expect(bootOther.status).toBe(200);
     const crossDecide = await post(
       `/api/account/devices/confirmations/${id}/decide`,
       signDecision(otherDevice, id, 'approve'),
@@ -1038,6 +1062,251 @@ describe('可信设备确认', () => {
     expect(del.status).toBe(428);
     expect(del.body.action).toBe('account_delete');
     expect(del.body.summary).toBe(`注销账号 ${user.username}`);
+  });
+
+  test('收紧边界：自签不可提权；网页密码+TOTP/恢复码与末台保护；他机签批确认绑定目标且一次性', async () => {
+    const user = await registerAccount('trusttight');
+    const a = registerDevice('主力A');
+    const b = registerDevice('平板B');
+    const c = registerDevice('备用C');
+    const z = registerDevice('第四台Z');
+    for (const [dev, opts] of [
+      [a, { alias: '主力A' }],
+      [b, { alias: '平板B' }],
+      [c, {}],
+      [z, {}],
+    ]) {
+      await bindDevice(user.agent, user.account.id, dev, opts);
+    }
+
+    // 1) 未登录、跨账号、跨源都不能改可信状态；本机自签首台 403 且不写库
+    const unauth = await post(`/api/account/devices/${a.addressCode}/trust`, {
+      trusted: true,
+      password: STRONG_PASSWORD,
+    });
+    expect(unauth.status).toBe(401);
+    const intruder = await registerAccount('trustintruder');
+    const crossAcct = await postAgent(
+      intruder.agent,
+      `/api/account/devices/${a.addressCode}/trust`,
+      { trusted: true, password: STRONG_PASSWORD },
+    );
+    expect(crossAcct.status).toBe(404);
+    expect(crossAcct.body.error).toBe('device_not_bound');
+    const crossOrigin = await user.agent
+      .post(`/api/account/devices/${a.addressCode}/trust`)
+      .set('X-Forwarded-For', newIp())
+      .set('Origin', 'https://evil.example')
+      .send({ trusted: true, password: STRONG_PASSWORD });
+    expect(crossOrigin.status).toBe(403);
+    expect(crossOrigin.body.error).toBe('bad_origin');
+
+    const selfFirst = await post('/api/account/devices/trust', signTrust(a, true));
+    expect(selfFirst.status).toBe(403);
+    expect(selfFirst.body.error).toBe('trust_grant_requires_password');
+
+    // 2) 首台网页开通：开启 TOTP 后仅密码不够，必须密码 + 正确 TOTP
+    const { secret, recoveryCodes } = await enableTotp(user.agent);
+    const onlyPw = await postAgent(user.agent, `/api/account/devices/${a.addressCode}/trust`, {
+      trusted: true,
+      password: STRONG_PASSWORD,
+    });
+    expect(onlyPw.status).toBe(400);
+    expect(onlyPw.body.error).toBe('invalid_2fa_code');
+    const wrongPw = await postAgent(user.agent, `/api/account/devices/${a.addressCode}/trust`, {
+      trusted: true,
+      password: 'WrongPass!999',
+      code: totpCode(secret),
+    });
+    expect(wrongPw.status).toBe(400);
+    expect(wrongPw.body.error).toBe('invalid_credentials');
+
+    const bootA = await postAgent(user.agent, `/api/account/devices/${a.addressCode}/trust`, {
+      trusted: true,
+      password: STRONG_PASSWORD,
+      code: totpCode(secret),
+    });
+    expect(bootA.status).toBe(200);
+    expect(bootA.body.role).toBe('trusted');
+
+    // 3) 已有可信 A：B 本机自签不再直接 200，而是 428 请求，且未批准前带 confirmationId 也不放行
+    const bPollEarly = await post(
+      '/api/account/devices/confirmations/poll',
+      signPoll(b, 'fnthink-account-confirm-poll-v1'),
+    );
+    expect(bPollEarly.status).toBe(403);
+
+    const reqB = await post('/api/account/devices/trust', signTrust(b, true));
+    expect(reqB.status).toBe(428);
+    expect(reqB.body.error).toBe('trusted_confirmation_required');
+    const cidB = reqB.body.confirmationId;
+    expect(typeof cidB).toBe('string');
+    expect(reqB.body.summary.startsWith(`${b.addressCode} `)).toBe(true);
+
+    // 重复申请同一台 B 复用同一张待确认单，不刷屏
+    const reqBAgain = await post('/api/account/devices/trust', signTrust(b, true));
+    expect(reqBAgain.status).toBe(428);
+    expect(reqBAgain.body.confirmationId).toBe(cidB);
+
+    const earlyUse = await post('/api/account/devices/trust', {
+      ...signTrust(b, true),
+      confirmationId: cidB,
+    });
+    expect(earlyUse.status).toBe(428);
+    expect(earlyUse.body.pending).toBe(true);
+
+    // A 的待确认列表里能看到 B 的申请
+    const aPoll = await post(
+      '/api/account/devices/confirmations/poll',
+      signPoll(a, 'fnthink-account-confirm-poll-v1'),
+    );
+    expect(aPoll.body.confirmations.map((item) => item.id)).toContain(cidB);
+
+    const approveB = await post(
+      `/api/account/devices/confirmations/${cidB}/decide`,
+      signDecision(a, cidB, 'approve'),
+    );
+    expect(approveB.status).toBe(200);
+
+    // 已批准的 B 确认单挪给 Z 用 → 拒绝且不被消费
+    const stolenByZ = await post('/api/account/devices/trust', {
+      ...signTrust(z, true),
+      confirmationId: cidB,
+    });
+    expect(stolenByZ.status).toBe(400);
+    expect(stolenByZ.body.error).toBe('trusted_confirmation_invalid');
+
+    // B 本人带 confirmationId 重试 → 200 成为 trusted
+    const bDone = await post('/api/account/devices/trust', {
+      ...signTrust(b, true),
+      confirmationId: cidB,
+    });
+    expect(bDone.status).toBe(200);
+    expect(bDone.body).toMatchObject({ role: 'trusted', trusted: true });
+    const bRepeat = await post('/api/account/devices/trust', signTrust(b, true));
+    expect(bRepeat.status).toBe(200); // 已是 trusted 幂等
+
+    // 同一 confirmationId 不能二次消费（用于网页给 C 开可信也拒绝）
+    const reuseConsumed = await postAgent(
+      user.agent,
+      `/api/account/devices/${c.addressCode}/trust`,
+      {
+        trusted: true,
+        password: STRONG_PASSWORD,
+        code: totpCode(secret),
+        confirmationId: cidB,
+      },
+    );
+    expect(reuseConsumed.status).toBe(400);
+    expect(reuseConsumed.body.error).toBe('trusted_confirmation_invalid');
+
+    // 4) 网页给已有可信账号新增可信设备同样走 428；确认单目标前缀锁死，不能把 C 的批准用在 Z 上
+    const webZ = await postAgent(user.agent, `/api/account/devices/${z.addressCode}/trust`, {
+      trusted: true,
+      password: STRONG_PASSWORD,
+      code: totpCode(secret),
+    });
+    expect(webZ.status).toBe(428);
+    const cidZ = webZ.body.confirmationId;
+    const webC = await postAgent(user.agent, `/api/account/devices/${c.addressCode}/trust`, {
+      trusted: true,
+      password: STRONG_PASSWORD,
+      code: totpCode(secret),
+    });
+    expect(webC.status).toBe(428);
+    const cidC = webC.body.confirmationId;
+    expect(cidC).not.toBe(cidZ);
+
+    expect(
+      (
+        await post(
+          `/api/account/devices/confirmations/${cidC}/decide`,
+          signDecision(b, cidC, 'approve'),
+        )
+      ).status,
+    ).toBe(200);
+    const swapTarget = await postAgent(user.agent, `/api/account/devices/${z.addressCode}/trust`, {
+      trusted: true,
+      password: STRONG_PASSWORD,
+      code: totpCode(secret),
+      confirmationId: cidC,
+    });
+    expect(swapTarget.status).toBe(400);
+    expect(swapTarget.body.error).toBe('trusted_confirmation_invalid');
+
+    const useOnC = await postAgent(user.agent, `/api/account/devices/${c.addressCode}/trust`, {
+      trusted: true,
+      password: STRONG_PASSWORD,
+      code: totpCode(secret),
+      confirmationId: cidC,
+    });
+    expect(useOnC.status).toBe(200);
+    expect(useOnC.body.role).toBe('trusted');
+    // 把 Z 的确认单拒绝掉，避免悬挂
+    await post(
+      `/api/account/devices/confirmations/${cidZ}/decide`,
+      signDecision(a, cidZ, 'reject'),
+    );
+
+    // 5) 有多台可信时本机自签降权允许；只剩最后一台时自签降权 403，网页密码(+TOTP) 可取消
+    const bDown = await post('/api/account/devices/trust', signTrust(b, false));
+    expect(bDown.status).toBe(200);
+    expect(bDown.body.role).toBe('owner');
+    const cDown = await post('/api/account/devices/trust', signTrust(c, false));
+    expect(cDown.status).toBe(200);
+    const aDownSelf = await post('/api/account/devices/trust', signTrust(a, false));
+    expect(aDownSelf.status).toBe(403);
+    expect(aDownSelf.body.error).toBe('trust_revoke_requires_password');
+
+    // 用恢复码给 B 重新开通（此时 B 不是 trusted 但 A 还是 trusted → 网页开通也会 428，确认单批准后消费恢复码）
+    const recRequest = await postAgent(user.agent, `/api/account/devices/${b.addressCode}/trust`, {
+      trusted: true,
+      password: STRONG_PASSWORD,
+      code: recoveryCodes[0],
+    });
+    expect(recRequest.status).toBe(428);
+    await post(
+      `/api/account/devices/confirmations/${recRequest.body.confirmationId}/decide`,
+      signDecision(a, recRequest.body.confirmationId, 'approve'),
+    );
+    // 重试仍带同一张恢复码（尚未消费），确认单批准后原子消费恢复码
+    const recConsume = await postAgent(user.agent, `/api/account/devices/${b.addressCode}/trust`, {
+      trusted: true,
+      password: STRONG_PASSWORD,
+      code: recoveryCodes[0],
+      confirmationId: recRequest.body.confirmationId,
+    });
+    expect(recConsume.status).toBe(200);
+    expect(recConsume.body.role).toBe('trusted');
+    // 恢复码已在开通成功时一次性消费：立刻拿同一张恢复码给非可信设备 C 开通必须报 invalid_2fa_code
+    const reuseRecoveryC = await postAgent(
+      user.agent,
+      `/api/account/devices/${c.addressCode}/trust`,
+      { trusted: true, password: STRONG_PASSWORD, code: recoveryCodes[0] },
+    );
+    expect(reuseRecoveryC.status).toBe(400);
+    expect(reuseRecoveryC.body.error).toBe('invalid_2fa_code');
+
+    // 收回所有可信设备：B、C（C 现在非 trusted）把 B 降回 owner，再把最后的 A 用网页密码+TOTP 取消
+    const bDown2 = await post('/api/account/devices/trust', signTrust(b, false));
+    expect(bDown2.status).toBe(200);
+
+    // 收回所有可信设备：B 已降回 owner，把 A 用网页密码+TOTP 取消（A 是最后一台）
+    const aDownWeb = await postAgent(user.agent, `/api/account/devices/${a.addressCode}/trust`, {
+      trusted: false,
+      password: STRONG_PASSWORD,
+      code: totpCode(secret),
+    });
+    expect(aDownWeb.status).toBe(200);
+    expect(aDownWeb.body.role).toBe('owner');
+    const allDevices = await user.agent.get('/api/account/devices').set('X-Forwarded-For', newIp());
+    expect(allDevices.body.devices.some((d) => d.role === 'trusted')).toBe(false);
+    // 无 trusted 后敏感操作回到密码(+TOTP) 直过，不再 428
+    const exportDirect = await postAgent(user.agent, '/api/account/export', {
+      password: STRONG_PASSWORD,
+      code: totpCode(secret),
+    });
+    expect(exportDirect.status).toBe(200);
   });
 });
 

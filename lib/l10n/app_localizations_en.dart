@@ -8034,7 +8034,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountTrustedSwitchDesc =>
-      'When enabled, this device can approve or reject sensitive dashboard actions (password change, email change, disable TOTP, data export, account deletion).';
+      'Once trusted, this device can approve or reject sensitive dashboard actions (password change, email change, disabling TOTP, data export, account deletion) and new trusted-device requests.';
 
   @override
   String get accountTrustedHint => 'Only mark a device you own and control.';
@@ -8050,20 +8050,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountTrustedConfirmBody =>
-      'Trusted devices can approve password, email, TOTP, export and account deletion requests from the dashboard.';
+      'The first trusted device must be enabled on the website dashboard with your password (and TOTP). If another trusted device already exists, this request is sent to that phone for approval first. Trusted devices can approve password, email, TOTP, export and account deletion actions from the dashboard.';
 
   @override
   String get accountTrustedDisableConfirmTitle => 'Remove trusted device?';
 
   @override
   String get accountTrustedDisableConfirmBody =>
-      'This device will stop receiving and approving sensitive dashboard actions.';
+      'This device will stop receiving and approving sensitive dashboard actions. The last trusted device must be removed on the website dashboard with password verification.';
 
   @override
   String get accountTrustedEnabledInfo => 'This device is now trusted';
 
   @override
   String get accountTrustedDisabledInfo => 'Trusted status removed';
+
+  @override
+  String get accountTrustApprovalPending =>
+      'An approval request was sent to another trusted device on your account. Approve it in that phone\'s trusted-device pending list, then tap \"Finish trust setup\" below.';
+
+  @override
+  String get accountTrustRetryButton => 'Finish trust setup';
+
+  @override
+  String get accountErrorTrustGrantNeedsPassword =>
+      'The first trusted device must be enabled on the website dashboard with your account password (and TOTP); it cannot be self-enabled by this device\'s signature.';
+
+  @override
+  String get accountErrorTrustRevokeNeedsPassword =>
+      'This is the last trusted device; removing it turns off device confirmation for sensitive website actions. Remove it on the website dashboard after verifying your password (and TOTP).';
 
   @override
   String get accountConfirmRefresh => 'Refresh pending confirmations';

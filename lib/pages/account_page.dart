@@ -581,23 +581,25 @@ class _AccountPageState extends State<AccountPage> {
     }
   }
 
-  Future<void> _toggleTrusted(bool trusted) async {
+  Future<void> _toggleTrusted(bool trusted, {bool skipConfirm = false}) async {
     if (_busy) return;
     final l10n = AppLocalizations.of(context);
-    final ok = await IosDialogActions.askConfirm(
-      context,
-      title: trusted
-          ? l10n.accountTrustedConfirmTitle
-          : l10n.accountTrustedDisableConfirmTitle,
-      message: trusted
-          ? l10n.accountTrustedConfirmBody
-          : l10n.accountTrustedDisableConfirmBody,
-      confirmText: trusted
-          ? l10n.accountTrustedEnable
-          : l10n.accountTrustedDisable,
-      cancelText: l10n.cancel,
-    );
-    if (!ok || !mounted) return;
+    if (!skipConfirm) {
+      final ok = await IosDialogActions.askConfirm(
+        context,
+        title: trusted
+            ? l10n.accountTrustedConfirmTitle
+            : l10n.accountTrustedDisableConfirmTitle,
+        message: trusted
+            ? l10n.accountTrustedConfirmBody
+            : l10n.accountTrustedDisableConfirmBody,
+        confirmText: trusted
+            ? l10n.accountTrustedEnable
+            : l10n.accountTrustedDisable,
+        cancelText: l10n.cancel,
+      );
+      if (!ok || !mounted) return;
+    }
     setState(() {
       _busy = true;
       _bindError = null;
@@ -615,6 +617,15 @@ class _AccountPageState extends State<AccountPage> {
       });
     } catch (e) {
       if (!mounted) return;
+      if (trusted &&
+          e is FnthinkAccountException &&
+          e.code == 'trusted_confirmation_required') {
+        setState(() {
+          _busy = false;
+          _bindInfo = l10n.accountTrustApprovalPending;
+        });
+        return;
+      }
       setState(() {
         _busy = false;
         _bindError = _errorText(l10n, e);
@@ -720,6 +731,10 @@ class _AccountPageState extends State<AccountPage> {
       'confirmation_not_pending' => l10n.accountErrorConfirmNotPending,
       'trusted_confirmation_expired' => l10n.accountErrorConfirmNotPending,
       'target_not_authorized' => l10n.accountErrorTargetNotAuthorized,
+      'trust_grant_requires_password' =>
+        l10n.accountErrorTrustGrantNeedsPassword,
+      'trust_revoke_requires_password' =>
+        l10n.accountErrorTrustRevokeNeedsPassword,
       _ => l10n.accountErrorGeneric(code),
     };
   }
@@ -1338,6 +1353,17 @@ class _AccountPageState extends State<AccountPage> {
         value: binding.trusted,
         onChanged: _busy ? null : (value) => unawaited(_toggleTrusted(value)),
       ),
+      if (!binding.trusted && _service.pendingTrustConfirmationId != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: FnthinkInlineAction(
+            key: const ValueKey('account-trust-grant-retry'),
+            label: l10n.accountTrustRetryButton,
+            onPressed: _busy
+                ? null
+                : () => unawaited(_toggleTrusted(true, skipConfirm: true)),
+          ),
+        ),
       if (binding.trusted)
         Padding(
           padding: const EdgeInsets.only(top: 4),

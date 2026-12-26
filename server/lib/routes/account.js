@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/routes/account.js
- * @fileVersion 7
+ * @fileVersion 9
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -93,6 +93,10 @@ const MESSAGES = {
   confirmation_not_pending: '确认请求已处理',
   invalid_decision: '确认结果不合法',
   trusted_not_allowed_in_production: '当前环境未启用可信设备确认',
+  trust_grant_requires_password:
+    '首个可信设备需在官网个人中心验证当前密码（及已开启的 TOTP）后开通，不能仅凭本机签名自提权',
+  trust_revoke_requires_password:
+    '这是本账号最后一个可信设备，取消将关闭敏感操作设备确认保护，请在官网个人中心验证密码后操作',
   invalid_confirm: '确认信息不匹配，请输入当前用户名以确认注销',
   totp_already_enabled: '二步验证已启用',
   totp_not_setup: '请先开始设置二步验证',
@@ -666,9 +670,28 @@ function hasTrustedDevice(db, accountId) {
   );
 }
 
+/// 除指定地址码外，本账号仍有效的可信设备数（判断「取消后是否还保留 428 保护」用）。
+function countOtherTrustedDevices(db, accountId, excludeAddressCode) {
+  return Number(
+    db
+      .prepare(
+        "SELECT COUNT(*) AS n FROM account_devices WHERE account_id = ? AND revoked_at IS NULL AND role = 'trusted' AND address_code <> ?",
+      )
+      .get(accountId, excludeAddressCode || '').n || 0,
+  );
+}
+
 /// 敏感操作的可信设备确认闸门。返回 true 表示响应已发送（创建确认或校验失败），
 /// 返回 false 表示可以继续执行原操作（账号无 trusted 设备，或刚消费掉一个已批准的确认）。
-function trustedConfirmationGate(req, res, db, account, { action, summary, body }) {
+/// expectedSummaryPrefix 可选：要求确认单 summary 以指定前缀（如目标 addressCode + 空格）开头，
+/// 防止同一动作（device_trust_grant）的确认单跨目标设备挪用。
+function trustedConfirmationGate(
+  req,
+  res,
+  db,
+  account,
+  { action, summary, body, expectedSummaryPrefix = null },
+) {
   if (!hasTrustedDevice(db, account.id)) return false;
   const now = Date.now();
   const suppliedId =
@@ -699,7 +722,11 @@ function trustedConfirmationGate(req, res, db, account, { action, summary, body 
   const row = db
     .prepare('SELECT * FROM trusted_confirmations WHERE id = ? AND account_id = ?')
     .get(suppliedId, account.id);
-  if (!row || row.action !== action) {
+  if (
+    !row ||
+    row.action !== action ||
+    (expectedSummaryPrefix && !String(row.summary).startsWith(expectedSummaryPrefix))
+  ) {
     fail(res, 400, 'trusted_confirmation_invalid');
     return true;
   }
@@ -3036,18 +3063,238 @@ router.post(
       )
       .get(addressCode);
     if (!binding) return fail(res, 404, 'device_not_bound');
-    const role = trusted ? 'trusted' : 'owner';
+    const accountId = binding.account_id;
+
+    // 取消可信是降权操作：只要账号还有其他可信设备保留 428 保护，允许本机签名自取消；
+    // 但最后一台可信设备被取消会关掉整个 428 总闸，必须去网页验证密码（+TOTP）。
+    if (!trusted) {
+      if (
+        binding.role === 'trusted' &&
+        countOtherTrustedDevices(db, accountId, addressCode) === 0
+      ) {
+        return fail(res, 403, 'trust_revoke_requires_password');
+      }
+      if (binding.role !== 'owner') {
+        db.prepare(
+          "UPDATE account_devices SET role = 'owner' WHERE account_id = ? AND address_code = ? AND revoked_at IS NULL",
+        ).run(accountId, addressCode);
+        security.audit(db, {
+          accountId,
+          event: 'device_trust_changed',
+          ip: security.clientIp(req),
+          userAgent: req.headers['user-agent'],
+          detail: { addressCode, trusted: false, via: 'device_signature' },
+        });
+      }
+      return ok(res, 200, { addressCode, trusted: false, role: 'owner' });
+    }
+
+    // 授予可信（收紧边界，2026-12-26 拍板）：绝不凭设备自身签名自提权为 trusted。
+    // 幂等：本机已是 trusted 时重复开启直接返回 200（兼容响应丢失后的重试，不重复写审计）。
+    if (binding.role === 'trusted') {
+      return ok(res, 200, { addressCode, trusted: true, role: 'trusted' });
+    }
+
+    // 确认单 summary 以「<addressCode> 」开头，把确认严格绑定到目标设备地址码（不可挪给其他设备）。
+    const summaryPrefix = `${addressCode} `;
+    const summary = `${addressCode} 申请设为可信设备（别名：${String(binding.alias || '未设置').slice(0, 40)}）`;
+    const suppliedConfirmationId =
+      typeof body.confirmationId === 'string' ? body.confirmationId.trim() : '';
+
+    if (!suppliedConfirmationId) {
+      const otherTrustedCount = countOtherTrustedDevices(db, accountId, addressCode);
+      if (otherTrustedCount === 0) {
+        // 首台可信设备：没有任何其他可信设备能签批，自身签名也不可信，只能去网页验证密码(+TOTP)。
+        return fail(res, 403, 'trust_grant_requires_password');
+      }
+      const nowPending = Date.now();
+      const existing = db
+        .prepare(
+          `SELECT * FROM trusted_confirmations
+            WHERE account_id = ? AND action = 'device_trust_grant' AND status = 'pending' AND expires_at > ?
+            ORDER BY created_at DESC`,
+        )
+        .all(accountId, nowPending)
+        .find((item) => String(item.summary).startsWith(summaryPrefix));
+      if (existing) {
+        return fail(res, 428, 'trusted_confirmation_required', {
+          confirmationId: existing.id,
+          action: existing.action,
+          summary: existing.summary,
+          expiresAt: existing.expires_at,
+          pending: true,
+        });
+      }
+      const confirmationId = crypto.randomUUID();
+      const expiresAt = nowPending + config.TRUSTED_CONFIRMATION_TTL_MS;
+      db.prepare(
+        `INSERT INTO trusted_confirmations
+           (id, account_id, action, summary, status, created_at, expires_at)
+         VALUES (?, ?, 'device_trust_grant', ?, 'pending', ?, ?)`,
+      ).run(confirmationId, accountId, summary, nowPending, expiresAt);
+      security.audit(db, {
+        accountId,
+        event: 'trusted_confirmation_requested',
+        ip: security.clientIp(req),
+        userAgent: req.headers['user-agent'],
+        detail: { action: 'device_trust_grant', confirmationId, addressCode },
+      });
+      return fail(res, 428, 'trusted_confirmation_required', {
+        confirmationId,
+        action: 'device_trust_grant',
+        summary,
+        expiresAt,
+      });
+    }
+
+    const row = db
+      .prepare('SELECT * FROM trusted_confirmations WHERE id = ? AND account_id = ?')
+      .get(suppliedConfirmationId, accountId);
+    if (
+      !row ||
+      row.action !== 'device_trust_grant' ||
+      !String(row.summary).startsWith(summaryPrefix)
+    ) {
+      return fail(res, 400, 'trusted_confirmation_invalid');
+    }
+    if (row.status === 'rejected') {
+      return fail(res, 403, 'trusted_confirmation_rejected', { confirmationId: row.id });
+    }
+    if (row.status === 'consumed' || row.consumed_at) {
+      return fail(res, 400, 'trusted_confirmation_invalid');
+    }
+    const nowCheck = Date.now();
+    if (row.status === 'expired' || row.expires_at <= nowCheck) {
+      if (row.status === 'pending') {
+        db.prepare("UPDATE trusted_confirmations SET status = 'expired' WHERE id = ?").run(row.id);
+      }
+      return fail(res, 400, 'trusted_confirmation_expired', { confirmationId: row.id });
+    }
+    if (row.status !== 'approved') {
+      return fail(res, 428, 'trusted_confirmation_required', {
+        confirmationId: row.id,
+        action: row.action,
+        summary: row.summary,
+        expiresAt: row.expires_at,
+        pending: true,
+      });
+    }
+    // 签批人必须仍是本账号另一台有效可信设备（不能是自己批自己）。
+    if (
+      !row.decided_by ||
+      row.decided_by === addressCode ||
+      !db
+        .prepare(
+          "SELECT 1 FROM account_devices WHERE account_id = ? AND address_code = ? AND revoked_at IS NULL AND role = 'trusted' LIMIT 1",
+        )
+        .get(accountId, row.decided_by)
+    ) {
+      return fail(res, 400, 'trusted_confirmation_invalid');
+    }
+    const claimed = db
+      .prepare(
+        "UPDATE trusted_confirmations SET status = 'consumed', consumed_at = ? WHERE id = ? AND account_id = ? AND status = 'approved' AND consumed_at IS NULL",
+      )
+      .run(nowCheck, row.id, accountId);
+    if (claimed.changes !== 1) return fail(res, 400, 'trusted_confirmation_invalid');
     db.prepare(
-      'UPDATE account_devices SET role = ? WHERE account_id = ? AND address_code = ? AND revoked_at IS NULL',
-    ).run(role, binding.account_id, addressCode);
+      "UPDATE account_devices SET role = 'trusted' WHERE account_id = ? AND address_code = ? AND revoked_at IS NULL",
+    ).run(accountId, addressCode);
     security.audit(db, {
-      accountId: binding.account_id,
+      accountId,
+      event: 'trusted_confirmation_consumed',
+      ip: security.clientIp(req),
+      userAgent: req.headers['user-agent'],
+      detail: { action: 'device_trust_grant', confirmationId: row.id, decidedBy: row.decided_by },
+    });
+    security.audit(db, {
+      accountId,
       event: 'device_trust_changed',
       ip: security.clientIp(req),
       userAgent: req.headers['user-agent'],
-      detail: { addressCode, trusted },
+      detail: { addressCode, trusted: true, via: 'trusted_peer', decidedBy: row.decided_by },
     });
-    return ok(res, 200, { addressCode, trusted, role });
+    return ok(res, 200, { addressCode, trusted: true, role: 'trusted' });
+  }),
+);
+
+// 网页会话授予/取消可信设备：必须验证当前密码 + 已启用 TOTP（动态码或恢复码）。
+// - 授予：账号已有可信设备时还要走 428 由其他可信设备批准（防止密码泄露后自加可信绕过保护）；
+//   首台可信设备凭密码(+TOTP) 直接 bootstrap。
+// - 取消：取消后仍有其他可信设备则走 428；取消最后一台可信设备凭密码(+TOTP) 即可（避免丢手机被锁死）。
+router.post(
+  '/devices/:addressCode/trust',
+  authLimiter,
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const db = getDb();
+    const body = req.body || {};
+    const addressCode = security.normalizeAddressCode(
+      typeof req.params.addressCode === 'string' ? req.params.addressCode : '',
+    );
+    if (!addressCode) return fail(res, 400, 'invalid_address_code');
+    if (typeof body.trusted !== 'boolean') return fail(res, 400, 'invalid_request');
+
+    const account = getAccountById(req.account.id);
+    if (!account) return fail(res, 401, 'unauthorized');
+    const target = db
+      .prepare(
+        'SELECT * FROM account_devices WHERE account_id = ? AND address_code = ? AND revoked_at IS NULL LIMIT 1',
+      )
+      .get(account.id, addressCode);
+    if (!target) return fail(res, 404, 'device_not_bound');
+
+    const targetTrusted = body.trusted;
+    const role = targetTrusted ? 'trusted' : 'owner';
+    if (target.role === role) {
+      return ok(res, 200, { addressCode, trusted: targetTrusted, role });
+    }
+
+    const verification = await verifySensitiveAction(account, body, { consumeRecovery: false });
+    if (!verification.ok) {
+      security.audit(db, {
+        accountId: account.id,
+        event: 'device_trust_failed',
+        ip: security.clientIp(req),
+        userAgent: req.headers['user-agent'],
+        detail: { addressCode, trusted: targetTrusted, error: verification.error },
+      });
+      return fail(res, verification.status, verification.error);
+    }
+
+    const action = targetTrusted ? 'device_trust_grant' : 'device_trust_revoke';
+    const label = String(target.alias || '').slice(0, 40);
+    const summary = `${addressCode} ${targetTrusted ? '设为' : '取消'}可信设备${label ? `（${label}）` : ''}`;
+    const needTrustedGate = targetTrusted
+      ? hasTrustedDevice(db, account.id)
+      : countOtherTrustedDevices(db, account.id, addressCode) > 0;
+    if (needTrustedGate) {
+      if (
+        trustedConfirmationGate(req, res, db, account, {
+          action,
+          summary,
+          body,
+          expectedSummaryPrefix: `${addressCode} `,
+        })
+      ) {
+        return;
+      }
+    }
+
+    if (!consumeVerifiedRecoveryIfNeeded(db, verification)) {
+      return fail(res, 400, 'invalid_2fa_code');
+    }
+    db.prepare(
+      'UPDATE account_devices SET role = ? WHERE account_id = ? AND address_code = ? AND revoked_at IS NULL',
+    ).run(role, account.id, addressCode);
+    security.audit(db, {
+      accountId: account.id,
+      event: 'device_trust_changed',
+      ip: security.clientIp(req),
+      userAgent: req.headers['user-agent'],
+      detail: { addressCode, trusted: targetTrusted, via: 'web_password' },
+    });
+    return ok(res, 200, { addressCode, trusted: targetTrusted, role });
   }),
 );
 

@@ -7519,7 +7519,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get accountTrustedSwitchDesc =>
-      '开启后，可在本机批准或拒绝官网上的敏感操作（修改密码、换邮箱、关闭 TOTP、导出数据、注销账号）。';
+      '开启后，可在本机批准或拒绝官网上的敏感操作（修改密码、换邮箱、关闭 TOTP、导出数据、注销账号）以及新增可信设备的申请。';
 
   @override
   String get accountTrustedHint => '请只把你自己的主力设备设为可信设备。';
@@ -7535,19 +7535,35 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get accountTrustedConfirmBody =>
-      '可信设备可以签批官网上的改密、换邮箱、关闭 TOTP、数据导出与注销账号操作。';
+      '首台可信设备需在官网个人中心验证密码（及 TOTP）开通；若账号已有其他可信设备，本次开启会向对方手机发批准请求，批准后方可生效。可信设备可以签批官网上的改密、换邮箱、关闭 TOTP、数据导出与注销操作。';
 
   @override
   String get accountTrustedDisableConfirmTitle => '取消可信设备？';
 
   @override
-  String get accountTrustedDisableConfirmBody => '取消后本机不再收到官网敏感操作确认，也不能再签批。';
+  String get accountTrustedDisableConfirmBody =>
+      '取消后本机不再收到官网敏感操作确认，也不能再签批。最后一个可信设备需在官网个人中心验证密码后取消。';
 
   @override
   String get accountTrustedEnabledInfo => '已设为本账号可信设备';
 
   @override
   String get accountTrustedDisabledInfo => '已取消可信设备';
+
+  @override
+  String get accountTrustApprovalPending =>
+      '已向账号下其他可信设备发送开通申请，请在对方手机的「可信设备」待确认列表中批准后，点下方「完成可信开通」。';
+
+  @override
+  String get accountTrustRetryButton => '完成可信开通';
+
+  @override
+  String get accountErrorTrustGrantNeedsPassword =>
+      '首台可信设备需在官网个人中心输入账号密码（及 TOTP）开通，手机端不能仅凭本机签名自行开启。';
+
+  @override
+  String get accountErrorTrustRevokeNeedsPassword =>
+      '这是最后一个可信设备，取消后官网敏感操作将不再需要设备确认；请在官网个人中心验证密码（及 TOTP）后取消。';
 
   @override
   String get accountConfirmRefresh => '刷新待确认操作';

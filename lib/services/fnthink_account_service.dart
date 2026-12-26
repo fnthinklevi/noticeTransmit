@@ -551,6 +551,8 @@ class FnthinkAccountService extends ChangeNotifier {
   String? _lastConfirmationError;
   DateTime? _lastArchiveSentAt;
   final Set<String> _inFlightRequestIds = <String>{};
+  String? _pendingTrustConfirmationId;
+  String? _pendingTrustConfirmationAddress;
 
   bool get isInitialized => _initialized;
   FnthinkAccountSite get site => _site;
@@ -576,6 +578,17 @@ class FnthinkAccountService extends ChangeNotifier {
   bool get autoReportRunning => _reportTimer != null;
   List<FnthinkTrustedConfirmation> get pendingConfirmations =>
       List<FnthinkTrustedConfirmation>.unmodifiable(_pendingConfirmations);
+
+  /// 「设为可信设备」收到 428 等待其他可信手机批准时暂存的 confirmationId。
+  /// 仅在当前绑定地址码与发起时一致时有效，供用户在对方批准后带 confirmationId 重试。
+  String? get pendingTrustConfirmationId {
+    final current = binding;
+    if (current == null || _pendingTrustConfirmationId == null) return null;
+    return _pendingTrustConfirmationAddress == current.addressCode
+        ? _pendingTrustConfirmationId
+        : null;
+  }
+
   bool get confirmationPolling => _confirmationTimer != null;
   bool get requestPolling => _requestPollTimer != null;
   bool get archiveRetryRunning => _archiveRetryTimer != null;
@@ -642,6 +655,8 @@ class FnthinkAccountService extends ChangeNotifier {
   Future<void> _clearSession(FnthinkAccountSite site) async {
     _sessions.remove(site);
     await _store.delete(_sessionKey(site));
+    _pendingTrustConfirmationId = null;
+    _pendingTrustConfirmationAddress = null;
     final b = _binding;
     if (b != null && b.site == site) {
       _binding = null;
@@ -662,6 +677,8 @@ class FnthinkAccountService extends ChangeNotifier {
     final previous = _binding;
     _binding = null;
     _pendingConfirmations.clear();
+    _pendingTrustConfirmationId = null;
+    _pendingTrustConfirmationAddress = null;
     await _store.delete(bindingStoreKey);
     if (previous != null) {
       await _dropArchiveQueueForSite(previous.site);
@@ -1114,7 +1131,13 @@ class FnthinkAccountService extends ChangeNotifier {
   int _unixSeconds() => _now().toUtc().millisecondsSinceEpoch ~/ 1000;
 
   /// 把本机标记/取消「可信设备」。签名用本机身份私钥，服务端按地址码验签。
-  Future<FnthinkAccountBinding> setTrustedDevice(bool trusted) async {
+  /// 收紧规则：本机签名不能单独自提权为 trusted —— 首台须网页密码(+TOTP) 开通；
+  /// 已有其他可信设备时返回 428 `trusted_confirmation_required`（带 confirmationId），
+  /// 由已有可信手机批准后再次调用（默认带上暂存的 confirmationId）完成开通。
+  Future<FnthinkAccountBinding> setTrustedDevice(
+    bool trusted, {
+    String? confirmationId,
+  }) async {
     final current = session;
     final currentBinding = binding;
     if (current == null) throw const FnthinkAccountException('unauthorized');
@@ -1125,6 +1148,9 @@ class FnthinkAccountService extends ChangeNotifier {
     if (localAddress == null) {
       throw const FnthinkAccountException('local_address_mismatch');
     }
+    final effectiveConfirmationId = trusted
+        ? (confirmationId ?? pendingTrustConfirmationId)
+        : null;
     final ts = _unixSeconds();
     final nonce = _nonceGenerator();
     final signedText = fnthinkAccountTrustSignedText(
@@ -1134,28 +1160,47 @@ class FnthinkAccountService extends ChangeNotifier {
       ts: ts,
     );
     final signature = await _signText(signedText);
-    final response = await _request(
-      current.site,
-      'POST',
-      '/devices/trust',
-      auth: false,
-      body: {
-        'addressCode': localAddress,
-        'trusted': trusted,
-        'nonce': nonce,
-        'ts': ts,
-        'signature': signature,
-      },
-    );
-    final nextTrusted = response.json['trusted'] is bool
-        ? response.json['trusted'] as bool
-        : response.json['role'] == 'trusted';
-    final next = currentBinding.copyWith(trusted: nextTrusted);
-    if (!nextTrusted) _pendingConfirmations.clear();
-    _lastConfirmationError = null;
-    await _saveBinding(next);
-    notifyListeners();
-    return next;
+    try {
+      final response = await _request(
+        current.site,
+        'POST',
+        '/devices/trust',
+        auth: false,
+        body: {
+          'addressCode': localAddress,
+          'trusted': trusted,
+          'nonce': nonce,
+          'ts': ts,
+          'signature': signature,
+          'confirmationId': ?effectiveConfirmationId,
+        },
+      );
+      _pendingTrustConfirmationId = null;
+      _pendingTrustConfirmationAddress = null;
+      final nextTrusted = response.json['trusted'] is bool
+          ? response.json['trusted'] as bool
+          : response.json['role'] == 'trusted';
+      final next = currentBinding.copyWith(trusted: nextTrusted);
+      if (!nextTrusted) _pendingConfirmations.clear();
+      _lastConfirmationError = null;
+      await _saveBinding(next);
+      notifyListeners();
+      return next;
+    } on FnthinkAccountException catch (e) {
+      if (trusted &&
+          e.code == 'trusted_confirmation_required' &&
+          e.extra['confirmationId'] is String) {
+        _pendingTrustConfirmationId = e.extra['confirmationId'] as String;
+        _pendingTrustConfirmationAddress = localAddress;
+      } else if (e.code == 'trusted_confirmation_invalid' ||
+          e.code == 'trusted_confirmation_expired' ||
+          e.code == 'trusted_confirmation_rejected') {
+        _pendingTrustConfirmationId = null;
+        _pendingTrustConfirmationAddress = null;
+      }
+      notifyListeners();
+      rethrow;
+    }
   }
 
   /// 可信设备拉取待签批的敏感操作（网页改密/换邮箱/关闭 TOTP/导出/注销）。
