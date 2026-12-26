@@ -174,8 +174,8 @@ server/
 │   ├── otp.js             # TOTP 封装（otplib v13，需显式注入 crypto/base32 插件）
 │   ├── middleware.js      # 安全头/限流/封锁/鉴权/错误处理
 │   ├── routes/            # 路由（auth.js / version.js / alerts.js / ops.js / echo.js）
-│   └── fnthink/           # 幻念协议面（24 个模块：routes / 投递 / 配对 / 端点 / 长轮询唤醒 / SSE 门铃 / 限流 / 版本回声 …）
-├── test/                  # HTTP 契约测试（jest + supertest，46 个文件 / 825 例）
+│   └── fnthink/           # 幻念协议面（25 个模块：routes / 投递 / 配对 / 端点 / 长轮询唤醒 / SSE 门铃 / 限流 / 版本回声 …）
+├── test/                  # HTTP 契约测试（jest + supertest，54 个文件 / 1061 例）
 ├── package.json           # 依赖与 scripts（engines.node = ">=24"）
 ├── package-lock.json      # 依赖锁（npm ci 使用）
 ├── babel.config.js        # Jest ESM 兼容
@@ -1443,7 +1443,7 @@ curl -sk -o /dev/null -w '%{http_code}\n' https://push.example.com/api/fnthink/s
 |------|----------|------|
 | `npm start` | `node server.js` | 启动服务 |
 | `npm run dev` | `node server.js` | 同上（无热重载） |
-| `npm test` | `jest --verbose` | HTTP 契约测试：`server/test/` 共 **46 个文件 / 825 例**，用 supertest 打真实请求，覆盖安全头、登录/注销/会话过期、版本保存链路、TOTP 全流程、恢复码并发重放、原型键伪造、2FA 连续失败触发封锁，以及幻念协议面 |
+| `npm test` | `jest --verbose` | HTTP 契约测试：`server/test/` 共 **54 个文件 / 1061 例**，用 supertest 打真实请求，覆盖安全头、登录/注销/会话过期、版本保存链路、TOTP 全流程、恢复码并发重放、原型键伪造、2FA 连续失败触发封锁，以及幻念协议面 |
 | `npm run format` | `prettier --write "lib/**/*.js" server.js "test/**/*.js"` | 格式化 |
 | `npm run format:check` | `prettier --check …` | 只检查不改（CI 用） |
 

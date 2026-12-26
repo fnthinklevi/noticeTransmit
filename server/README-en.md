@@ -231,8 +231,8 @@ server/
 │   ├── otp.js             # TOTP wrapper (otplib v13, explicit crypto/base32 plugins)
 │   ├── middleware.js      # Security headers / rate limit / blocking / auth / errors
 │   ├── routes/            # Routes (auth.js / version.js / alerts.js / ops.js / echo.js)
-│   └── fnthink/           # Fnthink surface (24 modules: routes / delivery / pairing / endpoints / long-poll waiters / SSE doorbell / rate limit / version echo …)
-├── test/                  # HTTP contract tests (jest + supertest, 46 files / 825 cases)
+│   └── fnthink/           # Fnthink surface (25 modules: routes / delivery / pairing / endpoints / long-poll waiters / SSE doorbell / rate limit / version echo …)
+├── test/                  # HTTP contract tests (jest + supertest, 54 files / 1061 cases)
 ├── package.json           # Dependencies and scripts (engines.node = ">=24")
 ├── package-lock.json      # Lock file used by npm ci
 ├── babel.config.js        # Jest ESM compatibility
@@ -1503,7 +1503,7 @@ Scripts from `package.json` (run inside `server/`, Node 24 required):
 | --- | --- | --- |
 | `npm start` | `node server.js` | Start the service |
 | `npm run dev` | `node server.js` | Same (no hot reload) |
-| `npm test` | `jest --verbose` | HTTP contract tests: **46 files / 825 cases** under `server/test/` drive real requests through supertest — security headers, login/logout/session expiry, the version save chain, the full TOTP flow, concurrent recovery-code replay, prototype-key forgery, the 5-failure IP block, and the Fnthink surface |
+| `npm test` | `jest --verbose` | HTTP contract tests: **54 files / 1061 cases** under `server/test/` drive real requests through supertest — security headers, login/logout/session expiry, the version save chain, the full TOTP flow, concurrent recovery-code replay, prototype-key forgery, the 5-failure IP block, and the Fnthink surface |
 | `npm run format` | `prettier --write "lib/**/*.js" server.js "test/**/*.js"` | Format |
 | `npm run format:check` | `prettier --check …` | Check only (used by CI) |
 

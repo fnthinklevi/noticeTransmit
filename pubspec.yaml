@@ -80,8 +80,8 @@ dependencies:
   # 幻念配对扫码：zxing-cpp（C++ 版 ZXing）经 FFI 解码，相机走官方 camera 插件。
   # 不依赖 ML Kit / Google Play services / Barhopper；4.x 走 build hook（原生 zxing-cpp 3.2.0）。
   flutter_zxing: ^4.2.0
-  # 扫码页在画 ReaderWidget 前先自己查一次相机列表，空列表时走降级屏
-  # （flutter_zxing 的 ReaderWidget 对空列表不回调 onControllerCreated）。
+  # 扫码页在构建 BarcodeScanner 前先自己查一次相机列表，空列表时直接走降级屏
+  # （不依赖 flutter_zxing 4.x 的 BarcodeScanner 对空相机列表回调 errorBuilder）。
   camera: ^0.12.2
   material_ui: ^1.14.0
   cupertino_ui: ^1.1.8

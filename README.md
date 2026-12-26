@@ -274,7 +274,7 @@ L1 只做上述六项只读查询，不改设置，也不读通知原文 / 短�
 | 前端 | Flutter 3.50.4（Dart 3.14.4） |
 | 状态管理 / 依赖注入 | get_it (^9.3.0) + Service 类 |
 | 本地数据库 | sqflite_sqlcipher (^3.4.1) · SQLCipher AES-256 · schema v31 / 12 张表 |
-| 键值存储 | shared_preferences (^2.5.6) · flutter_secure_storage (^10.3.1，自带 vendored 加密实现) · 原生 SecurePrefs 走 androidx.security 1.1.0 |
+| 键值存储 | shared_preferences (^2.5.6) · flutter_secure_storage (^11.2.0，v11 移除 AndroidX EncryptedSharedPreferences 后端，沿用自定义 cipher 与默认键前缀，可读取 v10 已落盘数据) · 原生 SecurePrefs 走 androidx.security 1.1.0 |
 | 原生服务 | Kotlin 2.5.0（Android），主源码 121 个 Kotlin 文件 |
 | 网络请求 | http（Dart） / OkHttp 5.5.1（Kotlin） |
 | 邮件发送 | com.sun.mail:android-mail 1.6.8（SMTP） |

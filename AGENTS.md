@@ -56,7 +56,7 @@ Android 端「通知推送助手」：监听通知栏消息 → 规则引擎过�
 | `docs/base/` | 主册 `base.md` + 审计分册 `base_audit.md`（本地维护，不入库） |
 | `docs/todo/` | `todo.md`（唯一待办入口 / 行动队列）/ `roadmap.md`（路线图·当前态）/ `roadmap_history.md`（历史归档）（本地维护，不入库） |
 
-版本基线（以现读为准，别照抄）：Flutter 3.47.7 / Dart 3.13.5、AGP 9.4.1 / Gradle 9.8.2 / Kotlin 2.4.21、JDK 21、Node 24 LTS、minSdk 24 / targetSdk 37、DB schema v31 / 12 表。
+版本基线（以现读为准，别照抄）：Flutter 3.50.4 / Dart 3.14.4、AGP 9.5.3 / Gradle 9.9.4 / Kotlin 2.5.0、JDK 21、Node 24 LTS、minSdk 24 / targetSdk 37、DB schema v31 / 12 表。
 
 ---
 

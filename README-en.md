@@ -268,7 +268,7 @@ What comes back is an ordinary message (with receipts, stored in both sides’ m
 | Frontend | Flutter 3.50.4 (Dart 3.14.4) |
 | State Management / DI | get_it (^9.3.0) + Service classes |
 | Local Database | sqflite_sqlcipher (^3.4.1) · SQLCipher AES-256 · schema v31 / 12 tables |
-| Key-Value Storage | shared_preferences (^2.5.6) · flutter_secure_storage (^10.3.1, ships a vendored crypto implementation) · native SecurePrefs uses androidx.security 1.1.0 |
+| Key-Value Storage | shared_preferences (^2.5.6) · flutter_secure_storage (^11.2.0; v11 drops the AndroidX EncryptedSharedPreferences backend while keeping its custom cipher format and default key prefix, so v10 data stays readable) · native SecurePrefs uses androidx.security 1.1.0 |
 | Native Service | Kotlin 2.5.0 (Android), 121 Kotlin files in the main sourceset |
 | HTTP Client | http (Dart) / OkHttp 5.5.1 (Kotlin) |
 | Email Sending | com.sun.mail:android-mail 1.6.8 (SMTP) |
