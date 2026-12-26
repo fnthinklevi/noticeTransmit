@@ -245,10 +245,10 @@ kotlin {
 }
 
 dependencies {
-    implementation("com.squareup.okhttp3:okhttp:5.5.0")
-    implementation("com.tencent.bugly:crashreport:4.1.9.3")
-    implementation("com.sun.mail:android-mail:1.6.7")
-    implementation("com.sun.mail:android-activation:1.6.7")
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
+    implementation("com.tencent.bugly:crashreport:4.1.9.7")
+    implementation("com.sun.mail:android-mail:1.6.8")
+    implementation("com.sun.mail:android-activation:1.6.8")
     // 原生端加密存储（C2）：主密钥 alias 与 `EncryptedSharedPreferences` 的算法必须与
     // flutter_secure_storage 那侧一致，才能跨端读同一份数据。
     // ⚠ 2026-10-20 现读更正（T162 批次 E-2）：那句「与 flutter_secure_storage 同源同版本」
@@ -263,13 +263,13 @@ dependencies {
     implementation("net.i2p.crypto:eddsa:0.3.0")
     // 幻念推送"被杀之后还有人去问一次"（T33 第二片 / §4-9）：闹钟到点之后交给 WorkManager 执行一轮。
     // 必须自己声明：pub 插件 workmanager_android 把它写成 implementation（不外泄给 app 编译类路径），
-    // 版本与 workmanager_android 0.10.9 锁在同一档（2.11.2），否则同一个进程里出现两套 androidx.work
+    // 版本与 workmanager_android 0.10.10 对齐（2.12.0），否则同一个进程里出现两套 androidx.work
     // 就是这个类找不到。
-    implementation("androidx.work:work-runtime:2.11.2")
+    implementation("androidx.work:work-runtime:2.12.0")
     // 原生侧单元测试（如验证码提取 SmsDispatcher.extractCode）
     testImplementation("junit:junit:4.13.2")
     // JVM 单测无 Android 的 org.json 桩可用，引入真实实现供 RuleEngine/WebhookPayloadBuilder 测试
-    testImplementation("org.json:json:20240303")
+    testImplementation("org.json:json:20261213")
     // 仪表测试（androidTest）：更新包完整性校验需真实 Context 的正/负例
     // 版本受项目既有约束限制（androidx.test:runner 被 strictly 1.3.0 锁定），勿随意升级
     androidTestImplementation("androidx.test.ext:junit:1.1.3")
