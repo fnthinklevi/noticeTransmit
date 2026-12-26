@@ -301,7 +301,8 @@
     module.exports = { domainLang: domainLang, detectLang: detectLang };
     return;
   }
-  var lang = localStorage.getItem('lang');
+  var lang = null;
+  try { lang = localStorage.getItem('lang'); } catch (_) {}
   if (!lang) lang = detectLang();
   window._i18nDetect = detectLang;
   window._i18nDomainLang = domainLang;
@@ -360,7 +361,7 @@
 
   function applyLang(l) {
     lang = l;
-    localStorage.setItem('lang', l);
+    try { localStorage.setItem('lang', l); } catch (_) {}
     document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
 
     if (l === 'en') {
@@ -415,6 +416,17 @@
     applyLang(lang === 'zh' ? 'en' : 'zh');
   }
 
+  function bindLangToggle() {
+    var btn = document.getElementById('langToggle');
+    if (btn && !btn.getAttribute('data-lang-bound')) {
+      btn.setAttribute('data-lang-bound', '1');
+      btn.addEventListener('click', function() { toggleLang(); });
+    }
+  }
+
   window._i18n = { applyLang: applyLang, toggleLang: toggleLang };
-  document.addEventListener('DOMContentLoaded', function() { applyLang(lang); });
+  // 语言切换按钮必须在这里显式绑 click（不依赖行内 onclick，不怕 CSP 禁内联脚本）。
+  // 2026-12-27 踩坑：页面重构漏掉按钮上的 onclick 而 i18n.js 又没绑事件 ⇒ 点「English」毫无反应。
+  bindLangToggle();
+  document.addEventListener('DOMContentLoaded', function() { bindLangToggle(); applyLang(lang); });
 })();
