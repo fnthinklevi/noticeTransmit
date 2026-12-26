@@ -31,12 +31,12 @@
 ```
 
 ⚠ **原先那条「失败后回退 `/api/version.json`」的静态模式已经整条删除**（提交 `cbec666`）。删它的理由不是"用的人少"，
-而是它**从来没通过**：服务端没有那个路由，两个官方域名实测都回 Express 自己那句 `Cannot GET /api/version.json`
+而是它**从来没通过**：服务端没有那个路由，未接 Node 服务端的纯静态站实测都回 Express 自己那句 `Cannot GET /api/version.json`
 （维护者 2026-10-07 确认那是故意没做的）。它唯一的净效果是让用户白等第二个 15 秒超时，然后仍然报同一个错。
 ⇒ **所以"只部署 Pages"这条路，对 App 的更新流不成立。**
 
-App 拨的是哪一台：`lib/services/update_server_regions.dart` 里的**两档**（大陆 / 海外，除主机名外逐字一致），
-用户在「更多 → 更新服务器」里选，两种模式 —— 自动（两台各探一次再挑）与手动（钉住之后谁都不许自动改）。
+App 拨哪一台：地址来自 `lib/services/update_server_regions.dart` 中配置的更新服务器地址（部署时换成你的服务器），
+用户在「更多 → 更新服务器」里选，两种模式 —— 自动（候选地址各探一次再挑）与手动（钉住之后谁都不许自动改）。
 **已经没有编译期常量 `AppUpdateManager._updateServerUrl` 可改**，这也是本页以前那句
 「把 `_updateServerUrl` 指向 Pages 地址重新出包」作废的原因。
 
@@ -130,15 +130,15 @@ Pages 站点根**含仓库名前缀**（`https://your-org.github.io/noticeTransm
 2. 通过管理后台 `/admin.html` 提交 `POST /api/admin/version`（保存即生效，无需重启；服务端会做字段校验与白名单投影，并沿用既有 `sha256`）
 3. 或直接编辑服务器上的文件——同样是每次请求实时读取，无需重启
 
-## 混合部署（本项目现状）
+## 混合部署（Pages 静态镜像 + Node 服务端）
 
 - **GitHub Pages** = 官网静态镜像（`your-org.github.io/<仓库名>`），读它那份 `/api/version.json` 的是**官网首页**
-- **Node.js 服务器** = App 的更新通道与管理后台（示例写作 `notice.example.com` / `notice.example.top`，两档只差主机名）
-- App 拨的是**两档里被选中的那一台**（「更多 → 更新服务器」，自动/手动），**永远走 `/api/version/check`**
+- **Node.js 服务器** = App 的更新通道与管理后台（示例写作 `notice.example.com`，部署时换成你自己的域名）
+- App 拨的是**你在「更多 → 更新服务器」里选中的那一台**（自动/手动），**永远走 `/api/version/check`**
 
 ⚠ 以前这一节写的是「`_updateServerUrl` 指向 Node，Pages 场景由静态回退兜底；Node 或 CDN 不可用（被墙等）时把常量指向 Pages 地址重新出包」。
 **这条路今天不存在了**：那个常量已随 T95 片2 删除，静态回退已随 `cbec666` 删除 ⇒ Pages 不能当 App 更新通道的备胎。
-App 侧真正生效的"另一台"只有地址表里的**另一档**（那是另一个 Node 实例，不是 Pages）。
+App 侧真正生效的"另一台"只能是地址表里配置的另一个 Node 实例，不是 Pages。
 
 ## 这一页不涵盖幻念推送，以及为什么
 
@@ -151,10 +151,11 @@ GitHub Pages 是**纯静态**的：它只能发 JSON 文件，不能跑逻辑。
 | 官网展示最新版本 / 手动下载入口 | ✅ | ✅ |
 | **App 内检查更新** | ❌ **走不通**：App 只请求 `/api/version/check`，不读静态 JSON | ✅ |
 | 幻念推送（`/api/fnthink/*`） | ❌ **完全不存在** | ✅ 装上契约后可用 |
+| 可选账号体系 / 官网个人中心（`account.html`、`/api/account/*`） | ❌ **不可用**：纯静态无账号后端，所有接口均 404 | ✅ 同一 Node 进程提供账号页与 API，需配置账号环境变量 |
 
 ⚠ **Pages 上既没有"简化版幻念推送"，也没有"降级版更新通道"。** 它只有静态文件 —— `/api/version.json` 那一条是给
 官网首页读的（App 不读它，`/health` 也不存在）。想要 App 能收到新版本、或想要推送，都只能跑 Node.js 那一份
-（见 README 的「加装幻念推送公网面」与上面的对比表）。
+（见 README 的「加装幻念推送公网面」与上面的对比表）。Pages 同样不能提供可选账号体系、个人中心、注册登录或网页只读收信归档：`account.html` 静态页虽在，但 `/api/account/*` 全部 404。
 
 ### 边界声明（与 README 那节一致）
 
@@ -170,9 +171,9 @@ GitHub Pages 是**纯静态**的：它只能发 JSON 文件，不能跑逻辑。
 
 1. **GitHub Pages 有 1GB 存储限制和 100GB/月流量限制**，且 Pages 不适合托管大文件——APK 下载地址必须指向 CDN 或 GitHub Releases
 2. **JSON 文件更新可能有 1-2 分钟 CDN 缓存延迟**；发版后先直接访问 `https://<站点>/api/version.json` 确认已刷新，再**刷新官网页面**看
-   （⚠ 看的是官网，不是 App：App 不读这份文件。App 那一路走的是服务端 `/api/version/check`，两台实测都回
+   （⚠ 看的是官网，不是 App：App 不读这份文件。App 那一路走的是服务端 `/api/version/check`，实测回
    `Cache-Control: no-cache` ⇒ 每次都会回源，不存在"Pages 刷新了 App 就看到了"这回事）
-3. **管理后台 `admin.html` 在 GitHub Pages 上可以打开，但所有 `/api/admin/*` 请求都会 404**（`admin.js` 用 `window.location.origin` 拼接口地址），登录/改版本/二步验证全部不可用
+3. **管理后台 `admin.html` 与账号页 `account.html` 在 GitHub Pages 上可以打开，但所有 `/api/admin/*`、`/api/account/*` 请求都会 404**（前端用 `window.location.origin` 拼接口地址），登录/改版本/二步验证、注册登录/个人中心/网页只读收信全部不可用
 4. **Pages 那份静态文件没有任何服务端校验**：`version.json` 写错（例如 `latestBuild` 非整数、`sha256` 大写、`downloads` 用了 `http://`）时，读它的**官网**会按各自的容错逻辑解析 ⇒ 现象是"页面上版本号/大小/链接不对"。
    ⚠ 别把它与"直达全部用户"混为一谈：那一句在今天只对**服务端那一份**成立（App 读的是 `/api/version/check`）。
    但两份是同一个来源 —— 你从仓库 `rsync` 上去的就是服务端那份，所以**发版前一律先过 `check_version_consistency.sh`**（服务端的管理接口 `POST /api/admin/version` 另有字段校验与白名单投影，直接编辑文件那条路径没有）

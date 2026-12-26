@@ -176,7 +176,7 @@ server/
 │   ├── routes/            # 路由（auth.js / version.js / alerts.js / ops.js / echo.js / account.js）
 │   ├── account/           # 可选账号模块（config / db / security / mailer / captcha 5 模块）
 │   └── fnthink/           # 幻念协议面（25 个模块：routes / 投递 / 配对 / 端点 / 长轮询唤醒 / SSE 门铃 / 限流 / 版本回声 …）
-├── test/                  # HTTP 契约测试（jest + supertest，60 个文件 / 1126 例）
+├── test/                  # HTTP 契约测试（jest + supertest，覆盖安全头、管理面、幻念协议面与可选账号一至三期）
 ├── package.json           # 依赖与 scripts（engines.node = ">=24"）
 ├── package-lock.json      # 依赖锁（npm ci 使用）
 ├── babel.config.js        # Jest ESM 兼容
@@ -478,6 +478,8 @@ scrape_configs:
 | 网页只读收信 | `POST /devices/archive`、`GET /archive/status`、`POST /archive/unlock`、`POST /archive/lock`、`GET /archive`、`GET /archive/:id`、`DELETE /archive/:id` | 归档 AES-256-GCM 静态加密（服务端可解密，**非 E2EE**），默认保留 7 天 / 每账号 200 条；邮箱验证码（10 分钟有效、60 秒冷却、连错 5 次锁 15 分钟）或 TOTP/恢复码解锁当前会话 15 分钟；列表按 `postedAt/occurredAt` 倒序，`before` 传列表项 id 分页 |
 | 同账号快捷请求 | `POST /requests`、`GET /requests`、`POST /devices/requests/poll`、`POST /devices/requests/:id/result` | 网页只创建 `message` / `l1` 待执行请求（10 分钟过期）；真正发送由发送端设备签名走 `/api/fnthink/*`。`message` 与 `l1` 均要求目标已在幻念配对中授权发送端（`grantsBy`）；`l1` 另需目标开启 `sameAccountL1` 附加开关（不豁免配对）；仅纯文本与只读 L1，不支持 L2/L3 |
 | 可信设备确认 | `POST /devices/trust`、`POST /devices/confirmations/poll`、`POST /devices/confirmations/:id/decide`、`GET /confirmations/:id` | 设备签名切换 `owner` / `trusted`；存在有效 trusted 设备时，改密 / 换邮箱申请 / 关闭 TOTP / 导出 / 注销返回 `428 trusted_confirmation_required`（5 分钟一次性确认），可信设备批准后网页带 `confirmationId` 重试并原子消费；取消最后一台可信设备自动回到无 trusted 模式 |
+
+**数据与隐私边界**：账号体系默认不启用，设备间主键仍是设备地址码与 Ed25519 身份，账号会话不能调用 `/api/fnthink/*`。账号库保存用户名、邮箱、scrypt 密码哈希、会话（Cookie `fn_account_sid` 7 天，服务端仅存令牌哈希）、可选 TOTP 密文与恢复码哈希、设备绑定与状态快照、登录风控与最多 90 天安全审计（事件 / 时间 / IP / UA / 摘要，不含密码或令牌明文）；网页只读收信归档仅在设备显式开启后上传通知标题 / 正文 / 应用 / 包名 / 时间，以 `ENCRYPTION_KEY` 派生子钥做 AES-256-GCM 静态加密（服务端可解密，**非端到端加密**），默认保留 7 天 / 每账号 200 条（实例可配 1–90 天 / 1–1000 条），解锁后网页只读。事务邮件经实例配置的 SMTP 服务发送；人机验证使用 Cap（自托管）/ Cloudflare Turnstile / hCaptcha，第三方组件可能处理 IP、浏览器环境与交互数据。个人中心支持导出（账号信息、有效绑定、解密归档、最近 100 条安全审计不含 IP/UA）与自助注销（事务清理账号、会话、绑定、状态快照与归档等，仅保留最多 90 天安全审计）；卸载 App 不等于注销账号。完整披露以应用内隐私政策为准。
 
 **说明**：账号接口错误码（非管理面 `code` 风格）使用 `{ok:false,error:<code>,...}`，常见 `invalid_credentials` / `email_not_verified` / `too_many_attempts` / `captcha_required` / `captcha_invalid` / `captcha_misconfigured` / `mail_not_configured` / `invalid_archive` / `archive_locked` / `archive_not_enabled` / `target_not_authorized` / `request_already_finished` / `trusted_confirmation_required` / `trusted_confirmation_rejected` / `trusted_confirmation_expired` / `trusted_device_required`；账号页与会话失效时客户端返回 401 自动清登录态。
 
@@ -1654,7 +1656,7 @@ ssh user@你的服务器 'cd $ROOT && npm ci --omit=dev && pm2 restart update-se
 |------|----------|------|
 | `npm start` | `node server.js` | 启动服务 |
 | `npm run dev` | `node server.js` | 同上（无热重载） |
-| `npm test` | `jest --verbose` | HTTP 契约测试：`server/test/` 共 **60 个文件 / 1126 例**，用 supertest 打真实请求，覆盖安全头、登录/注销/会话过期、版本保存链路、TOTP 全流程、恢复码并发重放、原型键伪造、2FA 连续失败触发封锁、幻念协议面，以及可选账号一至三期（注册登录与登录提醒、绑定/状态签名、导出注销、归档收信与 MFA 解锁、同账号快捷请求、可信设备确认、审计账本去噪与 90 天保留、个人中心轮询不冲表单草稿） |
+| `npm test` | `jest --verbose` | HTTP 契约测试：用 supertest 对 `server/test/` 打真实请求，覆盖安全头、登录/注销/会话过期、版本保存链路、TOTP 全流程、恢复码并发重放、原型键伪造、2FA 连续失败触发封锁、幻念协议面，以及可选账号一至三期（注册登录与登录提醒、绑定/状态签名、导出注销、归档收信与 MFA 解锁、同账号快捷请求、可信设备确认、审计账本去噪与 90 天保留、个人中心轮询不冲表单草稿） |
 | `npm run format` | `prettier --write "lib/**/*.js" server.js "test/**/*.js"` | 格式化 |
 | `npm run format:check` | `prettier --check …` | 只检查不改（CI 用） |
 
@@ -1903,7 +1905,7 @@ pm2 restart update-server
 - ✅ 新增可选账号模块 `/api/account/*`（40 条路由）：独立 SQLite 账号库、通用 SMTP 事务邮件（注册验证 / 找回 / 换绑 / 注销 / 归档解锁验证码 / 登录提醒）、Cap / Turnstile / hCaptcha 人机验证（生产 fail closed）、邀请制注册、登录风控与升级验证码、TOTP/恢复码、邮箱换绑、设备签名绑定与状态上报、数据导出与自助注销。
 - ✅ 第三期新增网页只读收信归档（AES-256-GCM 静态加密，默认保留 7 天 / 每账号 200 条，邮箱验证码或 TOTP 解锁只读查看）、同账号快捷消息 / 快捷 L1 请求队列（发送端设备签名执行）、可信设备确认（敏感操作 428 审批，5 分钟一次性确认）。
 - ✅ 官网新增 `account.html` / `account.js` / `account.css` 个人中心（含归档、快捷请求、可信确认界面）与 `captcha.html` / `captcha.js` 原生 WebView 验证码页；中英词条同步。
-- ✅ 测试：`server/test/` 共 **60 个文件 / 1126 例**全绿；`server-manifest.json` 48 个文件头块与清单一致（v1.6.13）。
+- ✅ 测试：`server/test/` 全部通过（覆盖安全头、管理面、幻念协议面与可选账号一至三期）；`server-manifest.json` 48 个文件头块与清单一致（v1.6.13）。
 
 ### 服务端版本：1.1.1（v1.5.33 同步）
 

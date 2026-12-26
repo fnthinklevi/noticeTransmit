@@ -35,14 +35,14 @@ network error                    → one retry after a 2 s backoff; if neither w
 ```
 
 ⚠ **The old "fall back to `/api/version.json`" static mode was deleted outright** (commit `cbec666`). Not because few
-people used it — because **it never worked**: the server has no such route, and both official hosts answer with
+people used it — because **it never worked**: the server has no such route, and any purely static deployment without a Node server answers with
 Express's own `Cannot GET /api/version.json` (the maintainer confirmed on 2026-10-07 it was deliberately never built).
 Its only effect was to make the user wait out a second 15 s timeout and then report the same error.
 ⇒ **"Deploy Pages only" is therefore not an update channel for the app.**
 
-Which host the app dials comes from the **two regions** in `lib/services/update_server_regions.dart` (mainland /
-international, differing only by host name), picked in More → Update server: automatic (probe both, pick by result)
-or manual (pinned; nothing may auto-change it). **There is no compile-time `_updateServerUrl` left to edit**, which is
+Which host the app dials comes from the update-server addresses configured in `lib/services/update_server_regions.dart`
+(replace them with your own server when deploying), picked in More → Update server: automatic (probe the candidates and pick
+by result) or manual (pinned; nothing may auto-change it). **There is no compile-time `_updateServerUrl` left to edit**, which is
 exactly why this page's old advice ("point the constant at the Pages URL and ship a new build") is void.
 
 Downloads are unchanged: the client picks its package from the server-served `downloads` by device ABI, verifies
@@ -132,15 +132,15 @@ The `_pages/` directory assembled by the workflow (i.e. the Pages site root):
 2. Submit it from the console at `/admin.html` via `POST /api/admin/version` — effective on save, no restart; the server validates fields, projects onto the whitelist and carries the existing `sha256` over
 3. Or edit the file on the server directly — it is also read per request, no restart needed
 
-## Hybrid Deployment (the current setup)
+## Hybrid Deployment (static Pages mirror + Node server)
 
 - **GitHub Pages** = static mirror of the website (`your-org.github.io/<repo>`); its `/api/version.json` is read by the **landing page**
-- **Node.js server** = the app's update channel and the admin console (written `notice.example.com` / `notice.example.top` below; the two regions differ only by host name)
-- The app dials **whichever of the two regions was picked** (More → Update server, automatic or manual), **always via `/api/version/check`**
+- **Node.js server** = the app's update channel and the admin console (written `notice.example.com` below; replace it with your own domain when deploying)
+- The app dials **the server you picked in More → Update server** (automatic or manual), **always via `/api/version/check`**
 
 ⚠ This section used to read "the client's `_updateServerUrl` points at the Node server, Pages static mode as the fallback path; if the Node server / CDN is unreachable, point the constant at the Pages address and ship a new build".
 **That path no longer exists**: the constant was removed in T95 slice 2 and the static fallback in `cbec666` ⇒ Pages cannot serve as a backup update channel for the app.
-The only "other host" that actually takes effect on the app side is **the other region in that table** — which is another Node instance, not Pages.
+The only "other host" that can actually take effect on the app side is another Node instance configured in that address table, never Pages.
 
 ## What this page does not cover: fnthink Push, and why
 
@@ -153,11 +153,12 @@ So:
 | Website shows the latest version / manual download entry | ✅ | ✅ |
 | **In-app update check** | ❌ **does not work**: the app only requests `/api/version/check`, it never reads the static JSON | ✅ |
 | fnthink Push (`/api/fnthink/*`) | ❌ **does not exist at all** | ✅ available once the contract is installed |
+| Optional account system / web personal center (`account.html`, `/api/account/*`) | ❌ **unavailable**: purely static, no account backend; every API returns 404 | ✅ the same Node process serves the account page and API once account environment variables are configured |
 
 ⚠ **Pages has neither a "lite" fnthink Push nor a degraded update channel.** It has static files: that `/api/version.json`
 is read by the landing page (the app does not read it), and there is not even a `/health`. If you want the app to receive
 new versions, or want push, you have to run the Node.js copy yourself (see the README's "installing the fnthink Push
-public surface" and the comparison table above).
+public surface" and the comparison table above). Pages likewise cannot provide the optional account system, personal center, registration / sign-in or the read-only web inbox archive: `account.html` is served as a static file, but `/api/account/*` all return 404.
 
 ### Boundary statement (same as the README section)
 
@@ -173,8 +174,8 @@ Only the **App and the official instance** are guaranteed to upgrade together. T
 
 1. **GitHub Pages has a 1 GB storage limit and 100 GB/month bandwidth**, and is not suited to large files — APK download URLs must point to a CDN or GitHub Releases
 2. **JSON updates may have a 1–2 minute CDN cache delay**; after a release, fetch `https://<site>/api/version.json` to confirm it refreshed, then **reload the website**
-   (⚠ the reader to check is the website, not the app: the app never reads this file. Its path goes through the server's `/api/version/check`, and both official hosts answer `Cache-Control: no-cache` ⇒ every call revalidates with the origin, so "Pages refreshed, so the app will see it" is not a thing)
-3. **The admin panel (`admin.html`) opens on GitHub Pages but every `/api/admin/*` request 404s** (`admin.js` builds URLs from `window.location.origin`): login, version editing and 2FA are all unusable there
+   (⚠ the reader to check is the website, not the app: the app never reads this file. Its path goes through the server's `/api/version/check`, which answers `Cache-Control: no-cache` ⇒ every call revalidates with the origin, so "Pages refreshed, so the app will see it" is not a thing)
+3. **The admin panel (`admin.html`) and account page (`account.html`) open on GitHub Pages but every `/api/admin/*` and `/api/account/*` request 404s** (the front end builds URLs from `window.location.origin`): login, version editing and 2FA, registration / sign-in, the personal center and the read-only web inbox are all unusable there
 4. **The static file on Pages gets no server-side validation at all**: a bad `version.json` (non-integer `latestBuild`, uppercase `sha256`, `http://` in `downloads`) is parsed with whatever tolerance the **landing page** has ⇒ the symptom is "the page shows a wrong version / size / link".
    ⚠ Do not confuse that with "reaches every user": today that sentence only holds for the **server's copy** (the app reads `/api/version/check`). But both copies come from one place — the file you `rsync` from the repo *is* the server's — so **always run `check_version_consistency.sh` before releasing**. (The admin API `POST /api/admin/version` does validate and project onto a whitelist; editing the file directly does not.)
 5. **Runtime state under `server/data/` is never published**, and Pages obviously has no 2FA, sessions, IP blocking or rate limiting — those exist only in the Node.js server

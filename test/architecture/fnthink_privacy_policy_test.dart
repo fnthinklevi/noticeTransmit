@@ -319,8 +319,124 @@ void main() {
     expect(enGate, contains('L1 basic status queries'));
     expect(enGate, contains('recent notification text'));
     expect(enGate, contains('Bypass wake'));
-    expect(zh['lastUpdate'], '最后更新：2026年12月19日');
-    expect(en['lastUpdate'], 'Last updated: December 19, 2026');
+    expect(zh['lastUpdate'], '最后更新：2026年12月26日');
+    expect(en['lastUpdate'], 'Last updated: December 26, 2026');
+  });
+
+  test('可选账号体系与网页归档的披露在说明页、同意门与隐私政策页两语言同步', () {
+    final zhAccount = zh['privacyAccountTitle'] as String;
+    final enAccount = en['privacyAccountTitle'] as String;
+    expect(zhAccount, contains('可选账号体系'));
+    expect(enAccount, contains('Optional Account System'));
+    final zhAccountBody = zh['privacyAccountContent'] as String;
+    final enAccountBody = en['privacyAccountContent'] as String;
+    for (final fact in [
+      '默认不启用',
+      '不注册账号不会影响通知转发、幻念推送与远程控制',
+      '设备地址码与 Ed25519 设备身份为主键',
+      'scrypt 哈希',
+      'fn_account_sid',
+      'HttpOnly',
+      '7 天',
+      '最多保留 90 天',
+      'Cloudflare Turnstile',
+      'hCaptcha',
+      'SMTP 服务',
+      '设备状态快照',
+      '网页只读收信',
+      'AES-256-GCM',
+      '不是端到端加密',
+      '默认保留 7 天、每账号最多 200 条',
+      '1–90 天',
+      '1–1000 条',
+      '15 分钟',
+      '24 小时后清理',
+      '导出账号数据',
+      '最近 100 条安全审计',
+      '自助注销账号',
+      '卸载应用只清除本机应用数据与本地保存的登录状态',
+    ]) {
+      expect(zhAccountBody, contains(fact), reason: '中文可选账号隐私披露漏了「$fact」');
+    }
+    for (final fact in [
+      'off by default',
+      'does not affect notification forwarding, Fnthink Push or remote control',
+      'device address code and Ed25519 device identity',
+      'scrypt hash',
+      'fn_account_sid',
+      'HttpOnly',
+      '7 days',
+      'at most 90 days',
+      'Cloudflare Turnstile',
+      'hCaptcha',
+      'SMTP service',
+      'status snapshots',
+      'Read-only web inbox',
+      'AES-256-GCM',
+      'not end-to-end encryption',
+      '7 days by default with at most 200 records per account',
+      '1–90 days',
+      '1–1000 records',
+      '15 minutes',
+      'cleaned up after 24 hours',
+      'export account data',
+      'up to 100 recent security audit events',
+      'delete your account',
+      'Uninstalling the app removes only local app data and locally stored sign-in state',
+    ]) {
+      expect(
+        enAccountBody,
+        contains(fact),
+        reason: 'English optional account disclosure is missing "$fact"',
+      );
+    }
+    for (final fact in ['可选账号', '网页只读收信', '卸载应用']) {
+      expect(zhGate, contains(fact));
+      expect(zhBody, contains(fact));
+    }
+    for (final fact in [
+      'Optional account',
+      'Read-only web inbox',
+      'uninstalling the app',
+    ]) {
+      expect(enGate.toLowerCase(), contains(fact.toLowerCase()));
+      expect(enBody.toLowerCase(), contains(fact.toLowerCase()));
+    }
+    expect(
+      zh['privacyStorageContent'] as String,
+      contains('卸载应用将清除全部本地数据与本地保存的账号登录状态'),
+    );
+    expect(
+      en['privacyStorageContent'] as String,
+      contains('locally stored account sign-in state'),
+    );
+    expect(
+      zh['privacyNoCollectContent'] as String,
+      contains('可选账号仅需用户名、邮箱与密码'),
+    );
+    expect(
+      en['privacyNoCollectContent'] as String,
+      contains('optional account needs only a username, email and password'),
+    );
+    expect(zh['privacyRightsContent'] as String, contains('在个人中心解绑设备或注销账号'));
+    expect(
+      en['privacyRightsContent'] as String,
+      contains('delete your account in the personal center'),
+    );
+    expect(zh['privacyShareContent'] as String, contains('SMTP 服务商'));
+    expect(en['privacyShareContent'] as String, contains('SMTP provider'));
+    expect(
+      zh['privacyThirdPartyContent'] as String,
+      contains('https://www.cloudflare.com/privacypolicy/'),
+    );
+    expect(
+      zh['privacyThirdPartyContent'] as String,
+      contains('https://www.hcaptcha.com/privacy'),
+    );
+    final privacyPageSource = File('lib/pages/privacy_policy_page.dart')
+        .readAsStringSync();
+    expect(privacyPageSource, contains('l10n.privacyAccountTitle'));
+    expect(privacyPageSource, contains('l10n.privacyAccountContent'));
   });
 
   test('「默认不收集」不再做绝对承诺，逐项说明远程读取与本地范围（两语言）', () {

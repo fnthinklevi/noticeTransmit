@@ -38,6 +38,12 @@ class PrivacyPolicyPage extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           _buildSection(
+            title: l10n.privacyAccountTitle,
+            content: l10n.privacyAccountContent,
+            context: context,
+          ),
+          const SizedBox(height: 16),
+          _buildSection(
             title: l10n.privacyStorageTitle,
             content: l10n.privacyStorageContent,
             context: context,
