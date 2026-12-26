@@ -5,9 +5,7 @@
 > 2. **APK 签名密钥轮换**（第 7 节）—— 应用内更新以「本机已安装应用的签名证书」为可信根，
 >    更换签名密钥会直接影响更新链路，**换密钥前必须先读第 7 节**。
 >
-> **证书固定当前状态：默认关闭，且只存在于原生侧**（`ENABLE_CERT_PINNING` 默认 false，Debug 构建被 `build.gradle.kts` 强制覆盖为 false），线上依赖 Cloudflare CDN 保护。**Dart 侧不做证书固定**（B11，2026-12-13）：原先挂在 `badCertificateCallback` 上的指纹比对机制是反的 —— 该钩子只在标准 TLS 校验**失败**时才被调用，合法 CA 签发的证书从不比对指纹，而指纹匹配时返回 `true` 等于「放行一个本来会被拒的证书」；该段已删除。本文档为启用与轮换时的操作手册，避免轮换不当导致存量客户端无法连接。
->
-> 权威总览见 `docs/base/base.md` §3.5「SSL 证书固定（PinnedHttpClient）」。
+> **证书固定当前状态：默认关闭，且只存在于原生侧**（`ENABLE_CERT_PINNING` 默认 false，Debug 构建被 `build.gradle.kts` 强制覆盖为 false），线上目前依赖标准 TLS 证书校验。**Dart 侧不做证书固定**（B11，2026-12-13）：原先挂在 `badCertificateCallback` 上的指纹比对机制是反的 —— 该钩子只在标准 TLS 校验**失败**时才被调用，合法 CA 签发的证书从不比对指纹，而指纹匹配时返回 `true` 等于「放行一个本来会被拒的证书」；该段已删除。本文档为启用与轮换时的操作手册，避免轮换不当导致存量客户端无法连接。
 
 ## 1. 固定点与配置来源
 
@@ -15,8 +13,8 @@
 
 | 位置 | 说明 |
 |------|------|
-| `lib/services/pinned_http_client.dart`（仅 `lib/update_manager.dart` 创建并使用 `_updateHttpClient`） | **不做证书固定**（B11，2026-12-13 已删掉 `badCertificateCallback` 那段）。这个类现在只负责一件事：给 `HttpClient` 设浏览器 UA —— Dart 默认 UA（`Dart/3.x (dart:io)`）会被 Cloudflare Bot Fight Mode / WAF 判成爬虫并回 403。`certPinsFromEnvironment()` 与 `create(pinnedFingerprints:)` 的签名留着只为不动调用方，**解析出来的指纹不再有任何作用**。更新链路的可信根是安装前的 **APK 签名校验**（见第 7 节），不是这一层 |
-| `android/app/src/main/kotlin/com/fnthink/notice/NetworkClient.kt` | **原生侧唯一生效的固定点**（webhook 推送用的 OkHttp 客户端）。`buildCertificatePinner()` 在 `BuildConfig.ENABLE_CERT_PINNING` 为 false 或 `CERT_PINS` 为空时返回 null（不固定）；启用时把 `CERT_PINS`（`sha256/<base64>` 形式的**公钥 SPKI pin**，多个用 `;` 分隔）逐条应用到硬编码的 `notice.fnthink.top` 与 `xget.fnthink.top` 两个 host。**只接受以 `sha256/` 开头的条目**：喂进冒号十六进制会被全部过滤掉 → `pins.isEmpty()` → 静默等于没固定 |
+| `lib/services/pinned_http_client.dart`（仅 `lib/update_manager.dart` 创建并使用 `_updateHttpClient`） | **不做证书固定**（B11，2026-12-13 已删掉 `badCertificateCallback` 那段）。这个类现在只负责一件事：给 `HttpClient` 设浏览器 UA —— Dart 默认 UA（`Dart/3.x (dart:io)`）会被部分 CDN/WAF 判成爬虫并回 403。`certPinsFromEnvironment()` 与 `create(pinnedFingerprints:)` 的签名留着只为不动调用方，**解析出来的指纹不再有任何作用**。更新链路的可信根是安装前的 **APK 签名校验**（见第 7 节），不是这一层 |
+| `android/app/src/main/kotlin/com/fnthink/notice/NetworkClient.kt` | **原生侧唯一生效的固定点**（webhook 推送用的 OkHttp 客户端）。`buildCertificatePinner()` 在 `BuildConfig.ENABLE_CERT_PINNING` 为 false 或 `CERT_PINS` 为空时返回 null（不固定）；启用时把 `CERT_PINS`（`sha256/<base64>` 形式的**公钥 SPKI pin**，多个用 `;` 分隔）逐条应用到代码里 `hosts` 列表中的固定 host。**只接受以 `sha256/` 开头的条目**：喂进冒号十六进制会被全部过滤掉 → `pins.isEmpty()` → 静默等于没固定 |
 | `MainActivity.kt`（okHttpClient） | 该客户端的 `certificatePinner(...)` 仍是**注释状态**（未生效），且注释里的写法直接把冒号十六进制的 `CERT_PINS` 当 OkHttp pin 用（格式不合法）。要固定原生下载链路，参照 `NetworkClient.kt` 的 `buildCertificatePinner()`，不要照抄这段注释 |
 | `android/app/build.gradle.kts` | `CERT_PINS` / `ENABLE_CERT_PINNING` 注入 BuildConfig：取环境变量 `CERT_PINS` / `ENABLE_CERT_PINNING`，或 Gradle 参数 `-PcertPins=...` / `-PenableCertPinning=true`；`buildTypes.debug` 强制 `ENABLE_CERT_PINNING=false` |
 
@@ -29,20 +27,20 @@
 **原生侧（`sha256/<base64>` 公钥 pin）：**
 
 ```bash
-openssl s_client -connect notice.fnthink.top:443 -servername notice.fnthink.top \
+openssl s_client -connect <host>:443 -servername <host> \
   </dev/null 2>/dev/null \
   | openssl x509 -pubkey -noout | openssl pkey -pubin -outform der \
   | openssl dgst -sha256 -binary | openssl base64
 # 输出记作 <b64>，写入 CERT_PINS 时拼成 sha256/<b64>
 ```
 
-两个 host（`notice.fnthink.top`、`xget.fnthink.top`）：原生侧会把同一批 pin 同时应用到两个 host。
+对 `NetworkClient.kt` 里 `hosts` 列表中的每个固定 host 各跑一次：原生侧会把同一批 pin 同时应用到这些 host。
 
-> ⚠️ 直接抓 CDN 边缘得到的指纹会随 Cloudflare 自动轮换而失效。推荐先在 Cloudflare → SSL/TLS → Origin Server 上传自有长期源站证书，固定源站证书（`docs/base/base.md` §3.5 步骤 1）。
+> ⚠️ 直接抓 CDN 边缘得到的指纹可能随 CDN 证书自动轮换而失效。若使用 CDN，建议评估固定长期可控的源站证书，或为 CDN 轮换节奏准备足够的备用 pin。
 
 ## 3. 启用证书固定（首次）
 
-1. **确认证书策略**：目标域名使用固定证书/CA 稳定（Cloudflare 代理下源站证书在 CDN 边缘终结，需固定**边缘证书**且跟随 Cloudflare 轮换节奏，谨慎评估；推荐固定源站证书）。
+1. **确认证书策略**：目标域名使用固定证书/CA 稳定（如果使用 CDN，源站证书可能在边缘终结，需明确固定的是边缘证书还是源站证书，并跟随证书轮换节奏，谨慎评估）。
 2. 本地验证（release 构建必须，原生 Debug 恒关闭）：
    ```bash
    ./gradlew assembleRelease -PcertPins="sha256/AAA...;sha256/BBB..." -PenableCertPinning=true
@@ -69,11 +67,11 @@ openssl s_client -connect notice.fnthink.top:443 -servername notice.fnthink.top 
 
 - [ ] 格式没有混用：原生 = `sha256/<base64>` 公钥 pin（拿到冒号十六进制会被静默过滤 = 未固定）
 - [ ] 新指纹来自 `openssl` 实测而非证书链中间级（固定的是叶子证书 / 其公钥）
-- [ ] 每个 host（`notice.fnthink.top`、`xget.fnthink.top`）都已覆盖，且至少 2 个 pin（当前 + 备用）
+- 每个固定 host（`NetworkClient.kt` 的 `hosts` 列表）都已覆盖，且至少 2 个 pin（当前 + 备用）
 - [ ] 双 pin 过渡版本已发布且覆盖达标后才切服务端
 - [ ] 已用「错误 pin 应断连」反向验证固定真的生效
 - [ ] 原生 Debug 构建不受影响（`build.gradle.kts` 强制 `ENABLE_CERT_PINNING=false`）；Dart 侧不做固定，无开关可言
-- [ ] docs/base/base.md §3.5「SSL 证书固定」小节与本 runbook 同步更新
+- [ ] 维护文档/技术主册的「SSL 证书固定」小节与本 runbook 同步更新
 
 ## 7. APK 签名密钥轮换（应用内更新的可信根）
 

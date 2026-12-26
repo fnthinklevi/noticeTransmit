@@ -469,7 +469,7 @@ Two deployment modes are supported, and the client auto-detects between them wit
 - **Node.js Server** (full features) — See [server/README.md](server/README.md) · [English](server/README-en.md)
 - **GitHub Pages** (zero-maintenance static) — See [server/GITHUB_PAGES.md](server/GITHUB_PAGES.md) · [English](server/GITHUB_PAGES-en.md)
 
-Fnthink Push deployment (two regions, where to upload the contract file, reverse proxy and `TRUST_PROXY`) is documented in [docs/server_deploy_and_update_guide.md](docs/server_deploy_and_update_guide.md).
+Fnthink Push deployment (where to upload the contract file, reverse proxy, `TRUST_PROXY`, account module, etc.) is documented in [docs/server_deploy_and_update_guide.md](docs/server_deploy_and_update_guide.md).
 
 ---
 

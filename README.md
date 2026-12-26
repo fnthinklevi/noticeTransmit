@@ -468,7 +468,7 @@ flutter test integration_test/smoke_test.dart
 - **Node.js 服务器**（完整功能）—— [server/README.md](server/README.md) · [English](server/README-en.md)
 - **GitHub Pages**（零运维静态部署）—— [server/GITHUB_PAGES.md](server/GITHUB_PAGES.md) · [English](server/GITHUB_PAGES-en.md)
 
-幻念推送的部署口径（含双地域、契约文件上传位置、反代与 `TRUST_PROXY`）见 [docs/server_deploy_and_update_guide.md](docs/server_deploy_and_update_guide.md)。
+幻念推送的部署口径（契约文件上传位置、反代与 `TRUST_PROXY`、账号体系等）见 [docs/server_deploy_and_update_guide.md](docs/server_deploy_and_update_guide.md)。
 
 ---
 

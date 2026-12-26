@@ -279,9 +279,9 @@ Provided via `.env` (template: `server/.env.example`) or real environment variab
 | `ENCRYPTION_KEY` | AES-256-GCM master key for the admin / account TOTP secrets and web archive payloads, **must be 64 hex characters** (32 bytes). The account module derives separated TOTP and archive subkeys via HKDF (loss means TOTP unavailable and archives undecryptable); an invalid admin key format is discarded with a warning and the admin secret is stored in plaintext | none (strongly recommended) |
 | `NODE_ENV` | Runtime environment. Only affects whether error responses leak internals: `development` adds the `error` field, anything else returns just "服务器内部错误" | unset (`.env.example` ships `production`) |
 | `TRUST_PROXY` | Reverse-proxy hops to trust. `0` = trust no proxy headers (fail-safe default for direct deployments); a single Nginx layer needs `1`, Nginx + CDN needs `2`. Left unset behind a proxy, IP blocking and rate limiting all count the proxy IP; set without a proxy, attackers can spoof `X-Forwarded-For` to evade blocks | `0` |
-| `FNTHINK_GEO_TRUST` | **Declares which geo header this network's edge overwrites**: `cf` (trust `cf-ipcountry`) / `header` (trust the `FNTHINK_GEO_HEADER` one) / `cf,header`. Measured after deployment on 2026-10-07: Cloudflare **overwrites** an inbound `cf-ipcountry` (a forged header is ignored), while the EdgeOne host **forwards it verbatim** to the origin (whatever you send comes back) ⇒ the origin sees one header and cannot tell who wrote it, so trust can only be declared. **Undeclared = no conclusion** (`country:null`, the app falls back to latency alone); writing `1` / `true` also counts as undeclared | unset |
-| `FNTHINK_GEO_HEADER` | Custom geo header name for `GET /api/version/region`. Not needed for the Cloudflare host (it reads `cf-ipcountry`); fill it only after measuring whether the other edge (Tencent EdgeOne) forwards a geo header, **and** set `FNTHINK_GEO_TRUST=header` — the header name alone keeps the endpoint at `country:null` (deliberate: behind a forwarding CDN anyone can write that name) | unset |
-| `FNTHINK_EDGE` | The **only** source of the edge label (e.g. `edgeone` / `cloudflare`). ⚠ This row used to say "cf-* headers self-prove the edge"; the 2026-10-07 measurement falsified it — one forged `cf-ipcountry` made the EdgeOne host claim to be Cloudflare. cf-* is now only a fact (`sawCfHeaders` in the response), never an inference. Falls back to `unknown` | unset |
+| `FNTHINK_GEO_TRUST` | **Declares which geo header this instance treats as trustworthy**: `cf` (trust `cf-ipcountry`) / `header` (trust the `FNTHINK_GEO_HEADER` one) / `cf,header`. Only set this when you have verified that your reverse proxy / CDN **overwrites or generates** that header; if your edge forwards client-supplied headers verbatim, do not declare trust (clients can forge it). **Undeclared = no conclusion** (`country:null`, the app falls back to latency alone); writing `1` / `true` also counts as undeclared | unset |
+| `FNTHINK_GEO_HEADER` | Custom geo header name for `GET /api/version/region`. Only fill it when your edge provides a trustworthy geo header and you set `FNTHINK_GEO_TRUST=header`; the header name alone keeps the endpoint at `country:null` (deliberate: behind a forwarding CDN anyone can write that name) | unset |
+| `FNTHINK_EDGE` | The **only** source of the edge label (e.g. `cloudflare` / `edgeone` / your edge name). The presence of `cf-*` headers is only a fact (`sawCfHeaders` in the response), never used to infer the edge. Falls back to `unknown` | unset |
 | `FNTHINK_GEO_ECHO` | Temporary instrument: with `1` the endpoint also returns the **names** of the request headers (names only, never values), so one curl reveals what the edge in front actually sends. **Turn it back off after measuring** | unset (off) |
 | `ALLOWED_ORIGINS` | CORS allow-list, comma separated. Requests without an Origin (native app / curl / same-origin) are always allowed; `*` restores allow-all. **Unset means a cross-origin browser request carrying an Origin is refused** (the same-origin console is unaffected) | empty |
 | `DATA_DIR` | Runtime state directory (`version.json` / `totp.json` / `sessions.json` / …), used for test isolation | `<server>/data` |
@@ -305,7 +305,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
 > ⚠️ Once `ENCRYPTION_KEY` has been used to enable 2FA or the optional account module it **can never be rotated**: with a different key the ciphertext in `data/totp.json` and the account DB cannot be decrypted (admin verification answers 500 "服务端二步验证密钥配置错误" — not counted as a failure, no IP block; account features answer `encryption_key_missing`). When you back up `data/` (including `data/account/`), keep the `ENCRYPTION_KEY` from `.env` in the same off-site backup.
 
-**Optional account module configuration (phases 1–3; leaving it unset does not affect update / Fnthink endpoints)**: the two sites (`notice.fnthink.com` / `notice.fnthink.top`) deploy independently — separate DB, `.env`, `ENCRYPTION_KEY` and sessions; never share or copy them across sites. Full template in `.env.example`; deployment setup and acceptance steps live in the deployment guide's configuration / acceptance sections (§4.1 / §5.4).
+**Optional account module configuration (phases 1–3; leaving it unset does not affect update / Fnthink endpoints)**: each deployment instance keeps its own database, `.env`, `ENCRYPTION_KEY` and sessions — never share or copy them across instances. Full template in `.env.example`; see "Account Module Deployment Tutorial (Generic)" below for step-by-step setup and acceptance, and the deployment guide for parameter details.
 
 | Variable | Description | Default / constraint |
 | --- | --- | --- |
@@ -320,7 +320,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 | `ACCOUNT_ARCHIVE_MAX_RECORDS` | Max archived records per account (1–1000) | `200`; invalid values fall back to default |
 | `ENCRYPTION_KEY` (reused) | Master key for account TOTP and archive encryption (64 hex chars) | Required by account TOTP/archive; missing returns `encryption_key_missing` |
 
-> Reverse proxy / CDN must pass through `/captcha.html` and `/captcha.js` (same-origin WebView captcha page); all `/api/account/*` responses carry `Cache-Control: no-store`.
+> Reverse proxy / CDN must pass through `/captcha.html` and `/captcha.js` (same-origin WebView captcha page); all `/api/account/*` responses carry `Cache-Control: no-store`. See "Account Module Deployment Tutorial (Generic)" below for the full pass-through list including account assets and `/cap-wasm/*`.
 
 **Changing the port:**
 
@@ -522,7 +522,7 @@ scrape_configs:
 
 ### 6. Optional Account Module (phases 1–3)
 
-Mounted at `/api/account/*` (`lib/routes/account.js` + 5 modules in `lib/account/`), backed by a separate SQLite database (Node built-in `node:sqlite`, default `<DATA_DIR>/account/account.sqlite`, WAL) and physically isolated from `fnthink_*` device data. The account session cookie is `fn_account_sid` (7 days); device-side endpoints authenticate with Ed25519 signatures + timestamp/nonce (no cookie). The two sites deploy independently and never share accounts or data.
+Mounted at `/api/account/*` (`lib/routes/account.js` + 5 modules in `lib/account/`), backed by a separate SQLite database (Node built-in `node:sqlite`, default `<DATA_DIR>/account/account.sqlite`, WAL) and physically isolated from `fnthink_*` device data. The account session cookie is `fn_account_sid` (7 days); device-side endpoints authenticate with Ed25519 signatures + timestamp/nonce (no cookie). Each deployment instance stores its own accounts and data; nothing is shared across instances.
 
 | Group | Routes | Notes |
 | --- | --- | --- |
@@ -1155,20 +1155,14 @@ server {
 
 > ⚠️ **Reverse-proxy deployments must set `TRUST_PROXY`**: `app.set('trust proxy', Number(process.env.TRUST_PROXY ?? 0))` defaults to **0 = trust no proxy headers** (the fail-safe default for direct deployments). Behind Nginx without it, IP blocking and rate limiting see only `127.0.0.1` (the proxy IP) — one false block shuts the admin API for everyone. Conversely, setting it with no proxy lets attackers spoof `X-Forwarded-For` and evade blocks.
 > Single Nginx layer: `TRUST_PROXY=1`; Nginx + CDN: one per hop (e.g. `2`). Requires a service restart to take effect.
-> If Cloudflare is in front, restrict the origin to CF's IP ranges at the Nginx layer and keep `TRUST_PROXY` counting **your own** hops.
-> ⚠️ **Leaving it unhandled costs more than log fidelity**: the origin sees CF as the peer, and CF returns from **several** of its own
-> addresses ⇒ **per-IP rate limiting and IP blocking get scattered across buckets** — what should be throttled is not (measured:
-> 31 consecutive `/register` calls from outside, contract quota 30/min/IP, not a single 429), and what should be blocked is not precise.
-> Fix it in the origin's site/proxy block (either one):
-> ```nginx
-> proxy_set_header X-Forwarded-For $http_cf_connecting_ip;   # (1) overwrite XFF with CF's header (pairs with TRUST_PROXY=1)
-> # (2) or in the http block: set_real_ip_from <CF ranges>; real_ip_header CF-Connecting-IP; then set XFF to $remote_addr
-> ```
-> Verify it **bypassing CF**: on the server, hit the upstream 31 times in a row and check whether the 31st is a 429 (see the acceptance section in `server/README.md`).
+> If a CDN sits in front, restrict the origin to the CDN's egress ranges at the Nginx layer and restore the real client IP from the CDN's header or module as documented by your CDN (the header name depends on the provider); keep `TRUST_PROXY` counting **your own** hops.
+> ⚠️ **Leaving it unhandled costs more than log fidelity**: the origin sees every peer as a CDN egress IP, and CDNs return from **several** of their own
+> addresses ⇒ **per-IP rate limiting and IP blocking get scattered or misapplied** — what should be throttled is not, and what should be blocked is not precise.
+> Verify **bypassing the CDN**: on the server, hit the upstream directly more times than the per-IP quota and check whether it returns 429 (see the acceptance section).
 
-> ⚠️ **Do not entangle the update hostname you already run in production** (written `notice.example.com` throughout below). The division is fixed (⚠ what is enumerated here are **roles**, not a count — since T95 the update face has two hostnames of its own):
-> `notice.example.com` = app update check / APK downloads / admin console. The other region reads `notice.example.top` and differs **only by host name**; the app picks between the two in-app (More → Update server, automatic or manual pin) from the table in `lib/services/update_server_regions.dart`, and pointing it elsewhere still means editing that table and shipping a new build (see the Client configuration section above);
-> `push.example.com` (plus an optional second mainland hostname) = the fnthink push public face (declared in the contract's `transport.endpoints`; the app dials them directly).
+> ⚠️ **Do not entangle the update hostname you already run in production** (written `notice.example.com` throughout below):
+> `notice.example.com` = app update check / APK downloads / admin console;
+> `push.example.com` (optional) = the fnthink push public face (declared in the contract's `transport.endpoints`; the app dials it directly).
 > Both chains **share one Node process and one `data/`**, so three rules when touching this layer:
 >
 > 1. **Smallest change**: add a name to the existing `server_name`, or add a *new* server block — never rewrite the live one. Then `nginx -t` and `systemctl reload nginx` (**reload, not restart**).
@@ -1534,6 +1528,185 @@ regression included.
 
 ***
 
+## 🧑‍💻 Account Module Deployment Tutorial (Generic)
+
+This section uses a **single self-hosted instance** on one primary domain, `notice.example.com`. It works on any Linux server with Node.js 24 and does not assume a particular cloud provider, CDN or site setup. Replace every domain, secret and mail setting with your own values. Skip this section if you only run the update service without the optional account module.
+
+### Step 1: Prerequisites
+
+- **Node.js 24 LTS** (`node -v` should be `v24.x` or newer).
+- A domain with DNS and HTTPS configured (written `notice.example.com` below; if a reverse proxy/CDN sits in front, allow the paths listed in Step 5).
+- A working SMTP account: `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`. Any missing value makes `mailConfigured=false`, disabling registration verification, password reset, login notices and other mail.
+- One captcha provider — `cap`, `turnstile` or `hcaptcha` (`off` is not allowed in production):
+  - `cap` (self-hosted): generate a random `CAPTCHA_SECRET` of at least 32 bytes (e.g. `openssl rand -hex 32`); `CAPTCHA_SITE_KEY` is not needed;
+  - `turnstile` / `hcaptcha`: create a widget in the provider console and copy its site key (`CAPTCHA_SITE_KEY`) and secret (`CAPTCHA_SECRET`).
+- PM2 must run **one fork-mode process**; do not use cluster mode.
+- Keep the instance's existing `data/`, `.env` and `ENCRYPTION_KEY` — never overwrite them.
+
+### Step 2: Back up and upload
+
+For an existing instance, back up `data/` and `.env` first:
+
+```bash
+cp -a $ROOT/data <backup-dir>/data-$(date +%F-%H%M)
+cp -a $ROOT/.env <backup-dir>/.env-$(date +%F-%H%M)
+```
+
+From the repository root, upload `server/` after a dry-run check (**never add `--delete`**):
+
+```bash
+rsync -av --dry-run \
+  --exclude 'data/' --exclude '.env' --exclude 'node_modules/' \
+  ./server/ user@your-server:$ROOT/
+```
+
+Verify the list contains `server-manifest.json`, `protocol/fnthink-v1.json`, `public/account.html`, `public/account.js`, `public/account.css`, `public/account-entry.js`, `public/captcha.html`, `public/captcha.js`, `public/cap-widget.js`, `public/cap-pako.js`, `public/cap-wasm/cap_wasm_bg.wasm`, and excludes `data/`, `.env`, `node_modules/`. Then rerun without `--dry-run`.
+
+### Step 3: Install dependencies
+
+```bash
+ssh user@your-server 'cd $ROOT && npm ci --omit=dev'
+```
+
+### Step 4: Configure `.env`
+
+Append or adjust only the account keys; keep existing `PORT`, `ADMIN_TOKEN_HASH`, `DATA_DIR`, etc. Reuse the instance's existing `ENCRYPTION_KEY` (or generate a 64-hex random value on first deploy and back it up offline). Account TOTP and archive encryption derive subkeys from it; losing or changing it makes existing encrypted data unrecoverable.
+
+```dotenv
+# Public site origin used in email links
+ACCOUNT_SITE_URL=https://notice.example.com
+
+# Registration mode: open / invite / closed (default invite)
+ACCOUNT_REGISTRATION_MODE=invite
+ACCOUNT_INVITE_CODE=<high-entropy random invite code>
+
+# Generic SMTP
+SMTP_HOST=<SMTP host>
+SMTP_PORT=465
+SMTP_SECURE=true
+SMTP_USER=<SMTP username>
+SMTP_PASSWORD=<SMTP password or app password>
+SMTP_FROM=<sender address>
+SMTP_FROM_NAME=通知推送助手
+
+# Captcha: choose one; cap shown here, turnstile/hcaptcha also need CAPTCHA_SITE_KEY
+CAPTCHA_PROVIDER=cap
+CAPTCHA_SECRET=<32+ byte random string; or Turnstile/hCaptcha secret>
+CAPTCHA_SITE_KEY=<Turnstile/hCaptcha site key; leave empty for cap>
+# CAPTCHA_VERIFY_URL=          # optional override for testing/private proxy
+
+# Read-only web archive (optional; defaults apply when omitted)
+ACCOUNT_ARCHIVE_RETENTION_DAYS=7
+ACCOUNT_ARCHIVE_MAX_RECORDS=200
+```
+
+Notes:
+
+- The account database is created at `<DATA_DIR>/account/account.sqlite` (WAL mode) by default; no need to set `ACCOUNT_DATA_DIR` unless you want a custom path.
+- Restart the process after editing `.env`.
+- If a CDN/WAF sits in front, do not cache or challenge `/api/account/*`; see Step 5.
+
+### Step 5: Reverse proxy / CDN pass-through
+
+Make sure the reverse proxy and CDN forward these paths to Node and do not cache `/api/account/*`:
+
+```text
+/account.html
+/captcha.html
+/account.css
+/account.js
+/account-entry.js
+/captcha.js
+/cap-widget.js
+/cap-pako.js
+/cap-wasm/*
+/api/account/*
+```
+
+Key points:
+
+- `/api/account/*` responses carry `Cache-Control: no-store`; do not cache them at the CDN or proxy either.
+- Serve `/cap-wasm/*.wasm` with `Content-Type: application/wasm` and do not rewrite/compress-replace them at the CDN.
+- If using a CDN/WAF: do not enable bot challenges or attack-mode challenges on `/api/account/*`; disable HTML auto-inject / JS optimization for `account.html` (exact option names depend on your provider).
+- Never expose `.env` or `data/` under a static directory.
+- After editing Nginx: `nginx -t && systemctl reload nginx`.
+
+### Step 6: Restart and confirm initialization
+
+```bash
+cd $ROOT
+chmod 700 "$DATA_DIR/account" 2>/dev/null || true   # may not exist before first access
+pm2 restart update-server
+pm2 logs update-server --lines 60
+```
+
+Check the startup log:
+
+- `[single-instance] 检查通过（pid=…，锁=…）` is present;
+- no `[fnthink] 协议入口没有起来`, `契约文件在…缺…`, or `请求体上限没挂上`.
+
+The account database is created on first account API access:
+
+```text
+$ROOT/data/account/account.sqlite
+$ROOT/data/account/account.sqlite-wal
+$ROOT/data/account/account.sqlite-shm
+```
+
+Recommended permissions: directory `700`, database file `600`. If `data/.single-instance.lock` is left behind by a `kill -9`, confirm no old process is alive before deleting the lock and restarting.
+
+### Step 7: Acceptance checks
+
+```bash
+# 1) Basic health
+curl -s https://notice.example.com/health
+
+# 2) Account config: mailConfigured should be true; captcha.provider must match .env
+curl -s https://notice.example.com/api/account/config
+
+# 3) Unauthenticated 401, with no-store
+curl -sI https://notice.example.com/api/account/me | grep -i cache-control
+
+# 4) CSP / assets for account and captcha pages
+curl -sI https://notice.example.com/account.html | grep -i -E 'content-security-policy|cache-control'
+curl -sI https://notice.example.com/captcha.html | grep -i -E 'content-security-policy|cache-control'
+
+# 5) Only when CAPTCHA_PROVIDER=cap: WASM should be 200 + application/wasm
+curl -sI https://notice.example.com/cap-wasm/cap_wasm_bg.wasm | head -n 5
+```
+
+Then walk through the full flow manually:
+
+1. Open `/account.html`; confirm account entry points appear in the site header/mobile menu/footer and the personal center opens after login.
+2. Register: captcha widget loads → invite code accepted → verification email received → link verifies the account → login enters the personal center.
+3. Enable TOTP and confirm both time-based codes and recovery codes work.
+4. Bind a device; confirm the device status reporting switch, trusted-device switch and web archive switch behave correctly.
+5. Confirm a login notice email arrives after login (unset SMTP or a send failure must not block login).
+6. Negative checks: wrong invite code → `403 invite_invalid`; missing/wrong captcha → `400 captcha_required` / `captcha_invalid`; production with `CAPTCHA_PROVIDER` empty or `off` → `503 captcha_misconfigured`; unset SMTP → `mailConfigured=false`.
+
+### Step 8: Rollback and troubleshooting
+
+Roll back code and dependencies only; keep `data/` and `.env`:
+
+```bash
+rsync -av --exclude 'data/' --exclude '.env' --exclude 'node_modules/' \
+  <previous server/> user@your-server:$ROOT/
+ssh user@your-server 'cd $ROOT && npm ci --omit=dev && pm2 restart update-server && pm2 logs update-server --lines 20'
+```
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `503 captcha_misconfigured` | Production `CAPTCHA_PROVIDER` unset/`off`, or invalid secret (Cap < 32 bytes, or Turnstile/hCaptcha missing key/secret) | Configure the chosen provider and restart |
+| `mailConfigured:false` / `mail_not_configured` | One of `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `SMTP_FROM` is missing | Fill all `SMTP_*` values; use an app password, not the login password |
+| `/account.html` 404 or assets missing | Static files not uploaded, or blocked by proxy/CDN | Check `public/account*`, `captcha*`, `cap-*` and pass-through rules |
+| `/cap-wasm/*.wasm` fails | Wrong MIME or rewritten by CDN | Ensure `Content-Type: application/wasm` and disable rewriting |
+| Process exits on startup | Wrong working directory, missing/invalid 64-hex `ENCRYPTION_KEY`, or invalid `UPDATE_REGION` | Check `pm2 logs` and `$ROOT/.env` |
+| Account API 404 | Proxy does not route `/api/account/*`, or `lib/account/` / `lib/routes/account.js` missing from upload | Re-upload code and check proxy config |
+
+For the complete deployment, acceptance and rollback guide see [Server Deployment & Update Guide](../docs/server_deploy_and_update_guide.md).
+
+***
+
 ## 🧪 Local Development & Self-check
 
 Scripts from `package.json` (run inside `server/`, Node 24 required):
@@ -1595,12 +1768,7 @@ Still on the operator:
 
 ## 📱 Client Configuration
 
-The app's update server comes in **two regions, selectable in-app** (T95, since 2026-10-06): `https://notice.example.com` (mainland) and `https://notice.example.top` (international — **also the default region**). The entry point is More → Update server, with two modes: **automatic** (probe both, pick by the result) and **manual** (pin the one you chose; nothing may auto-change it afterwards). The two regions differ **only by host name** — scheme, path, query parameters and APK file names are character-for-character identical; **the APK CDN is served by whichever region you picked** (in `version.json`'s `downloads`), the client never builds CDN URLs.
-
-> ⚠ **There is no compile-time constant left to edit**: `AppUpdateManager._updateServerUrl` was removed in
-> T95 slice 2 and the two hosts now live in `lib/services/update_server_regions.dart`. **Pointing a self-hosted
-> server at the app still means editing that table and shipping a new build** — the in-app picker only lists
-> the two declared regions (it chooses between official instances; it is not a free-text address field).
+The app's update server address is decided by the address table in `lib/services/update_server_regions.dart`; for self-hosting, put your own hostname(s) into that table and rebuild the app. More → Update server only switches between the addresses listed in the table (automatic probe or manual pin); it is not a free-text field. For every listed address, keep the scheme, paths, query parameters and APK file names consistent — **the APK CDN is served by whichever server was picked** (in `version.json`'s `downloads`), and the client never builds CDN URLs.
 
 The app appends these paths automatically:
 
@@ -1610,7 +1778,7 @@ The app appends these paths automatically:
 - Download fallbacks: after the primary CDN, the GitHub accelerator mirror and the official GitHub Release direct link are tried. The asset name on the mirror **is the one from the primary URL** (the release script builds once and archives to both places ⇒ same file), and the Release tag segment **must carry the `v` prefix** (`build-apk.yml` only creates a Release for `v*` tags)
 
 > ⚠ **The "static fallback" is gone**: the client used to fire a second request at `/api/version.json` after a
-> non-200 / `code≠0`, but **the server has no such route** (both official hosts answer with Express's own
+> non-200 / `code≠0`, but **the server has no such route** (in practice it answers with Express's own
 > `Cannot GET /api/version.json`; the maintainer confirmed on 2026-10-07 it was deliberately never built). That
 > extra request only made the user wait out another 15 s timeout and then report the same error, so the whole
 > path was deleted (commit `cbec666`). GitHub Pages **still publishes** `/api/version.json`, but its reader is

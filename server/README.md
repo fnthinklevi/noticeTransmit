@@ -222,9 +222,9 @@ server/
 | `ENCRYPTION_KEY`             | 管理员 / 账号 TOTP secret 与网页收信归档的 AES-256-GCM 主密钥，**必须是 64 位十六进制**（32 字节）。账号模块用 HKDF 域分隔派生 TOTP 与归档子钥（丢失后 TOTP 不可用、归档无法解锁）；管理后台 TOTP 格式非法会被忽略并告警，secret 转为明文存储 | 无（强烈建议配置） |
 | `NODE_ENV`                   | 运行环境。仅影响错误响应是否回显内部异常细节：`development` 会带 `error` 字段，其他值只回 `服务器内部错误` | 未设（生产按 `.env.example` 写 `production`） |
 | `TRUST_PROXY`                | 信任的反向代理跳数。0 = 不信任任何 `X-Forwarded-For`（直连部署的 fail-safe 默认）；Nginx 单层反代需设 `1`，Nginx+CDN 设 `2`。不设则 IP 封锁/限流全部记在代理 IP 上，误设则攻击者可伪造头绕封 | `0` |
-| `FNTHINK_GEO_TRUST`          | **声明这台网络里哪个地理头是由边缘覆盖的**：`cf`（信任 `cf-ipcountry`）/ `header`（信任 `FNTHINK_GEO_HEADER` 那一个）/ `cf,header`。2026-10-07 部署实测：Cloudflare **覆盖**入站 `cf-ipcountry`（一发伪造头无效），而 EdgeOne 那台把它**原样透传**进源站（伪造什么就回什么）⇒ 源站只看得到一条头，分不出是谁写的，信任只能由部署声明。**没声明一律不出结论**（`country:null`，客户端退回只按时延挑一台），写成 `1` / `true` 也算没声明 | 未设 |
-| `FNTHINK_GEO_HEADER`         | `GET /api/version/region` 的**自定义地理头名**。Cloudflare 那台不需要（读 `cf-ipcountry`）；另一台（腾讯 EdgeOne）是否回源带地理头要实测之后才填，且要同时设 `FNTHINK_GEO_TRUST=header` 才生效 —— 只配头名的话接口恒回 `country:null`（这是刻意的：透传型 CDN 后面那个头谁都能写） | 未设 |
-| `FNTHINK_EDGE`               | 边缘标识（如 `edgeone` / `cloudflare`）的**唯一出处**。⚠ 这里原先写的是"`cf-*` 在场即以请求头自证"，2026-10-07 实测证伪：一发伪造的 `cf-ipcountry` 就让 EdgeOne 那台自称 Cloudflare ⇒ cf-* 降级成一条事实（响应里的 `sawCfHeaders`），不再用来推断边缘。两者都不满足回 `unknown` | 未设 |
+| `FNTHINK_GEO_TRUST`          | **声明这个实例把哪个地理头当作可信来源**：`cf`（信任 `cf-ipcountry`）/ `header`（信任 `FNTHINK_GEO_HEADER` 指定的头）/ `cf,header`。只有在确认你的反代/CDN **会覆盖或生成**该头时才设置；若边缘把客户端传入的头原样透传到源站，不要声明信任（客户端可伪造）。**没声明一律不出结论**（`country:null`，客户端退回只按时延挑一台），写成 `1` / `true` 也算没声明 | 未设 |
+| `FNTHINK_GEO_HEADER`         | `GET /api/version/region` 的**自定义地理头名**。仅当你的边缘会提供可信地理头、且要使用 `FNTHINK_GEO_TRUST=header` 时填写；只配头名而不设 `FNTHINK_GEO_TRUST=header` 时接口恒回 `country:null`（这是刻意的：透传型 CDN 后面那个头谁都能写） | 未设 |
+| `FNTHINK_EDGE`               | 边缘标识（如 `cloudflare` / `edgeone` 或你的边缘名称）的**唯一出处**。是否出现 `cf-*` 只作为事实字段（响应里的 `sawCfHeaders`），不再用来推断边缘；未设置时回 `unknown` | 未设 |
 | `FNTHINK_GEO_ECHO`           | 临时仪器：设 `1` 时该接口额外回**请求头的名字**列表（只有名字、不含值），一次 curl 就能问出链路上那层 CDN 到底带了什么头。**测完必须关掉** | 未设（关） |
 | `ALLOWED_ORIGINS`            | CORS 白名单，逗号分隔；无 Origin 的请求（原生 App / curl / 同源）始终放行；`*` 恢复放行所有来源。**不设时，浏览器跨域携带 Origin 的请求会被拒绝**（同源管理后台不受影响） | 空 |
 | `DATA_DIR`                   | 运行期状态目录（`version.json` / `totp.json` / `sessions.json` / …），测试隔离用 | `<server>/data` |
@@ -248,7 +248,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
 > ⚠️ `ENCRYPTION_KEY` 一旦用于启用二步验证或可选账号模块就**不可更换**：换了新密钥后 `data/totp.json` 与账号库里的密文都解不开，验证会返回 `500「服务端二步验证密钥配置错误」`（不计失败次数、不封 IP）或 `encryption_key_missing`，必须重置/重新绑定。备份 `data/`（含 `data/account/`）时请把 `.env` 里的 `ENCRYPTION_KEY` 一起异地保存。
 
-**可选账号体系配置（第一至三期，默认不配置不影响更新与幻念接口）**：两站（`notice.fnthink.com` / `notice.fnthink.top`）各自独立部署，独立数据库、`.env`、`ENCRYPTION_KEY` 与会话，不能共用或跨站复制；完整变量模板见 `.env.example`，上线配置与验收步骤见部署手册的配置参考 / 上线验收章节（§4.1 / §5.4）。
+**可选账号体系配置（第一至三期，默认不配置不影响更新与幻念接口）**：每个部署实例使用独立的数据库、`.env`、`ENCRYPTION_KEY` 与会话，不要跨实例共享或复制；完整变量模板见 `.env.example`，分步部署与验收见下文「账号体系部署教程（通用）」，参数细节见部署手册。
 
 | 变量 | 说明 | 默认值 / 约束 |
 | ---- | ---- | ------------ |
@@ -263,7 +263,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 | `ACCOUNT_ARCHIVE_MAX_RECORDS` | 第三期每账号归档条数上限（1–1000） | `200`；非法值回落默认 |
 | `ENCRYPTION_KEY`（复用） | 账号 TOTP 与归档加密主密钥（64 位十六进制） | 账号 TOTP/归档依赖；缺失返回 `encryption_key_missing` |
 
-> 部署时反代 / CDN 需放行 `/captcha.html` 与 `/captcha.js`（同源 WebView 人机验证页）；`/api/account/*` 响应统一 `Cache-Control: no-store`。
+> 部署时反代 / CDN 需放行 `/captcha.html` 与 `/captcha.js`（同源 WebView 人机验证页）；`/api/account/*` 响应统一 `Cache-Control: no-store`；账号相关静态资源与 `/cap-wasm/*` 的通用放行清单见下文「账号体系部署教程（通用）」。
 
 **修改端口的方式：**
 
@@ -466,7 +466,7 @@ scrape_configs:
 
 ### 6. 可选账号体系（第一至三期）
 
-挂载在 `/api/account/*`（`lib/routes/account.js` + `lib/account/` 5 个模块），使用独立 SQLite（Node 内置 `node:sqlite`，默认 `<DATA_DIR>/account/account.sqlite`，WAL），与 `fnthink_*` 设备数据物理隔离。账号会话 Cookie 为 `fn_account_sid`（7 天）；设备侧接口使用 Ed25519 签名 + 时间戳/nonce（不走 Cookie）。两站独立部署，不跨站共享账号与数据。
+挂载在 `/api/account/*`（`lib/routes/account.js` + `lib/account/` 5 个模块），使用独立 SQLite（Node 内置 `node:sqlite`，默认 `<DATA_DIR>/account/account.sqlite`，WAL），与 `fnthink_*` 设备数据物理隔离。账号会话 Cookie 为 `fn_account_sid`（7 天）；设备侧接口使用 Ed25519 签名 + 时间戳/nonce（不走 Cookie）。每个部署实例独立存储账号与数据，不跨实例共享。
 
 | 分组 | 路由 | 要点 |
 | ---- | ---- | ---- |
@@ -1117,20 +1117,13 @@ server {
 
 > ⚠️ **反代部署必须设 `TRUST_PROXY`**：`app.set('trust proxy', Number(process.env.TRUST_PROXY ?? 0))` 默认 **0 = 不信任任何代理头**（直连部署的 fail-safe 默认值）。挂在 Nginx 后面却不设置，IP 封锁与限流看到的就全是 `127.0.0.1`（代理 IP）——误封一次即全站管理接口对所有人关闭；反过来，没挂反代却设了 `TRUST_PROXY`，攻击者伪造 `X-Forwarded-For` 就能绕过封锁。
 > 单层 Nginx：`TRUST_PROXY=1`；Nginx + CDN 多级：按跳数递增（如 `2`）。修改后需重启服务生效。
-> 若链路上还有 Cloudflare，请把回源 IP 收敛到 CF 的 IP 段并在 Nginx 层处理，`TRUST_PROXY` 只按**你自己的**代理跳数计。
-> ⚠️ **不处理的表现不止是日志失真**：源站看到的对端是 CF，而 CF 会用它自己的**多个** IP 回源 ⇒ **按 IP 的限流与封锁会被打散到好几个桶里** —— 该限的限不住（实测：外网连发 31 次 `/register`，契约额度是 30/分/IP，却一次 429 都没出现）、该封的封不准。
-> 修法（二选一，在源站站点/反代段里）：
-> ```nginx
-> proxy_set_header X-Forwarded-For $http_cf_connecting_ip;   # ① 用 CF 给的头覆盖 XFF（与 TRUST_PROXY=1 配套）
-> # ② 或 http 段 set_real_ip_from <CF 各段>; real_ip_header CF-Connecting-IP; 再把 XFF 设成 $remote_addr
-> ```
-> 验证要**绕开 CF**：在服务器上直连上游连发 31 次，看第 31 次是不是 429（见 `server/README.md` 的部署验收一节）。
+> 若链路上还有 CDN：把回源地址收敛到 CDN 的回源 IP 段，并在 Nginx 层按 CDN 文档恢复真实客户端 IP（使用 CDN 提供的回源客户端 IP 头或 `real_ip` 模块，头名以你的 CDN 为准）；`TRUST_PROXY` 只按**你自己的**代理跳数计。
+> ⚠️ **不处理的表现不止是日志失真**：源站会把所有请求的对端都看成 CDN 回源 IP，而 CDN 通常用多个 IP 回源 ⇒ **按 IP 的限流与封锁会被分散或误伤** —— 该限的限不住、该封的封不准。
+> 验证时绕开 CDN，在服务器上直连上游连发超过单 IP 额度，看是否会触发 429（见「部署验收」一节）。
 
-> ⚠️ **别把你已经上线的更新域名卷进来**（下文示例统一写作 `notice.example.com`）。域名的分工是固定的（⚠ 这里数的是**角色**而不是个数 —— T95 之后更新面自己也是两个域名）：
-> `notice.example.com` = App 检查更新 / 下载 APK / 管理后台。另一档示例写作 `notice.example.top`，两档**除主机名外逐字一致**；
-> App 侧在两档之间选（`更多 → 更新服务器`，自动/手动两种模式），地址表住在 `lib/services/update_server_regions.dart`，
-> 要指向别的域名仍需改那张表重新出包（详见上面「客户端配置」一节）；
-> `push.example.com`（以及可选的第二个大陆域名）= 幻念推送的公网面（契约 `transport.endpoints` 声明，App 按它们拨号）。
+> ⚠️ **别把已有的更新域名卷进来**（下文示例统一写作 `notice.example.com`）：
+> `notice.example.com` = App 检查更新 / 下载 APK / 管理后台；
+> `push.example.com`（可选）= 幻念推送的公网面（契约 `transport.endpoints` 声明，App 按它们拨号）。
 > 两条链路**共用同一个 Node 进程与同一份 `data/`**，所以改这一层时守住三条：
 >
 > 1. **最小改动**：只在既有 server block 的 `server_name` 里加名字，或**新增**一个 server block；
@@ -1474,6 +1467,185 @@ curl -sk -o /dev/null -w '%{http_code}\n' https://push.example.com/api/fnthink/s
 
 ***
 
+## 🧑‍💻 账号体系部署教程（通用）
+
+本节以**自部署单个实例**、单个主域名 `notice.example.com` 为例，适用于任何支持 Node.js 24 的 Linux 服务器；不绑定云厂商、CDN 服务商或特定站点。所有域名、密钥、邮箱配置都替换成你自己的值即可。若你只部署更新服务、不启用账号体系，可以跳过本节。
+
+### 第 1 步：确认前置条件
+
+- 服务器已安装 **Node.js 24 LTS**（`node -v` 应为 `v24.x` 或更高）。
+- 准备一个已解析并配置好 HTTPS 的域名（下文写作 `notice.example.com`；如前面有反向代理/CDN，先按第 5 步放行）。
+- 准备一个可用的 SMTP 发信账号：`SMTP_HOST`、`SMTP_PORT`、`SMTP_SECURE`、`SMTP_USER`、`SMTP_PASSWORD`、`SMTP_FROM`；任意一项缺失都会让 `mailConfigured=false`，注册验证/找回密码/登录提醒等邮件全部不可用。
+- 准备一个人机验证方案（`cap` / `turnstile` / `hcaptcha` 任选其一，生产环境不允许 `off`）：
+  - `cap`（自托管）：生成至少 32 字节的随机 `CAPTCHA_SECRET`（例如 `openssl rand -hex 32`），不需要 `CAPTCHA_SITE_KEY`；
+  - `turnstile` 或 `hcaptcha`：在对应服务商控制台创建站点，取得站点公钥 `CAPTCHA_SITE_KEY` 与密钥 `CAPTCHA_SECRET`。
+- PM2 必须使用 **fork 单进程**，不要使用 cluster 模式。
+- 保留该实例已有的 `data/`、`.env`、`ENCRYPTION_KEY`，不要覆盖。
+
+### 第 2 步：备份并上传代码
+
+已上线的实例先备份 `data/` 与 `.env`：
+
+```bash
+cp -a $ROOT/data <你的备份目录>/data-$(date +%F-%H%M)
+cp -a $ROOT/.env <你的备份目录>/.env-$(date +%F-%H%M)
+```
+
+在仓库根目录上传 `server/`，先 `--dry-run` 核对清单（**不要加 `--delete`**）：
+
+```bash
+rsync -av --dry-run \
+  --exclude 'data/' --exclude '.env' --exclude 'node_modules/' \
+  ./server/ user@你的服务器:$ROOT/
+```
+
+确认输出同时包含 `server-manifest.json`、`protocol/fnthink-v1.json`、`public/account.html`、`public/account.js`、`public/account.css`、`public/account-entry.js`、`public/captcha.html`、`public/captcha.js`、`public/cap-widget.js`、`public/cap-pako.js`、`public/cap-wasm/cap_wasm_bg.wasm`，且不包含 `data/`、`.env`、`node_modules/`。确认后去掉 `--dry-run` 执行上传。
+
+### 第 3 步：安装依赖
+
+```bash
+ssh user@你的服务器 'cd $ROOT && npm ci --omit=dev'
+```
+
+### 第 4 步：配置 `.env`
+
+只追加/修改账号相关键，原有的 `PORT`、`ADMIN_TOKEN_HASH`、`DATA_DIR` 等保持不动。`ENCRYPTION_KEY` 沿用该实例已有值（首次部署则生成 64 位十六进制随机串并离线备份）；账号 TOTP 与归档加密都由它派生，丢失或更换后旧数据无法解密。
+
+```dotenv
+# 站点对外地址（邮件里的验证/重置/换绑链接使用）
+ACCOUNT_SITE_URL=https://notice.example.com
+
+# 注册模式：open 公开 / invite 邀请制 / closed 关闭（缺省 invite）
+ACCOUNT_REGISTRATION_MODE=invite
+ACCOUNT_INVITE_CODE=<高熵随机邀请码>
+
+# 通用 SMTP
+SMTP_HOST=<SMTP 主机>
+SMTP_PORT=465
+SMTP_SECURE=true
+SMTP_USER=<SMTP 用户名>
+SMTP_PASSWORD=<SMTP 授权码或应用密码>
+SMTP_FROM=<发件地址>
+SMTP_FROM_NAME=通知推送助手
+
+# 人机验证：三选一；下面以 cap 为例，turnstile/hcaptcha 需另填 CAPTCHA_SITE_KEY
+CAPTCHA_PROVIDER=cap
+CAPTCHA_SECRET=<至少 32 字节随机串；Turnstile/hCaptcha 填对应 secret>
+CAPTCHA_SITE_KEY=<Turnstile/hCaptcha 站点公钥；cap 留空>
+# CAPTCHA_VERIFY_URL=          # 留空使用官方地址；仅测试/私有代理时覆盖
+
+# 网页只读收信归档（可选，不填使用默认值）
+ACCOUNT_ARCHIVE_RETENTION_DAYS=7
+ACCOUNT_ARCHIVE_MAX_RECORDS=200
+```
+
+说明：
+
+- 账号库默认位于 `<DATA_DIR>/account/account.sqlite`（WAL 模式），不需要手动设置 `ACCOUNT_DATA_DIR`；如需改路径可设 `ACCOUNT_DATA_DIR` 或 `ACCOUNT_DB_FILE`。
+- 修改 `.env` 后需要重启进程才会生效。
+- 如果前面有 CDN/WAF，不要让它缓存或拦截 `/api/account/*`，详见第 5 步。
+
+### 第 5 步：反向代理 / CDN 放行
+
+确认反向代理和 CDN 把以下路径转发到 Node，`/api/account/*` 不缓存：
+
+```text
+/account.html
+/captcha.html
+/account.css
+/account.js
+/account-entry.js
+/captcha.js
+/cap-widget.js
+/cap-pako.js
+/cap-wasm/*
+/api/account/*
+```
+
+要点：
+
+- `/api/account/*` 响应带 `Cache-Control: no-store`，CDN/反代也不要缓存。
+- `/cap-wasm/*.wasm` 保持 `Content-Type: application/wasm`，不要在 CDN 开启改写/压缩替换。
+- 如果使用 CDN/WAF：不要对 `/api/account/*` 启用人机校验或攻击模式挑战；对 `account.html` 关闭 HTML 自动注入/JS 优化（具体选项名称以你的服务商控制台为准）。
+- 不要把 `.env` 或 `data/` 暴露到静态目录。
+- 改完 Nginx 配置后执行 `nginx -t && systemctl reload nginx`。
+
+### 第 6 步：重启并确认初始化
+
+```bash
+cd $ROOT
+chmod 700 "$DATA_DIR/account" 2>/dev/null || true   # 首次尚未创建目录时可跳过
+pm2 restart update-server
+pm2 logs update-server --lines 60
+```
+
+确认启动日志：
+
+- 有 `[single-instance] 检查通过（pid=…，锁=…）`；
+- 没有 `[fnthink] 协议入口没有起来`、`契约文件在…缺…`、`请求体上限没挂上`。
+
+首次访问账号接口后会自动创建：
+
+```text
+$ROOT/data/account/account.sqlite
+$ROOT/data/account/account.sqlite-wal
+$ROOT/data/account/account.sqlite-shm
+```
+
+建议权限：账号目录 `700`、库文件 `600`。若之前 `kill -9` 留下 `data/.single-instance.lock`，确认旧进程已不存在后再删锁文件并重启。
+
+### 第 7 步：上线验收
+
+```bash
+# 1) 基础健康
+curl -s https://notice.example.com/health
+
+# 2) 账号配置：mailConfigured 应为 true；captcha.provider 与 .env 配置一致
+curl -s https://notice.example.com/api/account/config
+
+# 3) 未登录 401，且响应为 no-store
+curl -sI https://notice.example.com/api/account/me | grep -i cache-control
+
+# 4) 账号页与验证码页的 CSP / 静态资源
+curl -sI https://notice.example.com/account.html | grep -i -E 'content-security-policy|cache-control'
+curl -sI https://notice.example.com/captcha.html | grep -i -E 'content-security-policy|cache-control'
+
+# 5) 仅 CAPTCHA_PROVIDER=cap 时需要检查 WASM（其他 provider 可跳过）
+curl -sI https://notice.example.com/cap-wasm/cap_wasm_bg.wasm | head -n 5   # 200 + application/wasm
+```
+
+再手工走一遍完整闭环：
+
+1. 打开 `/account.html`，确认首页顶栏/移动菜单/页脚有账号入口。
+2. 注册：验证码组件加载 → 填邀请码 → 收到验证邮件 → 点击链接验证成功 → 登录进入个人中心。
+3. 开启 TOTP，确认动态码/恢复码可登录。
+4. 绑定一台设备，确认设备状态上报开关、可信设备开关、网页收信归档开关正常。
+5. 确认登录成功后能收到登录提醒邮件（SMTP 未配置或发送失败不应阻塞登录）。
+6. 负向检查：错邀请码返回 `403 invite_invalid`；缺/错验证码返回 `400 captcha_required` / `captcha_invalid`；生产环境 `CAPTCHA_PROVIDER` 留空或为 `off` 返回 `503 captcha_misconfigured`；SMTP 未配置时 `mailConfigured=false`。
+
+### 第 8 步：回滚与常见问题
+
+回滚只回退代码与依赖，保留 `data/` 和 `.env`：
+
+```bash
+rsync -av --exclude 'data/' --exclude '.env' --exclude 'node_modules/' \
+  <上一份 server/> user@你的服务器:$ROOT/
+ssh user@你的服务器 'cd $ROOT && npm ci --omit=dev && pm2 restart update-server && pm2 logs update-server --lines 20'
+```
+
+| 现象 | 原因 | 处理 |
+| --- | --- | --- |
+| `503 captcha_misconfigured` | 生产环境 `CAPTCHA_PROVIDER` 未配置/为 `off`，或密钥不满足要求（Cap 少于 32 字节，或 Turnstile/hCaptcha 缺 key/secret） | 按实际方案补齐并重启 |
+| `mailConfigured:false` / `mail_not_configured` | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `SMTP_FROM` 缺一 | 补齐 `SMTP_*`，确认填的是授权码而非登录密码 |
+| `/account.html` 404 或样式/脚本丢失 | 静态文件未上传，或被反代/CDN 拦截 | 核对 `public/account*`、`captcha*`、`cap-*` 是否在位并放行 |
+| `/cap-wasm/*.wasm` 报错 | MIME 不正确或被 CDN 改写 | 确保 `Content-Type: application/wasm`，关闭改写 |
+| 启动即退 | 运行目录不对、`ENCRYPTION_KEY` 缺失或不是 64 位十六进制、`UPDATE_REGION` 非法 | 看 `pm2 logs`，核对 `$ROOT/.env` |
+| 账号接口 404 | 反向代理没覆盖 `/api/account/*`，或上传代码漏了 `lib/account/`、`lib/routes/account.js` | 补传代码并检查反代 |
+
+更完整的部署、验收与回滚步骤见 [服务端部署与更新手册](../docs/server_deploy_and_update_guide.md)。
+
+***
+
 ## 🧪 本地开发与自检
 
 `package.json` 提供的脚本（在 `server/` 目录下执行；需 Node 24）：
@@ -1535,11 +1707,7 @@ CI 侧同源：`.github/workflows/analyze.yml` 在 Node 24 上跑 `npm ci --no-a
 
 ## 📱 客户端配置
 
-APP 的更新服务器**有两档、应用内可选**（T95，2026-10-06 起）：`https://notice.example.com`（大陆）与 `https://notice.example.top`（海外，**也是默认那一档**）。入口在「更多 → 更新服务器」，两种模式：**自动**（两台各探一次，按结果挑一台）与**手动**（钉住你选的那一台，之后谁都不许自动改）。两档之间**只差主机名**：协议、路径、查询参数、安装包文件名逐字一致；**安装包 CDN 由所选那台自己下发**（`version.json` 里的 `downloads`），客户端从不拼 CDN。
-
-> ⚠ **这里没有编译期常量可改了**：`AppUpdateManager._updateServerUrl` 已随 T95 片2 删除，两档地址住在
-> `lib/services/update_server_regions.dart`。**自部署要把 App 指到你自己的域名，目前仍然是改那张表 + 重新出包**
-> —— 应用内那一格只列表里声明的两台（它管的是"官方实例的两台之间选一台"，不是"填任意地址"）。
+客户端的更新服务器地址由 `lib/services/update_server_regions.dart` 中的地址表决定；自部署时把你要用的域名填到这张表里并重新出包。应用内「更多 → 更新服务器」只在表内列出的地址之间切换（自动探测或手动固定），不是自由输入地址的输入框；无论列出几个地址，各地址的协议、路径、查询参数、安装包文件名保持一致，**安装包 CDN 由所选服务器自己下发**（`version.json` 里的 `downloads`），客户端从不拼 CDN。
 
 APP 会自动拼接以下路径：
 
@@ -1549,7 +1717,7 @@ APP 会自动拼接以下路径：
 - 下载兜底源：CDN 主地址失败后依次尝试 GitHub 加速镜像与官方 Releases 直链。镜像上的资产名**沿用主地址里那一个**（发版脚本一次构建、两处归档 ⇒ 同一个文件），Release 的 tag 段**必须带 `v` 前缀**（`.github/workflows/build-apk.yml` 只在 `v*` 的 tag 上建 Release）
 
 > ⚠ **"静态回退"这条已经不存在了**：客户端原先在非 200 / `code≠0` 之后还要再拉一发 `/api/version.json`，
-> 而服务端**没有那个路由**（两个官方域名实测都回 Express 自己的 `Cannot GET /api/version.json`；维护者
+> 而服务端**没有那个路由**（实测会回 Express 自己的 `Cannot GET /api/version.json`；维护者
 > 2026-10-07 确认那是故意没做的）。那一发的净效果只是让用户白等一个 15 秒超时、然后报同一个错，
 > 故整条删除（提交 `cbec666`）。GitHub Pages 上那份 `/api/version.json` **今天仍然发布**，但读它的是
 > **官网首页**（站内四级数据源降级的第一级，见 `public/index.html`），不是 App。
