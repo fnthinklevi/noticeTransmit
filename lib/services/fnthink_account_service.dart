@@ -541,10 +541,11 @@ class FnthinkAccountService extends ChangeNotifier {
   Timer? _archiveRetryTimer;
   bool _confirmationPollInFlight = false;
   bool _requestPollInFlight = false;
-  bool _archiveFlushInFlight = false;
+  Future<void>? _archiveFlushFuture;
   final List<FnthinkTrustedConfirmation> _pendingConfirmations = [];
   final List<FnthinkArchiveQueueItem> _archiveQueue = [];
   bool _archiveQueueLoaded = false;
+  Future<void>? _archiveQueueLoadFuture;
   String? _lastArchiveError;
   String? _lastRequestPollError;
   String? _lastConfirmationError;
@@ -1400,24 +1401,41 @@ class FnthinkAccountService extends ChangeNotifier {
 
   // ── 归档（网页只读收信） ──
 
-  Future<void> _loadArchiveQueue() async {
-    if (_archiveQueueLoaded) return;
-    _archiveQueueLoaded = true;
+  Future<void> _loadArchiveQueue() {
+    if (_archiveQueueLoaded) return Future<void>.value();
+    return _archiveQueueLoadFuture ??= _loadArchiveQueueFromStore()
+        .whenComplete(() {
+          _archiveQueueLoadFuture = null;
+        });
+  }
+
+  Future<void> _loadArchiveQueueFromStore() async {
     final raw = await _store.read(archiveQueueStoreKey);
-    if (raw == null || raw.isEmpty) return;
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! List) return;
-      for (final item in decoded) {
-        final parsed = FnthinkArchiveQueueItem.fromJson(item);
-        if (parsed != null) _archiveQueue.add(parsed);
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is List) {
+          // 读盘期间可能有新通知已加入内存队列：按业务键去重合并，不能覆盖或重复。
+          final seen = <String>{
+            for (final e in _archiveQueue)
+              '${e.siteId}|${e.addressCode}|${e.archiveId}',
+          };
+          for (final item in decoded) {
+            final parsed = FnthinkArchiveQueueItem.fromJson(item);
+            if (parsed == null) continue;
+            final key =
+                '${parsed.siteId}|${parsed.addressCode}|${parsed.archiveId}';
+            if (seen.add(key)) _archiveQueue.add(parsed);
+          }
+          if (_archiveQueue.length > 100) {
+            _archiveQueue.removeRange(0, _archiveQueue.length - 100);
+          }
+        }
+      } catch (_) {
+        // 坏队列按空处理，不影响启动。
       }
-      if (_archiveQueue.length > 100) {
-        _archiveQueue.removeRange(0, _archiveQueue.length - 100);
-      }
-    } catch (_) {
-      // 坏队列按空处理，不影响启动。
     }
+    _archiveQueueLoaded = true;
   }
 
   Future<void> _persistArchiveQueue() async {
@@ -1449,25 +1467,39 @@ class FnthinkAccountService extends ChangeNotifier {
         !currentBinding.archiveEnabled) {
       return;
     }
-    final id = '${record['id'] ?? ''}'.trim();
-    if (id.isEmpty || !RegExp(r'^[A-Za-z0-9_.:-]{1,64}$').hasMatch(id)) {
-      return;
-    }
+    final rawId = '${record['id'] ?? ''}'.trim();
+    final postTimeMs =
+        (record['postTime'] as num?)?.toInt() ??
+        _now().toUtc().millisecondsSinceEpoch;
+    // 服务端 archive_id 校验为 ^[A-Za-z0-9_.:-]{1,64}$；原生历史记录 id 是
+    // "$packageName:$tag:$id:$now"，sbn.tag 可含 '/'、空格或中文，也常超过 64 字符。
+    // 对不合规 id 用确定性 sha256（64 位小写十六进制）做映射：既必过服务端校验，
+    // 又保证同一条通知在重试/补传时 archive_uid 不变（服务端按它幂等去重）。
+    final archiveId =
+        rawId.isNotEmpty && RegExp(r'^[A-Za-z0-9_.:-]{1,64}$').hasMatch(rawId)
+        ? rawId
+        : crypto.sha256
+              .convert(
+                utf8.encode(
+                  rawId.isNotEmpty
+                      ? rawId
+                      : '${record['packageName'] ?? ''}|${record['title'] ?? ''}|${record['content'] ?? ''}|$postTimeMs',
+                ),
+              )
+              .toString();
     await _loadArchiveQueue();
     final payloadJson = fnthinkCanonicalizeArchivePayload(
       title: '${record['title'] ?? ''}',
       body: '${record['content'] ?? ''}',
       appName: '${record['appName'] ?? ''}',
       packageName: '${record['packageName'] ?? ''}',
-      postedAt:
-          (record['postTime'] as num?)?.toInt() ??
-          _now().toUtc().millisecondsSinceEpoch,
+      postedAt: postTimeMs,
     );
     if (utf8.encode(payloadJson).length > 8192) return;
     final item = FnthinkArchiveQueueItem(
       siteId: current.site.id,
       addressCode: currentBinding.addressCode,
-      archiveId: id,
+      archiveId: archiveId,
       payloadJson: payloadJson,
     );
     _archiveQueue.removeWhere(
@@ -1487,91 +1519,115 @@ class FnthinkAccountService extends ChangeNotifier {
   }
 
   /// 把当前绑定下已入队的归档逐条签名上传；网络失败保留队列，等下一个周期重试。
+  /// 并发触发复用同一趟上传（single-flight）：原实现在两个 await 之后才置 in-flight 标志，
+  /// 通知连发时 N 个并发调用同时穿透守卫，把每条通知重复上传 N 次并刷爆服务端限流。
   Future<void> flushArchiveQueue() => _flushArchiveQueue();
 
-  Future<void> _flushArchiveQueue() async {
-    if (_archiveFlushInFlight) return;
+  Future<void> _flushArchiveQueue() {
+    return _archiveFlushFuture ??= _flushArchiveQueueImpl().whenComplete(() {
+      _archiveFlushFuture = null;
+    });
+  }
+
+  Future<void> _flushArchiveQueueImpl() async {
     if (!_initialized) return;
-    final current = session;
-    final currentBinding = binding;
-    if (current == null ||
-        currentBinding == null ||
-        !currentBinding.archiveEnabled) {
-      return;
-    }
     await _loadArchiveQueue();
-    if (_archiveQueue.isEmpty) return;
-    final localAddress = await _localAddressMatchingBinding(currentBinding);
-    if (localAddress == null) return;
-    _archiveFlushInFlight = true;
     var changed = false;
+    var stopLoop = false;
     try {
-      final snapshot = List<FnthinkArchiveQueueItem>.from(_archiveQueue);
-      for (final item in snapshot) {
-        if (item.siteId != current.site.id ||
-            item.addressCode != localAddress) {
-          continue;
+      // 上传途中新入队的同站项在本轮接着补传；最多 10 轮兜底防高频写入退不出。
+      for (var round = 0; round < 10 && !stopLoop; round++) {
+        final current = session;
+        final currentBinding = binding;
+        if (current == null ||
+            currentBinding == null ||
+            !currentBinding.archiveEnabled) {
+          break;
         }
-        if (!_archiveQueue.contains(item)) continue;
-        final ts = _unixSeconds();
-        final nonce = _nonceGenerator();
-        final hash = crypto.sha256
-            .convert(utf8.encode(item.payloadJson))
-            .toString();
-        final signedText = fnthinkAccountArchiveSignedText(
-          addressCode: item.addressCode,
-          archiveId: item.archiveId,
-          payloadHash: hash,
-          nonce: nonce,
-          ts: ts,
-        );
-        final signature = await _signText(signedText);
-        try {
-          await _request(
-            current.site,
-            'POST',
-            '/devices/archive',
-            auth: false,
-            body: {
-              'addressCode': item.addressCode,
-              'archiveId': item.archiveId,
-              'payload': jsonDecode(item.payloadJson),
-              'nonce': nonce,
-              'ts': ts,
-              'signature': signature,
-            },
+        final localAddress = await _localAddressMatchingBinding(currentBinding);
+        if (localAddress == null) break;
+        final snapshot = List<FnthinkArchiveQueueItem>.from(_archiveQueue);
+        var attempted = 0;
+        for (final item in snapshot) {
+          if (item.siteId != current.site.id ||
+              item.addressCode != localAddress) {
+            continue;
+          }
+          if (!_archiveQueue.contains(item)) continue;
+          attempted++;
+          final ts = _unixSeconds();
+          final nonce = _nonceGenerator();
+          final hash = crypto.sha256
+              .convert(utf8.encode(item.payloadJson))
+              .toString();
+          final signedText = fnthinkAccountArchiveSignedText(
+            addressCode: item.addressCode,
+            archiveId: item.archiveId,
+            payloadHash: hash,
+            nonce: nonce,
+            ts: ts,
           );
-          _archiveQueue.remove(item);
-          changed = true;
-          _lastArchiveError = null;
-          _lastArchiveSentAt = _now();
-        } on FnthinkAccountException catch (e) {
-          if (e.code == 'archive_not_enabled') {
-            _archiveQueue.removeWhere(
-              (q) =>
-                  q.siteId == current.site.id && q.addressCode == localAddress,
+          final signature = await _signText(signedText);
+          try {
+            await _request(
+              current.site,
+              'POST',
+              '/devices/archive',
+              auth: false,
+              body: {
+                'addressCode': item.addressCode,
+                'archiveId': item.archiveId,
+                'payload': jsonDecode(item.payloadJson),
+                'nonce': nonce,
+                'ts': ts,
+                'signature': signature,
+              },
             );
-            await _saveBinding(currentBinding.copyWith(archiveEnabled: false));
-            changed = true;
-            _lastArchiveError = e.code;
-            break;
-          }
-          if (e.code == 'device_not_bound') {
-            await _clearBinding();
-            _lastArchiveError = e.code;
-            break;
-          }
-          if (e.code == 'invalid_archive') {
-            // 服务端判定超限或重复冲突的坏项丢掉，避免队列永远卡在队首。
             _archiveQueue.remove(item);
             changed = true;
+            _lastArchiveError = null;
+            _lastArchiveSentAt = _now();
+          } on FnthinkAccountException catch (e) {
+            if (e.code == 'archive_not_enabled') {
+              _archiveQueue.removeWhere(
+                (q) =>
+                    q.siteId == current.site.id &&
+                    q.addressCode == localAddress,
+              );
+              await _saveBinding(
+                currentBinding.copyWith(archiveEnabled: false),
+              );
+              changed = true;
+              _lastArchiveError = e.code;
+              stopLoop = true;
+              break;
+            }
+            if (e.code == 'device_not_bound') {
+              await _clearBinding();
+              _lastArchiveError = e.code;
+              stopLoop = true;
+              break;
+            }
+            if (e.code == 'invalid_archive') {
+              // 服务端判坏项只丢当前这一条继续下一条，避免单条坏数据卡住整批。
+              _archiveQueue.remove(item);
+              changed = true;
+              _lastArchiveError = e.code;
+              continue;
+            }
+            _lastArchiveError = e.code;
+            stopLoop = true;
+            break;
           }
-          _lastArchiveError = e.code;
-          break;
+        }
+        if (attempted == 0) break;
+        // 每轮落盘一次，进程中途被杀也不会重发已完成上传的项。
+        if (changed) {
+          await _persistArchiveQueue();
+          changed = false;
         }
       }
     } finally {
-      _archiveFlushInFlight = false;
       if (changed) await _persistArchiveQueue();
       _syncAutoReport();
       notifyListeners();

@@ -347,6 +347,102 @@ void main() {
     expect(disabled.archiveQueueLength, 0);
   });
 
+  test('只读归档：原生含 /、超长、中文或空 id 用确定性 sha256 映射，不静默丢弃', () async {
+    final store = _MemoryStore(seededStore(archiveEnabled: true));
+    final requests = <Map<String, Object?>>[];
+    final service = build(
+      store: store,
+      handler: (req) async {
+        if (req.url.path == '/api/account/devices/archive') {
+          requests.add((jsonDecode(req.body) as Map).cast<String, Object?>());
+          return _json({'ok': true, 'stored': true, 'duplicate': false});
+        }
+        return _json({'ok': false, 'error': 'not_found'}, status: 404);
+      },
+    );
+    addTearDown(service.dispose);
+    await service.init();
+    expect(service.binding?.archiveEnabled, isTrue);
+
+    final nativeIds = [
+      'com.tencent.mm:msg/12345:88:1798286400000',
+      'com.example.verylongpackagename.example.module:channel:tag-with-a-very-long-tail-part-here-123456:1:1798286400000',
+      'com.example.app:中文标签:42:1798286400000',
+      '',
+    ];
+    for (var i = 0; i < nativeIds.length; i++) {
+      service.archiveNotification({
+        'id': nativeIds[i],
+        'packageName': 'com.example.$i',
+        'title': '标题$i',
+        'content': '正文$i',
+        'postTime': 1798286400000 + i,
+      });
+    }
+    await _waitUntil(
+      () => requests.length >= 4 && service.archiveQueueLength == 0,
+    );
+    expect(service.lastArchiveError, isNull);
+    expect(requests, hasLength(4));
+    for (var i = 0; i < 4; i++) {
+      final id = requests[i]['archiveId']! as String;
+      expect(RegExp(r'^[a-f0-9]{64}$').hasMatch(id), isTrue);
+      final signed = utf8.decode(
+        base64Decode(requests[i]['signature']! as String),
+      );
+      expect(signed, contains('\n$id\n'));
+    }
+
+    service.archiveNotification({
+      'id': nativeIds.first,
+      'packageName': 'com.example.0',
+      'title': '标题0',
+      'content': '正文0',
+      'postTime': 1798286400000,
+    });
+    await _waitUntil(() => requests.length == 5);
+    expect(requests[4]['archiveId'], requests[0]['archiveId']);
+  });
+
+  test('只读归档：服务端判 invalid_archive 的坏项只丢自己，不阻塞同批后续归档', () async {
+    final store = _MemoryStore(seededStore(archiveEnabled: true));
+    final sentIds = <String>[];
+    var attempts = 0;
+    final service = build(
+      store: store,
+      handler: (req) async {
+        if (req.url.path == '/api/account/devices/archive') {
+          attempts += 1;
+          final body = (jsonDecode(req.body) as Map).cast<String, Object?>();
+          final id = body['archiveId']! as String;
+          if (id == 'rec-bad') {
+            return _json({
+              'ok': false,
+              'error': 'invalid_archive',
+            }, status: 400);
+          }
+          sentIds.add(id);
+          return _json({'ok': true, 'stored': true, 'duplicate': false});
+        }
+        return _json({'ok': false, 'error': 'not_found'}, status: 404);
+      },
+    );
+    addTearDown(service.dispose);
+    await service.init();
+    for (final id in ['rec-bad', 'rec-good-1', 'rec-good-2']) {
+      service.archiveNotification({
+        'id': id,
+        'packageName': 'com.example.app',
+        'title': '标题$id',
+        'content': '正文$id',
+        'postTime': 1798286400000,
+      });
+    }
+    await _waitUntil(() => attempts >= 3 && service.archiveQueueLength == 0);
+    expect(attempts, 3);
+    expect(sentIds, ['rec-good-1', 'rec-good-2']);
+  });
+
   test('可信设备：签名切换信任、拉取待确认并签批/拒绝', () async {
     final store = _MemoryStore(seededStore(trusted: false));
     final requests = <String, Map<String, Object?>>{};
