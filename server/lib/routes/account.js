@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/routes/account.js
- * @fileVersion 5
+ * @fileVersion 6
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -2035,11 +2035,12 @@ router.post(
       archiveEnabled: Boolean(row.archive_enabled),
       boundAt: row.bound_at,
     }));
+    // 排除例行遥测事件（含历史版本已写入的旧行），避免 100 条导出窗口被状态/归档上报占满。
     const auditRows = db
       .prepare(
-        'SELECT event, detail, created_at FROM audit_log WHERE account_id = ? ORDER BY created_at DESC, id DESC LIMIT 100',
+        'SELECT event, detail, created_at FROM audit_log WHERE account_id = ? AND event NOT IN (?, ?) ORDER BY created_at DESC, id DESC LIMIT 100',
       )
-      .all(account.id);
+      .all(account.id, 'device_status_reported', 'archive_uploaded');
     const auditEvents = auditRows.map((row) => ({
       event: row.event,
       detail: parseAuditDetail(row.detail),
@@ -2243,13 +2244,8 @@ router.post(
       ).run(addressCode, binding.account_id, canonical.json, now);
       stored = true;
     }
-    security.audit(db, {
-      accountId: binding.account_id,
-      event: 'device_status_reported',
-      ip: security.clientIp(req),
-      userAgent: req.headers['user-agent'],
-      detail: { addressCode, stored },
-    });
+    // 周期心跳不写 audit_log：每次上报写一条会把登录/改密等安全事件挤出导出与审计窗口；
+    // 设备最新上报时间与快照本来就有 device_status_latest.updated_at 可查。
     return ok(res, 200, { stored });
   }),
 );
@@ -2348,13 +2344,17 @@ router.post(
           .get(binding.account_id, addressCode, archiveId)
       : null;
     pruneAccountArchives(db, binding.account_id, now);
-    security.audit(db, {
-      accountId: binding.account_id,
-      event: 'archive_uploaded',
-      ip: security.clientIp(req),
-      userAgent: req.headers['user-agent'],
-      detail: { addressCode, archiveId, duplicate },
-    });
+    // 按方案保留 archive_uploaded 审计（不含正文），但幂等重复上传不重复写；
+    // 该高频遥测事件不计入 /export 的 100 条安全审计窗口，且 audit_log 整体 90 天滚动清理。
+    if (!duplicate) {
+      security.audit(db, {
+        accountId: binding.account_id,
+        event: 'archive_uploaded',
+        ip: security.clientIp(req),
+        userAgent: req.headers['user-agent'],
+        detail: { addressCode, archiveId, duplicate },
+      });
+    }
     return ok(res, 200, {
       stored: true,
       duplicate,

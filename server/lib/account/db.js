@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/account/db.js
- * @fileVersion 2
+ * @fileVersion 3
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -272,6 +272,8 @@ function pruneExpired(now) {
     now - 24 * 60 * 60 * 1000,
   );
   d.prepare('DELETE FROM archive_code_guards WHERE updated_at < ?').run(now - 24 * 60 * 60 * 1000);
+  // 安全审计保留 90 天：原实现从不清理 audit_log，长期运行 SQLite 无限增长。
+  d.prepare('DELETE FROM audit_log WHERE created_at < ?').run(now - 90 * 24 * 60 * 60 * 1000);
 }
 
 module.exports = { getDb, closeDb, pruneExpired };

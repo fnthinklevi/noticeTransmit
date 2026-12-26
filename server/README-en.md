@@ -233,7 +233,7 @@ server/
 │   ├── routes/            # Routes (auth.js / version.js / alerts.js / ops.js / echo.js / account.js)
 │   ├── account/           # Optional account module (config / db / security / mailer / captcha — 5 modules)
 │   └── fnthink/           # Fnthink surface (25 modules: routes / delivery / pairing / endpoints / long-poll waiters / SSE doorbell / rate limit / version echo …)
-├── test/                  # HTTP contract tests (jest + supertest, 58 files / 1119 cases)
+├── test/                  # HTTP contract tests (jest + supertest, 59 files / 1123 cases)
 ├── package.json           # Dependencies and scripts (engines.node = ">=24")
 ├── package-lock.json      # Lock file used by npm ci
 ├── babel.config.js        # Jest ESM compatibility
@@ -1715,7 +1715,7 @@ Scripts from `package.json` (run inside `server/`, Node 24 required):
 | --- | --- | --- |
 | `npm start` | `node server.js` | Start the service |
 | `npm run dev` | `node server.js` | Same (no hot reload) |
-| `npm test` | `jest --verbose` | HTTP contract tests: **58 files / 1119 cases** under `server/test/` drive real requests through supertest — security headers, login/logout/session expiry, the version save chain, the full TOTP flow, concurrent recovery-code replay, prototype-key forgery, the 5-failure IP block, the Fnthink surface, and the optional account module phases 1–3 (register/login + login notices, signed bindings/status, export/delete, archive upload + MFA unlock, same-account quick requests, trusted-device confirmation) |
+| `npm test` | `jest --verbose` | HTTP contract tests: **59 files / 1123 cases** under `server/test/` drive real requests through supertest — security headers, login/logout/session expiry, the version save chain, the full TOTP flow, concurrent recovery-code replay, prototype-key forgery, the 5-failure IP block, the Fnthink surface, and the optional account module phases 1–3 (register/login + login notices, signed bindings/status, export/delete, archive upload + MFA unlock, same-account quick requests, trusted-device confirmation, audit noise reduction & 90-day retention) |
 | `npm run format` | `prettier --write "lib/**/*.js" server.js "test/**/*.js"` | Format |
 | `npm run format:check` | `prettier --check …` | Check only (used by CI) |
 
@@ -1965,7 +1965,7 @@ If your own egress IP got blocked and a restart is inconvenient, set `DISABLE_IP
 - ✅ Added `/api/account/*` (40 routes): separate SQLite account DB, generic SMTP transactional mail (registration verification, password reset, email change, deletion notice, archive unlock codes, login notices), Cap / Turnstile / hCaptcha (fail closed in production), invite-mode registration, login risk control with escalating captcha, TOTP/recovery codes, email change, device-signed bindings and status snapshots, data export, and self-service deletion.
 - ✅ Phase 3 adds read-only web archive receiving (AES-256-GCM at rest, default 7 days / 200 records per account, unlock via email code or TOTP), same-account quick message / quick L1 request queue (executed by the sender device), and trusted-device confirmation (428 approval for sensitive actions, 5-minute one-time confirmation).
 - ✅ Website adds `account.html` / `account.js` / `account.css` personal center (archive, quick requests, trusted confirmation UI) and `captcha.html` / `captcha.js` native WebView captcha pages; zh/EN copy synchronized.
-- ✅ Tests: **58 files / 1119 cases** under `server/test/` green; `server-manifest.json` 48 files consistent at v1.6.13.
+- ✅ Tests: **59 files / 1123 cases** under `server/test/` green; `server-manifest.json` 48 files consistent at v1.6.13.
 
 ### Server v1.1.1 (synchronized with app v1.5.33)
 
