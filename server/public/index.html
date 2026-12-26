@@ -1,494 +1,453 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#070b16" />
-  <link rel="icon" type="image/png" href="app_icon.png?v=20260719" sizes="any">
-<link rel="shortcut icon" href="favicon.ico?v=20260719">
-<link rel="apple-touch-icon" href="app_icon.png?v=20260719">
-<title>NoticeTransmit · 通知推送助手</title>
-<meta name="description" content="通知推送助手 —— Android 通知监听、转发与设备协同工具。三条线：① 通知转发（12 类 Webhook 通道 / 企业微信·飞书自建应用通道 / SMTP 邮件，含应用筛选与权限引导、关键词过滤、可视化规则约束、规则测试器、桌面小部件一键启停、电量与温度提醒）；② 幻念推送（两台设备以设备地址码与 Ed25519 身份直投，不依赖第三方账号，逐条签名可验，服务端只存投递元数据不存正文，支持接入端点、自部署与旁路唤醒通知门铃）；③ 远程控制（L1 只读基础状态查询、L2 应用动作与 L3 系统设置三档，逐项授权、执行前有可撤销的延时窗口、两段回执，回传结果可读化展示）。另有默认不启用的可选账号体系与官网个人中心：账号仅作控制面，支持设备管理、状态快照、同账号快捷请求与网页只读收信归档（AES-256-GCM 静态加密，服务端可解密，非端到端加密，默认保留 7 天 / 每账号 200 条），可导出数据与自助注销；不注册不影响任何设备功能。开源、免费。崩溃上报默认关闭，经用户同意后才启用。" />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1024 1024'%3E%3Cpath fill='%23467CFD' d='M939.6 850.4 854.1 659V401.8a342.6 342.6 0 0 0-266.8-333.6C578.4 29.2 548.1 0 512 0s-66.4 29.2-75.4 68.2a342.6 342.6 0 0 0-266.8 333.6V659l-85.5 191.4a45 45 0 0 0 40.8 63.4h773.4a45 45 0 0 0 40.8-63.4z'/%3E%3Cpath fill='%238BAEF7' d='M512 959.7a80.8 80.8 0 0 1-72.5-45.9h-68a145 145 0 0 0 33.5 62.6 147 147 0 0 0 28 24 145 145 0 0 0 91 19.6 145.8 145.8 0 0 0 132-100.2h-63.5a80.8 80.8 0 0 1-72.5 45.9z'/%3E%3C/svg%3E" />
-<link rel="preconnect" href="https://fonts.googleapis.cn" />
-<link rel="preconnect" href="https://fonts.gstatic.cn" crossorigin />
-<link href="https://fonts.googleapis.cn/css2?family=Sora:wght@400;600;700;800&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
-<style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="通知推送助手：开源免费的 Android 通知推送与设备协同工具。支持 Webhook、自建应用、SMTP 邮件与幻念推送多通道转发，默认本地处理，内置规则约束、远程控制与旁路唤醒。">
+  <title>通知推送助手 · 让每条通知，抵达每个平台</title>
+  <link rel="preconnect" href="https://fonts.googleapis.cn">
+  <link rel="preconnect" href="https://fonts.gstatic.cn" crossorigin>
+  <link href="https://fonts.googleapis.cn/css2?family=JetBrains+Mono:wght@400;600&family=Manrope:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
   :root{
-    --bg:#070b16;
-    --bg-2:#0a1028;
-    --ink:#eaf0fb;
-    --ink-dim:#93a1c0;
-    --ink-faint:#5f6d8c;
-    --brand:#467cfd;
-    --brand-bright:#5b90ff;
-    --cyan:#22d3ee;
-    --violet:#7c6cff;
-    --line:rgba(255,255,255,.09);
-    --line-soft:rgba(255,255,255,.055);
-    --card:rgba(255,255,255,.028);
-    --card-hi:rgba(255,255,255,.05);
-    --radius:20px;
-    --maxw:1200px;
-    --font-display:"Sora","PingFang SC","Microsoft YaHei",sans-serif;
-    --font-body:"Manrope","PingFang SC","Microsoft YaHei",sans-serif;
-    --font-mono:"JetBrains Mono",ui-monospace,monospace;
+    --bg:#070b16; --bg-2:#0a1028; --ink:#eaf0fb; --ink-dim:#98a5c3; --ink-faint:#667492;
+    --brand:#467cfd; --brand-bright:#5b90ff; --cyan:#22d3ee; --violet:#7c6cff;
+    --line:rgba(255,255,255,.085); --line-soft:rgba(255,255,255,.055);
+    --card:rgba(255,255,255,.028); --card-hi:rgba(255,255,255,.048);
+    --radius:20px; --maxw:1200px;
+    --font-display:"Sora","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+    --font-body:"Manrope","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    --font-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   }
   *{box-sizing:border-box;margin:0;padding:0}
-  html{scroll-behavior:smooth;width:100%;max-width:100%;overflow-x:hidden}
-  body{
-    font-family:var(--font-body);
-    background:var(--bg);
-    color:var(--ink);
-    line-height:1.65;
-    width:100%;max-width:100%;
-    overflow-x:hidden;
-    -webkit-font-smoothing:antialiased;
-    text-rendering:optimizeLegibility;
-  }
+  html{scroll-behavior:smooth;width:100%;max-width:100%;overflow-x:hidden;scroll-padding-top:84px}
+  body{font-family:var(--font-body);background:var(--bg);color:var(--ink);line-height:1.65;width:100%;max-width:100%;overflow-x:hidden;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
   ::selection{background:rgba(70,124,253,.35);color:#fff}
   a{color:inherit;text-decoration:none}
   img{max-width:100%;display:block}
+  button{font:inherit;color:inherit}
 
-  /* ===== Ambient background ===== */
-  #signal-canvas{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.55}
-  .aura{position:fixed;z-index:0;border-radius:50%;filter:blur(120px);pointer-events:none;opacity:.5;max-width:100vw;max-height:100vw}
+  /* Ambient background */
+  #signal-canvas{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.5}
+  .aura{position:fixed;z-index:0;border-radius:50%;filter:blur(120px);pointer-events:none;opacity:.45;max-width:100vw;max-height:100vw}
   .aura.a{top:-16%;left:-8%;width:640px;height:640px;background:radial-gradient(circle,#1d3b9e,transparent 70%)}
-  .aura.b{top:24%;right:-12%;width:560px;height:560px;background:radial-gradient(circle,#0e6b7a,transparent 70%);opacity:.4}
-  .aura.c{bottom:-18%;left:22%;width:600px;height:600px;background:radial-gradient(circle,#3a2d8a,transparent 70%);opacity:.35}
-  .grain{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.035;mix-blend-mode:overlay;
+  .aura.b{top:24%;right:-12%;width:560px;height:560px;background:radial-gradient(circle,#0e6b7a,transparent 70%);opacity:.38}
+  .aura.c{bottom:-18%;left:22%;width:600px;height:600px;background:radial-gradient(circle,#3a2d8a,transparent 70%);opacity:.32}
+  .grain{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.03;mix-blend-mode:overlay;
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
-
   .wrap{position:relative;z-index:2;max-width:var(--maxw);margin:0 auto;padding:0 24px}
 
-  /* ===== Nav ===== */
-  header{position:fixed;top:0;left:0;right:0;z-index:50;transition:.35s}
-  header.scrolled{background:rgba(8,12,24,.72);backdrop-filter:blur(18px) saturate(1.4);border-bottom:1px solid var(--line-soft)}
+  /* Nav */
+  header{position:fixed;top:0;left:0;right:0;z-index:50;transition:background .3s,border-color .3s,backdrop-filter .3s}
+  header.scrolled{background:rgba(8,12,24,.78);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);border-bottom:1px solid var(--line-soft)}
   .nav{display:flex;align-items:center;justify-content:space-between;height:72px;max-width:1340px;margin:0 auto;padding:0 24px;gap:16px}
   .brand{display:flex;align-items:center;gap:11px;font-family:var(--font-display);font-weight:700;font-size:18px;letter-spacing:.2px;white-space:nowrap;flex-shrink:0}
-  .brand .logo{width:26px;height:26px;display:grid;place-items:center;border-radius:6px;
-    background:linear-gradient(145deg,#1a2c66,#0d1330);border:1px solid rgba(91,144,255,.4);
-    box-shadow:0 0 22px rgba(70,124,253,.35)}
-  .brand .logo svg{width:20px;height:20px}
-  .brand .logo img{width:100%;height:100%;border-radius:6px}
-  .nav-links{display:flex;align-items:center;gap:20px;font-size:14.5px;color:var(--ink-dim);font-weight:500;white-space:nowrap;flex-shrink:0}
-  .nav-links a{position:relative;transition:.25s}
-  .nav-links a::after{content:"";position:absolute;left:0;bottom:-6px;width:0;height:2px;border-radius:2px;
-    background:linear-gradient(90deg,var(--brand),var(--cyan));transition:.3s}
+  .brand .logo{width:28px;height:28px;display:grid;place-items:center;border-radius:8px;flex-shrink:0;
+    background:linear-gradient(145deg,#1a2c66,#0d1330);border:1px solid rgba(91,144,255,.4);box-shadow:0 0 22px rgba(70,124,253,.28)}
+  .brand .logo svg{width:18px;height:18px}
+  .nav-links{display:flex;align-items:center;gap:22px;font-size:14.5px;color:var(--ink-dim);font-weight:500;white-space:nowrap;flex-shrink:0}
+  .nav-links a{position:relative;transition:color .25s}
+  .nav-links a::after{content:"";position:absolute;left:0;bottom:-6px;width:0;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--brand),var(--cyan));transition:width .3s}
   .nav-links a:hover{color:var(--ink)}
   .nav-links a:hover::after{width:100%}
   .nav-links #accountMobileLink{display:none}
   .nav-cta{display:flex;align-items:center;gap:8px;flex-shrink:0}
-  .nav-cta .btn{padding:10px 13px;font-size:14px}
-  .nav-cta .account-entry-top{padding:10px 13px}
-
-  .btn{display:inline-flex;align-items:center;gap:9px;font-family:var(--font-body);font-weight:600;font-size:14.5px;
-    padding:11px 20px;border-radius:12px;border:1px solid transparent;cursor:pointer;transition:.28s;white-space:nowrap}
-  .btn svg{width:17px;height:17px}
-  .btn-primary{color:#fff;background:linear-gradient(135deg,var(--brand),#3a63d6);
-    box-shadow:0 8px 26px rgba(70,124,253,.42),inset 0 1px 0 rgba(255,255,255,.25)}
-  .btn-primary:hover{transform:translateY(-2px);box-shadow:0 14px 38px rgba(70,124,253,.55),inset 0 1px 0 rgba(255,255,255,.3)}
+  .nav-cta .btn{padding:9px 13px;font-size:13.5px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;font-family:var(--font-body);font-weight:600;font-size:14.5px;
+    padding:11px 20px;border-radius:12px;border:1px solid transparent;cursor:pointer;transition:transform .25s,background .25s,border-color .25s,box-shadow .25s;white-space:nowrap}
+  .btn svg{width:17px;height:17px;flex-shrink:0}
+  .btn-primary{color:#fff;background:linear-gradient(135deg,var(--brand),#3a63d6);box-shadow:0 8px 26px rgba(70,124,253,.34),inset 0 1px 0 rgba(255,255,255,.22)}
+  .btn-primary:hover{transform:translateY(-2px);box-shadow:0 14px 34px rgba(70,124,253,.48),inset 0 1px 0 rgba(255,255,255,.28)}
   .btn-ghost{color:var(--ink);background:rgba(255,255,255,.04);border-color:var(--line)}
-  .btn-ghost:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.2);transform:translateY(-2px)}
-  .btn-lg{padding:16px 30px;font-size:16px;border-radius:14px}
-
-  /* ===== Hero ===== */
-  .hero{position:relative;padding:150px 0 90px;display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:center}
-  .badge{display:inline-flex;align-items:center;gap:9px;font-size:13px;font-weight:600;color:#bcd0ff;
-    padding:7px 15px;border-radius:100px;background:rgba(70,124,253,.1);border:1px solid rgba(70,124,253,.3);margin-bottom:26px}
-  .badge .dot{width:7px;height:7px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan);animation:pulse 2s infinite}
-  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
-  .hero h1{font-family:var(--font-display);font-weight:800;font-size:clamp(38px,5.4vw,66px);line-height:1.08;letter-spacing:-1px}
-  .hero h1 .grad{background:linear-gradient(115deg,#8fb4ff 0%,var(--cyan) 55%,#a78bff 100%);
-    -webkit-background-clip:text;background-clip:text;color:transparent}
-  .hero p.sub{margin:24px 0 34px;font-size:18px;color:var(--ink-dim);max-width:530px;line-height:1.75}
-  .hero-actions{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
-  .trust{display:flex;gap:22px;margin-top:32px;flex-wrap:wrap}
-  .trust span{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--ink-faint)}
-  .trust svg{width:16px;height:16px;color:var(--brand-bright)}
-
-  /* Phone mockup */
-  .stage{position:relative;display:grid;place-items:center;min-height:560px}
-  .phone{position:relative;width:min(288px,78vw);height:min(588px,160vw);border-radius:44px;padding:13px;
-    background:linear-gradient(160deg,#1b2244,#0a0e20);border:1px solid rgba(120,150,255,.22);
-    box-shadow:0 40px 90px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.04),inset 0 2px 4px rgba(255,255,255,.08);
-    z-index:3}
-  .phone::before{content:"";position:absolute;top:20px;left:50%;transform:translateX(-50%);width:96px;height:24px;border-radius:0 0 16px 16px;background:#05070f;z-index:5}
-  .screen{position:relative;width:100%;height:100%;border-radius:33px;overflow:hidden;
-    background:linear-gradient(180deg,#0b1024,#0a0f22)}
-  .screen-top{padding:44px 20px 14px;display:flex;align-items:center;justify-content:space-between}
-  .screen-top .st-title{font-family:var(--font-display);font-weight:700;font-size:16px}
-  .screen-top .st-live{font-size:10.5px;color:#5be0a0;display:flex;align-items:center;gap:5px;font-weight:600}
-  .screen-top .st-live b{width:6px;height:6px;border-radius:50%;background:#5be0a0;box-shadow:0 0 8px #5be0a0;display:inline-block;animation:pulse 1.6s infinite}
-  .feed{padding:6px 14px;display:flex;flex-direction:column;gap:10px}
-  .msg{display:flex;gap:11px;padding:12px;border-radius:15px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.06);
-    opacity:0;transform:translateY(14px);animation:msgin .55s forwards}
-  .msg .ic{width:34px;height:34px;border-radius:10px;flex:0 0 34px;display:grid;place-items:center;font-size:16px}
-  .msg .tx b{display:block;font-size:12.5px;margin-bottom:2px}
-  .msg .tx small{font-size:11px;color:var(--ink-dim);line-height:1.4}
-  .msg .badge-ok{margin-left:auto;font-size:9px;color:#5be0a0;align-self:flex-start;white-space:nowrap}
-  @keyframes msgin{to{opacity:1;transform:none}}
-  .ic.wx{background:rgba(38,190,110,.16)}.ic.dd{background:rgba(70,124,253,.16)}.ic.fs{background:rgba(0,209,209,.15)}.ic.bt{background:rgba(255,176,32,.16)}
-  .relay{position:absolute;right:-4px;bottom:70px;z-index:4;display:flex;flex-direction:column;gap:10px}
-  .relay .chip{display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:600;padding:8px 13px;border-radius:100px;
-    background:rgba(11,16,36,.9);border:1px solid var(--line);backdrop-filter:blur(8px);
-    box-shadow:0 8px 22px rgba(0,0,0,.4);opacity:0;transform:translateX(18px);animation:chipin .5s forwards}
-  .relay .chip span{width:20px;height:20px;border-radius:6px;display:grid;place-items:center;font-size:11px}
-  @keyframes chipin{to{opacity:1;transform:none}}
-  .orbit{position:absolute;width:min(430px,90vw);height:min(430px,90vw);border:1px dashed rgba(120,150,255,.16);border-radius:50%;animation:spin 26s linear infinite;z-index:1}
-  .orbit.o2{width:min(540px,95vw);height:min(540px,95vw);animation-duration:38s;animation-direction:reverse;border-color:rgba(0,209,209,.1)}
-  @keyframes spin{to{transform:rotate(360deg)}}
-
-  /* ===== Section shell ===== */
-  section{position:relative;padding:96px 0}
-  .eyebrow{font-family:var(--font-mono);font-size:12.5px;letter-spacing:3px;text-transform:uppercase;color:var(--cyan);margin-bottom:16px;font-weight:600}
-  .s-head{max-width:680px;margin-bottom:56px}
-  .s-head.center{margin:0 auto 56px;text-align:center}
-  .s-head h2{font-family:var(--font-display);font-weight:700;font-size:clamp(28px,3.6vw,44px);line-height:1.15;letter-spacing:-.5px}
-  .s-head p{margin-top:16px;font-size:17px;color:var(--ink-dim)}
-
-  /* Stats bar */
-  .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;padding:34px;border-radius:var(--radius);
-    background:linear-gradient(180deg,rgba(70,124,253,.07),rgba(255,255,255,.01));border:1px solid var(--line)}
-  .stat{text-align:center}
-  .stat .num{font-family:var(--font-display);font-weight:800;font-size:clamp(30px,4vw,46px);
-    background:linear-gradient(120deg,#9cbcff,var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
-  .stat .lbl{font-size:13.5px;color:var(--ink-dim);margin-top:6px}
-
-  /* Feature grid */
-  .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
-  .card{position:relative;padding:28px;border-radius:var(--radius);background:var(--card);border:1px solid var(--line);
-    overflow:hidden;transition:.35s}
-  .card::before{content:"";position:absolute;inset:0;opacity:0;transition:.4s;
-    background:radial-gradient(320px circle at var(--mx,50%) var(--my,0%),rgba(70,124,253,.14),transparent 60%)}
-  .card:hover{transform:translateY(-5px);border-color:rgba(91,144,255,.35);background:var(--card-hi)}
-  .card:hover::before{opacity:1}
-  .card .fi{width:48px;height:48px;border-radius:13px;display:grid;place-items:center;margin-bottom:18px;font-size:22px;
-    background:linear-gradient(145deg,rgba(70,124,253,.18),rgba(34,211,238,.08));border:1px solid rgba(91,144,255,.22)}
-  .card h3{font-family:var(--font-display);font-weight:600;font-size:18px;margin-bottom:9px}
-  .card p{font-size:14.5px;color:var(--ink-dim);line-height:1.7}
-  .card .tag{position:absolute;top:22px;right:22px;font-family:var(--font-mono);font-size:10px;letter-spacing:1px;
-    color:var(--ink-faint);text-transform:uppercase}
-
-  /* Flow / how it works */
-  .flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;align-items:stretch}
-  .step{position:relative;padding:26px 20px;border-radius:18px;background:var(--card);border:1px solid var(--line);text-align:center}
-  .step .n{font-family:var(--font-mono);font-size:12px;color:var(--cyan);font-weight:600;margin-bottom:14px;letter-spacing:2px}
-  .step .si{width:52px;height:52px;margin:0 auto 16px;border-radius:15px;display:grid;place-items:center;font-size:24px;
-    background:linear-gradient(145deg,rgba(70,124,253,.16),rgba(124,108,255,.08));border:1px solid rgba(91,144,255,.2)}
-  .step h4{font-family:var(--font-display);font-size:15.5px;font-weight:600;margin-bottom:7px}
-  .step p{font-size:12.8px;color:var(--ink-dim);line-height:1.6}
-  .step .arrow{position:absolute;top:50%;right:-14px;transform:translateY(-50%);z-index:4;color:var(--brand-bright);width:20px;height:20px}
-  .platforms{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:42px}
-  .plat{display:flex;align-items:center;gap:11px;padding:14px 22px;border-radius:15px;background:var(--card);border:1px solid var(--line);transition:.3s}
-  .plat:hover{border-color:rgba(91,144,255,.35);transform:translateY(-3px)}
-  .plat .pi{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-size:17px}
-  .plat b{font-family:var(--font-display);font-size:15px;font-weight:600}
-  .plat small{display:block;font-size:11.5px;color:var(--ink-faint)}
-
-  /* Security */
-  .sec-wrap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
-  .sec-list{display:flex;flex-direction:column;gap:14px}
-  .sec-item{display:flex;gap:16px;padding:20px;border-radius:16px;background:var(--card);border:1px solid var(--line);transition:.3s}
-  .sec-item:hover{border-color:rgba(34,211,238,.3);background:var(--card-hi)}
-  .sec-item .sic{flex:0 0 42px;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:19px;
-    background:linear-gradient(145deg,rgba(34,211,238,.14),rgba(70,124,253,.06));border:1px solid rgba(34,211,238,.22)}
-  .sec-item h4{font-family:var(--font-display);font-size:15.5px;font-weight:600;margin-bottom:4px}
-  .sec-item p{font-size:13.5px;color:var(--ink-dim);line-height:1.6}
-  .shield{position:relative;border-radius:var(--radius);border:1px solid var(--line);
-    background:radial-gradient(600px circle at 50% -10%,rgba(34,211,238,.12),transparent 60%),var(--card);
-    display:grid;place-items:center;padding:40px;text-align:center;overflow:hidden}
-  .shield .big{width:130px;height:130px;border-radius:34px;display:grid;place-items:center;font-size:58px;margin:0 auto 24px;
-    background:linear-gradient(145deg,rgba(34,211,238,.16),rgba(70,124,253,.1));border:1px solid rgba(34,211,238,.3);
-    box-shadow:0 0 60px rgba(34,211,238,.25)}
-  .shield h3{font-family:var(--font-display);font-weight:700;font-size:24px;margin-bottom:12px}
-  .shield p{font-size:14.5px;color:var(--ink-dim);max-width:340px}
-  .shield .cases{max-width:340px;text-align:left;display:grid;gap:10px}
-  .shield .ring{position:absolute;inset:0;background:repeating-conic-gradient(from 0deg,transparent 0 12deg,rgba(34,211,238,.04) 12deg 13deg);animation:spin 60s linear infinite}
-
-  /* Tech stack */
-  .tech{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
-  .tech .t{font-family:var(--font-mono);font-size:13.5px;padding:11px 18px;border-radius:11px;color:var(--ink-dim);
-    background:var(--card);border:1px solid var(--line);transition:.3s}
-  .tech .t:hover{color:var(--ink);border-color:rgba(91,144,255,.4);transform:translateY(-3px);background:var(--card-hi)}
-  .tech .t b{color:var(--brand-bright);font-weight:600}
-
-  /* FAQ */
-  .faq{max-width:820px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
-  .qa{border-radius:15px;background:var(--card);border:1px solid var(--line);overflow:hidden;transition:.3s}
-  .qa summary{list-style:none;cursor:pointer;padding:20px 24px;display:flex;align-items:center;justify-content:space-between;
-    font-family:var(--font-display);font-weight:600;font-size:16px}
-  .qa summary::-webkit-details-marker{display:none}
-  .qa summary .plus{width:22px;height:22px;flex:0 0 22px;position:relative;transition:.3s}
-  .qa summary .plus::before,.qa summary .plus::after{content:"";position:absolute;background:var(--brand-bright);border-radius:2px}
-  .qa summary .plus::before{top:10px;left:2px;right:2px;height:2px}
-  .qa summary .plus::after{left:10px;top:2px;bottom:2px;width:2px;transition:.3s}
-  .qa[open] summary .plus::after{transform:rotate(90deg);opacity:0}
-  .qa[open]{border-color:rgba(91,144,255,.3)}
-  .qa .a{padding:0 24px 22px;font-size:14.5px;color:var(--ink-dim);line-height:1.75}
-
-  /* Download CTA */
-  .cta{position:relative;border-radius:28px;padding:70px 40px;text-align:center;overflow:hidden;
-    background:linear-gradient(160deg,rgba(70,124,253,.16),rgba(34,211,238,.06));border:1px solid rgba(91,144,255,.3)}
-  .cta::before{content:"";position:absolute;inset:0;background:radial-gradient(500px circle at 50% 0%,rgba(70,124,253,.25),transparent 60%)}
-  .cta-inner{position:relative;z-index:2}
-  .cta h2{font-family:var(--font-display);font-weight:800;font-size:clamp(30px,4vw,48px);letter-spacing:-.5px;line-height:1.1}
-  .cta p{margin:18px auto 30px;font-size:17px;color:#c6d4f2;max-width:520px}
-  .cta-actions{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
-  .dl-meta{margin-top:24px;font-family:var(--font-mono);font-size:12.5px;color:var(--ink-faint);display:flex;gap:20px;justify-content:center;flex-wrap:wrap}
-
-  /* Footer */
-  footer{position:relative;z-index:2;border-top:1px solid var(--line-soft);padding:56px 0 40px;margin-top:40px}
-  .foot{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:40px}
-  .foot .brand{margin-bottom:14px}
-  .foot p.desc{font-size:14px;color:var(--ink-dim);max-width:320px;line-height:1.7}
-  .foot h5{font-family:var(--font-display);font-size:14px;font-weight:600;margin-bottom:16px;color:var(--ink)}
-  .foot ul{list-style:none;display:flex;flex-direction:column;gap:11px}
-  .foot ul a{font-size:14px;color:var(--ink-dim);transition:.25s}
-  .foot ul a:hover{color:var(--brand-bright)}
-  .foot-bot{margin-top:44px;padding-top:24px;border-top:1px solid var(--line-soft);display:flex;justify-content:space-between;
-    align-items:center;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--ink-faint)}
-  .foot-bot .mono{font-family:var(--font-mono)}
-
-  /* reveal */
-  .reveal{opacity:0;transform:translateY(28px);transition:.8s cubic-bezier(.16,1,.3,1)}
-  .reveal.in{opacity:1;transform:none}
-
-  /* to top */
-  .totop{position:fixed;right:26px;bottom:26px;z-index:40;width:46px;height:46px;border-radius:13px;display:grid;place-items:center;
-    background:rgba(70,124,253,.16);border:1px solid rgba(91,144,255,.35);backdrop-filter:blur(10px);cursor:pointer;
-    opacity:0;transform:translateY(14px) scale(.9);transition:.35s;color:var(--ink)}
-  .totop.show{opacity:1;transform:none}
-  .totop:hover{background:rgba(70,124,253,.3)}
-  .totop svg{width:20px;height:20px}
-
-  /* 汉堡按钮：默认隐藏，移动端显示 */
-  .nav-burger{display:none;flex-direction:column;justify-content:center;gap:5px;width:42px;height:42px;padding:0;margin-left:auto;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:11px;cursor:pointer;transition:background .2s;flex-shrink:0}
-  .nav-burger:active{background:rgba(255,255,255,.1)}
+  .btn-ghost:hover{background:rgba(255,255,255,.085);border-color:rgba(255,255,255,.2);transform:translateY(-2px)}
+  .btn-lg{padding:15px 28px;font-size:16px;border-radius:14px}
+  .nav-burger{display:none;flex-direction:column;justify-content:center;gap:5px;width:40px;height:40px;padding:0;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:11px;cursor:pointer;flex-shrink:0}
   .nav-burger span{display:block;width:18px;height:2px;margin:0 auto;background:var(--ink);border-radius:2px;transition:transform .28s ease,opacity .2s ease}
   .nav-burger[aria-expanded="true"] span:nth-child(1){transform:translateY(7px) rotate(45deg)}
   .nav-burger[aria-expanded="true"] span:nth-child(2){opacity:0}
   .nav-burger[aria-expanded="true"] span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
 
+  /* Hero */
+  .hero{display:grid;grid-template-columns:1.18fr .82fr;align-items:center;gap:48px;padding-top:138px;padding-bottom:76px;position:relative;z-index:2;max-width:var(--maxw);margin:0 auto;padding-left:24px;padding-right:24px}
+  .badge{display:inline-flex;align-items:center;gap:9px;font-size:12.5px;font-weight:600;color:#bcd0ff;padding:7px 14px;border-radius:100px;
+    background:rgba(70,124,253,.1);border:1px solid rgba(91,144,255,.26);margin-bottom:24px}
+  .badge .dot{width:7px;height:7px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+  .hero h1{font-family:var(--font-display);font-weight:800;font-size:clamp(36px,4.9vw,62px);line-height:1.13;letter-spacing:-1.4px;text-wrap:balance}
+  .hero h1 .grad{background:linear-gradient(100deg,#8fb6ff 0%,#5b90ff 35%,#22d3ee 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero p.sub{margin-top:22px;font-size:16.5px;color:var(--ink-dim);line-height:1.8;max-width:590px}
+  .hero-actions{display:flex;flex-wrap:wrap;gap:14px;margin-top:32px}
+  .trust{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:26px;font-size:12.8px;color:var(--ink-faint)}
+  .trust span{display:inline-flex;align-items:center;gap:6px}
+  .trust span::before{content:"✓";color:#5be0a0;font-weight:700}
+  html[lang="en"] .hero h1{font-size:clamp(34px,4.2vw,55px);letter-spacing:-1.3px}
+  html[lang="en"] .hero p.sub{font-size:15.8px;line-height:1.78}
+
+  /* Phone mockup */
+  .stage{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:540px}
+  .phone{position:relative;width:min(284px,80vw);height:560px;border-radius:42px;padding:12px;text-align:left;flex-shrink:0;
+    background:linear-gradient(160deg,#1b2244,#0a0e20);border:1px solid rgba(120,150,255,.22);
+    box-shadow:0 36px 80px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.04),inset 0 2px 4px rgba(255,255,255,.08);z-index:3}
+  .phone::before{content:"";position:absolute;top:20px;left:50%;transform:translateX(-50%);width:92px;height:22px;border-radius:0 0 14px 14px;background:#05070f;z-index:5}
+  .screen{position:relative;width:100%;height:100%;border-radius:32px;overflow:hidden;background:linear-gradient(180deg,#0b1024,#0a0f22)}
+  .screen-top{padding:42px 18px 12px;display:flex;align-items:center;justify-content:space-between}
+  .screen-top .st-title{font-family:var(--font-display);font-weight:700;font-size:14.5px}
+  .screen-top .st-live{font-size:10.5px;color:#5be0a0;display:flex;align-items:center;gap:6px;font-weight:600}
+  .screen-top .st-live b{width:6px;height:6px;border-radius:50%;background:#5be0a0;box-shadow:0 0 8px #5be0a0;display:inline-block;animation:pulse 1.6s infinite}
+  .feed{padding:4px 12px;display:flex;flex-direction:column;gap:9px}
+  .msg{display:flex;align-items:flex-start;gap:10px;padding:11px 11px;border-radius:14px;text-align:left;
+    background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.06);opacity:0;transform:translateY(12px);animation:msgin .55s forwards}
+  .msg .ic{width:32px;height:32px;border-radius:9px;flex:0 0 32px;display:grid;place-items:center;font-size:15px}
+  .msg .tx{flex:1 1 auto;min-width:0;text-align:left}
+  .msg .tx b{display:block;font-size:12px;font-weight:600;line-height:1.35;margin-bottom:3px;text-align:left;overflow-wrap:break-word}
+  .msg .tx small{display:block;font-size:10.5px;color:var(--ink-dim);line-height:1.45;text-align:left;overflow-wrap:break-word}
+  .msg .badge-ok{margin-left:auto;flex-shrink:0;font-size:9px;line-height:1.4;padding:2px 6px;border-radius:6px;color:#5be0a0;background:rgba(91,224,160,.09);white-space:nowrap}
+  .msg .badge-ok::before{content:"✓ "}
+  .msg .badge-ok.block{color:#ff9f6b;background:rgba(255,159,107,.1)}
+  .msg .badge-ok.block::before{content:"⊘ "}
+  @keyframes msgin{to{opacity:1;transform:none}}
+  @keyframes pulse{50%{opacity:.35}}
+  .ic.wx{background:rgba(38,190,110,.16)}.ic.dd{background:rgba(70,124,253,.16)}.ic.fs{background:rgba(0,209,209,.15)}.ic.bt{background:rgba(255,176,32,.16)}
+  .relay{position:absolute;right:-6px;bottom:54px;z-index:4;display:flex;flex-direction:column;gap:9px}
+  .relay .chip{display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:600;padding:7px 12px 7px 8px;border-radius:100px;
+    background:rgba(11,16,36,.92);border:1px solid rgba(255,255,255,.12);box-shadow:0 8px 22px rgba(0,0,0,.4);opacity:0;transform:translateX(14px);animation:chipin .5s forwards}
+  .relay .chip .ic{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font-size:11px;flex-shrink:0}
+  .relay .chip .ct{font-style:normal;white-space:nowrap}
+  @keyframes chipin{to{opacity:1;transform:none}}
+  .orbit{position:absolute;width:420px;height:420px;border:1px dashed rgba(120,150,255,.14);border-radius:50%;animation:spin 32s linear infinite;z-index:1;top:50%;left:50%;translate:-50% -50%;margin:0}
+  .orbit.o2{width:530px;height:530px;animation-duration:46s;animation-direction:reverse;border-color:rgba(0,209,209,.09)}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes pulse{50%{opacity:.35}}
+
+  /* Section shell */
+  section{position:relative;padding:92px 0;z-index:2}
+  .stats-sec{padding-top:0;padding-bottom:36px}
+  .eyebrow{font-family:var(--font-mono);font-size:12px;letter-spacing:2.6px;text-transform:uppercase;color:var(--cyan);margin-bottom:14px;font-weight:600}
+  .s-head{max-width:740px;margin-bottom:48px}
+  .s-head.center{margin:0 auto 48px;text-align:center;max-width:860px}
+  .s-head h2{font-family:var(--font-display);font-weight:700;font-size:clamp(28px,3.4vw,42px);line-height:1.2;letter-spacing:-.8px;text-wrap:balance}
+  .s-head p{margin-top:16px;font-size:16.5px;color:var(--ink-dim);line-height:1.75;text-wrap:pretty}
+  .s-head.center p{max-width:780px;margin-left:auto;margin-right:auto;text-wrap:balance}
+  html[lang="en"] .s-head h2{font-size:clamp(26px,3vw,38px)}
+
+  /* Stats */
+  .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;padding:32px 28px;border-radius:var(--radius);
+    background:linear-gradient(180deg,rgba(70,124,253,.075),rgba(255,255,255,.015));border:1px solid var(--line)}
+  .stat{text-align:center;padding:0 6px}
+  .stat + .stat{border-left:1px solid var(--line-soft)}
+  .stat .num{font-family:var(--font-display);font-weight:800;font-size:clamp(30px,3.8vw,44px);line-height:1.15;
+    background:linear-gradient(120deg,#9cbcff,var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .stat .lbl{font-size:13px;color:var(--ink-dim);margin-top:8px;line-height:1.5}
+
+  /* Feature grid */
+  .feat-filter{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:28px}
+  .feat-chip{padding:9px 18px;border-radius:100px;font-size:13.5px;font-weight:600;color:var(--ink-dim);background:rgba(255,255,255,.03);
+    border:1px solid var(--line);cursor:pointer;transition:background .25s,color .25s,border-color .25s}
+  .feat-chip:hover{color:var(--ink);border-color:rgba(91,144,255,.32)}
+  .feat-chip.active{color:#fff;background:rgba(70,124,253,.2);border-color:rgba(91,144,255,.55)}
+  .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+  .card{position:relative;padding:26px 26px 24px;border-radius:var(--radius);background:var(--card);border:1px solid var(--line);overflow:hidden;transition:transform .3s,border-color .3s,background .3s}
+  .card::before{content:"";position:absolute;inset:0;opacity:0;transition:opacity .4s;pointer-events:none;
+    background:radial-gradient(320px circle at var(--mx,50%) var(--my,0%),rgba(70,124,253,.13),transparent 60%)}
+  .card:hover{transform:translateY(-4px);border-color:rgba(91,144,255,.32);background:var(--card-hi)}
+  .card:hover::before{opacity:1}
+  .card .fi{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;margin-bottom:16px;font-size:21px;
+    background:linear-gradient(145deg,rgba(70,124,253,.16),rgba(34,211,238,.06));border:1px solid rgba(91,144,255,.2)}
+  .card h3{position:relative;font-family:var(--font-display);font-weight:600;font-size:17.5px;line-height:1.4;margin-bottom:10px;text-wrap:balance}
+  .card p{position:relative;font-size:14px;color:var(--ink-dim);line-height:1.72;text-wrap:pretty}
+  .card .tag{position:absolute;top:22px;right:22px;font-family:var(--font-mono);font-size:10px;letter-spacing:1.2px;color:var(--ink-faint);text-transform:uppercase}
+  .feature-card[hidden]{display:none}
+
+  /* Flow / how it works */
+  .flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;align-items:stretch}
+  .step{position:relative;padding:24px 18px;border-radius:18px;background:var(--card);border:1px solid var(--line);text-align:center}
+  .step .n{font-family:var(--font-mono);font-size:11.5px;color:var(--cyan);font-weight:600;margin-bottom:12px;letter-spacing:2px}
+  .step .si{width:48px;height:48px;margin:0 auto 14px;border-radius:14px;display:grid;place-items:center;font-size:22px;
+    background:linear-gradient(145deg,rgba(70,124,253,.15),rgba(124,108,255,.06));border:1px solid rgba(91,144,255,.2)}
+  .step h4{font-family:var(--font-display);font-size:15px;font-weight:600;margin-bottom:7px}
+  .step p{font-size:12.5px;color:var(--ink-dim);line-height:1.6}
+  .step .arrow{position:absolute;top:50%;right:-14px;transform:translateY(-50%);z-index:4;color:var(--brand-bright);width:16px;height:16px}
+
+  /* Platform / capability tiles: strict 4-col grid (16 items = 4x4; 4 items = 1x4) */
+  .platforms{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:34px}
+  .plat{display:flex;align-items:center;gap:11px;padding:14px 16px;border-radius:15px;background:var(--card);border:1px solid var(--line);transition:border-color .25s,background .25s,transform .25s;min-width:0}
+  .plat:hover{border-color:rgba(91,144,255,.32);transform:translateY(-2px);background:var(--card-hi)}
+  .plat .pi{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:17px;flex-shrink:0}
+  .plat .pt{min-width:0;flex:1}
+  .plat b{display:block;font-family:var(--font-display);font-size:14px;font-weight:600;line-height:1.35;overflow-wrap:break-word}
+  .plat small{display:block;font-size:11.5px;color:var(--ink-dim);line-height:1.45;margin-top:3px;overflow-wrap:break-word}
+  .fnpush-plats,.remote-plats{margin-top:0;margin-bottom:34px}
+
+  /* Security */
+  .sec-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+  .sec-card{padding:22px 20px;border-radius:18px;background:var(--card);border:1px solid var(--line);transition:border-color .25s,transform .25s}
+  .sec-card:hover{border-color:rgba(34,211,238,.28);transform:translateY(-3px)}
+  .sec-card .sic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:19px;margin-bottom:14px;
+    background:linear-gradient(145deg,rgba(34,211,238,.13),rgba(70,124,253,.05));border:1px solid rgba(34,211,238,.2)}
+  .sec-card h4{font-family:var(--font-display);font-size:15px;font-weight:600;line-height:1.45;margin-bottom:8px;text-wrap:balance}
+  .sec-card p{font-size:13px;color:var(--ink-dim);line-height:1.68;text-wrap:pretty}
+  .sec-card h4{text-wrap:balance}
+  .privacy-hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:26px;align-items:start;margin-top:22px;padding:32px 34px;border-radius:22px;
+    background:radial-gradient(700px circle at 0% 0%,rgba(34,211,238,.11),transparent 55%),linear-gradient(180deg,rgba(70,124,253,.06),rgba(255,255,255,.02));
+    border:1px solid rgba(91,144,255,.24)}
+  .privacy-icon{width:60px;height:60px;border-radius:18px;display:grid;place-items:center;color:#6ee7f5;
+    background:linear-gradient(145deg,rgba(34,211,238,.18),rgba(70,124,253,.1));border:1px solid rgba(34,211,238,.32);box-shadow:0 12px 32px rgba(34,211,238,.14)}
+  .privacy-icon svg{width:30px;height:30px}
+  .privacy-copy h3{font-family:var(--font-display);font-weight:700;font-size:clamp(20px,2.2vw,25px);line-height:1.35;margin-bottom:12px;text-wrap:balance}
+  .privacy-lead{font-size:15px;color:#c2cee8;line-height:1.8}
+  .bugly-note{margin-top:12px;padding-top:12px;border-top:1px solid var(--line-soft);font-size:12.8px;color:var(--ink-dim);line-height:1.65}
+  .scenario-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:22px;align-items:stretch}
+  .scenario-card{padding:24px 24px 20px;border-radius:18px;background:var(--card);border:1px solid var(--line);transition:border-color .25s,background .25s;min-width:0;display:flex;flex-direction:column}
+  .scenario-card:hover{border-color:rgba(91,144,255,.28);background:var(--card-hi)}
+  .scenario-card h4{font-family:var(--font-display);font-size:15.5px;font-weight:600;line-height:1.5;margin-bottom:10px;color:#dbe7ff;text-wrap:balance}
+  .scenario-card > p{font-size:13.8px;color:var(--ink-dim);line-height:1.78;text-wrap:pretty;margin-bottom:14px}
+  .card-more{margin-top:auto;padding-top:12px;border-top:1px solid var(--line-soft)}
+  .card-more summary,.remote-detail summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;font-weight:600;color:#8fb6ff}
+  .card-more summary::-webkit-details-marker,.remote-detail summary::-webkit-details-marker{display:none}
+  .plus-sm{width:14px;height:14px;position:relative;flex-shrink:0}
+  .plus-sm::before,.plus-sm::after{content:"";position:absolute;background:#8fb6ff;border-radius:2px}
+  .plus-sm::before{top:6px;left:1px;right:1px;height:2px}
+  .plus-sm::after{left:6px;top:1px;bottom:1px;width:2px;transition:transform .2s}
+  details[open] > summary .plus-sm::after{transform:rotate(90deg);opacity:0}
+  .more-body{margin-top:12px;font-size:13px;color:var(--ink-dim);line-height:1.8}
+
+  /* Tech grid: 12 items -> 4x3 / 3x4 / 2x6 with zero orphan rows */
+  .tech{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .tech .t{font-family:var(--font-mono);font-size:12.8px;padding:13px 12px;border-radius:12px;color:var(--ink-dim);
+    background:var(--card);border:1px solid var(--line);text-align:center;line-height:1.5;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px;transition:border-color .25s,color .25s}
+  .tech .t:hover{color:var(--ink);border-color:rgba(91,144,255,.35);background:var(--card-hi)}
+  .tech .t b{color:var(--brand-bright);font-weight:600}
+
+  /* Fnthink / Remote panels */
+  .fnpush{padding:30px 32px;border-radius:22px;background:var(--card);border:1px solid var(--line)}
+  .fnpush h3{font-family:var(--font-display);font-size:20px;font-weight:600;margin:0 0 10px;text-wrap:balance}
+  .fnpush .lead{color:var(--ink-dim);font-size:14px;line-height:1.75;margin:0 0 22px;max-width:860px}
+  .fnpush .note{color:var(--ink-dim);font-size:13px;margin-top:20px;line-height:1.75;opacity:.92}
+  .codewrap{display:grid;gap:16px;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .codeblock{border:1px solid rgba(255,255,255,.1);border-radius:14px;overflow:hidden;background:rgba(4,8,20,.65);min-width:0}
+  .codelab-h{padding:11px 15px;font-size:12.8px;font-weight:600;color:#c8d6f5;border-bottom:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.025);white-space:normal;line-height:1.4}
+  .codeblock pre{margin:0;padding:13px 10px;overflow-x:auto;white-space:pre;color:#b8c8e8;
+    font-family:var(--font-mono);font-size:11px;line-height:1.8;scrollbar-width:thin;scrollbar-color:rgba(91,144,255,.35) transparent}
+  .codeblock pre::-webkit-scrollbar{height:6px}
+  .codeblock pre::-webkit-scrollbar-thumb{background:rgba(91,144,255,.3);border-radius:3px}
+  .gate-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .gate-card{padding:20px 22px;border-radius:15px;background:rgba(255,255,255,.025);border:1px solid var(--line)}
+  .gate-card h4{font-family:var(--font-display);font-size:15px;font-weight:600;margin-bottom:7px;color:#dce7ff}
+  .gate-card p{font-size:13.8px;color:var(--ink-dim);line-height:1.75;text-wrap:pretty}
+  .remote-detail{margin-top:18px;padding:16px 20px;border-radius:15px;background:rgba(255,255,255,.02);border:1px solid var(--line)}
+  .remote-detail summary{font-size:14px;color:var(--ink)}
+  .lvl-list{list-style:none;display:flex;flex-direction:column;gap:9px;margin:4px 0 14px;padding:0}
+  .lvl-list li{position:relative;padding-left:16px;font-size:13.5px;color:var(--ink-dim);line-height:1.75}
+  .lvl-list li::before{content:"";position:absolute;left:0;top:11px;width:6px;height:6px;border-radius:50%;background:var(--brand-bright)}
+  .remote-detail .more-body h4{font-family:var(--font-display);font-size:15px;font-weight:600;color:var(--ink);margin-bottom:10px}
+  .remote-detail .more-body p{font-size:13.5px;margin-top:10px;line-height:1.8}
+
+  /* FAQ */
+  .faq{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+  .qa{border-radius:16px;background:var(--card);border:1px solid var(--line);overflow:hidden;transition:border-color .25s,background .25s}
+  .qa summary{list-style:none;cursor:pointer;padding:19px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;font-family:var(--font-display);font-weight:600;font-size:15.5px;line-height:1.45}
+  .qa summary::-webkit-details-marker{display:none}
+  .qa summary .q-t{flex:1;min-width:0}
+  .qa summary .plus{width:20px;height:20px;flex:0 0 20px;position:relative}
+  .qa summary .plus::before,.qa summary .plus::after{content:"";position:absolute;background:var(--brand-bright);border-radius:2px}
+  .qa summary .plus::before{top:9px;left:2px;right:2px;height:2px}
+  .qa summary .plus::after{left:9px;top:2px;bottom:2px;width:2px;transition:transform .25s,opacity .25s}
+  .qa[open] summary .plus::after{transform:rotate(90deg);opacity:0}
+  .qa[open]{border-color:rgba(91,144,255,.28);background:var(--card-hi)}
+  .qa .a{padding:0 24px 22px;font-size:14.5px;color:var(--ink-dim);line-height:1.8}
+
+  /* Download CTA */
+  .cta{position:relative;border-radius:28px;padding:60px 40px;text-align:center;overflow:hidden;
+    background:linear-gradient(160deg,rgba(70,124,253,.16),rgba(34,211,238,.06));border:1px solid rgba(91,144,255,.28)}
+  .cta::before{content:"";position:absolute;inset:0;background:radial-gradient(500px circle at 50% 0%,rgba(70,124,253,.22),transparent 60%);pointer-events:none}
+  .cta-inner{position:relative;z-index:2}
+  .cta h2{font-family:var(--font-display);font-weight:800;font-size:clamp(28px,3.8vw,44px);letter-spacing:-.8px;line-height:1.2;text-wrap:balance}
+  .cta p{margin:16px auto 30px;font-size:16px;color:#c6d4f2;max-width:680px;line-height:1.75;text-wrap:balance}
+  .cta-actions{display:flex;flex-direction:column;align-items:center;gap:16px}
+  .cta-main{padding:16px 44px;font-size:16.5px;border-radius:14px}
+  .cta-subrow{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+  .cta-subrow .btn{padding:10px 18px;font-size:13.5px;background:rgba(255,255,255,.05)}
+  .history-link{font-size:13.5px;color:var(--ink-dim);transition:color .25s}
+  .history-link::after{content:"  →";color:var(--brand-bright)}
+  .history-link:hover{color:var(--brand-bright)}
+  .dl-meta{font-family:var(--font-mono);font-size:12px;color:var(--ink-faint);display:flex;gap:12px;justify-content:center;align-items:center;margin-top:2px}
+  .dl-meta .sep{opacity:.5}
+
+  /* Footer */
+  footer{position:relative;z-index:2;border-top:1px solid var(--line-soft);padding:56px 0 36px;margin-top:20px}
+  .foot{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:48px}
+  .foot .brand{margin-bottom:16px}
+  .foot p.desc{font-size:13.8px;color:var(--ink-dim);max-width:400px;line-height:1.8}
+  .foot h5{font-family:var(--font-display);font-size:14px;font-weight:600;margin-bottom:16px;color:var(--ink)}
+  .foot ul{list-style:none;display:flex;flex-direction:column;gap:10px}
+  .foot ul a{font-size:13.8px;color:var(--ink-dim);transition:color .25s}
+  .foot ul a:hover{color:var(--brand-bright)}
+  .foot-bot{margin-top:40px;padding-top:22px;border-top:1px solid var(--line-soft);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;font-size:12.8px;color:var(--ink-faint)}
+  .foot-bot .mono{font-family:var(--font-mono);font-size:12px}
+
+  .reveal{opacity:0;transform:translateY(24px);transition:opacity .7s cubic-bezier(.16,1,.3,1),transform .7s cubic-bezier(.16,1,.3,1)}
+  .reveal.in{opacity:1;transform:none}
+  .totop{position:fixed;right:24px;bottom:24px;z-index:40;width:44px;height:44px;border-radius:13px;display:grid;place-items:center;
+    background:rgba(70,124,253,.18);border:1px solid rgba(91,144,255,.35);backdrop-filter:blur(10px);cursor:pointer;
+    opacity:0;pointer-events:none;transform:translateY(14px) scale(.94);transition:.3s;color:var(--ink)}
+  .totop.show{opacity:1;pointer-events:auto;transform:none}
+  .totop:hover{background:rgba(70,124,253,.32)}
+  .totop svg{width:20px;height:20px}
+
+  @media (prefers-reduced-motion: reduce){
+    html{scroll-behavior:auto}
+    .reveal{opacity:1;transform:none;transition:none}
+    .orbit,.aura,.msg,.relay .chip,.screen-top .st-live b{animation:none !important}
+    .msg,.relay .chip{opacity:1;transform:none}
+  }
+
+  /* Responsive */
   @media(max-width:1320px){
     .nav-burger{display:flex}
-    .nav-links{display:flex;position:absolute;top:76px;left:18px;right:18px;flex-direction:column;align-items:stretch;gap:4px;padding:0 12px;border-radius:16px;background:rgba(13,17,30,.98);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--line);box-shadow:0 20px 50px rgba(0,0,0,.55);max-height:0;overflow:hidden;opacity:0;pointer-events:none;white-space:normal;transition:max-height .3s ease,opacity .25s ease,padding .3s ease}
-    .nav-links.open{display:flex;max-height:520px;max-height:min(520px,calc(100dvh - 92px));overflow-y:auto;opacity:1;pointer-events:auto;padding:12px}
-    .nav-links a{padding:13px 14px;border-radius:10px;font-size:15px}
+    .nav-links{display:flex;position:absolute;top:74px;left:18px;right:18px;flex-direction:column;align-items:stretch;gap:2px;padding:0 12px;border-radius:16px;background:rgba(12,16,30,.97);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--line);box-shadow:0 20px 50px rgba(0,0,0,.55);max-height:0;overflow:hidden;opacity:0;pointer-events:none;white-space:normal;transition:max-height .3s ease,opacity .25s ease,padding .3s ease}
+    .nav-links.open{max-height:min(520px,calc(100dvh - 90px));overflow-y:auto;opacity:1;pointer-events:auto;padding:10px 12px}
+    .nav-links a{padding:12px 14px;border-radius:10px;font-size:15px}
     .nav-links a::after{display:none}
-    .nav-links a:active{background:rgba(255,255,255,.07)}
     .nav-links #accountMobileLink{display:block}
     .nav-cta .account-entry-top{display:none}
   }
   @media(min-width:531px) and (max-width:1320px){
-    .nav-links{left:auto;right:18px;width:300px}
+    .nav-links{left:auto;right:18px;width:290px}
+  }
+  @media(max-width:1100px){
+    .sec-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .scenario-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .codewrap{grid-template-columns:1fr}
+    .hero{gap:32px}
   }
   @media(max-width:940px){
-    .hero{grid-template-columns:1fr;padding-top:120px;padding-bottom:64px;text-align:center}
-    .hero p.sub{margin-left:auto;margin-right:auto;text-align:left}
+    .hero{grid-template-columns:1fr;padding-top:116px;padding-bottom:56px;text-align:center;gap:28px}
+    .hero p.sub{margin-left:auto;margin-right:auto;text-align:left;max-width:640px}
     .hero-actions,.trust{justify-content:center}
-    .stage{margin-top:20px;min-height:520px}
+    .stage{min-height:auto;padding-top:12px}
+    .relay{position:relative;right:auto;bottom:auto;flex-direction:row;flex-wrap:wrap;justify-content:center;margin-top:22px;max-width:360px}
     .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-    .flow{display:flex;flex-wrap:wrap;justify-content:center}
-    .flow .step{flex:0 1 calc((100% - 28px)/3)}
+    .feat-filter{justify-content:center}
+    #features .s-head{margin-left:auto;margin-right:auto;text-align:center}
+    .flow{grid-template-columns:repeat(3,minmax(0,1fr))}
     .step .arrow{display:none}
-    .sec-wrap{grid-template-columns:1fr}
-    .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
-    .foot{grid-template-columns:1fr 1fr}
+    .stats{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:26px}
+    .stat:nth-child(3){border-left:0}
+    .foot{grid-template-columns:1fr 1fr;gap:32px}
+    .foot > div:first-child{grid-column:1 / -1}
+    .foot p.desc{max-width:620px}
   }
   @media(max-width:720px){
     .nav-cta .nav-github{display:none}
+    .platforms{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .plat{padding:12px 12px;gap:9px}
+    .plat .pi{width:30px;height:30px;font-size:15px;border-radius:9px}
+    .plat b{font-size:13px}
+    .plat small{font-size:11px}
   }
-  @media(max-width:700px){
-    .flow .step{flex-basis:calc((100% - 14px)/2)}
+  @media(max-width:640px){.codeblock pre{font-size:10.5px;padding:14px}
+    .flow{grid-template-columns:1fr;gap:10px}
+    .step{display:grid;grid-template-columns:42px minmax(0,1fr);column-gap:14px;align-items:center;text-align:left;padding:14px 16px}
+    .step .n{display:none}
+    .step .si{grid-row:1 / span 2;grid-column:1;width:42px;height:42px;margin:0;font-size:20px;border-radius:12px}
+    .step h4{grid-column:2;margin-bottom:3px;text-align:left;font-size:14.5px}
+    .step p{grid-column:2;text-align:left;font-size:12.5px;line-height:1.55}
+    .scenario-grid{grid-template-columns:1fr}
+    .gate-grid{grid-template-columns:1fr}
+    .privacy-hero{grid-template-columns:1fr;gap:18px;padding:26px 22px}
+    .privacy-icon{width:50px;height:50px;border-radius:14px}
+    .tech{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+    .tech .t{font-size:11px;padding:11px 7px;overflow-wrap:anywhere}
   }
   @media(max-width:530px){
-    .grid{grid-template-columns:1fr}
-    .flow .step{flex-basis:100%}
-    .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:24px 16px}
-    .foot{grid-template-columns:1fr}
-    .cta{padding:48px 22px}
+    section{padding:64px 0}
+    .stats-sec{padding-top:0;padding-bottom:24px}
     .wrap{padding:0 18px}
-    section{padding:68px 0}
-    .s-head{margin-bottom:38px}
-    .card{padding:22px}
-    .card .tag{top:18px;right:18px}
-    .shield{padding:28px 20px}
-    .shield .big{width:110px;height:110px;font-size:48px}
-    .cta-actions > div{flex-direction:column;align-items:stretch;width:100%;max-width:320px}
-    .cta-actions .btn-lg{width:100%;max-width:320px}
-    .dl-meta{gap:8px 14px}
-    .dl-meta span:nth-child(even){display:none}
-    .nav .btn-ghost.gh{display:none}
-    /* 手机端导航：space-between + 垂直居中 */
-    .nav{padding:0 14px;gap:8px;align-items:center}
-    .nav-links{top:72px}
-    .brand{font-size:13px;gap:6px}
-    .brand .logo{width:28px;height:28px;flex-shrink:0}
-    .brand .logo svg{width:16px;height:16px}
-    .nav-burger{width:34px;height:34px;flex-shrink:0}
-    .nav-cta{gap:6px;flex-shrink:0;align-items:center}
-    .nav-cta .btn{padding:9px 13px;font-size:13.5px;white-space:nowrap}
-    /* 手机端下载按钮：纯图标按钮，文字彻底不占位 */
-    .nav-cta .btn-primary{
-      width:38px;height:38px;padding:0;margin:0;
-      min-width:0;border-radius:11px;
-      display:inline-flex;align-items:center;justify-content:center;text-align:center
-    }
-    .nav-cta .btn-primary span{display:none}
-    /* SVG 显式白色，不依赖 currentColor 继承 */
-    .nav-cta .btn-primary svg{width:18px;height:18px;flex-shrink:0;stroke:#fff}
-  }
-  @media(max-width:440px){
-    .hero-actions{flex-direction:column;align-items:stretch}
+    .hero{padding-left:18px;padding-right:18px}
+    .hero-actions{flex-direction:column;align-items:stretch;max-width:360px;margin-left:auto;margin-right:auto}
     .hero-actions .btn-lg{width:100%}
+    .plat{display:grid;grid-template-columns:30px minmax(0,1fr);column-gap:9px;row-gap:6px;align-items:center;padding:11px 12px}
+    .plat .pt{display:contents}
+    .plat .pi{grid-column:1;grid-row:1;width:30px;height:30px;font-size:15px}
+    .plat b{grid-column:2;grid-row:1;font-size:13px;line-height:1.35}
+    .plat small{grid-column:1 / -1;grid-row:2;font-size:11px;line-height:1.45;margin-top:0}
+    .grid{grid-template-columns:1fr}
+    .sec-grid{grid-template-columns:1fr}
+    .tech{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .stats{padding:24px 16px;gap:20px 10px}
+    .stat .lbl{font-size:12px}
+    .s-head{margin-bottom:34px}
+    .s-head.center{margin-bottom:34px}
+    .s-head h2{font-size:27px}
+    .s-head p{font-size:15px}
+    .card{padding:22px 20px}
+    .card .tag{top:20px;right:20px}
+    .fnpush{padding:22px 18px}
+    .remote-detail{padding:15px 16px}
+    .qa summary{padding:16px 18px;font-size:15px}
+    .qa .a{padding:0 18px 18px;font-size:14px}
+    .foot{grid-template-columns:1fr 1fr;gap:26px 20px}
+    .foot > div:first-child{grid-column:1 / -1}
+    .cta{padding:42px 20px}
+    .cta h2{font-size:26px}
+    .cta p{font-size:14.5px}
+    .cta-main{width:100%;padding:15px 24px;font-size:15.5px}
+    .cta-subrow{gap:8px}
+    .cta-subrow .btn{padding:9px 12px;font-size:12.5px}
+    .nav{padding:0 14px;gap:8px;height:66px}
+    .brand{font-size:13.5px;gap:8px}
+    .brand .logo{width:26px;height:26px}
+    .nav-cta{gap:6px}
+    .nav-cta .btn-ghost.gh{padding:8px 11px;font-size:12.5px}
+    .nav-cta .btn-primary{width:36px;height:36px;padding:0;border-radius:11px}
+    .nav-cta .btn-primary .btn-label{display:none}
   }
   @media(max-width:380px){
-    .wrap{padding:0 14px}
     .hero{padding-top:104px}
-    .hero h1{font-size:clamp(30px,9.5vw,42px);letter-spacing:-.5px}
-    .hero p.sub{font-size:15.5px}
-    .badge{font-size:12px;padding:7px 12px}
-    .btn-lg{padding:14px 20px;font-size:15px;width:100%}
+    .hero h1{font-size:31px;letter-spacing:-.6px}
+    html[lang="en"] .hero h1{font-size:30px}
+    .hero p.sub{font-size:14.5px}
     .hero-actions{flex-direction:column;align-items:stretch}
-    .trust{gap:14px;font-size:13px}
-    .stats{grid-template-columns:1fr 1fr;gap:12px;padding:22px}
-    .num{font-size:30px}
-    section{padding:64px 0}
-    .s-head{margin-bottom:38px}
-    .s-head h2{font-size:28px}
-    .cta h2{font-size:27px}
-    .dl-meta{gap:12px;font-size:11.5px}
-    /* 超小屏导航 */
-    .nav{padding:0 10px;height:64px;gap:4px}
-    .nav-links{top:68px}
-    .brand{font-size:13px;gap:6px;flex-shrink:0}
-    .brand .logo{width:26px;height:26px;flex-shrink:0}
-    .nav-burger{width:34px;height:34px;flex-shrink:0}
-    .nav-cta{flex-shrink:0}
-    .nav-cta .btn-primary{width:36px;height:36px}
+    .hero-actions .btn-lg{width:100%}
+    .badge{font-size:11.5px;padding:6px 11px}
+    .cta h2{font-size:24px}
+    .platforms{grid-template-columns:1fr}
   }
-  @media(max-width:340px){
-    .nav{padding:0 8px;height:60px;gap:4px}
-    .nav-links{top:64px}
-    .brand{font-size:12px;gap:5px;flex-shrink:0}
-    .brand .logo{width:24px;height:24px;flex-shrink:0}
-    .brand .logo svg{width:14px;height:14px}
-    .nav-burger{width:32px;height:32px;flex-shrink:0}
-    .nav-cta .btn-primary{width:34px;height:34px}
-    .nav-cta .btn-primary svg{width:16px;height:16px}
-  }
-  @media(max-width:300px){
-    .nav{padding:0 6px;height:56px;gap:3px}
-    .nav-links{top:60px;left:10px;right:10px}
-    .brand{font-size:11px;gap:4px;flex-shrink:0}
-    .brand .logo{width:22px;height:22px;flex-shrink:0}
-    .nav-burger{width:30px;height:30px;flex-shrink:0}
-    .nav-cta .btn-primary{width:32px;height:32px}
-    /* 全局收窄内边距 */
-    .wrap{padding:0 12px}
-  }
-  @media(max-width:260px){
-    .nav{padding:0 4px;height:52px;gap:2px}
-    .brand{font-size:10px;gap:3px;flex-shrink:0;white-space:nowrap}
-    .brand .logo{width:20px;height:20px;flex-shrink:0}
-    .brand .logo svg{width:13px;height:13px}
-    .nav-burger{width:28px;height:28px;flex-shrink:0}
-    .nav-cta .btn-primary{width:28px;height:28px}
-    .nav-cta .btn-primary svg{width:14px;height:14px}
-    .wrap{padding:0 10px}
-  }
-    /* 幻念推送介绍节（T70） */
-    .fnpush { margin-top: 34px; }
-    .fnpush h3 { font-size: 20px; margin: 26px 0 8px; }
-    .fnpush h3:first-child { margin-top: 0; }
-    .fnpush .lead { opacity: .78; font-size: 14px; margin: 0 0 18px; }
-    .fnpush .note { opacity: .7; font-size: 13px; margin-top: 18px; line-height: 1.7; }
-    .fnpush code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      background: rgba(127,127,127,.14); border-radius: 5px; padding: 1px 5px; font-size: 12.5px; }
-    .codewrap { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
-    .codeblock { border: 1px solid rgba(127,127,127,.22); border-radius: 12px; overflow: hidden;
-      background: rgba(127,127,127,.07); }
-    .codelab-h { padding: 10px 14px; font-size: 13px; font-weight: 600;
-      border-bottom: 1px solid rgba(127,127,127,.18); }
-    .codeblock pre { margin: 0; padding: 14px; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 12.5px; line-height: 1.65; }
 </style>
 </head>
 <body>
-<canvas id="signal-canvas"></canvas>
-<div class="aura a"></div><div class="aura b"></div><div class="aura c"></div>
-<div class="grain"></div>
+  <canvas id="signal-canvas"></canvas>
+  <div class="aura a"></div><div class="aura b"></div><div class="aura c"></div>
+  <div class="grain"></div>
 
-<!-- NAV -->
 <header id="hdr">
-  <nav class="nav">
-    <a class="brand" href="#top">
-      <span class="logo">
-        <img src="app_icon.png" alt="通知推送助手">
-      </span>
-      通知推送助手
-    </a>
-    <div class="nav-links" id="navLinks">
-      <a href="#features" data-i18n="nav.features">功能</a>
-      <a href="#fnthink" data-i18n="nav.fnthink">幻念推送</a>
-      <a href="#remote" data-i18n="nav.remote">远程控制</a>
-      <a href="#how" data-i18n="nav.how">工作原理</a>
-      <a href="#security" data-i18n="nav.security">安全</a>
-      <a href="#tech" data-i18n="nav.tech">技术栈</a>
-      <a href="#faq" data-i18n="nav.faq">常见问题</a>
-      <a href="account.html" id="accountMobileLink">账号登录</a>
-    </div>
-    <button class="nav-burger" id="navBurger" aria-label="打开菜单" aria-expanded="false">
-      <span></span><span></span><span></span>
-    </button>
+  <div class="nav">
+    <a href="#top" class="brand"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="url(#lg1)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b90ff"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span>通知推送助手</a>
+    <nav class="nav-links" id="navLinks"><a href="#features">功能</a><a href="#fnthink" data-i18n="nav.fnthink">幻念推送</a><a href="#remote" data-i18n="nav.remote">远程控制</a><a href="#how">工作原理</a><a href="#security">安全</a><a href="#tech">技术栈</a><a href="#faq">常见问题</a><a href="account.html" id="accountMobileLink">账号登录</a></nav>
     <div class="nav-cta">
-      <button id="langToggle" class="btn btn-ghost gh" onclick="window._i18n.toggleLang()" style="margin-right:6px;cursor:pointer">English</button>
-      <a class="btn btn-ghost gh account-entry-top" href="account.html" id="accountNavLink" title="账号登录">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
-        <span id="accountNavLabel">账号登录</span>
-      </a>
-      <a class="btn btn-ghost gh nav-github" href="https://github.com/fnthinklevi/noticeTransmit" target="_blank" rel="noopener">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5A11.5 11.5 0 0 0 .5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.2-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.75.81 1.2 1.84 1.2 3.1 0 4.43-2.7 5.4-5.26 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.2.67.8.56A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5z"/></svg>
-        GitHub
-      </a>
-      <a class="btn btn-primary" href="#download" title="下载 APK">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13m0 0 4-4m-4 4-4-4M5 21h14"/></svg>
-        <span>下载 APK</span>
-      </a>
+      <button class="btn btn-ghost gh" id="langToggle" type="button">English</button>
+      <a href="account.html" class="btn btn-ghost account-entry-top" title="账号登录"><span id="accountNavLabel">账号登录</span></a>
+      <a href="#download" class="btn btn-primary" title="下载 APK"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span class="btn-label">下载</span></a>
+      <a href="https://github.com/fnthinklevi/noticeTransmit" target="_blank" rel="noopener" class="btn btn-ghost nav-github" title="GitHub" aria-label="GitHub"><svg viewBox="0 0 24 24" fill="currentColor" style="width:18px;height:18px"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.09 3.29 9.4 7.86 10.92.58.11.79-.25.79-.55v-2.15c-3.2.7-3.87-1.36-3.87-1.36-.52-1.32-1.27-1.67-1.27-1.67-1.04-.71.08-.7.08-.7 1.15.08 1.75 1.18 1.75 1.18 1.02 1.74 2.68 1.24 3.33.95.1-.74.4-1.24.72-1.53-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.59.23 2.76.11 3.05.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .3.2.67.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg></a>
+      <button class="nav-burger" id="navBurger" type="button" aria-label="打开菜单" aria-expanded="false" aria-controls="navLinks"><span></span><span></span><span></span></button>
     </div>
-  </nav>
+  </div>
 </header>
-
-<a id="top"></a>
-<div class="wrap">
-
-  <!-- HERO -->
-  <section class="hero">
+<!-- HERO -->
+  <section id="top" class="hero">
     <div class="hero-copy">
-      <span class="badge"><span class="dot"></span> <span data-i18n="hero.badge">开源免费 · 默认本地处理</span></span>
+      <div class="badge"><span class="dot"></span>开源免费 · 默认本地处理</div>
       <h1>让每条通知，<br><span class="grad">抵达每个平台</span></h1>
-      <p class="sub">通知推送助手是一款 Android 通知监听、转发与设备协同工具。把手机上的任意通知，通过 Webhook（企业微信 / 钉钉 / 飞书 / Telegram / Bark / Server酱 / PushPlus / ntfy / Gotify / Slack / Discord）、自建应用通道（企业微信 / 飞书）、幻念推送（另一台手机，或由第三方经接入端点推给这台设备）或 SMTP 邮件实时转发——支持应用筛选、关键词过滤、可视化规则约束（通知优先级分级、定时/延迟推送）、桌面小部件一键启停与电量/温度提醒；还能在已配对设备间做 L1/L2/L3 远程控制，并用旁路唤醒（通知门铃）在锁屏时即时叫醒接收。</p>
+      <p class="sub">把 Android 通知实时推到你常用的平台：支持 Webhook、企业微信 / 飞书自建应用、SMTP 邮件与幻念推送多通道，内置关键词过滤、可视化规则约束、远程控制与旁路唤醒。</p>
       <div class="hero-actions">
-        <a class="btn btn-primary btn-lg" href="#download">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13m0 0 4-4m-4 4-4-4M5 21h14"/></svg>
-          立即下载
-        </a>
-        <a class="btn btn-ghost btn-lg" href="https://github.com/fnthinklevi/noticeTransmit" target="_blank" rel="noopener">
-          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5A11.5 11.5 0 0 0 .5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.2-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.75.81 1.2 1.84 1.2 3.1 0 4.43-2.7 5.4-5.26 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.2.67.8.56A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5z"/></svg>
-          在 GitHub 查看源码
-        </a>
+        <a href="#download" class="btn btn-primary btn-lg"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>立即下载</a>
+        <a href="https://github.com/fnthinklevi/noticeTransmit" target="_blank" rel="noopener" class="btn btn-ghost btn-lg">在 GitHub 查看源码</a>
       </div>
       <div class="trust">
-        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg> Android 7.0+</span>
-        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg> Apache-2.0 开源</span>
-        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg> Flutter 构建</span>
-        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg> 无广告 · 账号可选（不注册也能用）</span>
+        <span>Apache-2.0 开源</span>
+        <span>Flutter 构建</span>
+        <span>无广告 · 账号可选（不注册也能用）</span>
       </div>
     </div>
-
-    <!-- Phone -->
     <div class="stage">
       <div class="orbit"></div>
       <div class="orbit o2"></div>
@@ -496,344 +455,276 @@
         <div class="screen">
           <div class="screen-top">
             <div class="st-title">通知推送助手</div>
-            <div class="st-live"><b></b> 运行中</div>
+            <div class="st-live"><b></b>运行中</div>
           </div>
           <div class="feed" id="feed">
-            <div class="msg" style="animation-delay:.2s"><div class="ic wx">💬</div><div class="tx"><b>微信</b><small>【项目群】发布会 15:00 开始</small></div><div class="badge-ok">✓ 推送成功</div></div>
-            <div class="msg" style="animation-delay:.7s"><div class="ic bt">🔋</div><div class="tx"><b>电量提醒</b><small>电量已降至 20%，请及时充电</small></div><div class="badge-ok">✓ 推送成功</div></div>
-            <div class="msg" style="animation-delay:1.2s"><div class="ic dd">✉️</div><div class="tx"><b>短信验证码</b><small>验证码 928311，优先推送</small></div><div class="badge-ok">✓ 推送成功</div></div>
-            <div class="msg" style="animation-delay:1.7s"><div class="ic fs">📞</div><div class="tx"><b>来电结束</b><small>与 138****6021 通话 3 分钟</small></div><div class="badge-ok">✓ 推送成功</div></div>
-            <div class="msg" style="animation-delay:2.2s"><div class="ic wx">🛒</div><div class="tx"><b>营销广告</b><small>已被夜间免打扰规则拦截</small></div><div class="badge-ok" style="color:#ff9f6b">⊘ 已拦截</div></div>
+          <div class="msg" style="animation-delay:0.2s"><div class="ic wx">💬</div><div class="tx"><b>微信</b><small>【项目群】发布会 15:00 开始</small></div><div class="badge-ok">推送成功</div></div>
+          <div class="msg" style="animation-delay:0.7s"><div class="ic bt">🔋</div><div class="tx"><b>电量提醒</b><small>电量已降至 20%，请及时充电</small></div><div class="badge-ok">推送成功</div></div>
+          <div class="msg" style="animation-delay:1.2s"><div class="ic dd">✉️</div><div class="tx"><b>短信验证码</b><small>验证码 928311，优先推送</small></div><div class="badge-ok">推送成功</div></div>
+          <div class="msg" style="animation-delay:1.7s"><div class="ic fs">📞</div><div class="tx"><b>来电结束</b><small>与 138****6021 通话 3 分钟</small></div><div class="badge-ok">推送成功</div></div>
+          <div class="msg" style="animation-delay:2.2s"><div class="ic wx">🛒</div><div class="tx"><b>营销广告</b><small>已被夜间免打扰规则拦截</small></div><div class="badge-ok block">已拦截</div></div>
           </div>
         </div>
       </div>
-      <div class="relay">
-        <div class="chip" style="animation-delay:2.6s"><span class="ic wx">🏢</span> 企业微信</div>
-        <div class="chip" style="animation-delay:2.9s"><span class="ic dd">📊</span> 钉钉</div>
-        <div class="chip" style="animation-delay:3.2s"><span class="ic fs">🕊️</span> 飞书</div>
-        <div class="chip" style="animation-delay:3.5s"><span class="ic dd">✈️</span> Telegram</div>
-        <div class="chip" style="animation-delay:3.8s"><span class="ic wx">📣</span> Bark</div>
-      </div>
+      <div class="relay"><div class="chip" style="animation-delay:2.6s"><span class="ic wx">🏢</span><span class="ct">企业微信</span></div><div class="chip" style="animation-delay:2.9s"><span class="ic dd">📊</span><span class="ct">钉钉</span></div><div class="chip" style="animation-delay:3.2s"><span class="ic fs">🕊️</span><span class="ct">飞书</span></div><div class="chip" style="animation-delay:3.5s"><span class="ic dd">✈️</span><span class="ct">Telegram</span></div><div class="chip" style="animation-delay:3.8s"><span class="ic wx">📣</span><span class="ct">Bark</span></div></div>
     </div>
   </section>
 
   <!-- STATS -->
-  <section style="padding-top:20px">
+  <section class="stats-sec" aria-label="Stats">
     <div class="stats reveal">
       <div class="stat"><div class="num" data-to="12">0</div><div class="lbl">Webhook 推送通道</div></div>
       <div class="stat"><div class="num" data-to="20">0</div><div class="lbl">类通知来源智能识别</div></div>
       <div class="stat"><div class="num" data-to="17">0</div><div class="lbl">款可选应用图标</div></div>
-      <div class="stat"><div class="num" data-to="4" data-suffix="">0</div><div class="lbl">条转发通道族（含幻念推送）</div></div>
+      <div class="stat"><div class="num" data-to="4" data-suffix="">0</div><div class="lbl">大推送通道族（含幻念推送）</div></div>
     </div>
   </section>
 
-  <!-- FEATURES -->
+<!-- FEATURES -->
   <section id="features">
-    <div class="s-head reveal">
-      <div class="eyebrow">Features</div>
-      <h2>一个应用，管好所有通知</h2>
-      <p>从监听、过滤到推送，每个环节都可精细掌控。为效率而生的完整功能矩阵。</p>
-    </div>
-    <div class="grid">
-      <div class="card reveal"><span class="tag">Core</span><div class="fi">🔔</div><h3>全量通知监听</h3><p>监听系统所有应用的通知栏消息，自动识别微信、QQ、短信、来电、支付宝、微博、抖音、系统通知等 20 类通知来源，并以 %notifyType% 变量随推送下发。</p></div>
-      <div class="card reveal"><span class="tag">Core</span><div class="fi">🔗</div><h3>Webhook + 邮件多通道</h3><p>12 种 Webhook 通道类型（企业微信 / 钉钉 / 飞书 / Telegram / Bark / Server酱 / PushPlus / ntfy / Gotify / Slack / Discord / 自定义，ntfy 与 Gotify 支持自建服务器）+ SMTP 邮件（465 SSL / 587 STARTTLS），每个通道独立开关，主题与正文支持模板变量。</p></div>
-      <div class="card reveal"><span class="tag">Core</span><div class="fi">🏗️</div><h3>自建应用通道</h3><p>与 Webhook 并行的独立通道体系：企业微信自建应用 / 飞书自建应用，走「凭据换 token → 调用消息端点」两阶段 API，按 corpid/agentid 或 app_id/receive_id 定向推送；官方端点可替换为你自己的私有化部署地址，凭据加密存储，送达回传与失败重试同 Webhook 通道。</p></div>
-      <div class="card reveal"><span class="tag">Core</span><div class="fi">🔮</div><h3>幻念推送通道</h3><p>与 Webhook、自建应用、邮件并列的第四类通道「幻念推送」：把通知送到另一台装了本应用的手机（两台设备配对、逐条签名投递），或由 NAS、脚本、第三方平台经接入端点（一把长期口令）推给这台设备。正文在你的设备上加密后才发出；收取节奏由长轮询 / 实时门铃自动决定，无需手动设置间隔；可用官方实例，也可自行部署。配对支持手动输入地址码 / 口令或扫码（二维码使用加密封套，不直接暴露协议与配对码明文），也可重置本机身份。</p></div>
-      <div class="card reveal"><span class="tag">Core</span><div class="fi">🔔</div><h3>旁路唤醒（通知门铃）</h3><p>默认关闭的本地唤醒通道，独立设置页位于「幻念推送 → 接收」页「锁屏持续接收」按钮下方：选择一个能稳定弹通知的门铃应用并填写关键词，只在本机比对来源应用与标题 / 正文；命中后静默消除该通知并唤醒幻念去服务器取真消息，不转发该通知、不写入消息历史、不保存正文。设置页内置可选应用类型说明与举例（即时通讯 / 群机器人、邮箱、Bark / ntfy 等），并提示避免私人聊天、短信 / 电话与聚合通知应用。</p></div>
-      <div class="card reveal"><span class="tag">Core</span><div class="fi">👤</div><h3>可选账号与个人中心</h3><p>默认不启用的可选账号：设备间仍以设备地址码与 Ed25519 设备身份为主键，不注册不影响通知转发、幻念推送与远程控制。注册并完成邮箱验证后，可在官网个人中心查看已绑定设备与状态快照、发起同账号快捷消息或只读 L1 请求、管理密码 / 邮箱 / TOTP / 恢复码 / 可信设备；可按设备显式开启网页只读收信归档（AES-256-GCM 静态加密，服务端可解密，非端到端加密，默认保留 7 天、每账号最多 200 条），并支持数据导出与自助注销。</p></div>
-      <div class="card reveal"><span class="tag">Core</span><div class="fi">🧠</div><h3>可视化规则约束</h3><p>IF 条件组合（包名 / 标题与正文的含或不含关键词 / 优先级 / 时间段 / 正则，共 8 类条件）+ THEN 动作配置，按通知优先级（高/中/低）分级处理——静默忽略 / 仅记录 / 定时与延迟推送 / 立即推送 / 同应用合并推送（可设窗口期，支持满 N 条提前触发与按会话分组）；内置验证码优先、广告拦截、夜间免打扰等默认规则，开箱即用。</p></div>
-      <div class="card reveal"><span class="tag">Pro</span><div class="fi">🏷️</div><h3>关键词过滤</h3><p>白名单 + 黑名单双模式关键词过滤，精准控制哪些内容推送、哪些内容拦截。</p></div>
-      <div class="card reveal"><span class="tag">Pro</span><div class="fi">📱</div><h3>应用筛选</h3><p>自定义选择需要推送的应用，支持「仅转发选中应用 / 屏蔽选中应用」双模式、一键全选 / 反选、搜索、显示系统应用与刷新；缺少「读取已安装应用列表」权限时给出独立引导并跳转系统设置，权限只在本机使用、不上传。</p></div>
-      <div class="card reveal"><span class="tag">Pro</span><div class="fi">🔋</div><h3>自定义电量提醒</h3><p>充电 / 断开 / 指定电量阈值全自定义规则，息屏 Doze 下依然可靠推送，可增删改。</p></div>
-      <div class="card reveal"><span class="tag">Pro</span><div class="fi">🌡️</div><h3>温度推送</h3><p>电池温度 / 设备温度 / 屏幕温度三维度独立规则，自定义阈值触发推送；触发后 30 分钟冷却，防温度波动重复推送。</p></div>
-      <div class="card reveal"><span class="tag">Pro</span><div class="fi">📋</div><h3>历史记录</h3><p>推送历史完整保存于本地（无条数上限），支持全量搜索与按日 / 时间段 / 应用 / 包名 / 送达状态筛选，详情查看与导出，随时回溯每一条通知去向；失败记录支持多选批量补推。</p></div>
-      <div class="card reveal"><span class="tag">Pro</span><div class="fi">📝</div><h3>推送模板引擎</h3><p>text / markdown / json / xml 四种消息格式（另有平台默认封装）自定义，%appName% 等变量占位符自动替换，聚合推送额外提供 %count%（条数）与 %titles%（成员标题摘要）变量，每个通道独立配置。</p></div>
-      <div class="card reveal"><span class="tag">UX</span><div class="fi">⏸️</div><h3>一键暂停推送</h3><p>前台通知栏按钮或桌面小部件一键暂停 / 恢复推送，监听继续、仅停 Webhook，状态重启后恢复。小部件 2×2/4×2 视觉焕新，支持系统添加弹窗预览；不支持一键添加的桌面自动弹出分品牌分步引导（小米/华为/OPPO/vivo/三星等）。</p></div>
-      <div class="card reveal"><span class="tag">Pro</span><div class="fi">📶</div><h3>短信监听设置中心</h3><p>监听短信 / 验证码监听 / 监听卡选择三大开关集中管理，单卡设备自动灰化选卡；卡槽过滤同时作用于短信与来电，推送正文可附「卡1，运营商」双语信息行。</p></div>
-      <div class="card reveal"><span class="tag">Pro</span><div class="fi">💾</div><h3>配置备份与恢复</h3><p>一键将 Webhook / 自建应用 / 邮件 / 幻念推送四类的通道与接收设置、通知规则、短信设置、应用筛选、黑白名单关键词、电量 / 温度 / 设备状态规则、设备名、主题与语言等 14 类配置加密导出为 .nbackup 文件（AES-256-GCM + PBKDF2 210k 迭代口令派生），换机重装输入口令即可还原，覆盖或仅补空缺由你决定；备份格式 v2 向后兼容 v1，通知历史不在备份范围内。幻念推送的身份私钥、配对名单与各类口令不进备份，换机后需重建端点、重新配对。</p></div>
-      <div class="card reveal"><span class="tag">UX</span><div class="fi">🧊</div><h3>液态玻璃视觉</h3><p>iOS 26 液态玻璃语言：全局背景层、底部导航胶囊与表单 / 输入 / 进度 / 选择 / 动作条弹层统一玻璃材质；底栏浮于内容之上，内容可从胶囊周围透出，椭圆外不再有大底面遮罩，滚到最后一行也不会被胶囊挡住。</p></div>
-      <div class="card reveal"><span class="tag">UX</span><div class="fi">🌐</div><h3>多语言国际化</h3><p>全应用中英双语支持（中英词条键集由 CI 强制对齐），设置页一键切换语言；桌面图标随界面语言提供 17 款 × 中/英两套 alias 入口。</p></div>
-      <div class="card reveal"><span class="tag">UX</span><div class="fi">🌙</div><h3>深色模式</h3><p>浅色 / 深色 / 跟随系统三种主题；液态玻璃背景与弹层随深浅色同步适配，底部导航胶囊与 Cupertino 控件保持统一 iOS 观感。</p></div>
-      <div class="card reveal"><span class="tag">UX</span><div class="fi">💬</div><h3>在线反馈 · 更新内容</h3><p>「更多 → 关于与更新」内置在线反馈，应用内直接打开飞书表单；每次升级后首启弹出「这次更新带来了什么」，「更多 → 更新内容」常驻，随时回看。</p></div>
-      <div class="card reveal"><span class="tag">UX</span><div class="fi">🔄</div><h3>后台保活 · 在线更新</h3><p>前台服务 + 长轮询 / 实时门铃（SSE）+ 电量白名单 + 开机自启，稳定常驻；被系统回收或划掉最近任务后 1 秒自动尝试重启；锁屏可持续保持唤醒以更及时收货；关闭监听后来电与短信不再转发，也可单独开启「仅转发电话与短信」；小米 / 红米 / POCO 保活专组覆盖省电策略、电池优化、自启动、任务锁定等 8 项，接收页提供一键自检；支持版本更新，无需重装。</p></div>
-      <div class="card reveal"><span class="tag">Pro</span><div class="fi">🧪</div><h3>规则测试器</h3><p>输入模拟通知（应用 + 标题 / 内容 / 优先级），实时展示「过滤 → 规则匹配 → 最终动作」完整命中链路，规则为什么不生效一眼看清。</p></div>
-      <div class="card reveal"><span class="tag">Pro</span><div class="fi">📚</div><h3>规则模板库</h3><p>内置验证码优先、营销拦截、夜间免打扰、社交消息聚合等 5 套预设模板一键导入；自定义规则可「存为模板」复用，支持导出分享（可选口令 AES-256 加密）与文件导入。</p></div>
-      <div class="card reveal"><span class="tag">Pro</span><div class="fi">📊</div><h3>送达健康统计</h3><p>通道成功率排行、失败原因 TOP（HTTP 状态码聚类）、24 小时高峰时段分布，近 7 天 / 30 天自由切换，哪个通道出问题一眼看清。</p></div>
-      <div class="card reveal"><span class="tag">UX</span><div class="fi">💓</div><h3>通道健康探测</h3><p>启用通道超过 6 小时未探测即在 Webhook 设置页后台逐个补测（轻量连通探测并持久化），通道卡片实时显示「连通 · 延迟 · 探测时间」徽标，通道挂了第一时间发现。</p></div>
-      <div class="card reveal"><span class="tag">Core</span><div class="fi">🛡️</div><h3>推送可靠性 · 自动重试与补扫</h3><p>推送失败自动入队重试（服务启动 / 网络恢复时重放最近失败项，15 分钟冷却、最多 3 次、24 小时内有效）；服务被系统回收后启动时自动补扫通知栏中未处理的驻留通知（最长回溯 6 小时）；幻念推送另有实时唤醒通道，长时间锁屏后台也少漏通知。</p></div>
-    </div>
-  </section>
-
-  <!-- HOW -->
-  <section id="how">
-    <div class="s-head center reveal">
-      <div class="eyebrow">How it works</div>
-      <h2>通知，如何抵达你想要的地方</h2>
-      <p>一条通知从产生到送达，只需五步。</p>
-    </div>
-    <div class="flow reveal">
-      <div class="step"><div class="n">01</div><div class="si">📲</div><h4>捕获通知</h4><p>系统通知栏产生消息，监听服务实时捕获</p><svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></div>
-      <div class="step"><div class="n">02</div><div class="si">🔍</div><h4>识别分类</h4><p>解析来源应用与类型，标记微信、短信、来电等</p><svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></div>
-      <div class="step"><div class="n">03</div><div class="si">⚙️</div><h4>规则过滤</h4><p>经规则约束 + 关键词 + 应用筛选层层判定</p><svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></div>
-      <div class="step"><div class="n">04</div><div class="si">🚀</div><h4>多通道推送</h4><p>按格式封装，并行推送至 Webhook / 自建应用 / 邮件 / 幻念推送通道</p><svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></div>
-      <div class="step"><div class="n">05</div><div class="si">✅</div><h4>送达确认</h4><p>推送结果记入历史，成功失败一目了然</p></div>
-    </div>
-    <div class="platforms reveal">
-      <div class="plat"><span class="pi" style="background:rgba(38,190,110,.16)">🏢</span><div><b>企业微信</b><small>群机器人 Webhook</small></div></div>
-      <div class="plat"><span class="pi" style="background:rgba(70,124,253,.16)">📊</span><div><b>钉钉</b><small>自定义机器人</small></div></div>
-      <div class="plat"><span class="pi" style="background:rgba(0,209,209,.15)">🕊️</span><div><b>飞书</b><small>群自定义机器人</small></div></div>
-      <div class="plat"><span class="pi" style="background:rgba(38,190,110,.16)">✈️</span><div><b>Telegram</b><small>Bot API 推送</small></div></div>
-      <div class="plat"><span class="pi" style="background:rgba(255,159,107,.16)">📣</span><div><b>Bark</b><small>iOS 推送服务</small></div></div>
-      <div class="plat"><span class="pi" style="background:rgba(78,89,105,.16)">📨</span><div><b>Server酱</b><small>微信推送 SendKey</small></div></div>
-      <div class="plat"><span class="pi" style="background:rgba(0,185,107,.16)">⚡</span><div><b>PushPlus</b><small>微信/邮件多渠道</small></div></div>
-      <div class="plat"><span class="pi" style="background:rgba(0,211,182,.16)">🏢</span><div><b>企业微信自建应用</b><small>corpid/agentid 定向推送</small></div></div>
-      <div class="plat"><span class="pi" style="background:rgba(0,209,209,.15)">🕊️</span><div><b>飞书自建应用</b><small>app_id/receive_id 定向</small></div></div>
-      <div class="plat"><span class="pi" style="background:rgba(51,177,138,.16)">📡</span><div><b>ntfy</b><small>官方/自建服务器</small></div></div>
-      <div class="plat"><span class="pi" style="background:rgba(0,160,233,.16)">📥</span><div><b>Gotify</b><small>自建服务器推送</small></div></div>
-      <div class="plat"><span class="pi" style="background:rgba(74,21,75,.16)">#️⃣</span><div><b>Slack</b><small>Incoming Webhook</small></div></div>
-      <div class="plat"><span class="pi" style="background:rgba(88,101,242,.16)">💬</span><div><b>Discord</b><small>Webhook 推送</small></div></div>
-      <div class="plat"><span class="pi" style="background:rgba(124,108,255,.16)">🔌</span><div><b>自定义 Webhook</b><small>任意兼容平台</small></div></div>
-      <div class="plat"><span class="pi" style="background:rgba(255,159,107,.16)">📧</span><div><b>SMTP 邮件</b><small>SSL/STARTTLS 加密</small></div></div>
-      <div class="plat"><span class="pi" style="background:rgba(124,108,255,.16)">🔮</span><div><b>幻念推送</b><small>设备互推 · 接入端点</small></div></div>
-    </div>
-  </section>
-
-  <!-- SECURITY -->
-  <section id="security">
-    <div class="s-head reveal">
-      <div class="eyebrow">Security</div>
-      <h2>把安全，做进每一层</h2>
-      <p>通知默认在本机处理、管理后台二步验证、敏感数据加密——隐私与安全，从设计之初就被认真对待。</p>
-    </div>
-    <div class="sec-wrap">
-      <div class="sec-list">
-        <div class="sec-item reveal"><div class="sic">🔐</div><div><h4>二步验证（TOTP）</h4><p>管理后台与可选账号登录启用 2FA（TOTP），兼容 Google Authenticator，防止凭据泄露。</p></div></div>
-        <div class="sec-item reveal"><div class="sic">👤</div><div><h4>可选账号安全（默认不启用）</h4><p>密码使用 scrypt 哈希，注册必须完成邮箱验证；登录失败后升级人机验证（Cap / Cloudflare Turnstile / hCaptcha），会话 Cookie 为 HttpOnly、7 天有效；TOTP 密钥与网页归档用服务端 ENCRYPTION_KEY 派生子钥做 AES-256-GCM 加密（归档非端到端加密，服务端可解密供解锁后只读查看），敏感操作可要求可信设备确认，并支持数据导出与自助注销。</p></div></div>
-        <div class="sec-item reveal"><div class="sic">🔑</div><div><h4>bcrypt 哈希</h4><p>Token 使用 bcrypt 哈希验证，抵御暴力破解与彩虹表攻击。</p></div></div>
-        <div class="sec-item reveal"><div class="sic">🛡️</div><div><h4>IP 智能封锁</h4><p>10 分钟内验证码错误 5 次自动封锁 IP 1 小时，阻断自动化爆破。</p></div></div>
-        <div class="sec-item reveal"><div class="sic">🧭</div><div><h4>远程控制授权边界</h4><p>L1 只读基础状态查询配对即有；L2 应用动作与 L3 系统设置默认关闭、逐项授权，L3 每次执行前有不可绕过的可撤销窗口并要求高级密钥或 TOTP；最近通知原文、短信、通话记录、通讯录、立刻定位、拍照等远程读取默认关闭，逐项授权后才执行（其中通话记录、通讯录、立刻定位、拍照还需在「可被远程读取的内容」单独开启并授予系统权限），回传内容与回执保存在双方消息历史。</p></div></div>
-        <div class="sec-item reveal"><div class="sic">🔢</div><div><h4>恢复码机制</h4><p>管理后台与可选账号各生成 8 个一次性恢复码，设备丢失时安全找回账户。</p></div></div>
-        <div class="sec-item reveal"><div class="sic">🔒</div><div><h4>AES-256-GCM 加密</h4><p>TOTP secret、账号 TOTP 与网页归档等敏感数据加密存储；归档由服务端解密供解锁后只读展示（非端到端加密）。</p></div></div>
-        <div class="sec-item reveal"><div class="sic">💾</div><div><h4>配置备份加密</h4><p>备份文件以 AES-256-GCM 认证加密、PBKDF2（210k 迭代）派生密钥，口令错误或密文被篡改均无法解密。</p></div></div>
-        <div class="sec-item reveal"><div class="sic">🧬</div><div><h4>安装包完整性校验 sha256</h4><p>应用内更新下载完成后、安装前先比对 version.json 下发的 sha256，不一致即删除并阻止安装——防 CDN 传输损坏或途中篡改，与签名校验（可信根）双层互补。</p></div></div>
+    <div class="wrap">
+      <div class="s-head reveal">
+        <div class="eyebrow">Features</div>
+        <h2>一个应用，管好所有通知</h2>
+        <p>从监听、过滤到投递，每个环节都清晰可控。按类别浏览十二项核心能力。</p>
       </div>
-      <div class="shield reveal">
-        <div class="ring"></div>
-        <div style="position:relative;z-index:2">
-          <div class="big">🛡️</div>
+      <div class="feat-filter reveal" role="group" aria-label="Feature categories">
+        <button type="button" class="feat-chip active" data-filter="all">全部</button>
+        <button type="button" class="feat-chip" data-filter="channels">通道与协同</button>
+        <button type="button" class="feat-chip" data-filter="rules">规则与过滤</button>
+        <button type="button" class="feat-chip" data-filter="tools">可靠性与体验</button>
+      </div>
+      <div class="grid" id="featureGrid">
+        <div class="card feature-card reveal" data-cat="channels"><span class="tag">Core</span><div class="fi">🔔</div><h3>全量通知监听</h3><p>实时监听通知栏、短信与来电，自动识别 20 类来源，正文支持模板变量与多格式自定义。</p></div>
+        <div class="card feature-card reveal" data-cat="channels"><span class="tag">Core</span><div class="fi">🔗</div><h3>Webhook 与邮件通道</h3><p>12 类 Webhook 平台格式（企微 / 钉钉 / 飞书等）加 SMTP 邮件，逐通道独立开关与模板。</p></div>
+        <div class="card feature-card reveal" data-cat="channels"><span class="tag">Core</span><div class="fi">🏗️</div><h3>自建应用通道</h3><p>企业微信与飞书自建应用独立通道，凭据换 token 定向投递，支持私有化地址与失败重试。</p></div>
+        <div class="card feature-card reveal" data-cat="channels"><span class="tag">Core</span><div class="fi">🔮</div><h3>幻念推送通道</h3><p>与 Webhook、自建应用、邮件并列的第四类通道「幻念推送」：直投另一台手机，或由脚本经端点推入。</p></div>
+        <div class="card feature-card reveal" data-cat="rules"><span class="tag">Core</span><div class="fi">🧠</div><h3>可视化规则约束</h3><p>IF 条件加 THEN 动作按优先级处理：立即推送、定时延迟、合并或静默忽略。</p></div>
+        <div class="card feature-card reveal" data-cat="rules"><span class="tag">Pro</span><div class="fi">🏷️</div><h3>关键词过滤与应用筛选</h3><p>白名单与黑名单双模式关键词过滤，配合应用级「仅转发 / 屏蔽」双模式与搜索，精准拦截噪音。</p></div>
+        <div class="card feature-card reveal" data-cat="rules"><span class="tag">Pro</span><div class="fi">🧪</div><h3>规则测试与模板库</h3><p>模拟通知实时预览「过滤 → 匹配 → 动作」链路；内置 5 套场景模板一键导入，支持加密导出分享。</p></div>
+        <div class="card feature-card reveal" data-cat="tools"><span class="tag">Pro</span><div class="fi">🌡️</div><h3>电量与温度守护</h3><p>充电、断连与电量阈值自定义提醒，三维温度独立规则带 30 分钟冷却，息屏 Doze 下依然可靠。</p></div>
+        <div class="card feature-card reveal" data-cat="tools"><span class="tag">Core</span><div class="fi">🛰️</div><h3>后台保活与在线更新</h3><p>前台服务、实时门铃与开机自启稳定常驻；失败自动重试、重启补扫驻留通知；小部件一键暂停与在线升级。</p></div>
+        <div class="card feature-card reveal" data-cat="tools"><span class="tag">Pro</span><div class="fi">📊</div><h3>送达健康与历史回溯</h3><p>本地完整保存推送历史并支持批量补推；成功率排行与失败原因统计让异常一眼可见。</p></div>
+        <div class="card feature-card reveal" data-cat="tools"><span class="tag">Pro</span><div class="fi">💾</div><h3>配置备份与恢复</h3><p>一键将 Webhook / 自建应用 / 邮件 / 幻念推送的配置与规则加密导出为 .nbackup，口令保护，换机一键还原。</p></div>
+        <div class="card feature-card reveal" data-cat="tools"><span class="tag">UX</span><div class="fi">✨</div><h3>液态玻璃与多语言</h3><p>液态玻璃视觉与深浅色主题自由切换，全应用中英双语一键切换，内置在线反馈入口。</p></div>
+      </div>
+    </div>
+  </section>
+<!-- HOW IT WORKS -->
+  <section id="how">
+    <div class="wrap">
+      <div class="s-head center reveal">
+        <div class="eyebrow">How It Works</div>
+        <h2>通知，如何抵达你想要的地方</h2>
+        <p>一条通知从产生到送达，只需五步。</p>
+      </div>
+      <div class="flow reveal">
+        <div class="step"><div class="n">01</div><div class="si">📲</div><h4>捕获通知</h4><p>系统通知栏产生消息，监听服务实时捕获</p><svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+        <div class="step"><div class="n">02</div><div class="si">🔍</div><h4>识别分类</h4><p>解析来源应用与类型，标记微信、短信、来电等</p><svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+        <div class="step"><div class="n">03</div><div class="si">⚙️</div><h4>规则过滤</h4><p>经规则约束 + 关键词 + 应用筛选层层判定</p><svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+        <div class="step"><div class="n">04</div><div class="si">🚀</div><h4>多通道推送</h4><p>按格式封装，并行推送至 Webhook / 自建应用 / 邮件 / 幻念推送通道</p><svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+        <div class="step"><div class="n">05</div><div class="si">✅</div><h4>送达确认</h4><p>推送结果记入历史，成功失败一目了然</p></div>
+      </div>
+      <div class="platforms reveal">
+        <div class="plat"><span class="pi" style="background:rgba(38,190,110,.16)">🏢</span><div class="pt"><b>企业微信</b><small>群机器人 Webhook</small></div></div>
+        <div class="plat"><span class="pi" style="background:rgba(0,160,233,.16)">📊</span><div class="pt"><b>钉钉</b><small>自定义机器人</small></div></div>
+        <div class="plat"><span class="pi" style="background:rgba(0,209,209,.15)">🕊️</span><div class="pt"><b>飞书</b><small>群自定义机器人</small></div></div>
+        <div class="plat"><span class="pi" style="background:rgba(38,130,190,.18)">✈️</span><div class="pt"><b>Telegram</b><small>Bot API 推送</small></div></div>
+        <div class="plat"><span class="pi" style="background:rgba(255,159,107,.16)">🔔</span><div class="pt"><b>Bark</b><small>iOS 推送服务</small></div></div>
+        <div class="plat"><span class="pi" style="background:rgba(124,108,255,.16)">💌</span><div class="pt"><b>Server酱</b><small>微信推送 SendKey</small></div></div>
+        <div class="plat"><span class="pi" style="background:rgba(255,176,32,.16)">⚡</span><div class="pt"><b>PushPlus</b><small>微信/邮件多渠道</small></div></div>
+        <div class="plat"><span class="pi" style="background:rgba(38,190,110,.16)">🏢</span><div class="pt"><b>企业微信自建应用</b><small>corpid / agentid</small></div></div>
+        <div class="plat"><span class="pi" style="background:rgba(0,209,209,.15)">🕊️</span><div class="pt"><b>飞书自建应用</b><small>app_id / receive_id</small></div></div>
+        <div class="plat"><span class="pi" style="background:rgba(38,130,190,.18)">📡</span><div class="pt"><b>ntfy</b><small>官方/自建服务器</small></div></div>
+        <div class="plat"><span class="pi" style="background:rgba(0,160,233,.16)">📥</span><div class="pt"><b>Gotify</b><small>自建服务器推送</small></div></div>
+        <div class="plat"><span class="pi" style="background:rgba(124,108,255,.16)">#️⃣</span><div class="pt"><b>Slack</b><small>Incoming Webhook</small></div></div>
+        <div class="plat"><span class="pi" style="background:rgba(88,101,242,.16)">💬</span><div class="pt"><b>Discord</b><small>Webhook 推送</small></div></div>
+        <div class="plat"><span class="pi" style="background:rgba(124,108,255,.16)">🔌</span><div class="pt"><b>自定义 Webhook</b><small>任意兼容平台</small></div></div>
+        <div class="plat"><span class="pi" style="background:rgba(255,159,107,.16)">📧</span><div class="pt"><b>SMTP 邮件</b><small>SSL/STARTTLS 加密</small></div></div>
+        <div class="plat"><span class="pi" style="background:rgba(124,108,255,.16)">🔮</span><div class="pt"><b>幻念推送</b><small>设备互推 · 接入端点</small></div></div>
+      </div>
+    </div>
+  </section>
+<!-- SECURITY -->
+  <section id="security">
+    <div class="wrap">
+      <div class="s-head center reveal">
+        <div class="eyebrow">Security &amp; Privacy</div>
+        <h2>把安全，做进每一层</h2>
+        <p>通知默认在本机处理、管理后台二步验证、敏感数据加密——隐私与安全，从设计之初就被认真对待。</p>
+      </div>
+      <div class="sec-grid reveal">
+        <div class="sec-card"><div class="sic">🔐</div><h4>二步验证（TOTP）</h4><p>管理后台与可选账号支持 TOTP 登录验证，另提供 8 个一次性恢复码，设备丢失时可安全找回账户。</p></div>
+        <div class="sec-card"><div class="sic">👤</div><h4>可选账号安全（默认不启用）</h4><p>密码使用 scrypt 哈希存储，注册须完成邮箱验证；登录失败升级人机验证，会话 Cookie 为 HttpOnly。</p></div>
+        <div class="sec-card"><div class="sic">🔑</div><h4>敏感数据加密</h4><p>TOTP 密钥与网页归档使用服务端派生子钥加密存储；配置备份同样以 AES-256-GCM 认证加密，口令错误无法解密。</p></div>
+        <div class="sec-card"><div class="sic">🛡️</div><h4>防护与完整性校验</h4><p>Token 采用 bcrypt 哈希校验，10 分钟内验证码错误 5 次自动封锁 IP 1 小时；APK 安装前比对 sha256。</p></div>
+      </div>
+      <div class="privacy-hero reveal">
+        <div class="privacy-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></div>
+        <div class="privacy-copy">
           <h3>通知，默认留在你自己的设备上</h3>
-          <div class="cases">
-            <p>默认情况下，通知与短信内容只在你的设备本地处理（不启用幻念推送、远程控制，也未开启可选账号的网页只读收信归档时），推送只经你自己配置的通道发出——Webhook、自建应用、SMTP 邮件，以及幻念推送；已安装应用列表也只用于本机的应用筛选、规则匹配、远程触发应用清单与旁路唤醒门铃应用选择，不上传。</p>
-            <p>① 不使用「幻念推送」且未开启网页只读收信归档——全部逻辑在本机完成，通知内容不经过任何服务器。</p>
-            <p>② 只用本软件转发通知——同样不经过服务器，我们不收集通知内容。</p>
-            <p>③ 使用「幻念推送」（设备互推，或第三方经接入端点推给手机）或已配对设备的远程控制——消息、回传内容与回执需经你选定的服务器中转才能送达，且使用幻念推送前要先由你在应用内一次性显式同意；未送达期间正文在服务端加密暂存、最长保留 7 天，送达或到期立即删除，配对口令与身份私钥不上传，审计只保存元数据（不含正文）。</p>
-            <p>④ 旁路唤醒与远程控制——旁路唤醒（默认关闭）只在本机比对通知来源应用与关键词，命中后静默消除该通知并唤醒幻念取件，不转发该通知、不写入消息历史、不保存正文；已配对设备的远程控制中，L1 六项只读基础状态查询（电量、电池温度、信号、网络、设备信息、存储与内存）配对即有但不接收参数，L2 应用动作与 L3 系统设置默认关闭、逐项授权，L3 每次执行前有不可绕过的可撤销窗口且必须携带高级密钥或 TOTP；最近通知原文、短信、通话记录、通讯录、立刻定位（经纬度、高度、精度与地址）与拍照等远程读取项默认关闭，逐项授权后才执行（其中通话记录、通讯录、立刻定位、拍照还需本机独立开关与系统权限），读取结果与回执经你选定的服务器中转并存入双方消息历史。</p>
-            <p>⑤ 官方实例与自行部署——官方实例（push.fnthink.top／中国大陆 push.fnthink.com）由本项目方运营；自行部署由你自己运行与掌控，本项目方既不运营也不接触，也因此没有官方侧的限流与风控兜底，保护强度取决于你自己的运维。两种形态共用同一套协议：正文在你的设备上加密后才发出，服务器不落明文正文，差别只在谁在运营那台机器，不在谁能看到正文。</p>
-            <p>⑥ 可选账号体系（默认不启用）与网页只读收信——只有你主动注册 / 登录并绑定设备后，用户名、邮箱、密码哈希（scrypt）、会话 Cookie、可选 TOTP 密文与恢复码哈希、设备绑定及（开启时）设备状态快照才保存在所选账号站点的独立账号库；开启网页只读收信的设备会另行把通知标题 / 正文 / 应用 / 包名 / 时间加密上传到该站点账号库（AES-256-GCM 静态加密，服务端持有解密子钥，非端到端加密，可在解锁后只读展示），默认保留 7 天、每账号最多 200 条（实例可配 1–90 天 / 1–1000 条）；事务邮件经站点配置的 SMTP 服务发送，人机验证可能使用 Cap / Cloudflare Turnstile / hCaptcha。官方实例由项目方运营，自部署或第三方实例由部署者运营；可在个人中心导出数据或自助注销，卸载应用不等于注销账号。</p>
-            <p>崩溃统计（腾讯 Bugly）默认关闭，仅在你主动开启后采集崩溃堆栈与设备型号，可随时关闭。</p>
-          </div>
+          <p class="privacy-lead">默认情况下，通知与短信内容只在你的设备本地处理，经你配置的 Webhook / 自建应用 / 邮件等通道直连发出，已安装应用列表也只用于本机筛选与规则匹配。只有开启幻念推送、远程控制或网页只读收信时，内容才经你选定的服务器中转。</p>
+          <p class="bugly-note">崩溃统计（腾讯 Bugly）默认关闭，仅在你主动开启后采集崩溃堆栈与设备型号，可随时关闭。</p>
         </div>
       </div>
+      <div class="scenario-grid reveal">
+        <div class="scenario-card"><h4>① 不使用「幻念推送」且未开启网页只读收信归档</h4><p>全部监听、过滤与转发逻辑都在本机完成，通知只经你自己配置的通道发出，不经过项目方或中转服务器。</p></div>
+        <div class="scenario-card"><h4>② 只用本软件转发通知</h4><p>同样不经过项目方服务器，通知由你的设备直连接收端。我们不收集通知内容，应用列表与规则配置也仅留在本机。</p></div>
+        <div class="scenario-card"><h4>③ 使用「幻念推送」</h4><p>消息经你选定的服务器中转，需你在应用内一次性显式同意。未送达正文在服务端加密暂存、最长保留 7 天，送达或到期即删；配对口令与身份私钥不上传，审计只保存元数据（不含正文）。</p></div>
+        <div class="scenario-card"><h4>④ 旁路唤醒与远程控制</h4><p>旁路唤醒（默认关）只在本机比对关键词，命中后静默消除通知并叫醒取件，不转发、不写历史、不存正文。远程控制 L1 配对即有，L2/L3 与定位、拍照等读取默认关、逐项授权，L3 需过可撤销窗口并携带凭据。</p></div>
+        <div class="scenario-card"><h4>⑤ 官方实例与自行部署</h4><p>官方实例 push.fnthink.top（中国大陆 push.fnthink.com）由项目方运营；自行部署由你掌控，项目方既不运营也不接触，但没有官方侧的限流与风控兜底。两种形态共用同一协议，服务器不落明文正文。</p></div>
+        <div class="scenario-card"><h4>⑥ 可选账号体系（默认不启用）与网页只读收信</h4><p>注册绑定后，可通过可选账号与个人中心管理设备与查看网页只读收信。归档采用 AES-256-GCM 静态加密（服务端可解密、非端到端加密），卸载应用不等于注销账号。</p><details class="card-more"><summary>查看存储与注销边界<span class="plus-sm" aria-hidden="true"></span></summary><div class="more-body"><p>账号库保存用户名、邮箱、scrypt 密码哈希、会话 Cookie 与设备绑定等数据。网页只读收信归档由服务端持有解密子钥，默认保留 7 天、每账号最多 200 条（实例可配 1–90 天 / 1–1000 条）；事务邮件经站点 SMTP 发送，人机验证可能使用 Cap / Cloudflare Turnstile / hCaptcha，敏感操作支持可信设备确认，支持数据导出与自助注销。</p></div></details></div>
+      </div>
     </div>
   </section>
-
-  <!-- TECH -->
+<!-- TECH STACK -->
   <section id="tech">
-    <div class="s-head center reveal">
-      <div class="eyebrow">Tech Stack</div>
-      <h2>现代、可靠的工程底座</h2>
-      <p>Flutter（Dart）UI + 原生 Kotlin 后台服务 + Node.js 更新服务，全链路开源可审计；当前仅提供 Android 版本。</p>
-    </div>
-    <div class="tech reveal">
-      <div class="t"><b>Flutter</b> 3.50.4</div>
-      <div class="t"><b>Dart</b> 3.14.4</div>
-      <div class="t"><b>Kotlin</b> 2.5.0</div>
-      <div class="t"><b>Node.js</b> 24 + Express 5</div>
-      <div class="t">SQLite · SQLCipher</div>
-      <div class="t">get_it DI</div>
-      <div class="t">OkHttp 5.5.1</div>
-      <div class="t">NotificationListenerService</div>
-      <div class="t">Foreground Service + WakeLock</div>
-      <div class="t">otplib · TOTP</div>
-      <div class="t">bcryptjs</div>
-      <div class="t">AES-256-GCM</div>
-      <div class="t">Gradle 9.9.4 · AGP 9.5.3</div>
-      <div class="t">GitHub Actions CI/CD</div>
+    <div class="wrap">
+      <div class="s-head center reveal">
+        <div class="eyebrow">Tech Stack</div>
+        <h2>现代、可靠的工程底座</h2>
+        <p>Flutter（Dart）界面、原生 Kotlin 后台服务与 Node.js 更新服务，全链路开源可审计，当前提供 Android 版本。</p>
+      </div>
+      <div class="tech reveal">
+        <div class="t"><b>Flutter</b> 3.50.4</div>
+        <div class="t"><b>Dart</b> 3.14.4</div>
+        <div class="t"><b>Kotlin</b> 2.5.0</div>
+        <div class="t"><b>Node.js</b> 24 · Express 5</div>
+        <div class="t">SQLite · SQLCipher</div>
+        <div class="t">OkHttp 5.5.1</div>
+        <div class="t">NotificationListenerService</div>
+        <div class="t">Foreground Service</div>
+        <div class="t">AES-256-GCM</div>
+        <div class="t">Ed25519 · TOTP</div>
+        <div class="t">AGP 9.5.3 · Gradle 9.9.4</div>
+        <div class="t">GitHub Actions CI/CD</div>
+      </div>
     </div>
   </section>
 
-  <!-- FNTHINK -->
-  <section id="fnthink">
-    <div class="s-head center reveal">
-      <div class="eyebrow">Fnthink Push</div>
-      <h2>幻念推送：让通知跨设备、跨服务抵达</h2>
-      <p>除了把通知发到聊天软件和邮箱，幻念推送还能把它们送到<b>另一台手机</b>，或者由 NAS、脚本、第三方平台经接入端点推进来。</p>
-    </div>
-    <div class="platforms reveal">
-      <div class="plat"><span class="pi" style="background:rgba(70,124,253,.16)">📱</span><div><b>设备互推</b><small>手动口令或扫码配对，逐条签名投递</small></div></div>
-      <div class="plat"><span class="pi" style="background:rgba(0,209,209,.15)">🔌</span><div><b>接入端点</b><small>一把长期口令，脚本与平台推给你</small></div></div>
-      <div class="plat"><span class="pi" style="background:rgba(38,190,110,.16)">🌐</span><div><b>官方实例 / 自部署</b><small>同一套协议，差别在谁运营那台机器</small></div></div>
-      <div class="plat"><span class="pi" style="background:rgba(255,159,107,.16)">🔒</span><div><b>正文不落明文</b><small>设备上加密后才发出，送达或到期即删</small></div></div>
+<section id="fnthink">
+  <div class="wrap">
+    <div class="s-head center reveal"><div class="eyebrow">Fnthink Push</div><h2>幻念推送：让通知跨设备抵达</h2><p>把通知送到另一台装了本应用的手机，或由 NAS、脚本与第三方平台经接入端点推进来。</p></div>
+    <div class="platforms fnpush-plats reveal">
+      <div class="plat"><span class="pi" style="background:rgba(70,124,253,.16)">📱</span><div class="pt"><b>设备互推</b><small>口令或扫码配对，逐条签名</small></div></div>
+      <div class="plat"><span class="pi" style="background:rgba(0,209,209,.15)">🔌</span><div class="pt"><b>接入端点</b><small>一把长期口令，脚本通用</small></div></div>
+      <div class="plat"><span class="pi" style="background:rgba(38,190,110,.16)">🌐</span><div class="pt"><b>官方实例 / 自部署</b><small>同一协议，只是运营方不同</small></div></div>
+      <div class="plat"><span class="pi" style="background:rgba(255,159,107,.16)">🔒</span><div class="pt"><b>正文不落明文</b><small>设备端加密，到期即删</small></div></div>
     </div>
     <div class="fnpush reveal">
       <h3>三种接入方式</h3>
-      <p class="lead">在应用里「推送引擎 → 幻念推送 → 接入端点」建一个端点，拿到它的地址与口令。口令只能往这台设备推 —— 拿到口令也发不到别的设备去。下面三段的占位符换成你自己的。</p>
+      <p class="lead">在「推送引擎 → 幻念推送 → 接入端点」创建端点，再把示例中的 HOST、ID、KEY 换成你的域名、端点编号与口令。</p>
       <div class="codewrap">
-        <div class="codeblock">
-          <div class="codelab-h">① curl —— 脚本 / 任意终端</div>
-          <pre>curl -X POST "https://&lt;HOST&gt;/api/fnthink/p/&lt;ENDPOINT_ID&gt;/&lt;SECRET&gt;" \
+        <div class="codeblock"><div class="codelab-h">① curl —— 脚本 / 任意终端</div><pre>curl -X POST \
+  "https://&lt;HOST&gt;/api/fnthink/p/&lt;ID&gt;/&lt;KEY&gt;" \
   --data-urlencode "title=Backup done" \
-  --data-urlencode "body=NAS backup finished"</pre>
-        </div>
-        <div class="codeblock">
-          <div class="codelab-h">② Home Assistant 的 rest 通知</div>
-          <pre>rest_command:
+  --data-urlencode "body=NAS backup ok"</pre></div>
+        <div class="codeblock"><div class="codelab-h">② Home Assistant 的 rest 通知</div><pre>rest_command:
   notify_phone:
-    url: "https://&lt;HOST&gt;/api/fnthink/p/&lt;ENDPOINT_ID&gt;/&lt;SECRET&gt;"
+    url: "https://&lt;HOST&gt;/api/fnthink/p/&lt;ID&gt;/&lt;KEY&gt;"
     method: post
-    content_type: application/x-www-form-urlencoded
     payload:
       title: "Home Assistant"
-      body: "{{ states('sensor.living_room') }}"</pre>
-        </div>
-        <div class="codeblock">
-          <div class="codelab-h">③ 群晖 / 路由器计划任务</div>
-          <pre>*/10 * * * * /usr/bin/curl -s -X POST \
-  "https://&lt;HOST&gt;/api/fnthink/p/&lt;ENDPOINT_ID&gt;/&lt;SECRET&gt;" \
+      body: "Living room alert"</pre></div>
+        <div class="codeblock"><div class="codelab-h">③ 群晖 / 路由器计划任务</div><pre>*/10 * * * * curl -s -X POST \
+  "https://&lt;HOST&gt;/api/fnthink/p/&lt;ID&gt;/&lt;KEY&gt;" \
   --data-urlencode "title=Cron" \
-  --data-urlencode "body=heartbeat $(date)"</pre>
-        </div>
+  --data-urlencode "body=heartbeat"</pre></div>
       </div>
-      <p class="note">三个入口是同一个：<code>title</code> 与 <code>body</code> 就够，<code>tags</code>、<code>ttl</code>、<code>dedupe</code> 按需加。口令在 URL 的最后一段，可能被反代写进 access log —— 服务端启动时会核对脱敏前缀盖得住这条收单路径，但那段配置仍要你在自己的反代里做，没配之前口令确实会落盘。</p>
+      <p class="note">三个示例共用同一接口，title 与 body 必填，tags、ttl、dedupe 可选。口令位于 URL 末段，请在自有反代中配置 access log 脱敏，避免口令落盘。</p>
     </div>
-  </section>
+  </div>
+</section>
 
-  <!-- REMOTE -->
-  <section id="remote">
-    <div class="s-head center reveal">
-      <div class="eyebrow">Remote Control</div>
-      <h2>远程控制：让另一台设备替你做那件事</h2>
-      <p>与幻念推送同一条链路，按 L1（只读基础状态查询，配对即有）、L2（应用动作，逐项授权）、L3（系统设置，默认全关、逐项授权）三档管理。L2/L3 每次执行前都有一次看得见的撤销机会，执行完回执告诉你做到哪一步；回传结果在发送端分项可读展示。</p>
+<section id="remote">
+  <div class="wrap">
+    <div class="s-head center reveal"><div class="eyebrow">Remote Control</div><h2>远程控制：让另一台设备替你做事</h2><p>与幻念推送同一条加密链路，按 L1 只读状态、L2 应用动作、L3 系统设置三档授权；执行前有可撤销窗口，执行后有两段回执。</p></div>
+    <div class="platforms remote-plats reveal">
+      <div class="plat"><span class="pi" style="background:rgba(70,124,253,.16)">📊</span><div class="pt"><b>L1 只读基础状态</b><small>电量 · 信号 · 网络（配对即有）</small></div></div>
+      <div class="plat"><span class="pi" style="background:rgba(0,209,209,.15)">🎧</span><div class="pt"><b>L2 应用动作</b><small>响铃 · 定位回传（逐项授权）</small></div></div>
+      <div class="plat"><span class="pi" style="background:rgba(255,159,107,.16)">⚙️</span><div class="pt"><b>L3 系统设置</b><small>权限跳转 · 开关（默认全关）</small></div></div>
+      <div class="plat"><span class="pi" style="background:rgba(38,190,110,.16)">🧾</span><div class="pt"><b>两段回执 · 可撤销窗口</b><small>首尾各一条回执，窗口内可取消</small></div></div>
     </div>
-    <div class="platforms reveal">
-      <div class="plat"><span class="pi" style="background:rgba(70,124,253,.16)">📊</span><div><b>L1 只读基础状态</b><small>电量 · 温度 · 信号 · 网络 · 设备信息 · 存储与内存（配对即有）</small></div></div>
-      <div class="plat"><span class="pi" style="background:rgba(0,209,209,.15)">🎧</span><div><b>L2 应用动作</b><small>响铃 · 启停通道 · 回传通知 / 短信 / 通话 / 通讯录 · 立刻定位 · 拍照 · 打开入口</small></div></div>
-      <div class="plat"><span class="pi" style="background:rgba(255,159,107,.16)">⚙️</span><div><b>L3 系统设置</b><small>权限跳转 · 监听 / 收件开关 · 回复通知（默认全关）</small></div></div>
-      <div class="plat"><span class="pi" style="background:rgba(38,190,110,.16)">🧾</span><div><b>两段回执 · 可撤销窗口</b><small>开始 / 结束各一条；状态栏与横幅都能取消</small></div></div>
-    </div>
-    <div class="fnpush reveal">
-      <h3>三档各能做什么</h3>
-      <p class="note">L1 仅支持电量、电池温度、信号、网络、设备信息、存储与内存六项只读查询，不接收参数、无需凭据；L2 对用户开放 10 项应用动作：开关通道、推设备状态、回传最近通知原文、响铃提醒、按关键词搜短信、打开入口、按关键词搜通话记录、立刻定位、拍一张、按关键词搜通讯录；L3 对用户开放 7 项系统设置：通知监听授权、精确闹钟、电池优化豁免、厂商自启动、通知转发监听开关、幻念收件开关、回复通知。旧动作 listener:start / listener:stop 与 L3 监听开关重叠，已隐藏仅作兼容。所有档位共用封闭词表，不在表内一律拒收。</p>
+    <div class="fnpush remote-panel reveal">
       <h3>四道闸，缺一不可</h3>
-      <div class="sec-list" style="margin-top:6px">
-        <div class="sec-item"><div class="sic">🔑</div><div><h4>凭据</h4><p>L1 只读状态查询配对即有、无需凭据；L2 可带可不带；L3 必须携带其一 —— 一把接收端生成、只存哈希的高级密钥，或一份 6 位 / 30 秒的 TOTP（TOTP 由接收端生成、不经服务器，当面扫码交给发送端）。缺失或错误一律拒收。</p></div></div>
-        <div class="sec-item"><div class="sic">⏱️</div><div><h4>延时窗口</h4><p>执行前默认 10 秒（0–60 可调），窗口内可经状态栏通知与界面顶端横幅取消，超时默认执行。你在不在设备前不影响计时 —— 这是给你的一次可见撤销机会，不是再弹一次确认框；它不许被绕过，L3 每次执行同样必须经过这道窗口。</p></div></div>
-        <div class="sec-item"><div class="sic">🚫</div><div><h4>封闭词表</h4><p>L1 的 6 项只读查询、L2 的 10 项应用动作与 L3 的 7 项设置都在契约里逐条列全，不在表内的一律拒收，不做「认不出就先跳过」—— 那等于让对端拿编出来的名字试探这台设备的边界。第三方平台接入端点最高只到 L1。</p></div></div>
-        <div class="sec-item"><div class="sic">🧯</div><div><h4>熔断与留痕</h4><p>每分钟失败 5 次自动降级到 L1；每次执行都写留痕。服务端只保存元数据，指令正文与凭据都不进审计。</p></div></div>
+      <div class="gate-grid">
+        <div class="gate-card"><h4>凭据</h4><p>L1 配对即有、无需凭据；L2 凭据可选；L3 必须携带高级密钥或 6 位 TOTP，缺失或错误一律拒收。</p></div>
+        <div class="gate-card"><h4>延时窗口</h4><p>执行前默认等待 10 秒（0–60 秒可调），状态栏通知与顶部横幅均可取消；L3 每次执行都必须经过此窗口。</p></div>
+        <div class="gate-card"><h4>封闭词表</h4><p>全部指令来自契约固定词表，不在表内一律拒收；第三方端点最高只到 L1。</p></div>
+        <div class="gate-card"><h4>熔断与留痕</h4><p>每分钟失败 5 次自动降级到 L1；每次执行均写留痕，审计只存元数据，不含指令正文与凭据。</p></div>
       </div>
-      <p class="note">两件事要分清：设备身份私钥证明「我是这台设备」，远程执行的高级密钥 / TOTP 授权「这条远程指令」—— 不是同一把。另外 L3 的每项设置分三种落法：grant 是跳系统设置页请你自己点（不可逆动作必须由你完成），toggle 是翻这台设备自己的一项开关，execute 是回复一条通知（由通知监听服务把回复文字填入对应通知的快捷回复框，需携带该通知的 sbnKey 与回复文字）。没有「静默改系统设置」这一档。</p>
-      <p class="note">需要读本机数据的动作（按关键词搜通话记录、按关键词搜本机短信、按关键词搜通讯录、收到指令立刻定位并回传经纬度 / 高度 / 精度与地址、拍一张、回传最近的通知原文）都要先在 L2 里逐项授权（默认关闭）；其中通话记录、通讯录、立刻定位、拍照还在「可被远程读取的内容」页各有独立本机开关（默认关），打开时才向系统申请对应权限，关掉立即生效；拍照需应用处于前台可见。短信搜索要求本机已开启短信监听（直查系统短信库需短信权限），另有默认关闭的「已监听的短信留存」开关可一并搜索已留存的短信（无需额外系统权限）。读到的内容只当一条普通消息回传（有回执、进收件箱），不是把设备的读取权交出去；发送端收到回传后分项可读展示（其中「拍一张」的图像随回传消息带回，超过 32 KiB 时只回文字事实并标注照片未随本条回传）。</p>
+      <details class="remote-detail">
+        <summary>查看三档指令清单与权限细节<span class="plus-sm" aria-hidden="true"></span></summary>
+        <div class="more-body">
+          <h4>三档各能做什么</h4>
+          <ul class="lvl-list"><li>L1（6 项只读查询）：电量、电池温度、信号、网络、设备信息、存储与内存；不接收参数、无需凭据。</li><li>L2（10 项应用动作）：开关通道、推设备状态、回传最近通知、响铃、搜短信、打开入口、搜通话记录、立刻定位、拍一张、搜通讯录。</li><li>L3（7 项系统设置）：通知监听授权、精确闹钟、电池优化豁免、自启动、转发监听开关、幻念收件开关、回复通知。</li></ul>
+          <p>身份私钥证明设备身份，高级密钥或 TOTP 授权单条指令，两者不是同一把。L3 落法分 grant（跳系统设置页由你确认）、toggle（本机开关）与 execute（快捷回复通知）三种，没有静默改系统设置。</p>
+          <p>读取通话、短信、通讯录、定位或拍照需在 L2 逐项授权，并开启对应的本机独立开关与系统权限（拍照需应用前台可见，短信直查需开启短信监听）。回传内容作为普通消息进入收件箱并附回执，照片超过 32 KiB 时仅回文字说明。</p>
+        </div>
+      </details>
     </div>
-  </section>
-  <!-- FAQ -->
+  </div>
+</section>
+
+<!-- FAQ -->
   <section id="faq">
-    <div class="s-head center reveal">
-      <div class="eyebrow">FAQ</div>
-      <h2>常见问题</h2>
-    </div>
-    <div class="faq">
-      <details class="qa reveal"><summary>它会不会上传我的通知或短信内容？<span class="plus"></span></summary><div class="a">默认不会上传；以下边界需要说清：通知与短信内容在设备本地监听、处理与推送，旁路唤醒只在本机比对来源应用与关键词，命中后静默消除通知、不转发、不写消息历史也不保存正文；已安装应用列表也只在本机用于应用筛选、规则匹配、远程触发应用清单与旁路唤醒应用选择。Webhook / 自建应用 / SMTP 邮件三条通道由你的设备直连目标，开发者不存储经这些通道推送的内容。只有启用「幻念推送」或使用已配对设备的远程控制时，消息、回传内容与回执才经你选定的服务器中转：未送达期间正文在服务端加密暂存、最长保留 7 天，送达或到期立即删除，配对口令与身份私钥不上传，审计只保存元数据（不含正文）；L1 六项只读状态查询配对即有，L2/L3 与短信、通话记录、通讯录、最近通知原文、定位、拍照等远程读取默认关闭、逐项授权，L3 每次执行前需经过不可跳过的可撤销窗口并携带凭据。只有你主动注册 / 登录可选账号并绑定设备后，用户名、邮箱、密码哈希（scrypt）、会话 Cookie、可选 TOTP 密文与恢复码哈希、设备绑定与（开启时）设备状态快照才保存在所选站点的独立账号库；开启网页只读收信后，通知标题 / 正文 / 应用 / 包名 / 时间才加密上传到该站点账号库（AES-256-GCM，服务端持有解密子钥，非端到端加密，解锁后只读展示；默认保留 7 天、每账号最多 200 条，实例可配 1–90 天 / 1–1000 条）。账号事务邮件经站点配置的 SMTP 服务发送，人机验证可能使用 Cap / Cloudflare Turnstile / hCaptcha；可在官网个人中心导出数据或自助注销，卸载应用不等于注销账号。逐条边界写在上面「把安全，做进每一层」那一节。</div></details>
-      <details class="qa reveal"><summary>远程控制分哪几档？<span class="plus"></span></summary><div class="a">L1 是消息与只读基础状态查询（电量、电池温度、信号、网络、设备信息、存储与内存），配对即有、无需凭据、不接收参数；L2 是应用动作，默认关闭、逐项勾选，凭据可带可不带；L3 是系统设置，默认全关、逐项开启、每次执行前都要经过可撤销窗口且必须携带高级密钥或 TOTP。L2/L3 动作与 L3 设置都在契约封闭词表内，不在表内一律拒收；读取本机数据的动作也要先在 L2 逐项授权，其中通话记录 / 通讯录 / 定位 / 拍照另有默认关闭的本机开关和系统权限，短信搜索还需开启短信监听。</div></details>
-      <details class="qa reveal"><summary>支持哪些推送平台？<span class="plus"></span></summary><div class="a">Webhook 通道内置适配 11 类平台消息格式（企业微信群机器人、钉钉、飞书、Telegram、Bark、Server酱、PushPlus、ntfy（官方/自建）、Gotify（自建）、Slack、Discord），加上通用自定义 Webhook 共 12 种通道类型；另有独立的企业微信自建应用 / 飞书自建应用通道（凭据换 token → 消息端点的两阶段 API，可配置私有化部署地址）；同时支持 SMTP 邮件推送（SSL/STARTTLS）。此外还有一条自有通道「幻念推送」：把通知送到另一台装了本应用的手机，或由第三方经接入端点推给你（见上方「幻念推送」那一节）。自定义 Webhook 可对接兼容的第三方平台或你自己的服务端。</div></details>
-      <details class="qa reveal"><summary>为什么有时候收不到推送？<span class="plus"></span></summary><div class="a">请依次检查：① 通知访问权限是否开启；② 是否已忽略电池优化（应用会在首次启用时引导）；③ 前台服务是否运行；④ 厂商自启动 / 后台权限是否放行；⑤ Webhook 地址是否正确（设置页可测试）；⑥ 是否被应用筛选或关键词过滤拦截。</div></details>
-      <details class="qa reveal"><summary>需要 root 或特殊权限吗？<span class="plus"></span></summary><div class="a">无需 root。仅需授予通知监听权限，并按需开启短信 / 来电识别、忽略电池优化、开机自启等常规权限即可稳定运行。</div></details>
-      <details class="qa reveal"><summary>是免费的吗？开源吗？<span class="plus"></span></summary><div class="a">完全免费，且在 GitHub 开源（Apache-2.0 许可，供学习交流使用）。欢迎提交 Issue 与 Pull Request 参与共建。</div></details>
+    <div class="wrap">
+      <div class="s-head center reveal">
+        <div class="eyebrow">FAQ</div>
+        <h2>常见问题</h2>
+      </div>
+      <div class="faq">
+        <details class="qa" open><summary><span class="q-t">它会不会上传我的通知或短信内容？</span><span class="plus"></span></summary><div class="a">默认不会上传；以下边界需要说清：通知与短信默认在本机处理，常规转发经你配置的 Webhook / 自建应用 / 邮件直连目标。只有开启幻念推送或远程控制时消息才经你选定的服务器中转（加密暂存、最长保留 7 天、审计不含正文）；只有主动开启网页只读收信，通知才加密归档到可选账号库。具体见上方安全区的 ①–⑥ 场景说明。</div></details>
+        <details class="qa"><summary><span class="q-t">远程控制分哪几档？</span><span class="plus"></span></summary><div class="a">L1 是只读基础状态查询，配对即有、无需凭据；L2 是应用动作，默认关闭、逐项勾选；L3 是系统设置，默认全关、逐项开启且必须携带高级密钥或 TOTP，并经过可撤销窗口。读取本机数据的动作还需额外打开对应的本机开关与系统权限。</div></details>
+        <details class="qa"><summary><span class="q-t">支持哪些推送平台？</span><span class="plus"></span></summary><div class="a">Webhook 覆盖 12 类格式（企业微信、钉钉、飞书、Telegram、Bark、Server酱、PushPlus、ntfy、Gotify、Slack、Discord 与自定义 Webhook）；另有企业微信 / 飞书自建应用、SMTP 邮件，以及设备间直投的幻念推送。</div></details>
+        <details class="qa"><summary><span class="q-t">为什么有时候收不到推送？</span><span class="plus"></span></summary><div class="a">请依次检查：① 通知访问权限与监听运行状态；② 是否忽略电池优化并已放行厂商自启动；③ Webhook / 自建应用 / 邮件 / 幻念推送对应通道地址与凭据是否正确（通道页可测试）；④ 是否被应用筛选、关键词或规则约束拦截。</div></details>
+        <details class="qa"><summary><span class="q-t">需要 root 或特殊权限吗？</span><span class="plus"></span></summary><div class="a">无需 root。仅需授予通知监听权限，并按需开启短信 / 来电识别、忽略电池优化、开机自启等常规权限即可稳定运行。</div></details>
+        <details class="qa"><summary><span class="q-t">是免费的吗？开源吗？</span><span class="plus"></span></summary><div class="a">完全免费，且在 GitHub 开源（Apache-2.0 许可，供学习交流使用）。欢迎提交 Issue 与 Pull Request 参与共建。</div></details>
+      </div>
     </div>
   </section>
-
-  <!-- DOWNLOAD -->
+<!-- DOWNLOAD -->
   <section id="download">
-    <div class="cta reveal">
-      <div class="cta-inner">
-        <h2>现在，就让通知流动起来</h2>
-        <p>下载最新版 APK，几分钟完成配置，再也不错过任何一条重要消息。</p>
-        <div class="cta-actions" style="flex-direction: column; align-items: center; gap: 8px;">
-          <div style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;">
-            <a id="dl-arm64" class="btn btn-primary btn-lg" href="https://github.com/fnthinklevi/noticeTransmit/releases/latest">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13m0 0 4-4m-4 4-4-4M5 21h14"/></svg>
-              下载 arm64
-            </a>
-            <a id="dl-arm32" class="btn btn-ghost btn-lg" href="https://github.com/fnthinklevi/noticeTransmit/releases/latest">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13m0 0 4-4m-4 4-4-4M5 21h14"/></svg>
-              下载 arm32
-            </a>
-            <a id="dl-x86_64" class="btn btn-ghost btn-lg" href="https://github.com/fnthinklevi/noticeTransmit/releases/latest">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13m0 0 4-4m-4 4-4-4M5 21h14"/></svg>
-              下载 x86_64
-            </a>
-            <a id="dl-all" class="btn btn-ghost btn-lg" href="https://github.com/fnthinklevi/noticeTransmit/releases/latest">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13m0 0 4-4m-4 4-4-4M5 21h14"/></svg>
-              下载 全平台
-            </a>
+    <div class="wrap">
+      <div class="cta reveal">
+        <div class="cta-inner">
+          <div class="eyebrow">Get Started</div>
+          <h2>现在，就让通知流动起来</h2>
+          <p>下载最新版 APK，几分钟完成配置，让通知经 Webhook、自建应用、邮件或幻念推送实时抵达。</p>
+          <div class="cta-actions">
+            <a id="dl-arm64" class="btn btn-primary btn-lg cta-main" href="https://github.com/fnthinklevi/noticeTransmit/releases/latest" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span>下载 arm64</span></a>
+            <div class="cta-subrow">
+          <a id="dl-arm32" class="btn btn-ghost" href="https://github.com/fnthinklevi/noticeTransmit/releases/latest" target="_blank" rel="noopener">下载 arm32</a>
+          <a id="dl-x86_64" class="btn btn-ghost" href="https://github.com/fnthinklevi/noticeTransmit/releases/latest" target="_blank" rel="noopener">下载 x86_64</a>
+          <a id="dl-all" class="btn btn-ghost" href="https://github.com/fnthinklevi/noticeTransmit/releases/latest" target="_blank" rel="noopener">下载 全平台</a>
+            </div>
+            <a class="history-link" href="https://github.com/fnthinklevi/noticeTransmit/releases" target="_blank" rel="noopener">全部历史版本</a>
+            <div class="dl-meta"><span id="ver-text">版本 --</span><span class="sep">·</span><span id="ver-size">约 -- MB</span></div>
           </div>
-          <a class="btn btn-ghost btn-lg" href="https://github.com/fnthinklevi/noticeTransmit/releases" target="_blank" rel="noopener">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5A11.5 11.5 0 0 0 .5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.2-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.75.81 1.2 1.84 1.2 3.1 0 4.43-2.7 5.4-5.26 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.2.67.8.56A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5z"/></svg>
-            全部历史版本
-          </a>
-        </div>
-        <div class="dl-meta">
-          <span id="ver-text">版本 --</span>
-          <span>·</span>
-          <span id="ver-size">约 -- MB</span>
-          <span>·</span>
-          <span>arm64 · arm32 · x86_64 · Android 7.0+</span>
         </div>
       </div>
     </div>
   </section>
-</div>
-
-<!-- FOOTER -->
 <footer>
   <div class="wrap">
     <div class="foot">
       <div>
-        <a class="brand" href="#top">
-          <span class="logo"><img src="app_icon.png" alt="通知推送助手"></span>
-          通知推送助手
-        </a>
-        <p class="desc">Android 通知监听与推送工具。开源、免费、默认本地处理，支持 Webhook / 自建应用 / SMTP 邮件 / 幻念推送多通道，另有默认不启用的可选账号与个人中心。让每条通知抵达每个平台。由 幻念团队 fnthinklevi 打造。</p>
+        <a href="#top" class="brand"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="url(#lg2)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><defs><linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b90ff"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span>通知推送助手</a>
+        <p class="desc">Android 通知监听与推送工具。开源免费、默认本地处理，支持 Webhook / 自建应用 / SMTP 邮件 / 幻念推送多通道，另有默认不启用的可选账号。由 幻念团队 fnthinklevi 打造。</p>
       </div>
       <div>
         <h5>产品</h5>
-        <ul>
-          <li><a href="account.html" id="accountFootLink">账号登录</a></li>
-          <li><a href="#features">功能特性</a></li>
-          <li><a href="#how">工作原理</a></li>
-          <li><a href="#security">安全加固</a></li>
-          <li><a href="#download">下载</a></li>
-        </ul>
+        <ul><li><a href="account.html" id="accountFootLink">账号登录</a></li><li><a href="#features">功能特性</a></li><li><a href="#fnthink">幻念推送</a></li><li><a href="#remote">远程控制</a></li><li><a href="#how">工作原理</a></li><li><a href="#download">下载</a></li></ul>
       </div>
       <div>
         <h5>资源</h5>
-        <ul>
-          <li><a href="https://github.com/fnthinklevi/noticeTransmit" target="_blank" rel="noopener">GitHub 仓库</a></li>
-          <li><a href="https://github.com/fnthinklevi/noticeTransmit/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">贡献指南</a></li>
-          <li><a href="https://github.com/fnthinklevi/noticeTransmit/blob/main/SECURITY.md" target="_blank" rel="noopener">安全政策</a></li>
-          <li><a href="https://github.com/fnthinklevi/noticeTransmit/issues" target="_blank" rel="noopener">反馈问题</a></li>
-        </ul>
+        <ul><li><a href="https://github.com/fnthinklevi/noticeTransmit" target="_blank" rel="noopener">GitHub 仓库</a></li><li><a href="https://github.com/fnthinklevi/noticeTransmit/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">贡献指南</a></li><li><a href="https://github.com/fnthinklevi/noticeTransmit/blob/main/SECURITY.md" target="_blank" rel="noopener">安全政策</a></li><li><a href="https://github.com/fnthinklevi/noticeTransmit/issues" target="_blank" rel="noopener">反馈问题</a></li></ul>
       </div>
     </div>
-    <div class="foot-bot">
-      <span>© 2026 幻念团队 fnthinklevi · 通知推送助手</span>
-      <span class="mono">Apache-2.0 License · Built with Flutter</span>
-    </div>
+    <div class="foot-bot"><span>© 2026 幻念团队 fnthinklevi · 通知推送助手</span><span class="mono">Apache-2.0 · Built with Flutter</span></div>
   </div>
 </footer>
-
-<div class="totop" id="totop" title="返回顶部">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg>
-</div>
+<button class="totop" id="totop" title="返回顶部" aria-label="返回顶部"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
 
 <script>
 /* ---- Nav scroll state + to-top ---- */
@@ -979,6 +870,22 @@ addEventListener('scroll',()=>{if(navLinks.classList.contains('open'))setMenu(fa
       }
     }
   } catch (_) { /* 全部失败：保留中性占位 */ }
+})();
+</script>
+<script>
+/* Feature category filter: progressive enhancement over static cards */
+(function(){
+  var chips = document.querySelectorAll('.feat-chip');
+  var cards = document.querySelectorAll('#featureGrid .feature-card');
+  chips.forEach(function(chip){
+    chip.addEventListener('click', function(){
+      var f = chip.getAttribute('data-filter');
+      chips.forEach(function(c){ c.classList.toggle('active', c === chip); });
+      cards.forEach(function(card){
+        card.hidden = f !== 'all' && card.getAttribute('data-cat') !== f;
+      });
+    });
+  });
 })();
 </script>
 <script src="account-entry.js"></script>

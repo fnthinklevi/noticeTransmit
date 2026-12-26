@@ -244,3 +244,32 @@ textarea { resize: vertical; min-height: 78px; }
   .device-item { padding: 14px; }
   .archive-item { padding: 12px; }
 }
+
+/* 视觉精修（只改样式，不改 DOM / 行为）：让表单列宽、主按钮与设备卡动作对齐 */
+[hidden] { display: none !important; }
+
+/* 窄登录/注册卡：主提交按钮整宽，链接行与表单之间有干净分隔 */
+.card.narrow form > .actions:not(.between) { justify-content: stretch; }
+.card.narrow form > .actions:not(.between) .btn.primary { flex: 1 1 auto; }
+.card.narrow form + .actions { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line-soft); }
+
+/* 个人中心子表单：统一 440px 表单列，按钮紧跟输入框左下方，不再拉出整屏宽输入框 */
+.card > h2.section-title { margin-bottom: 16px; }
+.card > h2.section-title + .section-sub { margin-top: -10px; margin-bottom: 16px; }
+.sub-block h3 { margin: 0 0 10px; font-size: 15.5px; color: var(--ink); }
+.sub-block form .field, .sub-block > .field { max-width: 440px; }
+.sub-block form > .actions, .sub-block > .actions { max-width: 440px; justify-content: flex-start; margin-top: 14px; }
+.sub-block .totp-setup { max-width: 560px; }
+.unsafe-zone form .field { max-width: 440px; }
+
+/* 设备卡：备注输入行限宽，「信任设备 / 解绑」动作按钮并排而不是各占一行 */
+.device-alias-form { max-width: 460px; }
+.device-item > .actions { display: inline-flex; margin-top: 14px; margin-right: 8px; vertical-align: top; }
+
+/* 页脚长说明限宽居中，避免宽屏下一行拉到 1200px */
+.foot { max-width: 860px; margin-left: auto; margin-right: auto; line-height: 1.7; }
+
+@media (max-width: 720px) {
+  .sub-block form .field, .sub-block > .field, .sub-block form > .actions, .sub-block > .actions { max-width: 100%; }
+  .device-alias-form { max-width: 100%; }
+}
