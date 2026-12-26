@@ -98,9 +98,6 @@ cd server; npm test; cd ..
 # release_local.sh 阶段 0.5 每次发版自动统一盖章
 cd server; npm run server:stamp; npm run server:manifest; npm run server:verify; cd ..
 
-# 公开文档读数（README 例数 / 文件数 / LOC）现算
-python tools/gen_readings.py --collect
-
 # 本地半自动发版（构建 4 包 + 纯净度/版本号/模拟器闸门 + 回填两站清单）
 & "d:\Program Files\Git\bin\bash.exe" .github/scripts/release_local.sh A.B.C
 
@@ -115,7 +112,7 @@ $env:RELEASE_REUSE_BUILD="1"; & "d:\Program Files\Git\bin\bash.exe" .github/scri
 - **构建号与站点清单允许暂时脱节**：`server/data/version.cn.json` / `version.global.json` 的 `latestBuild` 是「已上架的最新包」，不随本地构建走，由 `release_local.sh` 发版阶段 3 按 pubspec 现值自动回填（旧 `version.json` 同理）。所以开发期 pubspec 比清单大若干是**正常状态**；CI `analyze` 的 Version consistency check 传 `--allow-build-ahead` 放行「pubspec build > 清单 build」但仍拦截版本/回退常量不一致，**只有发版闸门要求完全回齐**（`release_local.sh` 调脚本时不带此参数），别为了让检查变绿去手改清单。
 - `server/` 头块里的 `@version` / `@fileVersion` **禁止手改**，由 `server:stamp` 生成；`@version` 取 `SERVER_VERSION` 环境变量 → `--version` 参数 → 根 `pubspec.yaml` 版本（去 `+N` 并补 `v`）→ 现有清单兜底，**不取 git tag**；`server:verify` 只判红、不自动改；`release_local.sh` 阶段 0.5 每次发版自动跑三连（42 个清单文件按当前发版版本统一 `@version`）。
 - 服务端只能在本地/CI 跑 stamp / manifest；服务器上没有 `server/tools/` 与 `.git`。
-- 公开文档里的读数（例数 / 文件数 / LOC）由 `python tools/gen_readings.py --collect` 现算，别手抄旧数。
+- 公开文档不写死用例数 / 文件数 / LOC 等易漂移统计数字；需要时以测试或 CI 实际输出为准（原读数校平脚本已移除）。
 - 单架构 APK 必须纯净：`FLUTTER_TARGET_PLATFORM` 与 `--target-platform` 同时给；融合包要先置空变量 + `gradlew --stop` 再显式传三平台。
 - **本地发版模拟器五版本全覆盖**：`release_local.sh` 阶段 6 / 6.2 / 6.5 固定逐台跑 `api24_pixel6`、`api31_pixel6`、`ci_api34_pixel6`、`flutter_emulator`（API 36）、`api37_pixel6`；单跑 `release_emulator.sh` / `release_matrix.sh` / `release_androidtest.sh` 默认 `ci_api34_pixel6`，指定 AVD 不存在直接报错、不回落第一个 AVD。`tools/t22_overlay_upgrade.sh` 启动模拟器后按 `adb emu avd name` 对齐 serial（不再写死 `emulator-5554`）；涉及迁移/配置/密钥改动的发版五台 AVD 全跑，纯业务改动按原约定只在默认 AVD 留档；`tools/t09_stamp.dart` 真实盖章固定 `ci_api34_pixel6` 一次。
 

@@ -168,7 +168,7 @@ It covers three toolchains:
   ```bash
   cd server
   node --check server.js      # syntax self-check
-  npm test                    # HTTP contract tests (jest; counts in §8.1 readings table)
+  npm test                    # HTTP contract tests (jest)
   npm run format:check        # Prettier; or npm run format to fix in place
   npm start                   # run locally and hit /health
   ```
@@ -237,39 +237,10 @@ Extra things CI does (optional locally):
 
 ## 8. Test System & Guard Conventions
 
-### 8.1 Test baseline (readings table · single source)
+### 8.1 Test baseline
 
-The only author of these numbers is `tools/gen_readings.py` (T182): after running the suites
-locally, regenerate this block with `--emit` / `--fix`; the last step of CI (analyze.yml) runs
-`--check --strict` against the four public docs — on pushes to the repository itself any drift is
-auto-levelled and committed back, while PR / fork runs fail the build and ask for a local `--fix`.
-Do not copy numbers by hand, and do not keep a second readings list anywhere else.
-
-<!-- readings:v1 (generated & checked by tools/gen_readings.py; CI --check blocks manual edits)
-| Reading | Value |
-|---|---|
-| Dart unit tests (flutter test) | 4341 <!--k:dart_tests--> |
-| Dart test files (test/) | 380 <!--k:dart_test_files--> |
-| fnthink_push package tests | 614 <!--k:push_tests--> |
-| Kotlin JVM unit tests | 1139 <!--k:kotlin_tests--> |
-| Kotlin test classes | 151 <!--k:kotlin_classes--> |
-| Server contract tests (jest) | 1110 <!--k:jest_tests--> |
-| Server test suites | 57 <!--k:jest_suites--> |
-| l10n keys (zh; en locked to same count) | 2208 <!--k:l10n_keys--> |
-| Dart lines (lib/) | 113786 <!--k:dart_loc_lib--> |
-| Dart test lines (test/) | 111603 <!--k:dart_loc_test--> |
-| Kotlin lines (android main) | 30213 <!--k:kotlin_loc_main--> |
-| Kotlin test lines (android test) | 24379 <!--k:kotlin_loc_test--> |
-| App version (pubspec) | 1.6.13+230 <!--k:app_version--> |
-| Database schema version | 32 <!--k:db_version--> |
-| Flutter (CI pin) | 3.50.4 <!--k:flutter_version--> |
-| Dart SDK floor (pubspec) | 3.14.0 <!--k:dart_sdk--> |
-| Android Gradle Plugin | 9.5.3 <!--k:agp--> |
-| Gradle (wrapper) | 9.9.4 <!--k:gradle--> |
-| Node.js (server engines) | >=24 <!--k:node_engine--> |
-<!-- /readings -->
-
-Entry-point commands are in the Section 7 checklist; run `flutter pub get` before testing.
+Do not hard-code volatile counts (test cases, files, LOC, etc.) in public docs; use the actual output of the local
+test commands and CI instead. Entry-point commands are in the Section 7 checklist; run `flutter pub get` before testing.
 
 ### 8.2 On-device tests (manual trigger only)
 

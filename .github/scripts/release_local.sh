@@ -179,8 +179,8 @@ fi
 # ── 阶段 0.8：发版前置快速预检（1.6.13 起硬性；防长构建后才发现断言/文案问题）──
 hr; echo "── 阶段 0.8：发版前置快速预检 ──"
 PREFLIGHT_OK=1
-if flutter test test/services/whats_new_test.dart test/architecture/whats_new_guard_test.dart test/architecture/doc_readings_consistency_test.dart test/architecture/release_gate_emulator_test.dart > /tmp/rel_preflight_flutter.log 2>&1; then
-    ok "快速预检：更新弹窗/文档读数/发版闸门守卫通过"
+if flutter test test/services/whats_new_test.dart test/architecture/whats_new_guard_test.dart test/architecture/doc_consistency_test.dart test/architecture/release_gate_emulator_test.dart > /tmp/rel_preflight_flutter.log 2>&1; then
+    ok "快速预检：更新弹窗/文档一致性/发版闸门守卫通过"
 else
     fail "快速预检失败：Flutter 关键断言（见 /tmp/rel_preflight_flutter.log）—— 先修再跑，尚未进入构建"
     PREFLIGHT_OK=0

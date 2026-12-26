@@ -53,7 +53,7 @@
 
 **第三条线：远程控制。** 由已配对的另一台设备下发指令，按 L1（只读基础状态查询，配对即有）/ L2（应用动作，逐项授权）/ L3（系统设置，默认全关、逐项授权）三档管理。L2/L3 每次执行前有可撤销的延时窗口（默认 10 秒，0–60 可调），执行结果两段回执；L1 六项查询不接收参数、无需凭据。
 
-全应用中英双语国际化（2238 词条 × 2 语言）。Apache License 2.0 开源，免费无广告。
+全应用中英双语国际化（`app_zh.arb` / `app_en.arb` 键集合由 CI 锁定一致）。Apache License 2.0 开源，免费无广告。
 
 ---
 
@@ -116,8 +116,8 @@
 - 📱 **桌面小组件升级** —— 布局与视觉全面美化（状态圆环 / 提示胶囊 / 当日计数），系统添加弹窗带预览与说明，不支持一键添加的桌面自动弹出分品牌分步引导；短信监听设置中心（监听开关 / 验证码开关 / 监听卡选择）
 - 🖼️ **桌面图标切换** —— 内置 17 款图标 × 中英双语标签 = 34 个 launcher 图标别名，应用内一键切换
 - 🌙 **深色模式** —— 浅色 / 深色 / 跟随系统三种
-- 🌐 **多语言国际化** —— 中英双语（`app_zh.arb` / `app_en.arb` 各 2238 词条，gen-l10n 生成，CI 锁定两侧键集合一致），设置页自由切换；语言标签同步下发原生侧，常驻通知与推送文案随之切换
-- 📄 **文本选择菜单多机型适配** —— 全部 36 处文本组件的选择菜单按钮文案（复制/剪切/粘贴/全选/分享）统一为应用内词条，消除厂商 ROM 上按钮显示英文或空白的问题
+- 🌐 **多语言国际化** —— 中英双语（`app_zh.arb` / `app_en.arb`，gen-l10n 生成，CI 锁定两侧键集合一致），设置页自由切换；语言标签同步下发原生侧，常驻通知与推送文案随之切换
+- 📄 **文本选择菜单多机型适配** —— 全部文本组件的选择菜单按钮文案（复制/剪切/粘贴/全选/分享）统一为应用内词条，消除厂商 ROM 上按钮显示英文或空白的问题
 - 📊 **推送统计统一** —— 首页 / 更多页 / 状态栏三处统计共用同一数据源，当日计数实时同步
 - ⏸️ **一键暂停推送** —— 常驻通知 Action 按钮暂停/恢复（监听继续，仅停止发送），状态持久化；暂停期间的消息在历史中标为"用户暂停推送"，可一键"现在推送"补推
 - 🔄 **常驻通知状态机** —— 开始/停止/进程终止/自启动保活/权限缺失 5 场景统一显隐逻辑
@@ -285,18 +285,18 @@ L1 只做上述六项只读查询，不改设置，也不读通知原文 / 短�
 | 状态管理 / 依赖注入 | get_it (^9.3.0) + Service 类 |
 | 本地数据库 | sqflite_sqlcipher (^3.4.1) · SQLCipher AES-256 · schema v32 / 12 张表 |
 | 键值存储 | shared_preferences (^2.5.6) · flutter_secure_storage (^11.2.0，v11 移除 AndroidX EncryptedSharedPreferences 后端，沿用自定义 cipher 与默认键前缀，可读取 v10 已落盘数据) · 原生 SecurePrefs 走 androidx.security 1.1.0 |
-| 原生服务 | Kotlin 2.5.0（Android），主源码 121 个 Kotlin 文件 |
+| 原生服务 | Kotlin 2.5.0（Android） |
 | 网络请求 | http（Dart） / OkHttp 5.5.1（Kotlin） |
 | 邮件发送 | com.sun.mail:android-mail 1.6.8（SMTP） |
 | 通知监听 | NotificationListenerService |
 | 后台保活 | Foreground Service + 长轮询 / SSE 门铃（空闲 `/poll` hold 25s；`/stream` 健康时轮询空闲退到 300s；屏幕灭且「锁屏持续接收」开启时由服务持 `PARTIAL_WAKE_LOCK`）；电量白名单 + 开机自启 |
 | 后台任务 | workmanager ^0.10.11（每日归档 + 兜底唤醒） |
 | 协程 | kotlinx.coroutines（SupervisorJob + Dispatchers.IO） |
-| 跨端通信 | MethodChannel `com.fnthink.notice/notification`（154 个方法 · 9 个 ChannelHandler + 2 个 Worker + 常驻服务引擎 3 个回报口） |
+| 跨端通信 | MethodChannel `com.fnthink.notice/notification`（ChannelHandler + Worker + 常驻服务引擎回报口） |
 | **协议契约** | `server/protocol/fnthink-v1.json`（单一真值，随服务端一起部署）＋ `protocol/fnthink-vectors-v1.json`（跨端向量表） |
-| **共享协议包** | `packages/fnthink_push`（30 个 Dart 文件：lib 16 + test 14，两端与 CLI 共读同一份契约与向量） |
+| **共享协议包** | `packages/fnthink_push`（契约校验与向量断言，两端与 CLI 共读同一份契约与向量） |
 | **身份与签名** | Ed25519（AndroidKeyStore 硬件背书，API 33+；30–32 走 KeyStore 包裹软件密钥） |
-| 国际化 | gen-l10n + ARB（zh / en 各 2238 词条） |
+| 国际化 | gen-l10n + ARB（zh / en 键集合由 CI 锁定一致） |
 | 崩溃统计 | 腾讯 Bugly 4.1.9.7（默认关闭） |
 | 服务端 | Node.js 24 LTS（`engines: >=24`）+ Express 5.x（Token 鉴权 + 二步验证 + 可选账号体系 + 幻念协议面）/ GitHub Pages 静态部署 |
 | 服务端依赖 | bcryptjs · capjs-core · cors · dotenv · express · nodemailer · otplib · qrcode |
@@ -304,7 +304,7 @@ L1 只做上述六项只读查询，不改设置，也不读通知原文 / 短�
 | 数据加密 | Node.js crypto（AES-256-GCM，可选账号 TOTP 与网页归档使用 HKDF 派生子钥）/ AndroidKeyStore + flutter_secure_storage |
 | 构建工具 | Gradle 9.9.4 + AGP 9.5.3 + JDK 21 · minSdk 24 / compileSdk 37 / targetSdk 37 · Kotlin 由 AGP 内置编译（Kotlin 2.5.0 走 classpath 钉版） |
 | 代码质量 | flutter_lints ^6.0.0 · dart format · ktlint 1.8.0 · prettier 3.10.3 · Android lint（含 baseline） |
-| 测试 | flutter test（Dart 单测）· JUnit（Kotlin JVM 单测）· jest + supertest（服务端契约测试）· integration_test（例数见「质量保障与 CI」的读数表） |
+| 测试 | flutter test（Dart 单测）· JUnit（Kotlin JVM 单测）· jest + supertest（服务端契约测试）· integration_test（设备侧冒烟与发版闸门） |
 | CI/CD | GitHub Actions（analyze / build-apk / integration_test / deploy-pages） |
 | APK 签名 | Gradle signingConfig：V1+V2+V3 全开，密钥仅由环境变量或 `android/key.properties` 注入 |
 
@@ -342,14 +342,14 @@ L1 只做上述六项只读查询，不改设置，也不读通知原文 / 短�
 
 ```
 noticeTransmit/
-├── lib/                                  # Flutter 端（267 个 Dart 文件，含 4 个 gen-l10n 产物）
+├── lib/                                  # Flutter 端（含 gen-l10n 生成产物）
 │   ├── main.dart                         # 主入口（初始化顺序 + WorkManager 注册）
 │   ├── update_manager.dart               # 应用内更新（多源回退 + sha256 校验）
-│   ├── database/database_helper.dart     # SQLCipher schema v32（12 张表）
+│   ├── database/database_helper.dart     # SQLCipher schema v32
 │   ├── di/service_locator.dart           # get_it 服务注册
-│   ├── l10n/arb/                         # app_zh.arb · app_en.arb（各 2238 词条 + 生成代码）
-│   ├── models/                           # 数据模型（12 个文件）
-│   ├── pages/                            # 页面（62 个文件）
+│   ├── l10n/arb/                         # app_zh.arb · app_en.arb（中英 ARB + 生成代码）
+│   ├── models/                           # 数据模型
+│   ├── pages/                            # 页面
 │   │   ├── main_page*.dart               # 首页（actions / dialogs / update 同前缀拆分）
 │   │   ├── fnthink_push_page.dart · fnthink_channel_list_page.dart · fnthink_receive_page.dart
 │   │   │                                 # 幻念推送：开关 / 通道 / 收货（远程控制指令从这一档进）
@@ -363,7 +363,7 @@ noticeTransmit/
 │   │   │                                 # 可选账号：登录/2FA/绑定/个人中心、人机验证、扫码
 │   │   ├── notification_forwarding_settings_page.dart · app_filter_page.dart · keywords_page.dart
 │   │   └── backup_restore_page.dart · permission_settings_page.dart · privacy_policy_page.dart · more_page.dart
-│   ├── services/                         # 服务层（139 个文件）
+│   ├── services/                         # 服务层
 │   │   ├── platform_channel.dart         # MethodChannel 统一声明
 │   │   ├── fnthink_receive_coordinator.dart  # 幻念协调者（发货 / 收货 / 轮询 / 记录）
 │   │   ├── fnthink_stream_service.dart   # SSE 门铃（一次性票 / 心跳 / 断线退避 / 重连换票）
@@ -375,13 +375,13 @@ noticeTransmit/
 │   │   ├── filter_service.dart · rule_template_service.dart · rule_trace.dart
 │   │   └── archive_worker.dart · pinned_http_client.dart · secure_storage_service.dart · icon_service.dart …
 │   ├── theme/                            # 主题（app_colors.dart / app_theme.dart）
-│   └── widgets/                          # 可复用组件（42 个：AppRoot 装配点 + iOS 弹层族 + 选择菜单 + 配对二维码）
-├── packages/fnthink_push/                # 共享协议包（30 个 Dart 文件：lib 16 + test 14）
+│   └── widgets/                          # 可复用组件（AppRoot 装配点 + iOS 弹层族 + 选择菜单 + 配对二维码）
+├── packages/fnthink_push/                # 共享协议包
 │   └── lib/src/                          # 契约读取 / 校验 / 向量，两端与 CLI 共读
 ├── protocol/                             # 跨端协议向量表
 │   └── fnthink-vectors-v1.json           # 跨端向量表（两端各断言一遍；契约真值在 server/protocol/fnthink-v1.json）
 ├── android/app/src/
-│   ├── main/kotlin/com/fnthink/notice/   # 原生主源码（121 个 Kotlin 文件）
+│   ├── main/kotlin/com/fnthink/notice/   # 原生主源码
 │   │   ├── MainActivity.kt               # MethodChannel 分发入口
 │   │   ├── NotificationMonitorService.kt  # 通知监听服务（含幻念族的主备路由与转发）
 │   │   ├── NotificationProcessor.kt · BatteryMonitor.kt
@@ -391,8 +391,8 @@ noticeTransmit/
 │   │   ├── RuleEngine.kt · FilterEngine.kt · TemplateEngine.kt
 │   │   ├── RetryQueue.kt · DelayedPushManager.kt · MergePushManager.kt
 │   │   ├── ConfigManager.kt · SecurePrefs.kt · NetworkClient.kt
-│   │   └── channels/                     # 9 个 handler（配置 35 / 权限 44 / 设备 17 / 文件 12 / 统计 7 / 远程动作 2
-│   │                                     #   / 幻念 24 / 远程执行 7 / 镜像失效 1 ＝ 149 个方法；+2 个 Worker 各 1 + 服务引擎 3 ＝ 154）
+│   │   └── channels/                     # ChannelHandler：配置 / 权限 / 设备 / 文件 / 统计 / 远程动作
+│   │                                     #   / 幻念 / 远程执行 / 镜像失效；另有 Worker 与常驻服务引擎回报口
 │   ├── test/                             # Kotlin JVM 单测
 │   └── androidTest/                      # 仪器测试
 ├── server/                               # 服务端（更新服务 + TOTP 后台 + 可选账号体系 + 幻念协议面）
@@ -405,7 +405,7 @@ noticeTransmit/
 │   ├── data/version.json                # 版本信息（版本/构建号/sha256/多架构下载地址）
 │   └── README.md · GITHUB_PAGES.md       # 部署文档（中英各一份）
 ├── test/                                # Dart 测试
-├── integration_test/                    # 设备侧冒烟（5 个文件，含发版闸门）
+├── integration_test/                    # 设备侧冒烟（含发版闸门）
 ├── docs/                                # server_deploy_and_update_guide.md · cert_rotation_runbook.md · release_regression_matrix.md（路线图等内部流水不入库）
 ├── .github/                             # workflows/（CI）与 scripts/（格式、版本一致性、本地发版）
 ├── assets/                              # 图标资源
@@ -493,43 +493,15 @@ flutter test integration_test/smoke_test.dart
 
 - **Dart 单元测试**（`test/`）：架构契约（启动顺序、launcher manifest、跨端通道方法齐平、幻念镜像键名守卫）、数据库 schema 与迁移、备份/送达/过滤黄金用例、页面 widget 测试
 - **共享协议包测试** —— `packages/fnthink_push`：契约校验与向量断言，两端各跑一遍
-- **Kotlin JVM 单元测试**（`android/app/src/test/`）：双端规则匹配一致性由 `rule_engine_golden.json` 66 条黄金用例锁定，通道行为由 `channel_behavior_golden.json` 逐字节快照锁定
+- **Kotlin JVM 单元测试**（`android/app/src/test/`）：双端规则匹配一致性由 `rule_engine_golden.json` 黄金用例锁定，通道行为由 `channel_behavior_golden.json` 逐字节快照锁定
 - **服务端契约测试**（`server/test/`，jest + supertest）：管理端登录 / TOTP 启用与恢复码消费 / 会话失效 / IP 封锁、可选账号体系（注册登录与风控、人机验证、邮件令牌、TOTP、设备绑定与状态上报、导出注销、网页归档、同账号快捷请求、可信设备确认），以及幻念协议面路由
 - **设备侧测试** —— `integration_test/smoke_test.dart` 主链路冒烟（启动 → 注入 → 通知页 → 送达状态 → 历史 → 服务启停 → 导出），加 `android/app/src/androidTest` 仪器测试，由 `integration_test.yml` 在 API 34 与 API 37.0 / x86_64 / Pixel 6 模拟器上触发
-
-**读数表（单一来源）**：下面这块由 `tools/gen_readings.py` 生成与校验（T182）——
-例数 / 文件数 / LOC / 版本号不再手抄：CI（analyze.yml）末步 `--check --strict` 对四份公开文档对账，
-push 到仓库本体时漂移由 CI 自动校平并回写（`--fix`），PR / fork 场景判红、要求本地 `--fix`；不再需要人工校平批次。
-
-<!-- readings:v1（tools/gen_readings.py 生成与校验；手改会被 CI --check 拦下）
-| 读数 | 值 |
-|---|---|
-| App 全量测试（flutter test） | 4341 例 <!--k:dart_tests--> |
-| App 测试文件数（test/） | 380 个 <!--k:dart_test_files--> |
-| 幻念推送包测试（fnthink_push） | 614 例 <!--k:push_tests--> |
-| Kotlin JVM 单元测试 | 1139 例 <!--k:kotlin_tests--> |
-| Kotlin 测试类数 | 151 类 <!--k:kotlin_classes--> |
-| 服务端契约测试（jest） | 1110 例 <!--k:jest_tests--> |
-| 服务端测试套件数 | 57 套件 <!--k:jest_suites--> |
-| l10n 词条（zh；en 同数锁定） | 2238 条 <!--k:l10n_keys--> |
-| Dart 源码行数（lib/） | 113786 行 <!--k:dart_loc_lib--> |
-| Dart 测试行数（test/） | 111603 行 <!--k:dart_loc_test--> |
-| Kotlin 源码行数（android main） | 30213 行 <!--k:kotlin_loc_main--> |
-| Kotlin 测试行数（android test） | 24379 行 <!--k:kotlin_loc_test--> |
-| 应用版本（pubspec） | 1.6.13+230 <!--k:app_version--> |
-| 数据库 schema 版本 | 32 v <!--k:db_version--> |
-| Flutter（CI pin） | 3.50.4 <!--k:flutter_version--> |
-| Dart SDK 地板（pubspec） | 3.14.0 <!--k:dart_sdk--> |
-| Android Gradle Plugin | 9.5.3 <!--k:agp--> |
-| Gradle（wrapper） | 9.9.4 <!--k:gradle--> |
-| Node.js（server engines） | >=24 <!--k:node_engine--> |
-<!-- /readings -->
 
 **CI 工作流**（`.github/workflows/`，均运行于 `ubuntu-24.04`）：
 
 - **`analyze.yml`（PR 门禁）** —— `flutter analyze --fatal-infos`（按退出码判红）→ 版本一致性 → 发版闸门行为测试 → Dart 单测 → 嵌套包单测 → Android JVM 单测 → Android lint → 服务端契约测试 → 三路格式校验 → 覆盖率产物
 - **`build-apk.yml`（`v*` tag 或手动触发）** —— 前置 analyze → **4 架构 APK 构建**（arm64 ≈ 29MB / arm32 ≈ 25MB / x86_64 ≈ 31MB / all ≈ 80MB）→ 签名 → ABI 纯净度双闸 → **自动创建 GitHub Release**（中英双语 changelog + 4 个 APK assets）
-- **`integration_test.yml`（发版后必跑 + 每周二 03:00 UTC）** —— 双 job：① device-basic（smoke 4 例硬闸门 + connectedAndroidTest 软警告）；② walkthrough（release_walkthrough_test.dart **24 步全功能点击闸门**，覆盖历史页/三族通道 CRUD/规则约束/备份往返）。v1.6.6 起首次全绿（Run #24）
+- **`integration_test.yml`（发版后必跑 + 每周二 03:00 UTC）** —— 双 job：① device-basic（smoke 硬闸门 + connectedAndroidTest 软警告）；② walkthrough（release_walkthrough_test.dart **全功能点击闸门**，覆盖历史页/三族通道 CRUD/规则约束/备份往返）。
 - **`deploy-pages.yml`（`server/public/**` 或 `server/data/version.json` 变更 / 手动触发）** —— 零运维静态版本源发布
 - **格式统一** —— `.github/scripts/check_format.sh` 本地与 CI 跑同一支：`dart format` + ktlint 1.8.0 + prettier 3.10.3
 - **版本一致性闸门** —— `.github/scripts/check_version_consistency.sh` 比对 `pubspec.yaml` / `update_manager.dart` / `MainActivity.kt` / `server/data/version.json` 四处版本与 build 号，并校验 `version.json` 的 sha256 字段完备性、官网 i18n 覆盖、README 依赖标注与 zh/en ARB 键集合一致

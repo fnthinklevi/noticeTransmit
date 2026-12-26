@@ -7,10 +7,6 @@ on:
     branches: [ main, master, develop ]
   workflow_dispatch:
 
-# 读数末步在 push 到仓库本体时要回推「自动校平」提交；其余步骤仍只需读权限。
-permissions:
-  contents: write
-
 jobs:
   analyze:
     name: Flutter Analyze
@@ -18,10 +14,6 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
-        with:
-          # 读数末步在 push 场景会把自动校平的提交回推；回推被拒时要 rebase 重试，
-          # 而浅克隆（默认 depth=1）拿不到 merge-base ⇒ 这里取全量历史。
-          fetch-depth: 0
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -63,11 +55,7 @@ jobs:
         run: |
           dart pub get
           dart analyze --fatal-infos
-          # 同上：--reporter 显式写，push_tests 的计数与根工程共用同一支 parse_flutter_log。
-          dart test --reporter compact > push_test_output.log 2>&1; EC=$?
-          tail -5 push_test_output.log
-          if [ $EC -ne 0 ]; then exit $EC; fi
-          # 同上：计数交给末步的 --push-log，这里不再另写一份 grep。
+          dart test --reporter compact
 
       - name: Version consistency check
         # 开发期构建号每构建一次 +1，会领先站点清单（已上架包）；CI 放行 ahead，
@@ -104,33 +92,8 @@ jobs:
           echo "✅ dlopen('libsqlite3.so') OK，版本：$(python3 -c "import ctypes; l=ctypes.CDLL('libsqlite3.so'); l.sqlite3_libversion.restype=ctypes.c_char_p; print(l.sqlite3_libversion().decode())")"
 
       - name: Run unit tests
-        run: |
-          set +e
-          # ⚠ --reporter 必须显式写。上一版没写，靠默认值：默认 reporter 随 Flutter 版本与
-          # 是否 TTY 变（CI 是 3.50.4、非 TTY），一旦落到 expanded/github 就没有 `+N` 汇总行，
-          # 于是 shell grep 与 gen_readings.py 的 parse_flutter_log 在同一份 log 上双双取空
-          # ⇒ READINGS_DART_TESTS 写成空串 ⇒ 闸门报"当前无采集来源"（2026-10-24 实测）。
-          flutter test --no-pub --coverage --reporter compact > test_output.log 2>&1
-          EXIT_CODE=$?
-          set -e
-          cat test_output.log
-          # 不再有 guard/平台差异豁免清单：2026-11-22 用 Linux Flutter 在 WSL 实跑 9 个
-          # 原豁免文件，8 个架构 guard 全绿；最后一项 busy_timeout 的平台差异经定位是
-          # "Linux 的 libsqlite3 + ffi 在同进程锁冲突时会立即返回 SQLITE_BUSY（12–18ms），
-          # Windows 则等满 300ms"，用例已改为钉"PRAGMA 设上 + 错误可判 + 在持有者放手前回来"，
-          # 不再钉某个平台的等待时长。此后任何 [E] 或非零退出都判红。
-          TOTAL_FAIL=$(grep -cE '\[E\]' test_output.log 2>/dev/null || true)
-          echo "FAIL 统计：总计 $TOTAL_FAIL，flutter test 退出码 $EXIT_CODE"
-          if [ "$EXIT_CODE" -ne 0 ] || [ "$TOTAL_FAIL" -gt 0 ]; then
-            echo "❌ 测试失败（无豁免清单），判定为回归："
-            grep -E '\[E\]' test_output.log || true
-            exit 1
-          fi
-          echo "✅ 所有测试通过"
-          # 计数不在这里做：交给末步把 test_output.log 喂给 gen_readings.py 的
-          # parse_flutter_log（唯一作者）。上一版这里另写一份 shell grep，只取 `+N`
-          # 不含 `~S`，而工具里 env 优先级最高 ⇒ 一旦有用例被 skip，这份复制品就会
-          # **盖住**正确读数（2026-10-24：CI 取到 3413，真值 3413+4=3417）。
+        # 任何用例失败或非零退出都判红（不再维护 guard / 平台差异豁免清单）。
+        run: flutter test --no-pub --coverage --reporter compact
 
       # ↓ 以下三步把 base.md §10.2「按 GitHub Actions 检验流程完整自检」声明的
       #   6 项检查真正接进 PR 门禁。此前 Android 单元测试只在打 tag 的
@@ -161,11 +124,6 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew :app:testDebugUnitTest --console=plain
-          # 计数交给末步的 --kotlin-xml（gen_readings.py 的 parse_kotlin_xml 是唯一作者）。
-          # 上一版在这里另写一段 python heredoc 求和，且 glob 用了相对路径 —— 本步
-          # working-directory 是 android/，而 Gradle buildDir 被重定向到**仓库根** build/，
-          # 于是它恒得 0；又因为工具里 env 优先级最高，那个 0 会盖掉正确读数
-          # （文档 627/77，仓库根实测解析恰为 (627,77)）。删掉这份复制品，路径也不再靠 cwd。
 
       # Android lint：抓编译器与 flutter analyze 都看不见的跨版本误用
       # （NewApi / WrongConstant / 未加导出标志的 registerReceiver 等——在 minSdk 24
@@ -186,11 +144,7 @@ jobs:
         working-directory: server
         run: |
           npm ci --no-audit --no-fund
-          npm test > jest_output.log 2>&1; EC=$?
-          tail -8 jest_output.log
-          if [ $EC -ne 0 ]; then exit $EC; fi
-          # 同上：计数交给末步的 --jest-log（parse_jest_log 取的是 `total`，
-          # 与 passed/skipped 的措辞无关）。这里不再另写一份 grep。
+          npm test
 
       # T-SV：服务端版本清单闸门。① 每个被纳入的文件都带着与清单同版本的头块；
       # ② 清单与文件哈希一致 —— 改了 server/ 却忘了重跑 `npm run server:manifest`，
@@ -204,73 +158,6 @@ jobs:
       # 放在 JDK 与 server/node_modules 就绪之后，prettier 直接复用 npm script。
       - name: Code format check (Dart / Kotlin / JS)
         run: bash .github/scripts/check_format.sh
-
-      # 读数单一来源（T182）：四份公开文档里的 <!--k:key--> 读数块与实测对账。
-      # 2026-10-25 起：push 到仓库本体时不再「判红等人工校平」，而是拿本步产物 --fix
-      # 就地重写四个标记块、复核后回推（GITHUB_TOKEN 推的提交不会再触发 workflow，天然防循环）。
-      # 理由：这 9 个「代码形状」键（例数/文件数/词条/4 个 LOC）几乎每个功能提交都会动，
-      # 判红等于每个功能提交都要跟一次人工校平 —— 与 T182「校平由闸门替代」的方向相反。
-      # PR / fork 无写权限、也不该由 CI 改别人的分支 ⇒ 保持判红，并把 --fix 命令打进日志。
-      - name: Readings drift check & auto-level
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-        run: |
-          # 采集只有一条腿：把各步落在 workspace 里的产物喂给 gen_readings.py 自己的
-          # 解析器（parse_flutter_log / parse_jest_log / parse_kotlin_xml）—— 它们是这些
-          # 例数的**唯一作者**。
-          # 为什么不再另写 export：上一版各步各自 grep 一份 READINGS_* 进 $GITHUB_ENV，
-          # 而工具里 env 优先级最高 ⇒ 复制品一旦口径不同就**盖住**正确值。实际连踩两次：
-          #   ① kotlin 的 glob 用了相对路径（cwd 是 android/）⇒ 恒 0 盖住 627/77；
-          #   ② dart 的 grep 只取 `+N` 不含 `~S` ⇒ 有用例被 skip 时盖成 3413（真值 3417）。
-          # 产物在就喂、不在就退回 env（仅本地手工覆盖用），仍会被 --strict 判红。
-          ARGS=""
-          if [ -f test_output.log ]; then ARGS="$ARGS --dart-log test_output.log"; fi
-          if [ -f packages/fnthink_push/push_test_output.log ]; then
-            ARGS="$ARGS --push-log packages/fnthink_push/push_test_output.log"
-          fi
-          if [ -f server/jest_output.log ]; then ARGS="$ARGS --jest-log server/jest_output.log"; fi
-          if [ -d "$GITHUB_WORKSPACE/build/app/test-results/testDebugUnitTest" ]; then
-            ARGS="$ARGS --kotlin-xml $GITHUB_WORKSPACE/build/app/test-results/testDebugUnitTest"
-          fi
-          echo "带产物参数：${ARGS:-（无，全部依赖 READINGS_* 环境变量）}"
-
-          DOCS="README.md README-en.md CONTRIBUTING.md CONTRIBUTING-en.md"
-          set +e
-          python3 tools/gen_readings.py --check $DOCS --strict $ARGS
-          RC=$?
-          set -e
-          if [ $RC -eq 0 ]; then exit 0; fi
-
-          if [ "$EVENT_NAME" != "push" ]; then
-            echo "❌ 读数漂移，且本场景（event=$EVENT_NAME）不自动校平：PR / fork 的 token 无写权限。"
-            echo "— 本地跑完四套测试后执行这条重写标记块，再提交推送："
-            echo "    python3 tools/gen_readings.py --fix $DOCS"
-            exit 1
-          fi
-
-          echo "— 自动校平：用本步产物重写四份文档的读数块"
-          python3 tools/gen_readings.py --fix $DOCS $ARGS
-          if git diff --quiet -- $DOCS; then
-            echo "❌ 标记块内容未变 ⇒ 这次红的项没有采集来源，--fix 治不了；请查上面哪一步没跑/没落产物"
-            exit 1
-          fi
-          # 复核：上面 --fix 只重写标记块，若仍有「无来源」键，--strict 会在这里再红一次
-          python3 tools/gen_readings.py --check $DOCS --strict $ARGS
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add $DOCS
-          git commit -m "docs(readings): CI 自动校平读数块（tools/gen_readings.py --fix）"
-          # 本作业耗时数分钟，期间可能又有提交推进了分支 ⇒ rebase 后重试（只动文档块，冲突面极小）
-          for i in 1 2 3; do
-            if git push origin "HEAD:${GITHUB_REF_NAME}"; then
-              echo "✅ 读数块已回写并推送（本步按自动校平判绿）"
-              exit 0
-            fi
-            echo "… 推送被拒（第 $i 次），rebase 后重试"
-            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || true
-          done
-          echo "❌ 自动校平推送失败（分支保护？）—— 请本地 --fix 后手动提交"
-          exit 1
 
       - name: Install lcov
         run: sudo apt-get install -y lcov

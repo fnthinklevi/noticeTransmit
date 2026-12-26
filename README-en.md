@@ -53,7 +53,7 @@ NoticeTransmit is a privacy-first Android notification forwarding and device col
 
 **Track 3 — Remote Control.** Instructions issued from another paired device, managed in three levels: L1 read-only basic status queries (granted by pairing), L2 app actions (granted item by item), and L3 system settings (off by default, granted item by item). Every L2/L3 instruction has a cancellable delay window before execution (10 s by default, 0–60 configurable) and sends two-stage receipts afterwards; L1 queries take no arguments and need no credentials.
 
-Fully bilingual (zh / en ARB; key count in the readings table under "Quality & CI"). Apache License 2.0, free and ad-free.
+Fully bilingual (zh / en ARB with key parity enforced in CI). Apache License 2.0, free and ad-free.
 
 ---
 
@@ -279,16 +279,16 @@ What comes back is an ordinary message (with receipts, stored in both sides’ m
 | State Management / DI | get_it (^9.3.0) + Service classes |
 | Local Database | sqflite_sqlcipher (^3.4.1) · SQLCipher AES-256 · schema v32 / 12 tables |
 | Key-Value Storage | shared_preferences (^2.5.6) · flutter_secure_storage (^11.2.0; v11 drops the AndroidX EncryptedSharedPreferences backend while keeping its custom cipher format and default key prefix, so v10 data stays readable) · native SecurePrefs uses androidx.security 1.1.0 |
-| Native Service | Kotlin 2.5.0 (Android), 121 Kotlin files in the main sourceset |
+| Native Service | Kotlin 2.5.0 (Android) |
 | HTTP Client | http (Dart) / OkHttp 5.5.1 (Kotlin) |
 | Email Sending | com.sun.mail:android-mail 1.6.8 (SMTP) |
 | Notification Listening | NotificationListenerService |
 | Background Survival | Android native Foreground Service + long polling / SSE doorbell (idle `/poll` holds 25 s; polling falls back to 300 s while `/stream` is healthy; the service holds a `PARTIAL_WAKE_LOCK` while the screen is off and "keep receiving while locked" is on) + battery whitelist + boot auto-start |
 | Background Tasks | workmanager ^0.10.11 (daily archive + wake-up fallback) |
 | Coroutines | kotlinx.coroutines (SupervisorJob + Dispatchers.IO) |
-| Cross-platform Communication | MethodChannel `com.fnthink.notice/notification` (154 methods · 9 ChannelHandlers + 2 workers + 3 resident service-engine reporting entries) |
+| Cross-platform Communication | MethodChannel `com.fnthink.notice/notification` (ChannelHandlers + workers + resident service-engine reporting entries) |
 | **Protocol Contract** | `server/protocol/fnthink-v1.json` (single source of truth, deployed with the server) + `protocol/fnthink-vectors-v1.json` (cross-side vectors) |
-| **Shared Protocol Package** | `packages/fnthink_push` (30 Dart files: 16 in lib + 14 tests; both ends and the CLI read one contract and one vector table) |
+| **Shared Protocol Package** | `packages/fnthink_push` (contract validation and vector assertions; both ends and the CLI read one contract and one vector table) |
 | **Identity & Signature** | Ed25519 (AndroidKeyStore-backed, API 33+; 30–32 use a KeyStore-wrapped software key) |
 | Internationalization | gen-l10n + ARB (zh / en key sets locked together in CI) |
 | Crash Statistics | Tencent Bugly 4.1.9.7 (off by default) |
@@ -298,7 +298,7 @@ What comes back is an ordinary message (with receipts, stored in both sides’ m
 | Data Encryption | Node.js crypto (AES-256-GCM; optional account TOTP and web archive use HKDF-derived subkeys) / AndroidKeyStore + flutter_secure_storage |
 | Build Tools | Gradle 9.9.4 + AGP 9.5.3 + JDK 21 · minSdk 24 / compileSdk 37 / targetSdk 37 · Kotlin compiled by AGP built-in Kotlin (2.5.0 pinned on the classpath) |
 | Code Quality | flutter_lints ^6.0.0 · dart format · ktlint 1.8.0 · prettier 3.10.3 · Android lint (with baseline) |
-| Testing | flutter test (Dart unit tests) · JUnit (Kotlin JVM unit tests) · jest + supertest (server contract tests) · integration_test (counts in the readings table under "Quality & CI") |
+| Testing | flutter test (Dart unit tests) · JUnit (Kotlin JVM unit tests) · jest + supertest (server contract tests) · integration_test (on-device smoke and release gate) |
 | CI/CD | GitHub Actions (analyze / build-apk / integration_test / deploy-pages) |
 | APK Signing | Gradle signingConfig: V1+V2+V3 all enabled (`enableV1/V2/V3Signing`); keys injected only via env vars or `android/key.properties` |
 
@@ -336,14 +336,14 @@ What comes back is an ordinary message (with receipts, stored in both sides’ m
 
 ```
 noticeTransmit/
-├── lib/                                  # Flutter code (267 Dart files, incl. 4 gen-l10n outputs)
+├── lib/                                  # Flutter code (incl. gen-l10n outputs)
 │   ├── main.dart                         # Entry point (init order + WorkManager registration)
 │   ├── update_manager.dart               # In-app update (multi-source fallback + sha256 check)
-│   ├── database/database_helper.dart     # Database layer (SQLCipher, schema v32 / 12 tables)
+│   ├── database/database_helper.dart     # Database layer (SQLCipher, schema v32)
 │   ├── di/service_locator.dart           # get_it service registration
 │   ├── l10n/arb/                         # app_zh.arb · app_en.arb (key sets locked together + generated)
-│   ├── models/                           # Data models (12 files)
-│   ├── pages/                            # Pages (62 files)
+│   ├── models/                           # Data models
+│   ├── pages/                            # Pages
 │   │   ├── main_page*.dart               # Home page (actions / dialogs / update split with same prefix)
 │   │   ├── fnthink_push_page.dart · fnthink_channel_list_page.dart · fnthink_receive_page.dart
 │   │   │                                 # Fnthink Push: switch / channels / inbox (remote-control instructions land here)
@@ -357,7 +357,7 @@ noticeTransmit/
 │   │   │                                 # Optional account: sign-in / 2FA / bind / personal center, CAPTCHA, QR scan
 │   │   ├── notification_forwarding_settings_page.dart · app_filter_page.dart · keywords_page.dart
 │   │   └── backup_restore_page.dart · permission_settings_page.dart · privacy_policy_page.dart · more_page.dart
-│   ├── services/                         # Service layer (139 files)
+│   ├── services/                         # Service layer
 │   │   ├── platform_channel.dart         # Unified MethodChannel declaration
 │   │   ├── fnthink_receive_coordinator.dart  # Fnthink coordinator (send / receive / poll / record)
 │   │   ├── fnthink_stream_service.dart   # SSE doorbell (one-time ticket / heartbeat / backoff / reconnect with a fresh ticket)
@@ -369,13 +369,13 @@ noticeTransmit/
 │   │   ├── filter_service.dart · rule_template_service.dart · rule_trace.dart
 │   │   └── archive_worker.dart · pinned_http_client.dart · secure_storage_service.dart · icon_service.dart …
 │   ├── theme/                            # Theme configuration (app_colors.dart / app_theme.dart)
-│   └── widgets/                          # Reusable widgets (42: AppRoot assembly point + iOS dialog family + selection menus + pairing QR)
-├── packages/fnthink_push/                # Shared protocol package (30 Dart files: 16 lib + 14 tests)
+│   └── widgets/                          # Reusable widgets (AppRoot assembly point + iOS dialog family + selection menus + pairing QR)
+├── packages/fnthink_push/                # Shared protocol package
 │   └── lib/src/                          # Contract reading / validation / vectors, shared by both ends and the CLI
 ├── protocol/                             # Cross-side protocol vectors
 │   └── fnthink-vectors-v1.json           # Cross-side vector table (asserted on both ends; the contract source of truth lives in server/protocol/fnthink-v1.json)
 ├── android/app/src/
-│   ├── main/kotlin/com/fnthink/notice/   # Main sourceset (121 Kotlin files)
+│   ├── main/kotlin/com/fnthink/notice/   # Main sourceset
 │   │   ├── MainActivity.kt               # Main Activity (MethodChannel dispatch entry)
 │   │   ├── NotificationMonitorService.kt  # Listener service (incl. primary/backup routing + forwarding for the Fnthink family)
 │   │   ├── NotificationProcessor.kt · BatteryMonitor.kt
@@ -387,8 +387,8 @@ noticeTransmit/
 │   │   ├── SmsReceiver.kt · SmsObserver.kt · PhoneCallReceiver.kt
 │   │   ├── PushToggleWidgetProvider.kt · PushToggleWidgetWideProvider.kt
 │   │   ├── BootReceiver.kt · NetworkClient.kt · ConfigManager.kt · SecurePrefs.kt
-│   │   └── channels/                     # 9 handlers (config 35 / permission 44 / device 17 / file 12 / stats 7 / remote actions 2
-│   │                                     #   / Fnthink 24 / remote-exec 7 / mirror-invalidation 1 = 149 methods; +2 workers ×1 + 3 service-engine entries = 154)
+│   │   └── channels/                     # ChannelHandlers: config / permission / device / file / stats / remote actions
+│   │                                     #   / Fnthink / remote-exec / mirror-invalidation; plus workers and service-engine reporting entries
 │   ├── test/                             # Kotlin JVM unit tests + golden snapshots
 │   └── androidTest/                      # Instrumented tests
 ├── server/                               # Server (update service + TOTP console + optional account system + Fnthink protocol surface)
@@ -401,7 +401,7 @@ noticeTransmit/
 │   ├── data/version.json                 # Version info (version/build/sha256/per-ABI download URLs)
 │   └── README.md · GITHUB_PAGES.md       # Deployment docs (zh + en each)
 ├── test/                                 # Dart tests
-├── integration_test/                     # On-device smoke (5 files, includes the release gate)
+├── integration_test/                     # On-device smoke (includes the release gate)
 ├── docs/                                 # server_deploy_and_update_guide.md · cert_rotation_runbook.md · release_regression_matrix.md (internal ledgers stay out of the repo)
 ├── .github/                              # workflows/ (CI) and scripts/ (format, version consistency, local release)
 ├── assets/                               # Resource files
@@ -494,44 +494,15 @@ Fnthink Push deployment (where to upload the contract file, reverse proxy, `TRUS
 
 - **Dart unit tests** (`test/`): architecture contracts (bootstrap order, launcher manifest contract, channel-method parity across both ends, the Fnthink mirror key-name guard), database schema and migrations, backup / delivery / filter golden cases, page widget tests
 - **Shared protocol package tests** — `packages/fnthink_push`: contract validation and vector assertions, run on both ends
-- **Kotlin JVM unit tests** (`android/app/src/test/`): Dart/Kotlin rule-matching parity is locked by 66 golden cases in `rule_engine_golden.json`, and channel behaviour by byte-exact snapshots in `channel_behavior_golden.json` (50 payloads + 36 response parses)
+- **Kotlin JVM unit tests** (`android/app/src/test/`): Dart/Kotlin rule-matching parity is locked by golden cases in `rule_engine_golden.json`, and channel behaviour by byte-exact snapshots in `channel_behavior_golden.json`
 - **Server contract tests** (`server/test/`, jest + supertest): admin login / TOTP enable & recovery-code consumption / session invalidation / IP blocking, the optional account system (registration, login and risk controls, CAPTCHA, email tokens, TOTP, device binding and status reporting, export and deletion, web archive, same-account quick requests, trusted-device confirmation), and the Fnthink protocol surface
 - **On-device tests** — `integration_test/smoke_test.dart` runs the main-path smoke test (launch -> inject -> notification page -> delivery status -> history -> service start/stop -> export), plus the `android/app/src/androidTest` instrumented tests, driven by `integration_test.yml` on API 34 and API 37.0 / x86_64 / Pixel 6 emulators
-
-**Readings table (single source).** The block below is generated and checked by `tools/gen_readings.py` (T182) —
-counts / file numbers / LOC / versions are no longer copied by hand: the last step of CI (analyze.yml) runs
-`--check --strict` against the four public docs; on pushes to the repository itself any drift is auto-levelled and
-committed back (`--fix`), while PR / fork runs fail the build and ask for a local `--fix`. No manual sweep needed.
-
-<!-- readings:v1 (generated & checked by tools/gen_readings.py; CI --check blocks manual edits)
-| Reading | Value |
-|---|---|
-| Dart unit tests (flutter test) | 4341 <!--k:dart_tests--> |
-| Dart test files (test/) | 380 <!--k:dart_test_files--> |
-| fnthink_push package tests | 614 <!--k:push_tests--> |
-| Kotlin JVM unit tests | 1139 <!--k:kotlin_tests--> |
-| Kotlin test classes | 151 <!--k:kotlin_classes--> |
-| Server contract tests (jest) | 1110 <!--k:jest_tests--> |
-| Server test suites | 57 <!--k:jest_suites--> |
-| l10n keys (zh; en locked to same count) | 2238 <!--k:l10n_keys--> |
-| Dart lines (lib/) | 113786 <!--k:dart_loc_lib--> |
-| Dart test lines (test/) | 111603 <!--k:dart_loc_test--> |
-| Kotlin lines (android main) | 30213 <!--k:kotlin_loc_main--> |
-| Kotlin test lines (android test) | 24379 <!--k:kotlin_loc_test--> |
-| App version (pubspec) | 1.6.13+230 <!--k:app_version--> |
-| Database schema version | 32 <!--k:db_version--> |
-| Flutter (CI pin) | 3.50.4 <!--k:flutter_version--> |
-| Dart SDK floor (pubspec) | 3.14.0 <!--k:dart_sdk--> |
-| Android Gradle Plugin | 9.5.3 <!--k:agp--> |
-| Gradle (wrapper) | 9.9.4 <!--k:gradle--> |
-| Node.js (server engines) | >=24 <!--k:node_engine--> |
-<!-- /readings -->
 
 **CI workflows** (`.github/workflows/`, all on `ubuntu-24.04`):
 
 - **`analyze.yml` (PR gate)** — `flutter analyze --fatal-infos` (verdict = exit code) -> version consistency -> release-gate behavior test -> Dart tests -> shared package tests -> Android JVM tests -> Android lint -> server contract tests -> three-way format check -> coverage artifact
 - **`build-apk.yml` (on `v*` tags or manual)** — pre-flight analyze -> **4-ABI APK build** (arm64 ≈ 29MB / arm32 ≈ 25MB / x86_64 ≈ 31MB / all ≈ 80MB) -> sign -> ABI purity double gate -> **auto-creates GitHub Release** (bilingual changelog + 4 APK assets)
-- **`integration_test.yml` (post-release mandatory + Tue 03:00 UTC weekly)** — two jobs: ① device-basic (smoke 4 cases hard gate + connectedAndroidTest soft warning); ② walkthrough (release_walkthrough_test.dart **24-step full-feature click gate**, covering history page / three channel families / rules engine / backup round-trip). First fully green on Run #24 after v1.6.6 fix round
+- **`integration_test.yml` (post-release mandatory + Tue 03:00 UTC weekly)** — two jobs: ① device-basic (smoke hard gate + connectedAndroidTest soft warning); ② walkthrough (release_walkthrough_test.dart **full-feature click gate**, covering history page / three channel families / rules engine / backup round-trip).
 - **`deploy-pages.yml` (on changes to `server/public/**` or `server/data/version.json`, or manual)** — zero-maintenance static version source publishing
 - **Format unification** — `.github/scripts/check_format.sh` is the same script locally and in CI: `dart format` + ktlint 1.8.0 (rules in `.editorconfig`) + prettier 3.10.3 (config in `server/.prettierrc`)
 - **Version consistency gate** — `.github/scripts/check_version_consistency.sh` compares version & build across `pubspec.yaml` / `update_manager.dart` / `MainActivity.kt` / `server/data/version.json`, and additionally validates the sha256 fields of `version.json`, website i18n coverage, README dependency annotations and the zh/en ARB key sets
