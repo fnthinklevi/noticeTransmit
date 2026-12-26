@@ -42,14 +42,15 @@ jobs:
           # 防止 Jekyll 干扰 JSON 文件
           touch _pages/.nojekyll
 
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _pages
+          include-hidden-files: true
 
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
         with:
           enablement: true
           token: ${{ secrets.GITHUB_TOKEN }}
