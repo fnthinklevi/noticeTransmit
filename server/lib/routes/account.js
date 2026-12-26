@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/routes/account.js
- * @fileVersion 4
+ * @fileVersion 5
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -1014,6 +1014,22 @@ router.post(
 
 // ---------- 登录 / 二次验证 / 登出 ----------
 
+/// 登录成功后的安全提醒邮件：best-effort，SMTP 未配置或发送失败都不阻塞登录。
+async function sendLoginNoticeBestEffort(account, req, ip) {
+  if (!mailer.isConfigured()) return;
+  try {
+    await mailer.sendLoginNotice({
+      to: account.email,
+      username: account.username,
+      time: Date.now(),
+      ip,
+      userAgent: req.headers['user-agent'] || '',
+    });
+  } catch (e) {
+    console.error('[account] 登录提醒邮件发送失败:', e.message);
+  }
+}
+
 router.post(
   '/login',
   authLimiter,
@@ -1134,6 +1150,7 @@ router.post(
       ip,
       userAgent: req.headers['user-agent'],
     });
+    await sendLoginNoticeBestEffort(account, req, ip);
     return ok(res, 200, { account: security.publicAccount(account) });
   }),
 );
@@ -1211,6 +1228,7 @@ router.post(
       ip,
       userAgent: req.headers['user-agent'],
     });
+    await sendLoginNoticeBestEffort(account, req, ip);
     return ok(res, 200, { account: security.publicAccount(account) });
   }),
 );
@@ -1840,7 +1858,8 @@ router.post(
       if (sameRow) {
         db.prepare(
           `UPDATE account_devices
-              SET display_name = ?, role = 'owner', status_visible = ?, same_account_l1 = ?,
+              SET display_name = ?, role = CASE WHEN revoked_at IS NULL THEN role ELSE 'owner' END,
+                  status_visible = ?, same_account_l1 = ?,
                   archive_enabled = ?, bound_at = ?, bound_by = ?, revoked_at = NULL
             WHERE account_id = ? AND address_code = ?`,
         ).run(
@@ -2293,6 +2312,9 @@ router.post(
       .get(addressCode);
     if (!binding) return fail(res, 404, 'device_not_bound');
     if (!binding.archive_enabled) return fail(res, 403, 'archive_not_enabled');
+    // 先清掉已过期归档，避免过期行仍占用 (account_id, address_code, archive_uid) 唯一键，
+    // 导致同 archiveId 在保留期后重试时被误判为 duplicate 并从库里删掉。
+    pruneAccountArchives(db, binding.account_id, now);
     const masterKey = config.encryptionKey();
     if (!masterKey) return fail(res, 503, 'encryption_key_missing');
     const payloadEnc = security.encryptArchivePayload(canonical.json, masterKey);
@@ -2591,15 +2613,29 @@ router.get(
     if (limit > 100) limit = 100;
     let before = Number(req.query.before);
     if (!Number.isInteger(before) || before <= 0) before = null;
-    const rows = before
-      ? db
-          .prepare(
-            'SELECT * FROM device_archives WHERE account_id = ? AND id < ? ORDER BY id DESC LIMIT ?',
-          )
-          .all(req.account.id, before, limit)
-      : db
-          .prepare('SELECT * FROM device_archives WHERE account_id = ? ORDER BY id DESC LIMIT ?')
-          .all(req.account.id, limit);
+    let rows;
+    if (before) {
+      // 游标仍传列表项 id：按 postedAt/occurredAt 倒序翻页需用 (occurred_at, id) 联合定位。
+      const cursor = db
+        .prepare('SELECT occurred_at, id FROM device_archives WHERE id = ? AND account_id = ?')
+        .get(before, req.account.id);
+      rows = cursor
+        ? db
+            .prepare(
+              `SELECT * FROM device_archives
+                WHERE account_id = ?
+                  AND (occurred_at < ? OR (occurred_at = ? AND id < ?))
+                ORDER BY occurred_at DESC, id DESC LIMIT ?`,
+            )
+            .all(req.account.id, cursor.occurred_at, cursor.occurred_at, cursor.id, limit)
+        : [];
+    } else {
+      rows = db
+        .prepare(
+          'SELECT * FROM device_archives WHERE account_id = ? ORDER BY occurred_at DESC, id DESC LIMIT ?',
+        )
+        .all(req.account.id, limit);
+    }
     const deviceRows = db
       .prepare('SELECT address_code, display_name FROM account_devices WHERE account_id = ?')
       .all(req.account.id);

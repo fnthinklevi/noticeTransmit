@@ -652,6 +652,82 @@ describe('网页只读收信（归档）', () => {
       expect(row.n).toBe(0);
     }
   });
+  test('列表按 postedAt 倒序并用 id 游标分页；过期归档同 id 重传会重新落库', async () => {
+    const user = await registerAccount('archorder');
+    const device = registerDevice('归档排序机');
+    await bindDevice(user.agent, user.account.id, device, { archiveEnabled: true });
+    for (const [id, postedAt, title] of [
+      ['order-a', 1766700002000, '中间'],
+      ['order-b', 1766700003000, '最新'],
+      ['order-c', 1766700001000, '最旧'],
+    ]) {
+      const r = await post(
+        '/api/account/devices/archive',
+        signArchive(device, id, {
+          title,
+          body: title,
+          appName: '微信',
+          packageName: 'com.tencent.mm',
+          postedAt,
+        }),
+      );
+      expect(r.status).toBe(200);
+      expect(r.body.duplicate).toBe(false);
+    }
+    const sent = await postAgent(user.agent, '/api/account/archive/unlock', { method: 'email' });
+    expect(sent.status).toBe(200);
+    const unlocked = await postAgent(user.agent, '/api/account/archive/unlock', {
+      method: 'email',
+      code: codeFromMail(outbox[outbox.length - 1]),
+    });
+    expect(unlocked.status).toBe(200);
+
+    const page1 = await user.agent
+      .get('/api/account/archive?limit=2')
+      .set('X-Forwarded-For', newIp());
+    expect(page1.status).toBe(200);
+    expect(page1.body.items.map((i) => i.archiveId)).toEqual(['order-b', 'order-a']);
+    expect(page1.body.hasMore).toBe(true);
+    const cursorId = page1.body.items[1].id;
+    const page2 = await user.agent
+      .get(`/api/account/archive?limit=2&before=${cursorId}`)
+      .set('X-Forwarded-For', newIp());
+    expect(page2.status).toBe(200);
+    expect(page2.body.items.map((i) => i.archiveId)).toEqual(['order-c']);
+    expect(page2.body.hasMore).toBe(false);
+
+    // 过期后同 archiveId 重传：先清过期行再插入，不应误判 duplicate 并丢掉新内容。
+    await post(
+      '/api/account/devices/archive',
+      signArchive(device, 'order-exp', {
+        title: '旧内容',
+        body: '旧内容',
+        appName: '微信',
+        packageName: 'com.tencent.mm',
+        postedAt: 1766700000500,
+      }),
+    );
+    getDb()
+      .prepare("UPDATE device_archives SET expires_at = ? WHERE archive_uid = 'order-exp'")
+      .run(Date.now() - 1000);
+    const reupload = await post(
+      '/api/account/devices/archive',
+      signArchive(device, 'order-exp', {
+        title: '新内容',
+        body: '新内容',
+        appName: '微信',
+        packageName: 'com.tencent.mm',
+        postedAt: 1766700004000,
+      }),
+    );
+    expect(reupload.status).toBe(200);
+    expect(reupload.body).toMatchObject({ stored: true, duplicate: false });
+    expect(reupload.body.expiresAt).toBeGreaterThan(Date.now());
+    const row = getDb()
+      .prepare("SELECT payload_enc FROM device_archives WHERE archive_uid = 'order-exp'")
+      .get();
+    expect(row).toBeTruthy();
+  });
 });
 
 describe('同账号快捷发信 / 快捷 L1', () => {
@@ -814,6 +890,18 @@ describe('可信设备确认', () => {
     const devices = await user.agent.get('/api/account/devices').set('X-Forwarded-For', newIp());
     expect(devices.body.devices[0].role).toBe('trusted');
 
+    // 已绑定可信设备更新绑定开关（如开归档 / 改别名）不得把 trusted 悄悄降回 owner。
+    const rebound = await bindDevice(user.agent, user.account.id, device, {
+      alias: '改名后的可信手机',
+      archiveEnabled: true,
+    });
+    expect(rebound.role).toBe('trusted');
+    expect(rebound.archiveEnabled).toBe(true);
+    const devicesAfterRebind = await user.agent
+      .get('/api/account/devices')
+      .set('X-Forwarded-For', newIp());
+    expect(devicesAfterRebind.body.devices[0].role).toBe('trusted');
+
     // 密码修改触发 428
     const first = await postAgent(user.agent, '/api/account/password/change', {
       currentPassword: STRONG_PASSWORD,
@@ -924,5 +1012,49 @@ describe('可信设备确认', () => {
     expect(del.status).toBe(428);
     expect(del.body.action).toBe('account_delete');
     expect(del.body.summary).toBe(`注销账号 ${user.username}`);
+  });
+});
+
+describe('登录通知', () => {
+  test('密码登录与 2FA 登录成功发登录提醒邮件，失败不发', async () => {
+    const user = await registerAccount('loginmail');
+    outbox.length = 0;
+
+    const bad = await request(app)
+      .post('/api/account/login')
+      .set('X-Forwarded-For', newIp())
+      .set('User-Agent', 'NoticeTest/1.0')
+      .send({ identifier: user.email, password: 'WrongPassw0rd!' });
+    expect(bad.status).toBe(401);
+    expect(outbox.length).toBe(0);
+
+    const ok = await request(app)
+      .post('/api/account/login')
+      .set('X-Forwarded-For', newIp())
+      .set('User-Agent', 'NoticeTest/1.0')
+      .send({ identifier: user.email, password: STRONG_PASSWORD });
+    expect(ok.status).toBe(200);
+    expect(outbox.length).toBe(1);
+    expect(outbox[0].message.to).toBe(user.email);
+    expect(outbox[0].message.subject).toContain('登录提醒');
+    expect(outbox[0].message.text).toContain('IP：');
+    expect(outbox[0].message.text).toContain('NoticeTest/1.0');
+
+    const { secret } = await enableTotp(user.agent);
+    outbox.length = 0;
+    const challenge = await post('/api/account/login', {
+      identifier: user.email,
+      password: STRONG_PASSWORD,
+    });
+    expect(challenge.status).toBe(200);
+    expect(challenge.body.twoFactorRequired).toBe(true);
+    expect(outbox.length).toBe(0);
+    const login2fa = await post('/api/account/login/2fa', {
+      challengeToken: challenge.body.challengeToken,
+      code: totpCode(secret),
+    });
+    expect(login2fa.status).toBe(200);
+    expect(outbox.length).toBe(1);
+    expect(outbox[0].message.subject).toContain('登录提醒');
   });
 });

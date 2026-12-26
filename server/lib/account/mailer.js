@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/account/mailer.js
- * @fileVersion 3
+ * @fileVersion 4
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -162,6 +162,28 @@ async function sendAccountDeletedNotice({ to, username }) {
   return sendMail({ to, subject, text, html });
 }
 
+async function sendLoginNotice({ to, username, time, ip, userAgent }) {
+  const subject = '通知推送助手账号登录提醒';
+  const when = new Date(Number.isFinite(Number(time)) ? Number(time) : Date.now()).toISOString();
+  const sourceIp = String(ip || '未知').slice(0, 128);
+  const ua = String(userAgent || '未知').slice(0, 200);
+  const text = `你好 ${username}：\n\n你的通知推送助手账号刚刚登录：\n时间：${when}\nIP：${sourceIp}\n设备：${ua}\n\n如果这不是你本人的操作，请立即修改账号密码；如已启用二步验证，请检查恢复码是否泄露。`;
+  const html = htmlLayout(
+    '账号登录提醒',
+    [
+      `你好 ${username}：`,
+      `你的通知推送助手账号刚刚登录。`,
+      `时间：${when}`,
+      `IP：${sourceIp}`,
+      `设备：${ua}`,
+    ],
+    '',
+    '',
+    '如果这不是你本人的操作，请立即修改账号密码；如已启用二步验证，请检查恢复码是否泄露。',
+  );
+  return sendMail({ to, subject, text, html });
+}
+
 async function sendArchiveAccessCode({ to, username, code, minutes = 10 }) {
   const subject = '通知推送助手网页收信验证码';
   const text = `你好 ${username}：\n\n你正在解锁网页只读收信，验证码是：${code}\n\n${minutes} 分钟内有效，仅可使用一次。如果这不是你本人的操作，请忽略本邮件，并考虑修改账号密码。`;
@@ -188,6 +210,7 @@ module.exports = {
   sendEmailChangeConfirm,
   sendEmailChangedNotice,
   sendAccountDeletedNotice,
+  sendLoginNotice,
   sendArchiveAccessCode,
   _setTransportFactoryForTests,
   _resetTransportFactoryForTests,
