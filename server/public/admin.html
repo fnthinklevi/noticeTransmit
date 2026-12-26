@@ -93,8 +93,16 @@
       .card { padding: 16px; }
       .header { padding: 14px 16px; }
       .header h1 { font-size: 16px; }
+      .tab-bar { width: 100%; }
+      .tab { flex: 1 1 0; min-width: 0; padding: 8px 10px; font-size: 13px; white-space: nowrap; }
       .recovery-codes .codes { grid-template-columns: repeat(2, 1fr); }
       .form-row { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 480px) {
+      .header { flex-wrap: wrap; padding: 12px 14px; gap: 8px 10px; }
+      .header h1 { line-height: 1.35; }
+      .header .user-info { width: 100%; justify-content: space-between; }
+      .header .user-info span, .header button { white-space: nowrap; }
     }
   </style>
 </head>
