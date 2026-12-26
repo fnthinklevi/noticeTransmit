@@ -540,10 +540,15 @@ object RetryQueue {
             force = true,
             recordId = item.recordId,
             onResult = { result ->
-                if (result.status == WebhookResponseParser.DeliveryStatus.SUCCESS) {
-                    // 重放成功也是"这条通道现在确实通"的发送侧证据：清掉连续失败计数，
-                    // 否则计数还停在 ≥3，下一轮主备路由继续把它跳过（重放白做）。
-                    ChannelAvailability.resetWebhookFailuresForUrl(context, item.url)
+                // 幻念端点重放拿到 202 也是「服务端收下了」：要移出队列、挂 /status
+                // 轮询并回传 queued，不能当「重放仍失败」留着重放。
+                val fnthinkQueued = FnthinkReceiptPoller.shouldSchedule(item.url, result)
+                if (result.status == WebhookResponseParser.DeliveryStatus.SUCCESS || fnthinkQueued) {
+                    if (result.status == WebhookResponseParser.DeliveryStatus.SUCCESS) {
+                        // 重放成功也是"这条通道现在确实通"的发送侧证据：清掉连续失败计数，
+                        // 否则计数还停在 ≥3，下一轮主备路由继续把它跳过（重放白做）。
+                        ChannelAvailability.resetWebhookFailuresForUrl(context, item.url)
+                    }
                     synchronized(lock) {
                         // B19：加密存储不可用 ⇒ 不写盘（写下去就是明文）。
                         val prefs = securePrefsOrNull(context) ?: return@synchronized
@@ -552,6 +557,7 @@ object RetryQueue {
                         ).filterNot { it.id == item.id }
                         prefs.edit().putString(SECURE_KEY, RetryQueueLogic.toJson(items)).commit()
                     }
+                    FnthinkReceiptPoller.scheduleIfQueued(context, item.recordId, item.url, result)
                     // 重放成功：记录从「推送失败」如实翻转为「推送成功」
                     // T220：`copy` 而不是新造一个 —— 上面那一发已经带着 attempts/elapsedMs，
                     // 新造会把这次重放的取证丢掉（Dart 侧于是留着上一轮的旧读数）。

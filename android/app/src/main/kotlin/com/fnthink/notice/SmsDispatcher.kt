@@ -325,7 +325,16 @@ object SmsDispatcher {
                     notificationId,
                     channelConfig.type,
                     result,
+                    channelConfig.url,
                     viaBackup = viaBackup,
+                )
+                // 短信转发不走 WebhookSender；202 后同样要把 messageId 交给轮询器，
+                // 否则目标设备秒收、历史那一格却永远停在「待目标设备上线」。
+                FnthinkReceiptPoller.scheduleIfQueued(
+                    context,
+                    notificationId,
+                    channelConfig.url,
+                    result,
                 )
             }
         )

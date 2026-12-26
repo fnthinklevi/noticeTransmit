@@ -49,6 +49,46 @@ object FnthinkReceiptPoller {
     private val running: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
 
     /**
+     * 这一发要不要挂 `/status` 回执轮询（纯判据，所有 webhook 发送出口共用）。
+     *
+     * 三个条件缺一不可：状态是 QUEUED（202 受理）、响应里带回了 messageId、
+     * 目标 URL 是 `/p/:endpointId/:secret` 端点形状（[buildStatusUrl] 能拼出查询地址）。
+     * 普通 webhook 的 202 没有 messageId，也不具备端点形状，不会白占轮询协程。
+     */
+    fun shouldSchedule(channelUrl: String, result: WebhookResponseParser.ParseResult): Boolean {
+        if (result.status != WebhookResponseParser.DeliveryStatus.QUEUED) return false
+        val messageId = result.messageId?.takeIf { it.isNotBlank() } ?: return false
+        return buildStatusUrl(channelUrl, messageId) != null
+    }
+
+    /**
+     * 所有可能拿到幻念端点 202 的发送出口统一从这里挂回执轮询：
+     * 通知 webhook（WebhookSender）、短信（SmsDispatcher）、来电（PhoneCallReceiver）、
+     * 幻念通道 webhook 目标（ChannelFanout.dispatchFnthinkHook）与重试队列（RetryQueue）。
+     *
+     * 短信转发曾经绕开这里：`SmsDispatcher.sendWebhook` 只回传了 `queued` 不挂轮询，
+     * 目标设备秒收、历史那一格却永远停在「已推送到服务器 · 待目标设备上线」。
+     * 新出口别再手写 `if (status == QUEUED)` 复制一份判据 —— 直接调这个入口。
+     */
+    fun scheduleIfQueued(
+        context: Context,
+        notificationId: String,
+        channelUrl: String,
+        result: WebhookResponseParser.ParseResult,
+    ) {
+        if (!shouldSchedule(channelUrl, result)) return
+        val messageId = result.messageId?.takeIf { it.isNotBlank() } ?: return
+        schedule(
+            context = context,
+            notificationId = notificationId,
+            channelUrl = channelUrl,
+            messageId = messageId,
+            attempts = result.attempts,
+            elapsedMs = result.elapsedMs,
+        )
+    }
+
+    /**
      * 挂一条轮询。重复 messageId 只保留一个协程；重复调用会刷新持久化条目（保留原 createdAt）。
      */
     fun schedule(

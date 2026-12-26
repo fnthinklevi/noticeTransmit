@@ -588,4 +588,67 @@ void main() {
       );
     });
   });
+
+  group('applyDelivery – 对端回执粘滞（chan:fnthink）', () {
+    test('202 受理后拿到 delivered，后到的 queued / success / failed 不许降级', () {
+      const accepted = <String, dynamic>{
+        'chan:fnthink': {'status': 'queued', 'message': '已受理', 'httpCode': 202},
+      };
+      final delivered = NotificationService.applyDelivery(
+        kotlinType: 'fnthink',
+        existing: accepted,
+        normalized: peerDeliveredStatus,
+        message: 'receipt: delivered',
+      );
+      expect(delivered['chan:fnthink'], {
+        'status': peerDeliveredStatus,
+        'message': 'receipt: delivered',
+        'httpCode': 202,
+      });
+
+      for (final late in ['queued', 'success', 'failed']) {
+        final out = NotificationService.applyDelivery(
+          kotlinType: 'fnthink',
+          existing: delivered,
+          normalized: late,
+          message: '后到的 $late',
+        );
+        expect(
+          identical(out, delivered),
+          isTrue,
+          reason: '对端已送达后，后到的 $late 不许把它改回在途或失败',
+        );
+      }
+    });
+
+    test('displayed 是更强的终态：delivered 可升级，反向不许降级', () {
+      const delivered = <String, dynamic>{
+        'chan:fnthink': {'status': peerDeliveredStatus, 'message': 'delivered'},
+      };
+      final displayed = NotificationService.applyDelivery(
+        kotlinType: 'fnthink',
+        existing: delivered,
+        normalized: peerDisplayedStatus,
+        message: 'displayed',
+      );
+      expect(displayed['chan:fnthink'], {
+        'status': peerDisplayedStatus,
+        'message': 'displayed',
+      });
+
+      for (final late in [peerDeliveredStatus, 'queued', 'success', 'failed']) {
+        final out = NotificationService.applyDelivery(
+          kotlinType: 'fnthink',
+          existing: displayed,
+          normalized: late,
+          message: '后到的 $late',
+        );
+        expect(
+          identical(out, displayed),
+          isTrue,
+          reason: '对方已展示后，后到的 $late 不许降级',
+        );
+      }
+    });
+  });
 }

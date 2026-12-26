@@ -165,9 +165,12 @@ Future<void> fnthinkDefaultRecordFanoutOutcome(
   );
   final previous = info[key];
   // T154 端到端：这一轮还在发的时候，对端可能已经取走了前一台目标的那条
-  // （收货循环是另一个 author，与本轮并行）⇒ 后到的转发结局不许把「已送达」
+  // （收货循环是另一个 author，与本轮并行）⇒ 后到的转发结局不许把「已送达 / 已展示」
   // 降级成 `queued`。与 `applyFnthinkReceiptToDelivery` 同一条粘滞规矩。
-  if (previous is Map && previous['status'] == peerDeliveredStatus) return;
+  final previousStatus = previous is Map
+      ? previous['status']?.toString() ?? ''
+      : '';
+  if (isPeerConcludedStatus(previousStatus)) return;
   info[key] = {
     'status': outcome.status,
     'message': 'fanout: ${outcome.sent}/${outcome.sent + outcome.failed}',

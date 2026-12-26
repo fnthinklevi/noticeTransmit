@@ -556,6 +556,9 @@ internal class ChannelFanout(
                     // 送达键用族 slug（`chan:fnthink`，T60 已占）：`channelKey` 会在第一个
                     // 冒号处截断，带通道 id 的写法会读成"未知通道"回退成 generic。
                     DeliveryNotifier.notify(context, info.id, "fnthink", result, cfg.target, viaBackup)
+                    // 幻念通道里配的 webhook 目标同样是直发端点：202 的 messageId
+                    // 必须挂上 /status 轮询，否则这一格永远停在 queued。
+                    FnthinkReceiptPoller.scheduleIfQueued(context, info.id, cfg.target, result)
                     onTargetComplete?.invoke(key, result, cfg.target)
                 },
             )

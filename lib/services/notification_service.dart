@@ -821,6 +821,18 @@ class NotificationService {
     if (onlyIfUnsettled && !deliveryCellStillUnsettled(existing[key])) {
       return existing;
     }
+    // 对端回执终态（delivered / displayed）是粘滞的：同一条通知可能同时推了
+    // 端点 webhook 与设备档，202 的 queued、重放结果或后台转发的 queued 可能晚于
+    // 回执到达。弱状态不许把「对方已取走/已展示」改回「待目标设备上线」。
+    final current = existing[key];
+    if (current is Map) {
+      final currentStatus = current['status']?.toString() ?? '';
+      if (isPeerConcludedStatus(currentStatus)) {
+        final currentRank = peerReceiptRank[currentStatus] ?? 0;
+        final nextRank = peerReceiptRank[normalized] ?? 0;
+        if (nextRank <= currentRank) return existing;
+      }
+    }
     final updated = Map<String, dynamic>.from(existing);
     updated[key] = _entry(
       normalized,

@@ -373,6 +373,32 @@ void main() {
       );
     });
 
+    test('回执 displayed 先到、转发结局后到 ⇒ 已展示同样不许被 queued 降级', () async {
+      await freshDb();
+      final key = await insertRecord();
+      await FnthinkDeliveryLinkStore().link(
+        messageId: 'm_out',
+        recordId: 'rec_1',
+      );
+      // 目标设备秒收并显示，收货循环先拿到 displayed 回执。
+      await applyFnthinkDeliveryReceipt('m_out', 'displayed');
+      // 后台转发轮此时才写完这一条的结局（旧判据只认 delivered，这里会被覆盖成 queued）。
+      await fnthinkDefaultRecordFanoutOutcome(
+        'rec_1',
+        const FnthinkFanoutOutcome(sent: 1, failed: 0),
+      );
+
+      final row = await helper.getNotificationById('rec_1');
+      final info = jsonDecode(row!['delivery_info'] as String) as Map;
+      expect(
+        info[key]['status'],
+        peerDisplayedStatus,
+        reason:
+            'displayed 是比 delivered 更强的对端终态：后到的 queued 把它覆盖，'
+            '用户会看到已经显示过的记录退回「待目标设备上线」且回执已被消费无法自愈',
+      );
+    });
+
     test('找不到映射 / 记录已被删 ⇒ 不抛，静默收手', () async {
       await freshDb();
       await insertRecord();

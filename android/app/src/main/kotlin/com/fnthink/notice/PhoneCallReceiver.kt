@@ -283,7 +283,15 @@ class PhoneCallReceiver : BroadcastReceiver() {
                     notificationId,
                     channelConfig.type,
                     result,
+                    channelConfig.url,
                     viaBackup = viaBackup,
+                )
+                // 来电转发同样绕开 WebhookSender：端点 202 的 messageId 也要挂回执轮询。
+                FnthinkReceiptPoller.scheduleIfQueued(
+                    context,
+                    notificationId,
+                    channelConfig.url,
+                    result,
                 )
             }
         )
