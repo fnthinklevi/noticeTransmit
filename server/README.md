@@ -319,7 +319,7 @@ PORT=8080 npm start
 | `GET`  | `/health` | 公开（豁免 IP 封锁） | 健康检查：`status` / `timestamp` / `supportedMajor` / `contractVersion` / `protocolVersion` / `clientContractVersionMismatch`（`null` = 还没收到过带版本的请求） |
 | `POST` | `/api/echo` | `ECHO_TOKEN`（未配置则 404） | 通用收件回声口（T09；generic 盖章用） |
 | `POST/GET` | `/api/fnthink/*` | 按路由（验签 / 口令 / 限流） | 幻念协议面 **20 条**：16 条协议路由 + 4 条 `/p/…` 接入入口；完整表见下文「公网路由总表」 |
-| `GET/POST/PATCH/DELETE` | `/api/account/*` | 按路由（Cookie 会话 / 设备 Ed25519 签名 / 限流） | 可选账号体系 **40 条**：注册登录 / 2FA / TOTP / 改密换绑 / 设备绑定与状态 / 导出注销 / 网页只读收信归档 / 同账号快捷请求 / 可信设备确认；分组见下文「6. 可选账号体系」 |
+| `GET/POST/PATCH/DELETE` | `/api/account/*` | 按路由（Cookie 会话 / 设备 Ed25519 签名 / 限流） | 可选账号体系（按会话 / 设备签名分组）：注册登录 / 2FA / TOTP / 改密换绑 / 设备绑定与状态 / 导出注销 / 网页只读收信归档 / 同账号快捷请求 / 可信设备确认；分组见下文「6. 可选账号体系」 |
 | `POST` | `/api/admin/login` | Token（+ OTP / 恢复码） | 登录，成功返回 `sessionId` |
 | `POST` | `/api/admin/logout` | 会话/Token | 吊销当前会话 |
 | `GET`  | `/api/admin/totp/setup` | 会话/Token | 未启用时生成 secret + 二维码；已启用时只回状态（不再泄露 secret） |
@@ -477,11 +477,11 @@ scrape_configs:
 | 导出 / 注销 | `POST /export`、`POST /delete` | 导出含设备、审计与解密归档；注销需密码 + TOTP（若启用）+ 用户名确认，级联清理账号库三期数据并 best-effort 发注销通知 |
 | 网页只读收信 | `POST /devices/archive`、`GET /archive/status`、`POST /archive/unlock`、`POST /archive/lock`、`GET /archive`、`GET /archive/:id`、`DELETE /archive/:id` | 归档 AES-256-GCM 静态加密（服务端可解密，**非 E2EE**），默认保留 7 天 / 每账号 200 条；邮箱验证码（10 分钟有效、60 秒冷却、连错 5 次锁 15 分钟）或 TOTP/恢复码解锁当前会话 15 分钟；列表按 `postedAt/occurredAt` 倒序，`before` 传列表项 id 分页 |
 | 同账号快捷请求 | `POST /requests`、`GET /requests`、`POST /devices/requests/poll`、`POST /devices/requests/:id/result` | 网页只创建 `message` / `l1` 待执行请求（10 分钟过期）；真正发送由发送端设备签名走 `/api/fnthink/*`。`message` 与 `l1` 均要求目标已在幻念配对中授权发送端（`grantsBy`）；`l1` 另需目标开启 `sameAccountL1` 附加开关（不豁免配对）；仅纯文本与只读 L1，不支持 L2/L3 |
-| 可信设备确认 | `POST /devices/trust`、`POST /devices/confirmations/poll`、`POST /devices/confirmations/:id/decide`、`GET /confirmations/:id` | 设备签名切换 `owner` / `trusted`；存在有效 trusted 设备时，改密 / 换邮箱申请 / 关闭 TOTP / 导出 / 注销返回 `428 trusted_confirmation_required`（5 分钟一次性确认），可信设备批准后网页带 `confirmationId` 重试并原子消费；取消最后一台可信设备自动回到无 trusted 模式 |
+| 可信设备确认 | `POST /devices/trust`、`POST /devices/:addressCode/trust`、`POST /devices/confirmations/poll`、`POST /devices/confirmations/:id/decide`、`GET /confirmations/:id` | **授予禁止仅凭本机签名自提权**：网页 `POST /devices/:addressCode/trust` 须当前密码（及已启用的 TOTP/恢复码），账号已有其他可信设备时还需 428 由另一台可信设备批准；首台授予只能走该网页路径（手机自签返回 403 `trust_grant_requires_password`）。手机自签开启可信在已有其他可信设备时只挂起确认单（428，5 分钟一次性，`summary` 绑定目标地址码、签批人须为另一台当前有效可信设备，不可自批或挪用），凭他机批准带 `confirmationId` 重试后原子消费生效。取消可信：网页非末台取消需密码+TOTP/恢复码并经 428 他机批准；手机自签取消仅在仍有其他可信设备时允许直接降权，最后一台取消须网页密码+TOTP/恢复码（否则 403 `trust_revoke_requires_password`，防止 428 总闸被静默关闭）。改密 / 换邮箱申请 / 关闭 TOTP / 导出 / 注销在存在有效 trusted 设备时同样返回 `428 trusted_confirmation_required`（5 分钟一次性确认），可信设备批准后带 `confirmationId` 重试并原子消费 |
 
 **数据与隐私边界**：账号体系默认不启用，设备间主键仍是设备地址码与 Ed25519 身份，账号会话不能调用 `/api/fnthink/*`。账号库保存用户名、邮箱、scrypt 密码哈希、会话（Cookie `fn_account_sid` 7 天，服务端仅存令牌哈希）、可选 TOTP 密文与恢复码哈希、设备绑定与状态快照、登录风控与最多 90 天安全审计（事件 / 时间 / IP / UA / 摘要，不含密码或令牌明文）；网页只读收信归档仅在设备显式开启后上传通知标题 / 正文 / 应用 / 包名 / 时间，以 `ENCRYPTION_KEY` 派生子钥做 AES-256-GCM 静态加密（服务端可解密，**非端到端加密**），默认保留 7 天 / 每账号 200 条（实例可配 1–90 天 / 1–1000 条），解锁后网页只读。事务邮件经实例配置的 SMTP 服务发送；人机验证使用 Cap（自托管）/ Cloudflare Turnstile / hCaptcha，第三方组件可能处理 IP、浏览器环境与交互数据。个人中心支持导出（账号信息、有效绑定、解密归档、最近 100 条安全审计不含 IP/UA）与自助注销（事务清理账号、会话、绑定、状态快照与归档等，仅保留最多 90 天安全审计）；卸载 App 不等于注销账号。完整披露以应用内隐私政策为准。
 
-**说明**：账号接口错误码（非管理面 `code` 风格）使用 `{ok:false,error:<code>,...}`，常见 `invalid_credentials` / `email_not_verified` / `too_many_attempts` / `captcha_required` / `captcha_invalid` / `captcha_misconfigured` / `mail_not_configured` / `invalid_archive` / `archive_locked` / `archive_not_enabled` / `target_not_authorized` / `request_already_finished` / `trusted_confirmation_required` / `trusted_confirmation_rejected` / `trusted_confirmation_expired` / `trusted_device_required`；账号页与会话失效时客户端返回 401 自动清登录态。
+**说明**：账号接口错误码（非管理面 `code` 风格）使用 `{ok:false,error:<code>,...}`，常见 `invalid_credentials` / `email_not_verified` / `too_many_attempts` / `captcha_required` / `captcha_invalid` / `captcha_misconfigured` / `mail_not_configured` / `invalid_archive` / `archive_locked` / `archive_not_enabled` / `target_not_authorized` / `request_already_finished` / `trusted_confirmation_required` / `trusted_confirmation_rejected` / `trusted_confirmation_expired` / `trusted_device_required` / `trust_grant_requires_password` / `trust_revoke_requires_password`；账号页与会话失效时客户端返回 401 自动清登录态。
 
 ### 错误码约定
 
@@ -1902,7 +1902,7 @@ pm2 restart update-server
 
 ### 2026-12-26：可选账号体系（第一至三期）
 
-- ✅ 新增可选账号模块 `/api/account/*`（40 条路由）：独立 SQLite 账号库、通用 SMTP 事务邮件（注册验证 / 找回 / 换绑 / 注销 / 归档解锁验证码 / 登录提醒）、Cap / Turnstile / hCaptcha 人机验证（生产 fail closed）、邀请制注册、登录风控与升级验证码、TOTP/恢复码、邮箱换绑、设备签名绑定与状态上报、数据导出与自助注销。
+- ✅ 新增可选账号模块 `/api/account/*`：独立 SQLite 账号库、通用 SMTP 事务邮件（注册验证 / 找回 / 换绑 / 注销 / 归档解锁验证码 / 登录提醒）、Cap / Turnstile / hCaptcha 人机验证（生产 fail closed）、邀请制注册、登录风控与升级验证码、TOTP/恢复码、邮箱换绑、设备签名绑定与状态上报、数据导出与自助注销。
 - ✅ 第三期新增网页只读收信归档（AES-256-GCM 静态加密，默认保留 7 天 / 每账号 200 条，邮箱验证码或 TOTP 解锁只读查看）、同账号快捷消息 / 快捷 L1 请求队列（发送端设备签名执行）、可信设备确认（敏感操作 428 审批，5 分钟一次性确认）。
 - ✅ 官网新增 `account.html` / `account.js` / `account.css` 个人中心（含归档、快捷请求、可信确认界面）与 `captcha.html` / `captcha.js` 原生 WebView 验证码页；中英词条同步。
 - ✅ 测试：`server/test/` 全部通过（覆盖安全头、管理面、幻念协议面与可选账号一至三期）；`server-manifest.json` 48 个文件头块与清单一致（v1.6.13）。
