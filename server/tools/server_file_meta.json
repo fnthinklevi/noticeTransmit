@@ -24,8 +24,8 @@
     "date": "2026-12-13"
   },
   "lib/middleware.js": {
-    "fileVersion": 5,
-    "hash": "ee67d20972c00c5eb71dd49435f4a2f3724e2203199ab65bbd5558da232ed86b",
+    "fileVersion": 6,
+    "hash": "8881fb20c3d68c106bef181127011f2716ae02a9dec01e5aee97d8c9bc9e770d",
     "version": "v1.6.13",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
@@ -72,8 +72,8 @@
     "date": "2026-10-31"
   },
   "lib/routes/account.js": {
-    "fileVersion": 1,
-    "hash": "39b286a2ab1bce87b5d9a1c6c7d3466fccb2a4f3d2c9746116772dfa9bf88137",
+    "fileVersion": 2,
+    "hash": "29d0bb4ee7be8fff5c2a852cc2e43c62d1ecbeaa65e8b7ccbcd1b7c31bed23fd",
     "version": "v1.6.13",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
@@ -144,8 +144,8 @@
     "date": "2026-12-26"
   },
   "lib/account/mailer.js": {
-    "fileVersion": 1,
-    "hash": "32030c5a084b8b7325f7d1617424cc981ec26852980fb151f1b65ffabd25290b",
+    "fileVersion": 2,
+    "hash": "c00fe400154bd2034c182d763a793d1ee89e3f68493b052e983378955ab4d47b",
     "version": "v1.6.13",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",

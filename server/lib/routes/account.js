@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/routes/account.js
- * @fileVersion 1
+ * @fileVersion 2
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -73,6 +73,7 @@ const MESSAGES = {
   device_bound_elsewhere: '该设备已被其他账号绑定',
   device_not_bound: '设备未绑定或已解绑',
   invalid_status: '设备状态快照格式不正确',
+  invalid_confirm: '确认信息不匹配，请输入当前用户名以确认注销',
   totp_already_enabled: '二步验证已启用',
   totp_not_setup: '请先开始设置二步验证',
   totp_not_enabled: '二步验证尚未启用',
@@ -1608,6 +1609,200 @@ router.post(
       detail: { addressCode },
     });
     return ok(res, 200, { device: buildDeviceView(row, { now }) });
+  }),
+);
+
+/// 敏感操作再验证：当前密码 + 已启用 TOTP 时的动态码/恢复码。
+/// 恢复码校验成功即消费（一次性）；调用方在验证通过后继续执行导出或注销。
+async function verifySensitiveAction(account, body) {
+  if (typeof body.password !== 'string' || !body.password) {
+    return { ok: false, status: 400, error: 'invalid_credentials' };
+  }
+  const passwordOk = await security.verifyPassword(body.password, account.password_hash);
+  if (!passwordOk) {
+    return { ok: false, status: 400, error: 'invalid_credentials' };
+  }
+  if (account.totp_enabled_at && account.totp_secret_enc) {
+    const code = body.code !== undefined ? body.code : body.totpCode;
+    const secondFactor = await verifySecondFactor(account, code, { consumeRecovery: true });
+    if (!secondFactor.ok) {
+      if (secondFactor.reason === 'encryption_key_missing') {
+        return { ok: false, status: 503, error: 'encryption_key_missing' };
+      }
+      return { ok: false, status: 400, error: 'invalid_2fa_code' };
+    }
+    return { ok: true };
+  }
+  return { ok: true };
+}
+
+function parseAuditDetail(raw) {
+  if (raw == null || raw === '') return null;
+  try {
+    return JSON.parse(raw);
+  } catch (_) {
+    return null;
+  }
+}
+
+// ---------- 账号数据导出 / 自助注销（第二期） ----------
+
+router.post(
+  '/export',
+  authLimiter,
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const db = getDb();
+    const body = req.body || {};
+    const account = getAccountById(req.account.id);
+    if (!account) return fail(res, 401, 'unauthorized');
+    const verification = await verifySensitiveAction(account, body);
+    if (!verification.ok) {
+      security.audit(db, {
+        accountId: account.id,
+        event: 'account_export_failed',
+        ip: security.clientIp(req),
+        userAgent: req.headers['user-agent'],
+      });
+      return fail(res, verification.status, verification.error);
+    }
+
+    const now = Date.now();
+    // 先写审计，再读取审计事件，让本次导出也出现在导出内容里；只导出必要字段，不含 IP/UA。
+    security.audit(db, {
+      accountId: account.id,
+      event: 'account_exported',
+      ip: security.clientIp(req),
+      userAgent: req.headers['user-agent'],
+    });
+    const deviceRows = db
+      .prepare(
+        'SELECT address_code, display_name, role, status_visible, same_account_l1, archive_enabled, bound_at FROM account_devices WHERE account_id = ? AND revoked_at IS NULL ORDER BY bound_at DESC',
+      )
+      .all(account.id);
+    const devices = deviceRows.map((row) => ({
+      addressCode: row.address_code,
+      alias: row.display_name || '',
+      displayName: row.display_name || row.address_code,
+      role: row.role,
+      statusVisible: Boolean(row.status_visible),
+      sameAccountL1: Boolean(row.same_account_l1),
+      archiveEnabled: Boolean(row.archive_enabled),
+      boundAt: row.bound_at,
+    }));
+    const auditRows = db
+      .prepare(
+        'SELECT event, detail, created_at FROM audit_log WHERE account_id = ? ORDER BY created_at DESC, id DESC LIMIT 100',
+      )
+      .all(account.id);
+    const auditEvents = auditRows.map((row) => ({
+      event: row.event,
+      detail: parseAuditDetail(row.detail),
+      createdAt: row.created_at,
+    }));
+
+    const stamp = new Date(now).toISOString().slice(0, 10).replace(/-/g, '');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="fnthink-account-export-${stamp}.json"`,
+    );
+    return ok(res, 200, {
+      exportedAt: now,
+      account: {
+        id: account.id,
+        username: account.username,
+        email: account.email,
+        emailVerifiedAt: account.email_verified_at || null,
+        totpEnabled: Boolean(account.totp_enabled_at && account.totp_secret_enc),
+        createdAt: account.created_at,
+        updatedAt: account.updated_at,
+      },
+      devices,
+      auditEvents,
+    });
+  }),
+);
+
+router.post(
+  '/delete',
+  authLimiter,
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const db = getDb();
+    const body = req.body || {};
+    const account = getAccountById(req.account.id);
+    if (!account) return fail(res, 401, 'unauthorized');
+    const confirm = typeof body.confirm === 'string' ? body.confirm.trim().toLowerCase() : '';
+    if (!confirm || confirm !== account.username.toLowerCase()) {
+      return fail(res, 400, 'invalid_confirm');
+    }
+    const verification = await verifySensitiveAction(account, body);
+    if (!verification.ok) {
+      security.audit(db, {
+        accountId: account.id,
+        event: 'account_delete_failed',
+        ip: security.clientIp(req),
+        userAgent: req.headers['user-agent'],
+      });
+      return fail(res, verification.status, verification.error);
+    }
+
+    const now = Date.now();
+    const deviceRows = db
+      .prepare('SELECT address_code FROM account_devices WHERE account_id = ?')
+      .all(account.id);
+    const deviceCodes = deviceRows.map((row) => row.address_code);
+    const activeCount = db
+      .prepare(
+        'SELECT COUNT(*) AS n FROM account_devices WHERE account_id = ? AND revoked_at IS NULL',
+      )
+      .get(account.id).n;
+    const email = account.email;
+    const username = account.username;
+
+    // 注销前清理该账号标识直接相关的登录风控桶（IP 桶也一并清掉，避免残留锁定）。
+    clearAccountRisk(db, account, security.clientIp(req));
+
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      if (deviceCodes.length > 0) {
+        const deleteNonce = db.prepare('DELETE FROM bind_nonces WHERE address_code = ?');
+        for (const code of deviceCodes) deleteNonce.run(code);
+      }
+      db.prepare('DELETE FROM device_status_latest WHERE account_id = ?').run(account.id);
+      // 外键 ON DELETE CASCADE 级联清理：sessions、email_tokens、login_challenges、
+      // recovery_codes、account_devices；device_status_latest 无外键，已在上面显式删除。
+      db.prepare('DELETE FROM accounts WHERE id = ?').run(account.id);
+      // 验证码防重放表：清掉已消费与过期记录（未过期未消费的全局 token 不动）。
+      db.prepare('DELETE FROM captcha_tokens WHERE consumed_at IS NOT NULL OR expires_at < ?').run(
+        now,
+      );
+      security.audit(db, {
+        accountId: account.id,
+        event: 'account_deleted',
+        ip: security.clientIp(req),
+        userAgent: req.headers['user-agent'],
+        detail: { devicesRevoked: activeCount },
+      });
+      db.exec('COMMIT');
+    } catch (e) {
+      try {
+        db.exec('ROLLBACK');
+      } catch (_) {
+        // 忽略回滚失败
+      }
+      throw e;
+    }
+
+    security.clearSessionCookie(res, req);
+    if (mailer.isConfigured()) {
+      try {
+        await mailer.sendAccountDeletedNotice({ to: email, username });
+      } catch (e) {
+        console.error('[account] 注销通知邮件发送失败:', e.message);
+      }
+    }
+    return ok(res, 200, { deleted: true, devicesRevoked: activeCount });
   }),
 );
 

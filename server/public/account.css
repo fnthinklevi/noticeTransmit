@@ -169,6 +169,8 @@ button, input { font: inherit; }
 .badge.off { color: var(--ink-dim); }
 
 .sub-block { border-top: 1px solid var(--line-soft); padding-top: 18px; margin-top: 18px; }
+.unsafe-zone { border: 1px solid rgba(251, 113, 133, 0.28); border-radius: 14px; padding: 18px; margin-top: 24px; background: rgba(251, 113, 133, 0.04); }
+.unsafe-zone:first-of-type { border-top: 1px solid rgba(251, 113, 133, 0.28); padding-top: 18px; margin-top: 24px; }
 .sub-block:first-of-type { border-top: none; padding-top: 0; margin-top: 0; }
 .sub-block h3 { margin: 0 0 4px; font-size: 15.5px; }
 .sub-block .section-sub { margin-bottom: 12px; }

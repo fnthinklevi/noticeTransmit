@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/account/mailer.js
- * @fileVersion 1
+ * @fileVersion 2
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -145,6 +145,23 @@ async function sendEmailChangedNotice({ to, username, oldEmail, newEmail }) {
   return sendMail({ to, subject, text, html });
 }
 
+async function sendAccountDeletedNotice({ to, username }) {
+  const subject = '你的通知推送助手账号已注销';
+  const text = `你好 ${username}：\n\n你的通知推送助手账号已成功注销，全部会话已退出、全部设备绑定已解除，账号数据已按注销流程清理。\n\n设备自身的推送、配对与授权不受影响。如果这不是你本人的操作，请尽快联系站点管理员。`;
+  const html = htmlLayout(
+    '账号已注销',
+    [
+      `你好 ${username}：`,
+      '你的通知推送助手账号已成功注销，全部会话已退出、全部设备绑定已解除，账号数据已按注销流程清理。',
+      '设备自身的推送、配对与授权不受影响。',
+    ],
+    '',
+    '',
+    '如果这不是你本人的操作，请尽快联系站点管理员。',
+  );
+  return sendMail({ to, subject, text, html });
+}
+
 module.exports = {
   buildTransportOptions,
   isConfigured,
@@ -153,6 +170,7 @@ module.exports = {
   sendResetEmail,
   sendEmailChangeConfirm,
   sendEmailChangedNotice,
+  sendAccountDeletedNotice,
   _setTransportFactoryForTests,
   _resetTransportFactoryForTests,
 };

@@ -117,9 +117,9 @@
       requestChange: '发送确认邮件',
       changeRequested: '确认邮件已发送至新邮箱，请在 30 分钟内查收并确认。',
       devices: '已绑定设备',
-      devicesSub: '这里展示你账号下已绑定设备的状态与最新快照；绑定入口将在 Android 应用内提供。',
+      devicesSub: '这里展示你账号下已绑定设备的状态与最新快照；可在 Android 应用内登录账号并绑定本机。',
       noDevices: '暂未绑定设备',
-      noDevicesHint: '网页端不提供直接添加设备；后续 Android 版本将在应用内提供账号绑定入口。',
+      noDevicesHint: '网页端不提供直接添加设备；请在 Android 应用内登录账号后绑定本机。',
       alias: '备注名',
       aliasPlaceholder: '给这台设备起个名字（留空则使用设备名）',
       saveAlias: '保存备注',
@@ -139,6 +139,19 @@
       addressCode: '地址码',
       boundAt: '绑定时间',
       statusVisible: '状态可见',
+      exportData: '导出账号数据',
+      exportHint: '导出账号基本信息、已绑定设备列表与最近必要审计事件（JSON）；需验证当前密码，已启用二步验证时还需动态码或恢复码。',
+      exportButton: '导出数据',
+      exporting: '正在导出…',
+      exportDone: '账号数据已开始下载。',
+      deleteAccount: '注销账号',
+      deleteHint: '注销后将立即退出全部会话、解除全部设备绑定并清理账号数据（不可恢复）。设备自身的通知转发、配对与授权不受影响。需验证当前密码；已启用二步验证时还需动态码或恢复码，并输入用户名确认。',
+      deleteConfirmLabel: '输入用户名确认注销',
+      deleteConfirmPlaceholder: '请输入当前用户名',
+      deleteButton: '永久注销账号',
+      deleting: '正在注销…',
+      deleteDialog: '确定要永久注销这个账号吗？此操作不可恢复。',
+      accountDeletedDone: '账号已注销，全部会话已退出。',
       sessionExpired: '登录状态已失效，请重新登录。',
       captchaRequired: '请输入人机验证后重试。',
     },
@@ -256,9 +269,9 @@
       requestChange: 'Send confirmation email',
       changeRequested: 'Confirmation email sent to the new address. Confirm it within 30 minutes.',
       devices: 'Bound devices',
-      devicesSub: 'Bound devices and their latest status snapshots. Device binding will be available inside the Android app.',
+      devicesSub: 'Bound devices and their latest status snapshots. Sign in inside the Android app to bind this device.',
       noDevices: 'No bound devices',
-      noDevicesHint: 'Devices cannot be added directly from the website; the Android app will provide account binding in a later release.',
+      noDevicesHint: 'Devices cannot be added directly from the website; sign in and bind this device inside the Android app.',
       alias: 'Alias',
       aliasPlaceholder: 'Give this device a name (empty uses device name)',
       saveAlias: 'Save alias',
@@ -278,6 +291,19 @@
       addressCode: 'Address code',
       boundAt: 'Bound at',
       statusVisible: 'Status visible',
+      exportData: 'Export account data',
+      exportHint: 'Download account info, bound devices and recent essential audit events as JSON. Requires your current password and, if two-factor auth is on, a code or recovery code.',
+      exportButton: 'Export data',
+      exporting: 'Exporting…',
+      exportDone: 'Account data download started.',
+      deleteAccount: 'Delete account',
+      deleteHint: 'Deleting signs out all sessions, unbinds all devices and removes account data permanently. Device forwarding, pairing and grants are unaffected. Requires your current password, a code or recovery code if two-factor auth is on, and typing your username to confirm.',
+      deleteConfirmLabel: 'Type your username to confirm',
+      deleteConfirmPlaceholder: 'Enter your username',
+      deleteButton: 'Delete account permanently',
+      deleting: 'Deleting…',
+      deleteDialog: 'Permanently delete this account? This cannot be undone.',
+      accountDeletedDone: 'Account deleted. All sessions have been signed out.',
       sessionExpired: 'Your session has expired. Please sign in again.',
       captchaRequired: 'Complete human verification and try again.',
     },
@@ -321,6 +347,7 @@
       device_bound_elsewhere: '该设备已被其他账号绑定',
       device_not_bound: '设备未绑定或已解绑',
       invalid_status: '设备状态快照格式不正确',
+      invalid_confirm: '确认信息不匹配，请输入当前用户名以确认注销',
       totp_already_enabled: '二步验证已启用',
       totp_not_setup: '请先开始设置二步验证',
       totp_not_enabled: '二步验证尚未启用',
@@ -363,6 +390,7 @@
       device_bound_elsewhere: 'This device is already bound to another account',
       device_not_bound: 'Device is not bound or has been unbound',
       invalid_status: 'Invalid device status snapshot',
+      invalid_confirm: 'Confirmation does not match; enter your current username to confirm deletion',
       totp_already_enabled: 'Two-factor authentication is already enabled',
       totp_not_setup: 'Start two-factor setup first',
       totp_not_enabled: 'Two-factor authentication is not enabled',
@@ -1570,6 +1598,111 @@
       }
     });
     security.append(h('div', { class: 'sub-block' }, h('h3', { text: t('changeEmail') }), emailForm));
+
+    // 导出账号数据（第二期）
+    const exportPassword = textInput('exportPassword', 'password', 'current-password', '');
+    const exportCode = state.me.totpEnabled ? textInput('exportCode', 'text', 'one-time-code', '') : null;
+    const exportError = h('div', { class: 'form-error notice error', hidden: true });
+    const exportSuccess = h('div', { class: 'form-error notice ok', hidden: true });
+    const exportSubmit = h('button', { class: 'btn small', type: 'submit', text: t('exportButton') });
+    const exportForm = h('form', { novalidate: true },
+      field(t('currentPassword'), exportPassword, t('exportHint')),
+      exportCode ? field(t('totpOrRecovery'), exportCode) : null,
+      exportError,
+      exportSuccess,
+      h('div', { class: 'actions end' }, exportSubmit),
+    );
+    exportForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearError(exportError);
+      exportSuccess.hidden = true;
+      setBusy(exportSubmit, true, t('exportButton'), t('exporting'));
+      try {
+        const res = await fetch('/api/account/export', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            password: exportPassword.value,
+            code: exportCode ? exportCode.value : undefined,
+          }),
+        });
+        if (!res.ok) {
+          let data = null;
+          try {
+            data = await res.json();
+          } catch (_) {
+            data = null;
+          }
+          const err = new Error((data && data.message) || 'HTTP ' + res.status);
+          err.status = res.status;
+          err.code = data && data.error;
+          err.data = data || {};
+          throw err;
+        }
+        const blob = await res.blob();
+        const disposition = res.headers.get('Content-Disposition') || '';
+        const match = /filename="([^"]+)"/.exec(disposition);
+        const filename = match ? match[1] : 'fnthink-account-export.json';
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = filename;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        exportPassword.value = '';
+        if (exportCode) exportCode.value = '';
+        exportSuccess.textContent = t('exportDone');
+        exportSuccess.hidden = false;
+      } catch (err) {
+        if (handleAuthFailure(err)) return;
+        showError(exportError, err);
+      } finally {
+        if (exportSubmit.isConnected) setBusy(exportSubmit, false, t('exportButton'), t('exporting'));
+      }
+    });
+    security.append(h('div', { class: 'sub-block' }, h('h3', { text: t('exportData') }), exportForm));
+
+    // 注销账号（第二期）
+    const deletePassword = textInput('deletePassword', 'password', 'current-password', '');
+    const deleteCode = state.me.totpEnabled ? textInput('deleteCode', 'text', 'one-time-code', '') : null;
+    const deleteConfirm = textInput('deleteConfirm', 'text', 'off', t('deleteConfirmPlaceholder'));
+    const deleteError = h('div', { class: 'form-error notice error', hidden: true });
+    const deleteSubmit = h('button', { class: 'btn small danger', type: 'submit', text: t('deleteButton') });
+    const deleteForm = h('form', { novalidate: true },
+      field(t('currentPassword'), deletePassword, t('deleteHint')),
+      deleteCode ? field(t('totpOrRecovery'), deleteCode) : null,
+      field(t('deleteConfirmLabel'), deleteConfirm),
+      deleteError,
+      h('div', { class: 'actions end' }, deleteSubmit),
+    );
+    deleteForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearError(deleteError);
+      if (!window.confirm(t('deleteDialog'))) return;
+      setBusy(deleteSubmit, true, t('deleteButton'), t('deleting'));
+      try {
+        await api('/delete', {
+          method: 'POST',
+          body: {
+            password: deletePassword.value,
+            code: deleteCode ? deleteCode.value : undefined,
+            confirm: deleteConfirm.value,
+          },
+        });
+        goLogin(t('accountDeletedDone'), 'ok');
+      } catch (err) {
+        if (handleAuthFailure(err)) return;
+        showError(deleteError, err);
+        if (deleteSubmit.isConnected) setBusy(deleteSubmit, false, t('deleteButton'), t('deleting'));
+      }
+    });
+    security.append(
+      h('div', { class: 'sub-block unsafe-zone' }, h('h3', { text: t('deleteAccount') }), deleteForm),
+    );
+
     root.append(security);
 
     // 设备

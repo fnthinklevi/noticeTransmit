@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/middleware.js
- * @fileVersion 5
+ * @fileVersion 6
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -79,7 +79,9 @@ function securityHeaders(req, res, next) {
   if (
     req.path === '/account.html' ||
     req.path.endsWith('/account.html') ||
-    req.path === '/account'
+    req.path === '/account' ||
+    req.path === '/captcha.html' ||
+    req.path.endsWith('/captcha.html')
   ) {
     const provider = String(process.env.CAPTCHA_PROVIDER || 'off')
       .trim()
