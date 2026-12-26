@@ -170,6 +170,14 @@ bash .github/scripts/check_format.sh --fix    # 就地格式化（三路一并�
 - **不要在代码或配置中硬编码密钥**；密钥来自环境变量（见第 9 节）。
 - 新增环境变量请同步补进 `server/README.md` 的环境变量表（`server/README-en.md` 是镜像）。
 
+### 6.4 可选账号体系（`server/lib/account/` + 官网个人中心 + Android）
+
+- **边界**：设备地址仍是设备间主键，`grantsBy` 与设备签名链路不改；账号是可选控制面，默认关闭。每个部署实例独立 `.env` / 账号库 / `ENCRYPTION_KEY` / 会话，不跨实例共享或复制；不要用网页账号会话替代设备 Ed25519 签名去调用 `/api/fnthink/*`。
+- **服务端**：模块在 `server/lib/account/`（`config.js` / `db.js` / `security.js` / `mailer.js` / `captcha.js`）与 `server/lib/routes/account.js`；账号库用 Node 内置 `node:sqlite`（WAL，`<DATA_DIR>/account/account.sqlite`），表结构变更走增量迁移，禁止重建空库。事务邮件只读标准 SMTP 七变量；人机验证 `cap` / `turnstile` / `hcaptcha` 在生产 fail-closed。新增或调整 `/api/account/*` 路由/字段时同步 `server/test/` 契约测试、`server/README*.md`、`server/.env.example` 与 `docs/server_deploy_and_update_guide.md`；错误响应沿用 `{ok:false,error:<code>}` 与 `Cache-Control: no-store`，不得记录密码、会话、验证码或邮件令牌明文。
+- **官网**：`server/public/account.html` / `account.css` / `account.js` / `account-entry.js` 与 `captcha.html` / `captcha.js`；账号页保持无内联脚本/样式（由 `middleware.js` 按 `CAPTCHA_PROVIDER` 动态下发 CSP），新增文案同步 `server/public/i18n.js` 中英词条。
+- **Android**：`lib/services/fnthink_account_service.dart` / `fnthink_account_phase3.dart`、`lib/pages/account_page.dart` 及验证码 / 扫码页；会话与 Cookie 按站点存安全存储，请求走 `PinnedHttpClient`；绑定 / 状态上报 / 归档 / 快捷请求 / 可信确认的签名原文必须与 `server/lib/account/` 逐字一致；新增文案同批补 `lib/l10n/arb/` 中英 ARB。
+- 改动后至少跑 `cd server && npm test`；涉及官网资源或账号初始化时按部署手册做上线验收。
+
 ---
 
 ## 7. 提交前本地校验清单（等价于 PR 门禁）

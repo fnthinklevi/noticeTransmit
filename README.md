@@ -124,6 +124,16 @@
 - 🩺 **诊断日志运行时开关** —— 「更多」页连点版本号 7 次开关诊断日志（输出规则/聚合链路，不含通知标题与正文），排查无需重装
 - 🔄 **在线更新** —— 系统下载器（DownloadManager）后台下载，免存储权限、锁屏不中断；多下载源自动回退（CDN / GitHub 加速镜像 / 直链，按设备架构匹配）；安装包带 sha256 完整性校验；部署模式灵活（Node.js 服务器 / GitHub Pages 静态，客户端自动兼容）
 
+### 可选账号与个人中心
+
+- 👤 **可选账号体系（默认不启用）** —— 设备间仍以设备地址为主键；不注册账号不影响通知转发、幻念推送与远程控制。注册/登录后可在所选服务器（官方实例或自部署）查看与管理已绑定设备
+- 🌐 **官网个人中心** —— 官网顶栏、移动菜单与页脚提供「账号登录 ↔ 个人中心」入口：邮箱注册（`open` / `invite` / `closed` 模式可配）与邮箱验证、一次登录失败后升级人机验证（Cap / Turnstile / hCaptcha）、找回/重置密码、TOTP 二步验证与一次性恢复码、修改密码、邮箱换绑
+- 📱 **Android 账号与设备** —— 「更多 → 账号与设备」支持登录 / 2FA / 找回 / 退出、绑定或解绑设备、查看账号信息；登录并绑定后按开关上报设备状态快照（电量 / 网络等），会话按站点安全存储
+- 🗂️ **设备管理** —— 设备列表、别名修改、解绑、最近在线与状态快照；一台设备同一时间只归属一个账号；解绑清空对应设备快照与归档
+- 🔐 **网页只读收信归档（第三期）** —— 设备绑定后可选择开启归档，把通知标题 / 正文 / 应用 / 时间加密上传到所选服务器账号库；网页个人中心用邮箱验证码或 TOTP 解锁后只读查看（保留天数与条数可配），网页端不支持直接发送通知
+- ⚡ **同账号快捷请求与可信设备确认（第三期）** —— 网页可创建 `message` / `L1` 只读请求，由目标设备签名拉取并执行、结果回传；敏感操作（改密 / 换绑 / 关闭 TOTP / 导出 / 注销）可要求已设为「可信」的原设备确认后才放行
+- 🛡️ **账号安全** —— scrypt 密码哈希、邮箱验证与防枚举响应、登录失败递增人机验证与短时锁定、HttpOnly + SameSite 会话 Cookie（HTTPS 下加 Secure）与同源写请求校验、TOTP 密钥与归档内容由服务端 `ENCRYPTION_KEY` 派生子钥 AES-256-GCM 加密、敏感操作二次确认、支持数据导出与账号注销
+
 ### 配置与备份
 
 - 💾 **配置备份与恢复** —— 一键将 14 类配置（Webhook / 邮件 / 自建应用通道（均含凭据）、通知规则、短信设置、应用筛选、黑名单关键词、白名单关键词、电量 / 温度 / 设备状态规则及开关、设备名、主题与语言、幻念推送意图设置）加密导出为 `.nbackup`（AES-256-GCM + PBKDF2 210k 迭代口令派生，文件头自描述 KDF 参数）；换机后选文件 + 输入口令即可还原；冲突策略「覆盖全部 / 仅导入空缺项」；备份格式 v2 向后兼容 v1。幻念推送的身份私钥、配对名单与各类口令不进备份，换机后需重建端点、重新配对；通知历史不在备份范围内
@@ -288,10 +298,10 @@ L1 只做上述六项只读查询，不改设置，也不读通知原文 / 短�
 | **身份与签名** | Ed25519（AndroidKeyStore 硬件背书，API 33+；30–32 走 KeyStore 包裹软件密钥） |
 | 国际化 | gen-l10n + ARB（zh / en 各 2238 词条） |
 | 崩溃统计 | 腾讯 Bugly 4.1.9.7（默认关闭） |
-| 服务端 | Node.js 24 LTS（`engines: >=24`）+ Express 5.x（Token 鉴权 + 二步验证 + 幻念协议面）/ GitHub Pages 静态部署 |
-| 服务端依赖 | bcryptjs · cors · dotenv · express · otplib · qrcode |
-| TOTP / 密码哈希 | otplib (^13.6.0) / bcryptjs (^3.0.3) |
-| 数据加密 | Node.js crypto（AES-256-GCM）/ AndroidKeyStore + flutter_secure_storage |
+| 服务端 | Node.js 24 LTS（`engines: >=24`）+ Express 5.x（Token 鉴权 + 二步验证 + 可选账号体系 + 幻念协议面）/ GitHub Pages 静态部署 |
+| 服务端依赖 | bcryptjs · capjs-core · cors · dotenv · express · nodemailer · otplib · qrcode |
+| TOTP / 密码哈希 | otplib (^13.6.0) / bcryptjs (^3.0.3) · scrypt（可选账号密码） |
+| 数据加密 | Node.js crypto（AES-256-GCM，可选账号 TOTP 与网页归档使用 HKDF 派生子钥）/ AndroidKeyStore + flutter_secure_storage |
 | 构建工具 | Gradle 9.9.4 + AGP 9.5.3 + JDK 21 · minSdk 24 / compileSdk 37 / targetSdk 37 · Kotlin 由 AGP 内置编译（Kotlin 2.5.0 走 classpath 钉版） |
 | 代码质量 | flutter_lints ^6.0.0 · dart format · ktlint 1.8.0 · prettier 3.10.3 · Android lint（含 baseline） |
 | 测试 | flutter test（Dart 单测）· JUnit（Kotlin JVM 单测）· jest + supertest（服务端契约测试）· integration_test（例数见「质量保障与 CI」的读数表） |
@@ -349,6 +359,8 @@ noticeTransmit/
 │   │   ├── webhook_settings_page.dart · email_settings_page.dart · app_channel_*_page.dart
 │   │   ├── rule_list_page.dart · rule_edit_page.dart · rule_tester_page.dart
 │   │   ├── battery_page.dart · temperature_page.dart · device_state_page.dart
+│   │   ├── account_page.dart · fnthink_account_captcha_page.dart · fnthink_account_scan_page.dart
+│   │   │                                 # 可选账号：登录/2FA/绑定/个人中心、人机验证、扫码
 │   │   ├── notification_forwarding_settings_page.dart · app_filter_page.dart · keywords_page.dart
 │   │   └── backup_restore_page.dart · permission_settings_page.dart · privacy_policy_page.dart · more_page.dart
 │   ├── services/                         # 服务层（139 个文件）
@@ -358,6 +370,7 @@ noticeTransmit/
 │   │   ├── fnthink_channel_mirror.dart   # 幻念通道配置的跨端镜像（原生读它参与主备路由）
 │   │   ├── fnthink_fanout_entrypoint.dart# 收到通知后转发的后台入口
 │   │   ├── fnthink_l2_actions.dart · fnthink_l3_executor.dart  # 远程控制执行器
+│   │   ├── fnthink_account_service.dart · fnthink_account_phase3.dart # 可选账号：会话/绑定/上报、归档/快捷请求/可信确认
 │   │   ├── notification_service.dart · webhook_service.dart · app_channel_service.dart
 │   │   ├── filter_service.dart · rule_template_service.dart · rule_trace.dart
 │   │   └── archive_worker.dart · pinned_http_client.dart · secure_storage_service.dart · icon_service.dart …
@@ -382,11 +395,13 @@ noticeTransmit/
 │   │                                     #   / 幻念 24 / 远程执行 7 / 镜像失效 1 ＝ 149 个方法；+2 个 Worker 各 1 + 服务引擎 3 ＝ 154）
 │   ├── test/                             # Kotlin JVM 单测
 │   └── androidTest/                      # 仪器测试
-├── server/                               # 服务端（更新服务 + TOTP 后台 + 幻念协议面）
-│   ├── server.js · lib/                  # 入口 + 模块化分层（lib/ 38 个 JS，其中 fnthink 协议面 25 个）
+├── server/                               # 服务端（更新服务 + TOTP 后台 + 可选账号体系 + 幻念协议面）
+│   ├── server.js · lib/                  # 入口 + 模块化分层（含 lib/account/ 与 lib/fnthink/）
+│   ├── lib/account/                     # 可选账号模块（config / db[node:sqlite] / security / mailer[nodemailer] / captcha）
+│   ├── lib/routes/account.js            # /api/account/* 账号路由（注册登录/设备/归档/快捷请求/可信确认）
 │   ├── lib/fnthink/                     # 幻念协议面（配对 / 投递 / 能力 / 端点 / 运维 …）
 │   ├── test/                            # jest + supertest 契约测试
-│   ├── public/                          # 官网与 GitHub Pages 静态站点
+│   ├── public/                          # 官网与 GitHub Pages 静态站点（含账号入口、个人中心、人机验证页）
 │   ├── data/version.json                # 版本信息（版本/构建号/sha256/多架构下载地址）
 │   └── README.md · GITHUB_PAGES.md       # 部署文档（中英各一份）
 ├── test/                                # Dart 测试
@@ -479,7 +494,7 @@ flutter test integration_test/smoke_test.dart
 - **Dart 单元测试**（`test/`）：架构契约（启动顺序、launcher manifest、跨端通道方法齐平、幻念镜像键名守卫）、数据库 schema 与迁移、备份/送达/过滤黄金用例、页面 widget 测试
 - **共享协议包测试** —— `packages/fnthink_push`：契约校验与向量断言，两端各跑一遍
 - **Kotlin JVM 单元测试**（`android/app/src/test/`）：双端规则匹配一致性由 `rule_engine_golden.json` 66 条黄金用例锁定，通道行为由 `channel_behavior_golden.json` 逐字节快照锁定
-- **服务端契约测试**（`server/test/`，jest + supertest）：登录 / TOTP 启用与恢复码消费 / 会话失效 / IP 封锁，以及幻念协议面 20 条路由（16 条协议路由 + 4 条接入入口）
+- **服务端契约测试**（`server/test/`，jest + supertest）：管理端登录 / TOTP 启用与恢复码消费 / 会话失效 / IP 封锁、可选账号体系（注册登录与风控、人机验证、邮件令牌、TOTP、设备绑定与状态上报、导出注销、网页归档、同账号快捷请求、可信设备确认），以及幻念协议面路由
 - **设备侧测试** —— `integration_test/smoke_test.dart` 主链路冒烟（启动 → 注入 → 通知页 → 送达状态 → 历史 → 服务启停 → 导出），加 `android/app/src/androidTest` 仪器测试，由 `integration_test.yml` 在 API 34 与 API 37.0 / x86_64 / Pixel 6 模拟器上触发
 
 **读数表（单一来源）**：下面这块由 `tools/gen_readings.py` 生成与校验（T182）——
@@ -524,16 +539,17 @@ push 到仓库本体时漂移由 CI 自动校平并回写（`--fix`），PR / fo
 
 ## 隐私说明
 
-### 三条主线各自的数据边界
+### 各功能的数据边界
 
 | 主线 | 内容去哪 | 服务端是否落正文 |
 |------|----------|------------------|
 | **通知转发**（Webhook / 自建应用 / SMTP 邮件） | 用户自己配置的通道，直连目标 | 不经本项目任何服务器 |
 | **幻念推送**（含转发到设备或 webhook） | 用户选定的那台幻念服务器（官方实例或自部署） | **否** —— 只存投递元数据，不存正文（契约 `privacy.serverStoresBodyPlaintext = false`） |
 | **远程控制**（已配对设备之间） | 同幻念推送；指令、回传内容与回执经选定服务器中转，回传内容与回执保存在双方消息历史 | **否** —— 指令正文加密传输，凭据与指令正文均不进审计 |
+| **可选账号体系**（默认不启用） | 仅在用户主动注册、登录并绑定设备后，账号资料、设备绑定与状态快照保存在所选服务器（官方实例或自部署）的独立账号库；开启网页归档的设备会另行上传归档内容 | **仅网页归档（服务端加密落库）** —— 归档用 `ENCRYPTION_KEY` 派生子钥 AES-256-GCM 加密（非端到端加密，服务端可解密供解锁后只读展示）；其余通知正文不落账号库 |
 | **旁路唤醒（通知门铃）** | 仅本机比对来源应用与关键词，命中后静默消除该通知并唤醒幻念取件 | **不经服务器** —— 不转发该通知、不写消息历史、不保存正文 |
 
-⚠ **必须说清的一句**：幻念推送与远程控制会把内容发往**你选择的那台服务器**（官方实例或你自部署的那台）。这不是「数据零上传」—— 通知转发那条线才是零上传。区别在于**那台服务器由谁运行**：官方实例由我们运行，自部署则完全在你自己的基础设施内，两种形态下服务端都不保存明文正文。
+⚠ **必须说清的两句**：幻念推送与远程控制会把内容发往**你选择的那台服务器**（官方实例或你自部署的那台）。这不是「数据零上传」—— 通知转发那条线才是零上传。区别在于**那台服务器由谁运行**：官方实例由我们运行，自部署则完全在你自己的基础设施内，两种形态下服务端都不保存明文正文。可选账号的**网页只读收信归档**则是用户显式开启的单独功能：内容加密存到所选服务器的账号库、服务端持有解密子钥（便于解锁后展示），不属于端到端加密。
 
 ### 数据采集声明
 
@@ -550,6 +566,8 @@ push 到仓库本体时漂移由 CI 自动校平并回写（`--fix`），PR / fo
 | **设备标识** | ⚠️ 仅崩溃上报开启时 | Bugly SDK 用于设备去重统计；崩溃上报默认关闭 |
 | **崩溃信息** | ⚠️ 仅崩溃上报开启时 | 用户主动开启后才通过 Bugly 收集崩溃堆栈 |
 | **幻念投递元数据** | ✅ 是 | 发件人地址码、消息类型、时间、投递状态。**不含正文**；配对关系与授权清单存在被投的那台设备上，不在服务端 |
+| **可选账号信息** | ⚠️ 仅主动注册 / 登录后 | 仅在用户选择注册或登录时发送到所选服务器：用户名、邮箱、密码哈希（scrypt）、会话、TOTP 密文（启用时）、设备绑定与状态快照；不注册不使用、不上传 |
+| **网页归档通知内容** | ⚠️ 仅设备开启归档且账号绑定后 | 开启归档的设备把通知标题 / 正文 / 应用 / 包名 / 时间加密上传到所选服务器账号库（AES-256-GCM，服务器派生子钥，非端到端加密）；网页个人中心需邮箱验证码或 TOTP 解锁后只读查看；不开启归档不上传 |
 
 ### Bugly 崩溃上报（默认关闭，需用户同意）
 

@@ -133,6 +133,19 @@ This document describes the security-support scope, vulnerability-reporting proc
   fields `downloadUrl` / `fileSize`); unregistered keys are ignored, per-field type validation must pass
   before the file is written, and every per-ABI download URL must be `https://`.
 
+### 3.3 Optional Account System (`server/lib/account/` + web personal center + Android)
+
+- **Role and isolation**: optional and off by default. Device address remains the primary key between devices; the account is only a control plane, and a web session is never allowed to call `/api/fnthink/*` in place of a device's Ed25519 signature. Each deployment instance uses its own account database, `.env`, `ENCRYPTION_KEY` and sessions; nothing is shared across instances.
+- **Passwords and login risk controls**: account passwords use scrypt hashing; the login identifier bucket locks for 15 minutes after 5 failures in 10 minutes (5th attempt returns 401, 6th returns 429 `too_many_attempts` + `retryAfterSeconds`), the IP bucket locks for 15 minutes after 30 failures; after a single failure, subsequent logins require CAPTCHA and return `captchaRequired` / `resetCaptcha`; route-level rate limits (auth 30/min/IP, captcha 60/min/IP, device 120/min/IP).
+- **Sessions and same-origin checks**: the `fn_account_sid` session cookie is HttpOnly / SameSite=Lax / Path=/, gains Secure when the reverse proxy sets `X-Forwarded-Proto: https`, and lasts 7 days; write requests check same-origin `Origin` (origin-less App / curl requests pass); credential comparisons are constant-time; all `/api/account/*` responses are `Cache-Control: no-store`.
+- **CAPTCHA**: `CAPTCHA_PROVIDER` supports `cap` (embedded `capjs-core`), `turnstile` and `hcaptcha`; in production `off` or unset fails closed with `503 captcha_misconfigured`; redeemed tokens are stored once to block replay.
+- **Email verification and account changes**: registration requires email verification (one-time token with resend cooldown); forgot-password and resend responses are uniform 200 to prevent enumeration; reset tokens are one-time and revoke all old sessions; password change keeps the current session and revokes the others; email change requires the current password plus TOTP / recovery code when enabled, then revokes all sessions and notifies the old address.
+- **TOTP and recovery codes**: verified with `otplib`; the TOTP secret is encrypted with AES-256-GCM using an HKDF domain-separated subkey derived from `ENCRYPTION_KEY`; enabling requires confirmation; recovery codes are stored only as scrypt hashes and consumed once; 2FA challenges are time-limited and attempt-limited.
+- **Device binding and status reporting**: `/api/account/devices/bind` requires both the account session and a device Ed25519 signature (timestamp window + nonce replay protection); a device can be bound to only one account at a time; status reporting accepts only a device signature (no cookie), and `statusVisible=false` stores no snapshot; the device address code is still generated from the client's local key.
+- **Web read-only archive and quick requests**: archive payloads are AES-256-GCM encrypted with an HKDF-derived archive subkey (not end-to-end encrypted — the server can decrypt them for read-only display after unlock); web unlock requires an email code or TOTP with attempt limits; quick requests only create pending requests, and actual sending still goes through the target device's signature to `/api/fnthink/*`; sensitive actions (password change / email change / TOTP disable / export / delete) pass a trusted-device confirmation gate whose confirmation is one-time and time-limited.
+- **Export and deletion**: export requires the current password (plus TOTP / recovery code when enabled), writes an audit entry, then returns recent audit events (without IP / UA); deletion requires password + TOTP / recovery code + typing the username to confirm, transactionally removes the account and sessions, clears the cookie and best-effort sends a notice email; the audit log is retained.
+- **Deployment requirements**: production must configure `ENCRYPTION_KEY`, SMTP seven variables and a valid CAPTCHA provider; the reverse proxy / CDN must allow `/captcha.html`, `/captcha.js` and Cap static assets, and pass `X-Forwarded-Proto: https` from the TLS terminator; see the deployment guide for variables and acceptance checks.
+
 ---
 
 ## 4. Secure Deployment & Operations
@@ -146,14 +159,16 @@ Deployment rules:
 1. The real `.env` is **not under version control** — it exists on the deploy host only; never commit it;
 2. Inject secrets via environment variables; **never hardcode** them in code or config. When
    `ADMIN_TOKEN_HASH` is missing the server exits immediately instead of booting with empty credentials (fail-closed);
-3. Rotate secrets periodically to reduce long-term exposure; APK signing keys are covered separately in 4.5;
-4. The same applies to Android release signing material: locally via the ignored
+3. `ADMIN_TOKEN_HASH` can be rotated periodically; once `ENCRYPTION_KEY` has been used for admin TOTP or the optional account system (TOTP secrets / web archive) it is **not rotatable** — existing ciphertext becomes undecryptable; back it up together with the account database and keep it offline. APK signing key rotation is covered separately in 4.5;
+4. Optional-account SMTP passwords, CAPTCHA secrets and `ACCOUNT_INVITE_CODE` also belong only in `.env`; never commit them, log them, or include them in exports;
+5. The same applies to Android release signing material: locally via the ignored
    `android/key.properties`, and in CI only `build-apk.yml` receives it from GitHub Actions Secrets —
    the PR-gate workflow holds no signing material at all.
 
 ### 4.2 Encryption & Transport
 
-- `ENCRYPTION_KEY` must be **64 hex characters** (AES-256-GCM needs 32 bytes). An invalid format is ignored and the TOTP secret is stored in **plaintext** — self-check before committing.
+- `ENCRYPTION_KEY` must be **64 hex characters** (AES-256-GCM needs 32 bytes). An invalid format is ignored and the admin TOTP secret is stored in **plaintext** — self-check before committing; the optional account system fails closed in that case (`503 encryption_key_missing`) instead of falling back to plaintext.
+- The optional-account session cookie only gets `Secure` when the HTTPS-terminating reverse proxy sets `X-Forwarded-Proto: https`; set `TRUST_PROXY` to your own hop count, otherwise login risk controls and rate limits account the wrong client IP.
 - CORS by default **allows only origin-less (native / curl) requests**; browser cross-origin access to the web admin requires an explicit `ALLOWED_ORIGINS` allowlist — **do not set it to `*`**.
 - Behind a reverse proxy (e.g. Nginx), configure proxy hops via `TRUST_PROXY` (default `0` = trust no `X-Forwarded-For`). Leaving it unset accounts all IP blocking/rate limiting against the proxy IP (hurting every user); setting it too loosely lets attackers forge headers to bypass blocks.
 - Admin endpoints (`/api/admin/*`) must sit on a trusted network or behind extra access control (e.g. internal-only bind, WAF / credential gateway).
@@ -164,6 +179,7 @@ Deployment rules:
 
 - Release builds enable R8 obfuscation and resource shrinking (`isMinifyEnabled` / `isShrinkResources` + `proguard-rules.pro`); keep the deobfuscation mapping file for readable crash logs.
 - Notification-listener, battery-optimization whitelist, and auto-start permissions are granted by the user; missing permissions are functional limitations, not security vulnerabilities.
+- Optional-account site sessions and cookies are stored only in secure storage, requests go through `PinnedHttpClient`, and CAPTCHA runs in an in-app same-origin WebView; account passwords never enter diagnostic logs or configuration backups.
 - The app requests only what its features need. Contacts, location, call log, camera, SMS and recent notification text are used only by paired remote reads after per-item user grants (camera also serves pairing QR scanning); `QUERY_ALL_PACKAGES` is used only on-device for app filtering, rule applicable apps, the remote-trigger app list and choosing the bypass-wake doorbell app, and is never uploaded.
 
 ### 4.4 APK Integrity Verification — sha256 (v1.5.69+)

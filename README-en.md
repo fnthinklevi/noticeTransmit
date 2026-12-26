@@ -129,6 +129,16 @@ Fully bilingual (zh / en ARB; key count in the readings table under "Quality & C
 - 📊 **Unified Push Stats** — home / More / status bar push stats share the same database source, daily count syncs in real time
 - 🔋 **Wake-up Fallback** — exact alarms plus a one-shot WorkManager task, so a killed process still wakes up on time; the alarm is re-armed after reboot
 
+### Optional Account & Personal Center
+
+- 👤 **Optional account system (off by default)** — device address stays the primary key between devices; skipping registration does not affect forwarding, Fnthink Push or remote control. After signing up / signing in, you can view and manage bound devices on the server you chose (official instance or self-hosted)
+- 🌐 **Web personal center** — the site header, mobile menu and footer link to "Sign in ↔ Account": email registration (`open` / `invite` / `closed` configurable) with email verification, login CAPTCHA upgraded after a failure (Cap / Turnstile / hCaptcha), forgot / reset password, TOTP two-step verification with one-time recovery codes, password change and email change
+- 📱 **Android Account & Devices** — More → Account & Devices supports sign-in / 2FA / recovery / sign-out, binding or unbinding a device and viewing account info; once signed in and bound, the device reports a status snapshot (battery / network, etc.) when the switch is on; sessions are stored per site in secure storage
+- 🗂️ **Device management** — device list, alias editing, unbinding, last-seen and status snapshot; one device belongs to at most one account at a time; unbinding clears that device's snapshot and archive
+- 🔐 **Web read-only inbox archive (phase 3)** — after binding, the device can opt in to archiving: notification title / body / app / time are encrypted and uploaded to the account database on the server you chose; the web personal center unlocks via email code or TOTP to view them read-only (retention days and record limit configurable), and the web page cannot send notifications directly
+- ⚡ **Same-account quick requests & trusted-device confirmation (phase 3)** — the web page can create read-only `message` / `L1` requests; the target device polls with its signature, executes, and returns the result; sensitive actions (password change, email change, TOTP disable, export, delete) can require confirmation from an original device marked as trusted
+- 🛡️ **Account security** — scrypt password hashing, email verification and anti-enumeration responses, escalating CAPTCHA and short locks after failed logins, HttpOnly + SameSite session cookie (Secure behind HTTPS) with same-origin write checks, TOTP secrets and archive payloads encrypted with AES-256-GCM keys derived from the server's `ENCRYPTION_KEY`, second-factor confirmation on sensitive operations, and data export / account deletion
+
 ### Security
 
 - 🔐 **Two-step Verification (TOTP)** — admin panel login requires two-step verification, compatible with Google Authenticator
@@ -282,10 +292,10 @@ What comes back is an ordinary message (with receipts, stored in both sides’ m
 | **Identity & Signature** | Ed25519 (AndroidKeyStore-backed, API 33+; 30–32 use a KeyStore-wrapped software key) |
 | Internationalization | gen-l10n + ARB (zh / en key sets locked together in CI) |
 | Crash Statistics | Tencent Bugly 4.1.9.7 (off by default) |
-| Server | Node.js 24 LTS (`engines: >=24`) + Express 5.x (token auth + two-step verification + the Fnthink protocol surface) / GitHub Pages static deploy |
-| Server Dependencies | bcryptjs · cors · dotenv · express · otplib · qrcode |
-| TOTP / Password Hashing | otplib (^13.6.0) / bcryptjs (^3.0.3) |
-| Data Encryption | Node.js crypto (AES-256-GCM) / AndroidKeyStore + flutter_secure_storage |
+| Server | Node.js 24 LTS (`engines: >=24`) + Express 5.x (token auth + two-step verification + optional account system + Fnthink protocol surface) / GitHub Pages static deploy |
+| Server Dependencies | bcryptjs · capjs-core · cors · dotenv · express · nodemailer · otplib · qrcode |
+| TOTP / Password Hashing | otplib (^13.6.0) / bcryptjs (^3.0.3) · scrypt (optional account passwords) |
+| Data Encryption | Node.js crypto (AES-256-GCM; optional account TOTP and web archive use HKDF-derived subkeys) / AndroidKeyStore + flutter_secure_storage |
 | Build Tools | Gradle 9.9.4 + AGP 9.5.3 + JDK 21 · minSdk 24 / compileSdk 37 / targetSdk 37 · Kotlin compiled by AGP built-in Kotlin (2.5.0 pinned on the classpath) |
 | Code Quality | flutter_lints ^6.0.0 · dart format · ktlint 1.8.0 · prettier 3.10.3 · Android lint (with baseline) |
 | Testing | flutter test (Dart unit tests) · JUnit (Kotlin JVM unit tests) · jest + supertest (server contract tests) · integration_test (counts in the readings table under "Quality & CI") |
@@ -343,6 +353,8 @@ noticeTransmit/
 │   │   ├── webhook_settings_page.dart · email_settings_page.dart · app_channel_*_page.dart
 │   │   ├── rule_list_page.dart · rule_edit_page.dart · rule_tester_page.dart
 │   │   ├── battery_page.dart · temperature_page.dart · device_state_page.dart
+│   │   ├── account_page.dart · fnthink_account_captcha_page.dart · fnthink_account_scan_page.dart
+│   │   │                                 # Optional account: sign-in / 2FA / bind / personal center, CAPTCHA, QR scan
 │   │   ├── notification_forwarding_settings_page.dart · app_filter_page.dart · keywords_page.dart
 │   │   └── backup_restore_page.dart · permission_settings_page.dart · privacy_policy_page.dart · more_page.dart
 │   ├── services/                         # Service layer (139 files)
@@ -352,6 +364,7 @@ noticeTransmit/
 │   │   ├── fnthink_channel_mirror.dart   # Cross-end mirror of Fnthink channel configs (native reads it for primary/backup routing)
 │   │   ├── fnthink_fanout_entrypoint.dart# Background entry for forwarding an incoming notification
 │   │   ├── fnthink_l2_actions.dart · fnthink_l3_executor.dart  # Remote-control executors (L1 queries + L2 actions + L3 settings)
+│   │   ├── fnthink_account_service.dart · fnthink_account_phase3.dart # Optional account: session / bind / status, archive / quick requests / trusted confirm
 │   │   ├── notification_service.dart · webhook_service.dart · app_channel_service.dart
 │   │   ├── filter_service.dart · rule_template_service.dart · rule_trace.dart
 │   │   └── archive_worker.dart · pinned_http_client.dart · secure_storage_service.dart · icon_service.dart …
@@ -378,11 +391,13 @@ noticeTransmit/
 │   │                                     #   / Fnthink 24 / remote-exec 7 / mirror-invalidation 1 = 149 methods; +2 workers ×1 + 3 service-engine entries = 154)
 │   ├── test/                             # Kotlin JVM unit tests + golden snapshots
 │   └── androidTest/                      # Instrumented tests
-├── server/                               # Server (update service + TOTP console + Fnthink protocol surface)
-│   ├── server.js · lib/                  # Entry point + modular layers (38 JS files in lib/, incl. 25 under lib/fnthink/)
+├── server/                               # Server (update service + TOTP console + optional account system + Fnthink protocol surface)
+│   ├── server.js · lib/                  # Entry point + modular layers (incl. lib/account/ and lib/fnthink/)
+│   │   ├── lib/account/                 # Optional account modules (config / db[node:sqlite] / security / mailer[nodemailer] / captcha)
+│   │   ├── lib/routes/account.js        # /api/account/* routes (register / login / devices / archive / quick requests / trusted confirm)
 │   │   └── lib/fnthink/                  # Fnthink surface (pairing / delivery / capabilities / endpoints / ops)
 │   ├── test/                             # jest + supertest contract tests
-│   ├── public/                           # Official site and GitHub Pages static site
+│   ├── public/                           # Official site and GitHub Pages static site (incl. account entry, personal center, CAPTCHA pages)
 │   ├── data/version.json                 # Version info (version/build/sha256/per-ABI download URLs)
 │   └── README.md · GITHUB_PAGES.md       # Deployment docs (zh + en each)
 ├── test/                                 # Dart tests
@@ -480,7 +495,7 @@ Fnthink Push deployment (where to upload the contract file, reverse proxy, `TRUS
 - **Dart unit tests** (`test/`): architecture contracts (bootstrap order, launcher manifest contract, channel-method parity across both ends, the Fnthink mirror key-name guard), database schema and migrations, backup / delivery / filter golden cases, page widget tests
 - **Shared protocol package tests** — `packages/fnthink_push`: contract validation and vector assertions, run on both ends
 - **Kotlin JVM unit tests** (`android/app/src/test/`): Dart/Kotlin rule-matching parity is locked by 66 golden cases in `rule_engine_golden.json`, and channel behaviour by byte-exact snapshots in `channel_behavior_golden.json` (50 payloads + 36 response parses)
-- **Server contract tests** (`server/test/`, jest + supertest): login / TOTP enable & recovery-code consumption / session invalidation / IP blocking, plus the 18 Fnthink protocol routes (14 protocol routes + 4 intake forms)
+- **Server contract tests** (`server/test/`, jest + supertest): admin login / TOTP enable & recovery-code consumption / session invalidation / IP blocking, the optional account system (registration, login and risk controls, CAPTCHA, email tokens, TOTP, device binding and status reporting, export and deletion, web archive, same-account quick requests, trusted-device confirmation), and the Fnthink protocol surface
 - **On-device tests** — `integration_test/smoke_test.dart` runs the main-path smoke test (launch -> inject -> notification page -> delivery status -> history -> service start/stop -> export), plus the `android/app/src/androidTest` instrumented tests, driven by `integration_test.yml` on API 34 and API 37.0 / x86_64 / Pixel 6 emulators
 
 **Readings table (single source).** The block below is generated and checked by `tools/gen_readings.py` (T182) —
@@ -539,9 +554,10 @@ Welcome to submit Issues and Pull Requests!
 | **Notification forwarding** (Webhook / self-built app / SMTP mail) | channels you configured, direct to the target | never touches any of our servers |
 | **Fnthink Push** (including forwarding to a device or webhook) | the Fnthink server **you** selected (official instance or self-hosted) | **No** — only delivery metadata, never bodies (contract `privacy.serverStoresBodyPlaintext = false`) |
 | **Remote Control** (between paired devices) | the same Fnthink server; instructions, returned results and receipts are relayed and stored in both sides' message history | **No** — instruction bodies travel encrypted; credentials and instruction bodies never enter the audit log |
+| **Optional account system** (off by default) | only after the user signs up, signs in and binds a device: account profile, device bindings and status snapshots live in an independent account database on the server chosen (official instance or self-hosted); devices with web archiving enabled upload archive content separately | **Web archive only (encrypted at rest)** — archive payloads are AES-256-GCM encrypted with a subkey derived from `ENCRYPTION_KEY` (not end-to-end encrypted; the server can decrypt them for read-only display after unlock); no other notification bodies are stored in the account database |
 | **Bypass Wake (Notification Doorbell)** | matched only on-device against the source app and keyword, then silently dismissed to wake Fnthink fetch | **No server involved** — the notification is not forwarded, not written to history, and its body is not stored |
 
-⚠ **One thing that must be said plainly**: Fnthink Push and Remote Control send content to **the server you chose** (the official instance, or one you host yourself). This is not "zero data upload" — that applies to the notification-forwarding track. The difference lies in **who runs that server**: the official instance is run by us, a self-hosted one lives entirely inside your own infrastructure, and under both forms the server never stores plaintext bodies.
+⚠ **Two things that must be said plainly**: Fnthink Push and Remote Control send content to **the server you chose** (the official instance, or one you host yourself). This is not "zero data upload" — that applies to the notification-forwarding track. The difference lies in **who runs that server**: the official instance is run by us, a self-hosted one lives entirely inside your own infrastructure, and under both forms the server never stores plaintext bodies. The optional account **web read-only inbox archive** is a separate feature the user explicitly enables: content is encrypted and stored in the chosen server's account database, and the server holds the decryption subkey for display after unlock — this is not end-to-end encryption.
 
 ### Data Collection Statement
 
@@ -558,6 +574,8 @@ Default: nothing is collected beyond what you configured. Except for forwarding 
 | **Device ID** | ⚠️ Only when crash reporting is on | Used by Bugly SDK for device deduplication; crash reporting is off by default |
 | **Crash Information** | ⚠️ Only when crash reporting is on | Collected via Bugly only after user opt-in |
 | **Fnthink delivery metadata** | ✅ Yes | Sender address code, message type, time, delivery state. **No body text**, and the pairing relation plus the grant list live on the receiving device, not on the server |
+| **Optional account data** | ⚠️ Only after signing up / signing in | Sent to the chosen server only when the user chooses to register or sign in: username, email, password hash (scrypt), sessions, encrypted TOTP secret (if enabled), device bindings and status snapshots; not used or uploaded without registering |
+| **Web archive notification content** | ⚠️ Only with archiving enabled on the device and the account bound | Devices with archiving enabled upload encrypted notification title / body / app / package / time to the chosen server's account database (AES-256-GCM with a server-derived subkey, not end-to-end encrypted); viewable read-only in the web personal center after unlocking via email code or TOTP; not uploaded when archiving is off |
 
 ### Bugly Crash Reporting (Off by Default, Opt-in)
 

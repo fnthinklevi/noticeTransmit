@@ -109,6 +109,19 @@
   `sha256`、`minSupportedVersion`，以及旧客户端兼容的 `downloadUrl` / `fileSize`），
   未登记的键一律忽略；字段级类型校验通过才写文件，各架构下载地址强制 `https://`。
 
+### 3.3 可选账号体系（`server/lib/account/` + 官网个人中心 + Android）
+
+- **定位与隔离**：可选功能（默认不启用）。设备间主键仍是设备地址，账号只是控制面；不允许网页会话替代设备 Ed25519 签名去调用 `/api/fnthink/*`。每个部署实例使用独立的账号库、`.env`、`ENCRYPTION_KEY` 与会话，不跨实例共享。
+- **口令与登录风控**：账号密码使用 scrypt 哈希；登录标识桶 10 分钟内 5 次失败锁 15 分钟（第 5 次 401、第 6 次 429 `too_many_attempts` + `retryAfterSeconds`），IP 桶 30 次失败锁 15 分钟；只要发生一次失败，后续登录强制人机验证并返回 `captchaRequired` / `resetCaptcha`；路由级限流（auth 30/min/IP、captcha 60/min/IP、device 120/min/IP）。
+- **会话与同源校验**：会话 Cookie `fn_account_sid` 为 HttpOnly / SameSite=Lax / Path=/，反代声明 `X-Forwarded-Proto: https` 时加 Secure，7 天有效；写请求校验同源 `Origin`（无 Origin 的 App / curl 放行）；凭据比较使用常量时间实现；`/api/account/*` 统一 `Cache-Control: no-store`。
+- **人机验证**：`CAPTCHA_PROVIDER` 支持 `cap`（内嵌 `capjs-core`）、`turnstile`、`hcaptcha`；生产环境 `off` 或缺省一律 `503 captcha_misconfigured`（fail closed），兑换 token 一次性存库防重放。
+- **邮箱验证与账号变更**：注册必须完成邮箱验证（一次性 token，重发有冷却）；找回密码与重发验证统一 200 防枚举，重置 token 一次性并吊销全部旧会话；改密保留当前会话、吊销其他会话；邮箱换绑需校验当前密码，启用 TOTP 时还需动态码/恢复码，确认后吊销全部会话并通知旧邮箱。
+- **TOTP 与恢复码**：`otplib` 校验；TOTP 密钥经 `ENCRYPTION_KEY` HKDF 域分隔派生子钥后 AES-256-GCM 加密；启用需确认，恢复码仅存 scrypt 哈希且一次性核销；2FA 挑战限时且限制尝试次数。
+- **设备绑定与状态上报**：`/api/account/devices/bind` 需账号会话 + 设备 Ed25519 签名（时间戳窗口 + nonce 防重放）；一台设备同时只能绑定一个账号；状态上报只接受设备签名（无 Cookie），`statusVisible=false` 不落快照；设备地址码仍由客户端本地密钥生成。
+- **网页只读归档与快捷请求**：归档载荷用 HKDF 派生归档子钥 AES-256-GCM 加密（非端到端加密，服务端可解密供解锁后只读展示）；网页解锁需邮箱验证码或 TOTP，验证码失败有限次锁定；快捷请求只建待执行请求，实际发送由目标设备签名走 `/api/fnthink/*`；敏感操作（改密 / 换绑 / 关闭 TOTP / 导出 / 注销）经可信设备确认闸门，确认一次性且限时。
+- **数据导出与注销**：导出需当前密码（启用 TOTP 时加动态码 / 恢复码），写审计后返回最近审计（不含 IP / UA）；注销需密码 + TOTP / 恢复码 + 输入用户名确认，事务清理账号与会话后清 Cookie 并 best-effort 发送通知；审计日志保留。
+- **部署要求**：生产必须配置 `ENCRYPTION_KEY`、SMTP 七变量与有效人机验证；反代 / CDN 放行 `/captcha.html`、`/captcha.js` 与 Cap 静态资源，并在 TLS 终止侧传 `X-Forwarded-Proto: https`；详细变量与验收见部署手册。
+
 ---
 
 ## 4. 安全部署与运维要求
@@ -122,13 +135,15 @@
 1. 真实 `.env` **不纳入版本控制**，仅本地/部署机存在，切勿提交；
 2. 通过环境变量注入密钥，**切勿硬编码**到代码或配置中；`ADMIN_TOKEN_HASH` 缺失时服务直接退出，
    不会以空凭据启动（fail-closed）；
-3. 建议定期轮换密钥，降低长期暴露风险；APK 签名密钥的轮换另见 4.5；
-4. Android 发布签名材料同理：本地走被忽略的 `android/key.properties`，CI 只在
+3. `ADMIN_TOKEN_HASH` 可定期轮换；`ENCRYPTION_KEY` 一旦用于管理端 TOTP 或可选账号（TOTP 密钥 / 网页归档）就**不可更换**——更换后旧密文无法解密，请随账号库一起备份并离线保管。APK 签名密钥的轮换另见 4.5；
+4. 可选账号的 SMTP 密码、人机验证 secret、`ACCOUNT_INVITE_CODE` 同样只写 `.env`，不要提交到仓库、不要打进日志或导出包；
+5. Android 发布签名材料同理：本地走被忽略的 `android/key.properties`，CI 只在
    `build-apk.yml` 里从 GitHub Secrets 注入，PR 门禁工作流不持有任何签名材料。
 
 ### 4.2 加密与传输
 
-- `ENCRYPTION_KEY` 必须为 **64 位十六进制**（AES-256-GCM 需要 32 字节）。格式不合法时会被忽略，TOTP secret 将以**明文**存储，请提交前自检。
+- `ENCRYPTION_KEY` 必须为 **64 位十六进制**（AES-256-GCM 需要 32 字节）。格式不合法时会被忽略，管理端 TOTP secret 将以**明文**存储，请提交前自检；可选账号体系在缺少或非法时直接 fail-closed（返回 `503 encryption_key_missing`，不降级明文）。
+- 可选账号的会话 Cookie 在 HTTPS 终止反代后需依赖 `X-Forwarded-Proto: https` 才会带 `Secure`；`TRUST_PROXY` 只按自己的代理跳数设置，否则登录风控与限流会记错客户端 IP。
 - CORS 默认**仅放行无 `Origin` 的请求**（原生 App / curl）；浏览器跨域访问 Web 后台需显式配置 `ALLOWED_ORIGINS` 白名单，**不要设为 `*`**。
 - 经反向代理（如 Nginx）部署时，通过 `TRUST_PROXY` 配置代理跳数（默认 `0` = 不信任任何
   `X-Forwarded-For`）；不设则 IP 封锁与限流全部记在代理 IP 上（误伤全体用户），乱设则攻击者可伪造头绕过封锁。
@@ -141,6 +156,7 @@
 
 - 发布构建已启用 R8 混淆与资源压缩（`isMinifyEnabled` / `isShrinkResources` + `proguard-rules.pro`）；请同步保管反混淆映射文件以确保崩溃日志可读。
 - 通知监听、电池白名单、自启动等系统权限由用户授予；权限缺失属于功能受限，不视为安全漏洞。
+- 可选账号的站点会话与 Cookie 只存安全存储，请求走 `PinnedHttpClient`；人机验证在应用内同源 WebView 完成；账号密码不写入诊断日志，也不进入配置备份。
 - 应用只申请功能所需权限。通讯录、定位、通话记录、相机、短信及最近通知原文仅用于已配对设备逐项授权后的远程读取（另相机也用于扫码配对），默认关闭；旁路唤醒默认关闭，只在本机比对来源应用与关键词，不转发该通知、不写入消息历史、不保存正文；`QUERY_ALL_PACKAGES` 仅在本机用于应用筛选、规则适用应用、远程触发应用清单与旁路唤醒门铃应用选择，不上传。
 
 ### 4.4 安装包完整性校验 sha256（v1.5.69+）

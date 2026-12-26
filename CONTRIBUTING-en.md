@@ -179,6 +179,14 @@ It covers three toolchains:
 - Any new environment variable must be added to the env table in `server/README.md`
   (`server/README-en.md` is its mirror).
 
+### 6.4 Optional Account System (`server/lib/account/` + web personal center + Android)
+
+- **Boundaries**: device address remains the primary key between devices; `grantsBy` and the device-signature path are unchanged. The account is an optional control plane, off by default. Each deployment instance has its own `.env` / account database / `ENCRYPTION_KEY` / sessions — never share or copy them across instances, and never let a web account session call `/api/fnthink/*` in place of a device Ed25519 signature.
+- **Server**: modules live in `server/lib/account/` (`config.js` / `db.js` / `security.js` / `mailer.js` / `captcha.js`) and `server/lib/routes/account.js`; the account database uses Node's built-in `node:sqlite` (WAL, `<DATA_DIR>/account/account.sqlite`) — schema changes must be incremental migrations, never recreate an empty database. Transactional email reads only the generic SMTP seven variables; CAPTCHA providers `cap` / `turnstile` / `hcaptcha` fail closed in production. When adding or changing `/api/account/*` routes/fields, update `server/test/` contract tests, `server/README*.md`, `server/.env.example` and `docs/server_deploy_and_update_guide.md` together; error responses keep `{ok:false,error:<code>}` and `Cache-Control: no-store`, and passwords, sessions, CAPTCHA answers or email tokens must never be logged in plaintext.
+- **Website**: `server/public/account.html` / `account.css` / `account.js` / `account-entry.js` and `captcha.html` / `captcha.js`; account pages keep no inline scripts/styles (`middleware.js` serves a dynamic CSP per `CAPTCHA_PROVIDER`); new copy must add both Chinese and English entries in `server/public/i18n.js`.
+- **Android**: `lib/services/fnthink_account_service.dart` / `fnthink_account_phase3.dart`, `lib/pages/account_page.dart`, plus the CAPTCHA / QR-scan pages; sessions and cookies are stored per site in secure storage, and requests go through `PinnedHttpClient`; the signed payload strings for binding / status reporting / archive / quick requests / trusted confirmation must match `server/lib/account/` character for character; new copy must add both zh and en ARB entries under `lib/l10n/arb/`.
+- After changes, at least run `cd server && npm test`; when touching site assets or account initialization, run the acceptance checks in the deployment guide.
+
 ---
 
 ## 7. Pre-submit Local Checklist (equivalent to the PR gate)
