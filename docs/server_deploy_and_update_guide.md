@@ -139,7 +139,7 @@ pm2 restart update-server && pm2 logs update-server --lines 40
 1. 面板安装命令从官网当前页面获取；软件商店确认 Nginx 已装，不装 PHP / MySQL / phpMyAdmin。
 2. 软件商店安装 Node.js 版本管理器（或 PM2 管理器），装 Node 24 LTS；等价做法是终端装 Node 24 后 `npm i -g pm2`。
 3. 上传代码：本地打 zip（排除 `data/`、`.env`、`node_modules/`），面板文件 → 进入 `$ROOT` → 上传解压覆盖；上传前 `unzip -l` 核对清单。终端方式仍是 §2 的 rsync 命令。
-4. 更新站点 `notice.example.com`：网站 → 添加站点（不勾 FTP/数据库）→ 反向代理到 `http://127.0.0.1:3456`，发送域名 `$host`；站点配置文件核对 §4.2 的三行 `proxy_set_header` 与 `client_max_body_size 2m;`；申请/配置 SSL 证书后**复查反代头没有被模板覆盖**。
+4. 更新站点 `notice.example.com`：网站 → 添加站点（不勾 FTP/数据库）→ 反向代理到 `http://127.0.0.1:3456`，发送域名 `$host`；站点配置文件核对 §4.2 的四行 `proxy_set_header` 与 `client_max_body_size 2m;`；申请/配置 SSL 证书后**复查反代头没有被模板覆盖**。
 5. 推送站点配置见 §4.2 的完整 Nginx 形状（宝塔中把 `access_log` 路径换成你的站点日志路径）。
 6. 启动进程：网站 → Node 项目 → 启动文件 `server.js`、端口 `3456`、运行目录 `$ROOT`、运行用户按面板实际；或终端 `cd $ROOT && pm2 start server.js --name update-server && pm2 save && pm2 startup`。
    ⚠ **运行目录错 = 读不到 `.env` = 启动即退**（日志会提示密钥未配置）。
@@ -257,7 +257,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST https://push.example.com/api/fn
 
 #### 更新/官网/账号站点（`notice.example.com`）
 
-反代目标 `http://127.0.0.1:3456`，确保三行头存在：
+反代目标 `http://127.0.0.1:3456`，确保四行头存在（其中 `X-Forwarded-Proto $scheme;` 决定账号会话 `Secure` Cookie 与写请求同源协议比对：若面板自定义 `location` 模板覆盖了 `proxy_set_header`，后端会把 HTTPS 请求看成 http，带 `Origin` 的网页与 Android 写请求会返回 `403 bad_origin`）：
 
 ```nginx
 proxy_set_header Host $host;
