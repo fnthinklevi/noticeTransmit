@@ -20,6 +20,7 @@ import '../widgets/channel_visuals.dart';
 import '../widgets/fnthink_card.dart';
 import '../widgets/ios_option_picker.dart';
 import '../widgets/icon_picker_tile.dart';
+import 'account_page.dart';
 import 'backup_restore_page.dart';
 import 'device_snapshot_page.dart';
 import 'feedback_page.dart';
@@ -82,6 +83,9 @@ class MorePage extends StatelessWidget {
   final VoidCallback onOpenPrivacyPolicy;
   final ValueChanged<AppLanguage> onChangeLanguage;
 
+  /// 可选账号入口；不传时跳到内置 [AccountPage]（账号是可选能力，不登录也能用推送）。
+  final VoidCallback? onOpenAccount;
+
   const MorePage({
     super.key,
     required this.webhookChannels,
@@ -112,6 +116,7 @@ class MorePage extends StatelessWidget {
     required this.onOpenUpdateServer,
     required this.onOpenPrivacyPolicy,
     required this.onChangeLanguage,
+    this.onOpenAccount,
   });
 
   @override
@@ -280,6 +285,20 @@ class MorePage extends StatelessWidget {
                 context,
                 AppPageRoute(builder: (context) => const DeviceSnapshotPage()),
               ),
+              context: context,
+            ),
+            _buildDivider(context),
+            _buildNavTile(
+              icon: Icons.account_circle_outlined,
+              iconColor: AppColors.purple,
+              title: l10n.moreAccountTitle,
+              subtitle: l10n.moreAccountSubtitle,
+              onTap:
+                  onOpenAccount ??
+                  () => Navigator.push(
+                    context,
+                    AppPageRoute(builder: (context) => const AccountPage()),
+                  ),
               context: context,
             ),
             _buildDivider(context),

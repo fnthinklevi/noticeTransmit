@@ -4334,5 +4334,154 @@
   "moduleGuideBypassWakeTitle": "旁路唤醒导览",
   "moduleGuideBypassWakeWhat": "以指定应用的通知作为门铃，收到匹配通知时叫醒幻念从服务器收取真实消息；门铃通知不转发、不记历史，并在匹配后静默消除。",
   "moduleGuideBypassWakeSteps": "1. 打开旁路唤醒开关，并确认「接收推送」总开关已开启。\n2. 选择能够稳定送达通知的应用，建议使用专用群机器人、专用邮箱或推送工具。\n3. 按需填写固定关键词，再向门铃应用发送一条测试消息，核对最近一次门铃叫醒记录。\n4. 若关键词无法命中，可留空关键词按包名唤醒，或改用邮件、群机器人通知。",
-  "moduleGuideBypassWakeNote": "仅比较包名与关键词，不保存通知正文；建议使用专用机器人或专用邮箱，避免使用私人聊天、系统短信或电话作为门铃应用。"
+  "moduleGuideBypassWakeNote": "仅比较包名与关键词，不保存通知正文；建议使用专用机器人或专用邮箱，避免使用私人聊天、系统短信或电话作为门铃应用。",
+  "moreAccountTitle": "账号与设备",
+  "moreAccountSubtitle": "可选 · 登录账号、绑定本机并查看设备状态",
+  "accountTitle": "账号与设备",
+  "accountSiteTitle": "账号站点",
+  "accountSiteCn": "国内站 notice.fnthink.com",
+  "accountSiteGlobal": "国际站 notice.fnthink.top",
+  "accountSiteHint": "两站账号与绑定互不通用；不登录也能继续使用推送、配对与远程控制。",
+  "accountNotLoggedIn": "未登录",
+  "accountLoggedInAs": "已登录：{username}",
+  "@accountLoggedInAs": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "accountLoginTitle": "登录账号",
+  "accountIdentifierLabel": "用户名或邮箱",
+  "accountPasswordLabel": "密码",
+  "accountLoginButton": "登录",
+  "accountLoggingIn": "登录中…",
+  "accountForgotPassword": "忘记密码",
+  "accountNoAccountHint": "还没有账号？请先在对应站点官网注册并完成邮箱验证，再回来登录。",
+  "accountCaptchaTitle": "人机验证",
+  "accountCaptchaRequired": "连续失败后需要先完成人机验证，再提交登录。",
+  "accountCaptchaButton": "进行人机验证",
+  "accountCaptchaDone": "人机验证已完成，可以继续提交",
+  "accountCaptchaFailed": "人机验证未完成，请重试",
+  "accountTwoFactorTitle": "二步验证",
+  "accountTwoFactorHint": "输入验证器 App 的 6 位动态码，或使用一枚恢复码。",
+  "accountTwoFactorLabel": "动态码或恢复码",
+  "accountTwoFactorButton": "验证并登录",
+  "accountResendVerification": "重新发送验证邮件",
+  "accountVerificationSent": "如果该邮箱存在待验证账号，验证邮件已重新发送。",
+  "accountForgotHint": "输入注册邮箱，我们会发送重置链接；请查收邮件并在官网打开链接完成重置。",
+  "accountEmailLabel": "邮箱",
+  "accountSendReset": "发送重置邮件",
+  "accountResetSent": "如果该邮箱已注册，我们已发送重置邮件，请查收。",
+  "accountBackToLogin": "返回登录",
+  "accountMeTitle": "我的账号",
+  "accountEmail": "邮箱：{email}",
+  "@accountEmail": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "accountTotpOn": "二步验证：已开启",
+  "accountTotpOff": "二步验证：未开启",
+  "accountRefresh": "刷新",
+  "accountLogout": "退出登录",
+  "accountLogoutConfirmTitle": "退出登录？",
+  "accountLogoutConfirmBody": "退出后会清除本机保存的账号会话；本机在服务端的绑定保留，下次登录会自动恢复。推送、配对与授权不受影响。",
+  "accountBindingTitle": "本机绑定",
+  "accountBindingDesc": "绑定后可在官网个人中心查看本机状态快照；不改设备身份、配对或推送授权。",
+  "accountLocalAddressCode": "本机地址码：{code}",
+  "@accountLocalAddressCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "accountLocalAddressNone": "本机地址码尚未生成（提交绑定时生成）",
+  "accountBindAddressLabel": "18 位设备地址码",
+  "accountBindScan": "扫码填入",
+  "accountBindAliasLabel": "备注名（可选）",
+  "accountBindStatusVisible": "向账号显示设备状态",
+  "accountBindStatusVisibleDesc": "开启后按节奏上报电量、网络、存储等快照；关闭后不上报。",
+  "accountBindButton": "绑定本机",
+  "accountRebindButton": "更新绑定设置",
+  "accountBindingBusy": "处理中…",
+  "accountBoundTo": "已绑定到 {username}（{site}）",
+  "@accountBoundTo": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      },
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "accountBoundAlias": "备注名：{alias}",
+  "@accountBoundAlias": {
+    "placeholders": {
+      "alias": {
+        "type": "String"
+      }
+    }
+  },
+  "accountUnbind": "解除绑定",
+  "accountUnbindConfirmTitle": "解除绑定？",
+  "accountUnbindConfirmBody": "解除后官网将不再显示这台设备；设备身份、配对与推送授权不受影响。",
+  "accountStatusLastReport": "最近上报：{time}",
+  "@accountStatusLastReport": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "accountStatusNotReported": "尚未上报设备状态",
+  "accountStatusHiddenHint": "已关闭「向账号显示设备状态」，不会上报快照。",
+  "accountStatusError": "上次上报失败：{error}",
+  "@accountStatusError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "accountBindingHintNeedRegister": "绑定会使用本机 Ed25519 私钥签名；本机需已在幻念推送服务完成设备登记。",
+  "accountBindMismatchHint": "只能绑定当前这台设备；输入的地址码必须与本机地址码一致。",
+  "accountBindSuccess": "已绑定本机并开始同步状态",
+  "accountUnbindSuccess": "已解除绑定",
+  "accountScanTitle": "扫描设备地址码",
+  "accountScanHint": "将本机地址码二维码放进取景框",
+  "accountScanRejected": "不是有效的 18 位设备地址码，请重试",
+  "accountScanUnavailable": "当前无法使用相机，请返回并手动输入 18 位地址码",
+  "accountErrorNetwork": "网络不可用或请求超时，请稍后重试",
+  "accountErrorInvalidCredentials": "用户名、邮箱或密码错误",
+  "accountErrorCaptchaFailed": "人机验证无效或已过期，请重新验证",
+  "accountErrorCaptchaUnavailable": "当前站点的人机验证暂不可用，请稍后再试",
+  "accountErrorTooManyAttempts": "尝试次数过多，请稍后再试",
+  "accountErrorEmailNotVerified": "邮箱尚未验证，请查收验证邮件",
+  "accountErrorInvalid2fa": "动态码或恢复码不正确",
+  "accountErrorChallengeExpired": "验证已过期，请重新登录",
+  "accountErrorMailNotConfigured": "当前站点尚未配置邮件服务",
+  "accountErrorInvalidEmail": "邮箱格式不正确",
+  "accountErrorInvalidAddress": "地址码格式不正确",
+  "accountErrorLocalMismatch": "只能绑定当前这台设备（输入的地址码与本机不一致）",
+  "accountErrorInvalidAlias": "备注名过长或包含无效字符",
+  "accountErrorSigning": "本机签名不可用，请确认设备身份正常",
+  "accountErrorBoundElsewhere": "该设备已被其他账号绑定",
+  "accountErrorNotBound": "设备尚未绑定或已解绑",
+  "accountErrorInvalidSignature": "设备签名校验失败；请确认本机已在幻念推送服务完成设备登记",
+  "accountErrorNonceReused": "请求重复，请重试",
+  "accountErrorUnauthorized": "登录已失效，请重新登录",
+  "accountErrorEncryption": "站点未配置加密密钥，暂不支持二步验证",
+  "accountErrorGeneric": "操作失败（{code}）",
+  "@accountErrorGeneric": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  }
 }

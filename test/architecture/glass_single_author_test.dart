@@ -105,7 +105,7 @@ void main() {
     ], reason: '第二处裸 AppBar( 就是第二条顶栏口径（不透明 / 不统一）；子页收口后不许再长出来');
   });
 
-  test('43 个顶栏页三件套齐全：GlassAppBar + extendBodyBehindAppBar + 顶部 inset', () {
+  test('46 个顶栏页三件套齐全：GlassAppBar + extendBodyBehindAppBar + 顶部 inset', () {
     final pages = byPath.entries
         .where(
           (e) => e.key.startsWith('pages/') && e.value.contains('GlassAppBar('),
@@ -113,8 +113,8 @@ void main() {
         .toList();
     expect(
       pages.length,
-      43,
-      reason: '顶栏页数变了（现为 3 主 tab + 40 子页，含扫码页与旁路唤醒页）：新页面接 GlassAppBar 后同步改这条读数',
+      46,
+      reason: '顶栏页数变了（现为 3 主 tab + 43 子页，含账号页/人机验证页/账号扫码页、扫码页与旁路唤醒页）：新页面接 GlassAppBar 后同步改这条读数',
     );
     for (final e in pages) {
       expect(

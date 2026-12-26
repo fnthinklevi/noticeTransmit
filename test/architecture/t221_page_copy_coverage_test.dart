@@ -181,9 +181,10 @@ void main() {
     //   权限页 L1 包含清单 1，删旧 L1 纯消息拒绝原因 1）⇒ 2115。
     // 2026-12-19 通知转发设置归并到更多「过滤与转发」组并分三段：+3
     //   （转发范围 / 电话与短信 / 短信识别）⇒ 2118。
+    // 2026-12-26 账号体系二期 Android 账号与设备页：+90（账号页/扫码/验证码/绑定/错误映射）⇒ 2208。
     // 这条守的仍是「T221 自己只改值、不偷偷加 key」：跨任务加词条时在这里同步基线。
-    expect(keys(zh).length, 2118, reason: '本任务只改值，不新增/删除词条');
-    expect(keys(en).length, 2118);
+    expect(keys(zh).length, 2208, reason: '本任务只改值，不新增/删除词条');
+    expect(keys(en).length, 2208);
     expect(keys(zh).difference(keys(en)), isEmpty);
     expect(keys(en).difference(keys(zh)), isEmpty);
   });

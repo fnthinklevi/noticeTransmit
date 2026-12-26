@@ -326,14 +326,14 @@ What comes back is an ordinary message (with receipts, stored in both sides’ m
 
 ```
 noticeTransmit/
-├── lib/                                  # Flutter code (263 Dart files, incl. 4 gen-l10n outputs)
+├── lib/                                  # Flutter code (267 Dart files, incl. 4 gen-l10n outputs)
 │   ├── main.dart                         # Entry point (init order + WorkManager registration)
 │   ├── update_manager.dart               # In-app update (multi-source fallback + sha256 check)
 │   ├── database/database_helper.dart     # Database layer (SQLCipher, schema v32 / 12 tables)
 │   ├── di/service_locator.dart           # get_it service registration
 │   ├── l10n/arb/                         # app_zh.arb · app_en.arb (key sets locked together + generated)
 │   ├── models/                           # Data models (12 files)
-│   ├── pages/                            # Pages (48 files)
+│   ├── pages/                            # Pages (62 files)
 │   │   ├── main_page*.dart               # Home page (actions / dialogs / update split with same prefix)
 │   │   ├── fnthink_push_page.dart · fnthink_channel_list_page.dart · fnthink_receive_page.dart
 │   │   │                                 # Fnthink Push: switch / channels / inbox (remote-control instructions land here)
@@ -345,7 +345,7 @@ noticeTransmit/
 │   │   ├── battery_page.dart · temperature_page.dart · device_state_page.dart
 │   │   ├── notification_forwarding_settings_page.dart · app_filter_page.dart · keywords_page.dart
 │   │   └── backup_restore_page.dart · permission_settings_page.dart · privacy_policy_page.dart · more_page.dart
-│   ├── services/                         # Service layer (138 files)
+│   ├── services/                         # Service layer (139 files)
 │   │   ├── platform_channel.dart         # Unified MethodChannel declaration
 │   │   ├── fnthink_receive_coordinator.dart  # Fnthink coordinator (send / receive / poll / record)
 │   │   ├── fnthink_stream_service.dart   # SSE doorbell (one-time ticket / heartbeat / backoff / reconnect with a fresh ticket)
@@ -491,16 +491,16 @@ committed back (`--fix`), while PR / fork runs fail the build and ask for a loca
 <!-- readings:v1 (generated & checked by tools/gen_readings.py; CI --check blocks manual edits)
 | Reading | Value |
 |---|---|
-| Dart unit tests (flutter test) | 4324 <!--k:dart_tests--> |
-| Dart test files (test/) | 378 <!--k:dart_test_files--> |
+| Dart unit tests (flutter test) | 4341 <!--k:dart_tests--> |
+| Dart test files (test/) | 380 <!--k:dart_test_files--> |
 | fnthink_push package tests | 614 <!--k:push_tests--> |
 | Kotlin JVM unit tests | 1139 <!--k:kotlin_tests--> |
 | Kotlin test classes | 151 <!--k:kotlin_classes--> |
-| Server contract tests (jest) | 1061 <!--k:jest_tests--> |
-| Server test suites | 54 <!--k:jest_suites--> |
-| l10n keys (zh; en locked to same count) | 2118 <!--k:l10n_keys--> |
-| Dart lines (lib/) | 109770 <!--k:dart_loc_lib--> |
-| Dart test lines (test/) | 110246 <!--k:dart_loc_test--> |
+| Server contract tests (jest) | 1110 <!--k:jest_tests--> |
+| Server test suites | 57 <!--k:jest_suites--> |
+| l10n keys (zh; en locked to same count) | 2208 <!--k:l10n_keys--> |
+| Dart lines (lib/) | 113786 <!--k:dart_loc_lib--> |
+| Dart test lines (test/) | 111603 <!--k:dart_loc_test--> |
 | Kotlin lines (android main) | 30213 <!--k:kotlin_loc_main--> |
 | Kotlin test lines (android test) | 24379 <!--k:kotlin_loc_test--> |
 | App version (pubspec) | 1.6.13+230 <!--k:app_version--> |

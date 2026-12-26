@@ -1623,15 +1623,16 @@ expiresAt receipt receiptSentAt hasBody targetLastSeenAt trail trailDropped`。
 
 ---
 
-## 10. 账号体系第一期部署（2026-12-26）
+## 10. 账号体系第一期 + 第二期部署（2026-12-26）
 
-> 适用范围：`server/` 新增的可选账号模块 + 官网账号入口/个人中心（`account.html`）。
+> 适用范围：`server/` 新增的可选账号模块 + 官网账号入口/个人中心（`account.html`）+ 第二期账号注销/数据导出、Android 登录/绑定/状态上报与原生 WebView 验证码页（`captcha.html`）。
 > 两站各自独立部署一套：`.com`（成都）与 `.top`（洛杉矶）各自独立的 `.env`、SQLite、密钥与会话，**不共享、不跨站复制**。
-> 本期**不改 Android App**；Android 登录/设备绑定/状态上报是第二期。
+> 第二期 Android 端代码已在仓库实现；上线仍需维护者按本文上传服务端并让 Android 安装新构建包（本批未构建 APK、未改版本号）。
 
 ### 10.0 本期部署物
 
-- 服务端新增：`server/lib/account/{config,db,security,mailer,captcha}.js`、`server/lib/routes/account.js`；`server/lib/app.js` 挂载 `/api/account/*`；`server/lib/middleware.js` 为 `account.html` 下发分站 CSP、`/api/account/*` 统一 `Cache-Control: no-store`。
+- 服务端新增：`server/lib/account/{config,db,security,mailer,captcha}.js`、`server/lib/routes/account.js`；`server/lib/app.js` 挂载 `/api/account/*`；`server/lib/middleware.js` 为 `account.html` / `captcha.html` 下发分站 CSP、`/api/account/*` 统一 `Cache-Control: no-store`。第二期在此之上新增 `POST /api/account/export`（导出账号数据 JSON）与 `POST /api/account/delete`（密码 + 已启用时的 TOTP/恢复码 + 用户名确认后注销；级联清理账号/会话/设备绑定/快照/风控/验证码 token，保留审计）及注销通知邮件。
+- 新增静态验证码页：`server/public/captcha.html`、`server/public/captcha.js`（Android WebView 打开 `$baseUrl/captcha.html`，按站点 `CAPTCHA_PROVIDER` 挂载 Cap 内嵌 / Turnstile / HCaptcha，拿到 token 经 `window.AccountCaptcha.postMessage` 回传），需随 `account.html` 一起上传。
 - 新增依赖：`nodemailer`（标准 SMTP 发信）、`capjs-core`（`.com` 内嵌 Cap 校验）；账号库用 Node 内置 `node:sqlite`，**不需要**原生编译 SQLite 依赖。生产 Node 必须 **24 LTS**（`server/package.json` `engines.node >= 24`）。
 - 官网静态资源：`server/public/account.html`、`account.css`、`account.js`、`account-entry.js`，以及随仓库自带的 `cap-widget.js` / `cap-pako.js` / `cap-wasm/cap_wasm_bg.wasm` / `cap-wasm/hashwx.wasm`；`index.html` 顶栏、移动菜单、页脚三处入口与 `i18n.js` 词条。
 
@@ -1640,7 +1641,7 @@ expiresAt receipt receiptSentAt hasBody targetLastSeenAt trail trailDropped`。
 ```bash
 cd server
 npm run server:verify     # 应为：48 个文件头块最新 + 清单一致（v1.6.13）
-npm test                  # 应为：56 套 / 1104 例全绿（账号 32 + 设备 11 例含在内）
+npm test                  # 应为：57 套 / 1110 例全绿（账号认证 32 + 设备协议 11 + 二期生命周期 6 例含在内）
 ```
 
 上传 `server/` 时照旧排除 `.env`、`data/`、`node_modules/`（现有上传清单已排除，**不要覆盖线上 `data/`**）；`server/protocol/fnthink-v1.json` 一起上传。上传后在服务器上安装依赖：
@@ -1701,7 +1702,7 @@ CAPTCHA_SECRET=<Cloudflare Turnstile secret>
 
 ### 10.3 反向代理与 CDN 放行
 
-- 反代/CDN 必须让以下路径到达 Node（不要命中旧静态目录或 CDN 缓存）：`/account.html`、`/account.css`、`/account.js`、`/account-entry.js`、`/cap-widget.js`、`/cap-pako.js`、`/cap-wasm/*`、`/api/account/*`；WASM 需保持 `Content-Type: application/wasm`。
+- 反代/CDN 必须让以下路径到达 Node（不要命中旧静态目录或 CDN 缓存）：`/account.html`、`/captcha.html`、`/account.css`、`/account.js`、`/account-entry.js`、`/captcha.js`、`/cap-widget.js`、`/cap-pako.js`、`/cap-wasm/*`、`/api/account/*`；WASM 需保持 `Content-Type: application/wasm`。
 - `/api/account/*` 禁止缓存（服务端已发 `Cache-Control: no-store`，CDN 侧仍建议对 `/api/account/*` 与 `/account.html` 设为不缓存/旁路）；放行 `POST/PATCH/DELETE`，请求体上限至少 64KB（现默认 `express.json` 1MB 足够）。
 - 保留 `Host` 与 `X-Forwarded-Proto: https`（Nginx 常规 `proxy_set_header`），并确认 `TRUST_PROXY` 与现有链路一致（Nginx 单层 1，Nginx+CDN 按实际跳数），否则登录风控 IP 桶与限流会按代理 IP 记账。
 - **EdgeOne（.com）**：不要对 `/api/account/*` 启用 EdgeOne 人机校验/频控挑战（会直接拦截提交）；若开启 HTML 自动注入/JS 优化，对 `account.html` 关闭，避免破坏页面 CSP；`/cap-wasm/*.wasm` 不要改写。
@@ -1732,7 +1733,10 @@ CAPTCHA_SECRET=<Cloudflare Turnstile secret>
 4. 注册闭环（用你自己的邮箱）：注册页出现 Cap 组件（`.com`）或 Turnstile（`.top`）→ 邀请码正确 → 提交返回待验证 → 收到来自 `SMTP_FROM` 的验证邮件，链接域名正确 → 点击验证进入个人中心空态（提示 Android 暂未接入绑定）。
 5. 负向检查：错邀请码 `403 invite_invalid`；缺少/错误验证码 `400 captcha_required` / `captcha_invalid`；生产 `CAPTCHA_PROVIDER=off` 时注册 `503 captcha_misconfigured`（不要在两站线上保留 off）。
 6. 可选：连续输错密码一次后页面出现人机验证；开启 TOTP 后用动态码/恢复码登录；如实际发信失败，先看服务端日志中 `[account]` 前缀与 SMTP 连通性/授权码，再核对 `mailConfigured`。
+7. 第二期接口与页面：个人中心「导出数据」输入密码（启用 TOTP 时再填动态码/恢复码）应下载 `fnthink-account-export-YYYYMMDD.json`；「注销账号」需密码 + TOTP（如启用）+ 输入用户名确认，成功后回登录页并拒绝旧会话/旧密码，绑定设备从他人账号释放；`curl -sI https://notice.fnthink.com/captcha.html | grep -i content-security-policy` 应返回对应站点 CSP。
+8. Android 端（安装含二期代码的新包后）：更多 →「账号与设备」选对站点登录，密码错误一次后应弹出人机验证 WebView 并能回传 token；登录后「绑定本机」扫码/输入本机地址码（需本机已在幻念设备表登记密钥），绑定成功后官网个人中心应显示该设备与最新状态快照；关闭「在官网展示状态」后不再上报新快照。
 
 ### 10.6 变更记录
 
 - 2026-12-26（第一期账号体系）：新增账号模块、官网账号页/个人中心与入口、测试 43 例（服务端全量 56 套 / 1104 例）；新增变量见 §10.2；生产 `CAPTCHA_PROVIDER=off` 改为 fail closed。
+- 2026-12-26（第二期账号体系）：服务端新增 `POST /api/account/export`、`POST /api/account/delete`、注销通知邮件与 `server/public/captcha.html` / `captcha.js`（WebView 人机验证）；生命周期测试 +6 例（服务端全量 57 套 / 1110 例）；Android 新增 `FnthinkAccountService`、`AccountPage`、验证码/扫码页、更多页入口与冷启动恢复自动上报；上传时额外放行 `/captcha.html` 与 `/captcha.js`，`.env` 无需新增变量。

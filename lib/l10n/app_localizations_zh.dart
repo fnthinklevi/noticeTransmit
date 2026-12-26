@@ -7203,4 +7203,292 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get moduleGuideBypassWakeNote =>
       '仅比较包名与关键词，不保存通知正文；建议使用专用机器人或专用邮箱，避免使用私人聊天、系统短信或电话作为门铃应用。';
+
+  @override
+  String get moreAccountTitle => '账号与设备';
+
+  @override
+  String get moreAccountSubtitle => '可选 · 登录账号、绑定本机并查看设备状态';
+
+  @override
+  String get accountTitle => '账号与设备';
+
+  @override
+  String get accountSiteTitle => '账号站点';
+
+  @override
+  String get accountSiteCn => '国内站 notice.fnthink.com';
+
+  @override
+  String get accountSiteGlobal => '国际站 notice.fnthink.top';
+
+  @override
+  String get accountSiteHint => '两站账号与绑定互不通用；不登录也能继续使用推送、配对与远程控制。';
+
+  @override
+  String get accountNotLoggedIn => '未登录';
+
+  @override
+  String accountLoggedInAs(String username) {
+    return '已登录：$username';
+  }
+
+  @override
+  String get accountLoginTitle => '登录账号';
+
+  @override
+  String get accountIdentifierLabel => '用户名或邮箱';
+
+  @override
+  String get accountPasswordLabel => '密码';
+
+  @override
+  String get accountLoginButton => '登录';
+
+  @override
+  String get accountLoggingIn => '登录中…';
+
+  @override
+  String get accountForgotPassword => '忘记密码';
+
+  @override
+  String get accountNoAccountHint => '还没有账号？请先在对应站点官网注册并完成邮箱验证，再回来登录。';
+
+  @override
+  String get accountCaptchaTitle => '人机验证';
+
+  @override
+  String get accountCaptchaRequired => '连续失败后需要先完成人机验证，再提交登录。';
+
+  @override
+  String get accountCaptchaButton => '进行人机验证';
+
+  @override
+  String get accountCaptchaDone => '人机验证已完成，可以继续提交';
+
+  @override
+  String get accountCaptchaFailed => '人机验证未完成，请重试';
+
+  @override
+  String get accountTwoFactorTitle => '二步验证';
+
+  @override
+  String get accountTwoFactorHint => '输入验证器 App 的 6 位动态码，或使用一枚恢复码。';
+
+  @override
+  String get accountTwoFactorLabel => '动态码或恢复码';
+
+  @override
+  String get accountTwoFactorButton => '验证并登录';
+
+  @override
+  String get accountResendVerification => '重新发送验证邮件';
+
+  @override
+  String get accountVerificationSent => '如果该邮箱存在待验证账号，验证邮件已重新发送。';
+
+  @override
+  String get accountForgotHint => '输入注册邮箱，我们会发送重置链接；请查收邮件并在官网打开链接完成重置。';
+
+  @override
+  String get accountEmailLabel => '邮箱';
+
+  @override
+  String get accountSendReset => '发送重置邮件';
+
+  @override
+  String get accountResetSent => '如果该邮箱已注册，我们已发送重置邮件，请查收。';
+
+  @override
+  String get accountBackToLogin => '返回登录';
+
+  @override
+  String get accountMeTitle => '我的账号';
+
+  @override
+  String accountEmail(String email) {
+    return '邮箱：$email';
+  }
+
+  @override
+  String get accountTotpOn => '二步验证：已开启';
+
+  @override
+  String get accountTotpOff => '二步验证：未开启';
+
+  @override
+  String get accountRefresh => '刷新';
+
+  @override
+  String get accountLogout => '退出登录';
+
+  @override
+  String get accountLogoutConfirmTitle => '退出登录？';
+
+  @override
+  String get accountLogoutConfirmBody =>
+      '退出后会清除本机保存的账号会话；本机在服务端的绑定保留，下次登录会自动恢复。推送、配对与授权不受影响。';
+
+  @override
+  String get accountBindingTitle => '本机绑定';
+
+  @override
+  String get accountBindingDesc => '绑定后可在官网个人中心查看本机状态快照；不改设备身份、配对或推送授权。';
+
+  @override
+  String accountLocalAddressCode(String code) {
+    return '本机地址码：$code';
+  }
+
+  @override
+  String get accountLocalAddressNone => '本机地址码尚未生成（提交绑定时生成）';
+
+  @override
+  String get accountBindAddressLabel => '18 位设备地址码';
+
+  @override
+  String get accountBindScan => '扫码填入';
+
+  @override
+  String get accountBindAliasLabel => '备注名（可选）';
+
+  @override
+  String get accountBindStatusVisible => '向账号显示设备状态';
+
+  @override
+  String get accountBindStatusVisibleDesc => '开启后按节奏上报电量、网络、存储等快照；关闭后不上报。';
+
+  @override
+  String get accountBindButton => '绑定本机';
+
+  @override
+  String get accountRebindButton => '更新绑定设置';
+
+  @override
+  String get accountBindingBusy => '处理中…';
+
+  @override
+  String accountBoundTo(String username, String site) {
+    return '已绑定到 $username（$site）';
+  }
+
+  @override
+  String accountBoundAlias(String alias) {
+    return '备注名：$alias';
+  }
+
+  @override
+  String get accountUnbind => '解除绑定';
+
+  @override
+  String get accountUnbindConfirmTitle => '解除绑定？';
+
+  @override
+  String get accountUnbindConfirmBody => '解除后官网将不再显示这台设备；设备身份、配对与推送授权不受影响。';
+
+  @override
+  String accountStatusLastReport(String time) {
+    return '最近上报：$time';
+  }
+
+  @override
+  String get accountStatusNotReported => '尚未上报设备状态';
+
+  @override
+  String get accountStatusHiddenHint => '已关闭「向账号显示设备状态」，不会上报快照。';
+
+  @override
+  String accountStatusError(String error) {
+    return '上次上报失败：$error';
+  }
+
+  @override
+  String get accountBindingHintNeedRegister =>
+      '绑定会使用本机 Ed25519 私钥签名；本机需已在幻念推送服务完成设备登记。';
+
+  @override
+  String get accountBindMismatchHint => '只能绑定当前这台设备；输入的地址码必须与本机地址码一致。';
+
+  @override
+  String get accountBindSuccess => '已绑定本机并开始同步状态';
+
+  @override
+  String get accountUnbindSuccess => '已解除绑定';
+
+  @override
+  String get accountScanTitle => '扫描设备地址码';
+
+  @override
+  String get accountScanHint => '将本机地址码二维码放进取景框';
+
+  @override
+  String get accountScanRejected => '不是有效的 18 位设备地址码，请重试';
+
+  @override
+  String get accountScanUnavailable => '当前无法使用相机，请返回并手动输入 18 位地址码';
+
+  @override
+  String get accountErrorNetwork => '网络不可用或请求超时，请稍后重试';
+
+  @override
+  String get accountErrorInvalidCredentials => '用户名、邮箱或密码错误';
+
+  @override
+  String get accountErrorCaptchaFailed => '人机验证无效或已过期，请重新验证';
+
+  @override
+  String get accountErrorCaptchaUnavailable => '当前站点的人机验证暂不可用，请稍后再试';
+
+  @override
+  String get accountErrorTooManyAttempts => '尝试次数过多，请稍后再试';
+
+  @override
+  String get accountErrorEmailNotVerified => '邮箱尚未验证，请查收验证邮件';
+
+  @override
+  String get accountErrorInvalid2fa => '动态码或恢复码不正确';
+
+  @override
+  String get accountErrorChallengeExpired => '验证已过期，请重新登录';
+
+  @override
+  String get accountErrorMailNotConfigured => '当前站点尚未配置邮件服务';
+
+  @override
+  String get accountErrorInvalidEmail => '邮箱格式不正确';
+
+  @override
+  String get accountErrorInvalidAddress => '地址码格式不正确';
+
+  @override
+  String get accountErrorLocalMismatch => '只能绑定当前这台设备（输入的地址码与本机不一致）';
+
+  @override
+  String get accountErrorInvalidAlias => '备注名过长或包含无效字符';
+
+  @override
+  String get accountErrorSigning => '本机签名不可用，请确认设备身份正常';
+
+  @override
+  String get accountErrorBoundElsewhere => '该设备已被其他账号绑定';
+
+  @override
+  String get accountErrorNotBound => '设备尚未绑定或已解绑';
+
+  @override
+  String get accountErrorInvalidSignature => '设备签名校验失败；请确认本机已在幻念推送服务完成设备登记';
+
+  @override
+  String get accountErrorNonceReused => '请求重复，请重试';
+
+  @override
+  String get accountErrorUnauthorized => '登录已失效，请重新登录';
+
+  @override
+  String get accountErrorEncryption => '站点未配置加密密钥，暂不支持二步验证';
+
+  @override
+  String accountErrorGeneric(String code) {
+    return '操作失败（$code）';
+  }
 }

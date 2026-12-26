@@ -7684,4 +7684,325 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get moduleGuideBypassWakeNote =>
       'Only package name and keyword are compared; notification text is not stored. Use a dedicated bot or mailbox, and avoid personal chats, system SMS or Phone as the doorbell app.';
+
+  @override
+  String get moreAccountTitle => 'Account & devices';
+
+  @override
+  String get moreAccountSubtitle =>
+      'Optional · sign in, bind this device, and view status';
+
+  @override
+  String get accountTitle => 'Account & devices';
+
+  @override
+  String get accountSiteTitle => 'Account site';
+
+  @override
+  String get accountSiteCn => 'China site notice.fnthink.com';
+
+  @override
+  String get accountSiteGlobal => 'Global site notice.fnthink.top';
+
+  @override
+  String get accountSiteHint =>
+      'Accounts and bindings are separate per site. Push, pairing and remote control keep working without signing in.';
+
+  @override
+  String get accountNotLoggedIn => 'Not signed in';
+
+  @override
+  String accountLoggedInAs(String username) {
+    return 'Signed in as $username';
+  }
+
+  @override
+  String get accountLoginTitle => 'Sign in';
+
+  @override
+  String get accountIdentifierLabel => 'Username or email';
+
+  @override
+  String get accountPasswordLabel => 'Password';
+
+  @override
+  String get accountLoginButton => 'Sign in';
+
+  @override
+  String get accountLoggingIn => 'Signing in…';
+
+  @override
+  String get accountForgotPassword => 'Forgot password';
+
+  @override
+  String get accountNoAccountHint =>
+      'No account yet? Register on this site’s website and verify your email, then sign in here.';
+
+  @override
+  String get accountCaptchaTitle => 'Human verification';
+
+  @override
+  String get accountCaptchaRequired =>
+      'After failed attempts, complete human verification before signing in again.';
+
+  @override
+  String get accountCaptchaButton => 'Verify now';
+
+  @override
+  String get accountCaptchaDone => 'Verification complete. You can continue.';
+
+  @override
+  String get accountCaptchaFailed =>
+      'Verification was not completed. Try again.';
+
+  @override
+  String get accountTwoFactorTitle => 'Two-factor verification';
+
+  @override
+  String get accountTwoFactorHint =>
+      'Enter the 6-digit code from your authenticator app, or a recovery code.';
+
+  @override
+  String get accountTwoFactorLabel => 'Code or recovery code';
+
+  @override
+  String get accountTwoFactorButton => 'Verify and sign in';
+
+  @override
+  String get accountResendVerification => 'Resend verification email';
+
+  @override
+  String get accountVerificationSent =>
+      'If a pending account exists for that email, the verification email was resent.';
+
+  @override
+  String get accountForgotHint =>
+      'Enter your registered email and we will send a reset link. Open the link on the website to finish.';
+
+  @override
+  String get accountEmailLabel => 'Email';
+
+  @override
+  String get accountSendReset => 'Send reset email';
+
+  @override
+  String get accountResetSent =>
+      'If that email is registered, a reset email has been sent.';
+
+  @override
+  String get accountBackToLogin => 'Back to sign in';
+
+  @override
+  String get accountMeTitle => 'My account';
+
+  @override
+  String accountEmail(String email) {
+    return 'Email: $email';
+  }
+
+  @override
+  String get accountTotpOn => 'Two-factor: on';
+
+  @override
+  String get accountTotpOff => 'Two-factor: off';
+
+  @override
+  String get accountRefresh => 'Refresh';
+
+  @override
+  String get accountLogout => 'Sign out';
+
+  @override
+  String get accountLogoutConfirmTitle => 'Sign out?';
+
+  @override
+  String get accountLogoutConfirmBody =>
+      'Signing out clears the saved account session on this device. The server binding stays and is restored on your next sign-in. Push, pairing and grants are unchanged.';
+
+  @override
+  String get accountBindingTitle => 'This device';
+
+  @override
+  String get accountBindingDesc =>
+      'After binding, view this device status snapshot in the website dashboard. Device identity, pairing and push grants stay unchanged.';
+
+  @override
+  String accountLocalAddressCode(String code) {
+    return 'Device address code: $code';
+  }
+
+  @override
+  String get accountLocalAddressNone =>
+      'Device address code not generated yet (created when binding)';
+
+  @override
+  String get accountBindAddressLabel => '18-character device address code';
+
+  @override
+  String get accountBindScan => 'Scan QR';
+
+  @override
+  String get accountBindAliasLabel => 'Alias (optional)';
+
+  @override
+  String get accountBindStatusVisible =>
+      'Share device status with this account';
+
+  @override
+  String get accountBindStatusVisibleDesc =>
+      'Reports battery, network, storage and other snapshots on a schedule. Turn off to stop reporting.';
+
+  @override
+  String get accountBindButton => 'Bind this device';
+
+  @override
+  String get accountRebindButton => 'Update binding';
+
+  @override
+  String get accountBindingBusy => 'Working…';
+
+  @override
+  String accountBoundTo(String username, String site) {
+    return 'Bound to $username ($site)';
+  }
+
+  @override
+  String accountBoundAlias(String alias) {
+    return 'Alias: $alias';
+  }
+
+  @override
+  String get accountUnbind => 'Unbind';
+
+  @override
+  String get accountUnbindConfirmTitle => 'Unbind?';
+
+  @override
+  String get accountUnbindConfirmBody =>
+      'The dashboard will stop showing this device. Device identity, pairing and push grants are unchanged.';
+
+  @override
+  String accountStatusLastReport(String time) {
+    return 'Last reported: $time';
+  }
+
+  @override
+  String get accountStatusNotReported => 'No status reported yet';
+
+  @override
+  String get accountStatusHiddenHint =>
+      'Status sharing is off; snapshots are not reported.';
+
+  @override
+  String accountStatusError(String error) {
+    return 'Last report failed: $error';
+  }
+
+  @override
+  String get accountBindingHintNeedRegister =>
+      'Binding signs with this device’s Ed25519 key. The device must already be registered with the Fnthink push service.';
+
+  @override
+  String get accountBindMismatchHint =>
+      'Only this device can be bound; the code must match this device’s own address code.';
+
+  @override
+  String get accountBindSuccess => 'Device bound; status sync started';
+
+  @override
+  String get accountUnbindSuccess => 'Device unbound';
+
+  @override
+  String get accountScanTitle => 'Scan device address code';
+
+  @override
+  String get accountScanHint =>
+      'Place this device’s address code QR in the frame';
+
+  @override
+  String get accountScanRejected =>
+      'Not a valid 18-character device address code. Try again.';
+
+  @override
+  String get accountScanUnavailable =>
+      'Camera unavailable. Go back and enter the 18-character code manually.';
+
+  @override
+  String get accountErrorNetwork =>
+      'Network unavailable or timed out. Try again later.';
+
+  @override
+  String get accountErrorInvalidCredentials =>
+      'Incorrect username, email or password';
+
+  @override
+  String get accountErrorCaptchaFailed =>
+      'Verification invalid or expired; verify again';
+
+  @override
+  String get accountErrorCaptchaUnavailable =>
+      'Human verification is unavailable on this site. Try again later.';
+
+  @override
+  String get accountErrorTooManyAttempts =>
+      'Too many attempts. Try again later.';
+
+  @override
+  String get accountErrorEmailNotVerified =>
+      'Email not verified; check your inbox';
+
+  @override
+  String get accountErrorInvalid2fa => 'Invalid code or recovery code';
+
+  @override
+  String get accountErrorChallengeExpired =>
+      'Verification expired; sign in again';
+
+  @override
+  String get accountErrorMailNotConfigured =>
+      'Email is not configured on this site';
+
+  @override
+  String get accountErrorInvalidEmail => 'Invalid email address';
+
+  @override
+  String get accountErrorInvalidAddress => 'Invalid device address code';
+
+  @override
+  String get accountErrorLocalMismatch =>
+      'Only this device can be bound (the code does not match this device)';
+
+  @override
+  String get accountErrorInvalidAlias =>
+      'Alias is too long or contains invalid characters';
+
+  @override
+  String get accountErrorSigning =>
+      'Signing is unavailable; check this device’s identity';
+
+  @override
+  String get accountErrorBoundElsewhere =>
+      'This device is already bound to another account';
+
+  @override
+  String get accountErrorNotBound => 'The device is not bound';
+
+  @override
+  String get accountErrorInvalidSignature =>
+      'Signature verification failed; make sure this device is registered with the Fnthink push service';
+
+  @override
+  String get accountErrorNonceReused => 'Duplicate request. Try again.';
+
+  @override
+  String get accountErrorUnauthorized => 'Session expired; sign in again';
+
+  @override
+  String get accountErrorEncryption =>
+      'This site is missing an encryption key; two-factor verification is unavailable';
+
+  @override
+  String accountErrorGeneric(String code) {
+    return 'Operation failed ($code)';
+  }
 }

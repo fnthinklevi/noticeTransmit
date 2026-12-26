@@ -19,6 +19,7 @@ import 'widgets/privacy_gate_body.dart';
 import 'services/theme_service.dart';
 import 'services/locale_service.dart';
 import 'services/archive_worker.dart';
+import 'services/fnthink_account_service.dart';
 import 'services/fnthink_receive_coordinator.dart';
 import 'services/fnthink_fanout_entrypoint.dart';
 import 'services/fnthink_service_entrypoint.dart';
@@ -354,6 +355,17 @@ class MyAppState extends State<MyApp> with WidgetsBindingObserver {
       });
     } catch (_) {}
     unawaited(_startFnthinkReceive());
+    unawaited(_startAccountService());
+  }
+
+  /// 账号服务的冷启动恢复入口：只读安全存储并按需恢复自动状态上报（已登录且绑定开启可见），
+  /// 自身不发任何网络请求；必须放在隐私同意之后，未登录用户不会产生定时器或外发。
+  Future<void> _startAccountService() async {
+    try {
+      await GetIt.instance<FnthinkAccountService>().init();
+    } catch (e) {
+      log('[account] 账号服务初始化异常：$e');
+    }
   }
 
   /// T33 第一片：收货循环的启动点**不能只有页面**。

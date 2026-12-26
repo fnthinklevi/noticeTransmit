@@ -1,0 +1,411 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fnthink_push/fnthink_push.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:notice_transmit/models/device_snapshot.dart';
+import 'package:notice_transmit/pages/account_page.dart';
+import 'package:notice_transmit/services/fnthink_account_service.dart';
+import 'package:notice_transmit/services/fnthink_contract_loader.dart';
+import 'package:notice_transmit/services/fnthink_credential_store.dart';
+import 'package:notice_transmit/widgets/app_root.dart';
+
+class _MemoryStore implements FnthinkAccountStore {
+  final Map<String, String> data = {};
+  @override
+  Future<String?> read(String key) async => data[key];
+  @override
+  Future<void> write(String key, String value) async => data[key] = value;
+  @override
+  Future<void> delete(String key) async => data.remove(key);
+}
+
+class _FakeCredentials extends FnthinkCredentialStore {
+  _FakeCredentials(FnthinkContract contract)
+    : _contract = contract,
+      super(contract: contract);
+
+  final FnthinkContract _contract;
+  FnthinkAddressCode? code;
+
+  @override
+  Future<FnthinkAddressCode?> storedAddressCode() async => code;
+
+  @override
+  Future<FnthinkAddressCode> ensureAddressCode() async =>
+      code ??= FnthinkAddressCode.generate(_contract, random: Random(7));
+}
+
+http.Response _json(
+  Object body, {
+  int status = 200,
+  Map<String, String> headers = const {},
+}) => http.Response.bytes(
+  utf8.encode(jsonEncode(body)),
+  status,
+  headers: {'content-type': 'application/json; charset=utf-8', ...headers},
+);
+
+Map<String, Object?> _accountJson({
+  int id = 42,
+  String username = 'alice',
+  String email = 'alice@example.test',
+  bool totpEnabled = false,
+}) => {
+  'id': id,
+  'username': username,
+  'email': email,
+  'emailVerifiedAt': 1700000000000,
+  'totpEnabled': totpEnabled,
+  'createdAt': 1700000000000,
+  'updatedAt': 1700000000000,
+};
+
+DeviceSnapshot _snapshot() => const DeviceSnapshot(
+  model: 'Pixel 9',
+  brand: 'Google',
+  osVersion: 'Android 16',
+  sdkInt: 36,
+  network: 'wifi',
+  batteryLevel: 88,
+  capturedAtMs: 1766731200000,
+);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late String contractText;
+  late FnthinkContract contract;
+  late FnthinkContractLoader loader;
+
+  setUpAll(() {
+    contractText = File('server/protocol/fnthink-v1.json').readAsStringSync();
+    contract = FnthinkContract.parse(contractText);
+    loader = FnthinkContractLoader(readAsset: (_) async => contractText);
+  });
+
+  Future<void> pumpAccount(
+    WidgetTester tester,
+    FnthinkAccountService service, {
+    Future<String?> Function(BuildContext, String)? captchaOpener,
+    Future<String?> Function(BuildContext, FnthinkAccountService)? scanOpener,
+  }) async {
+    tester.view.physicalSize = const Size(1080, 4000);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      AppRoot(
+        locale: const Locale('zh'),
+        dark: false,
+        home: AccountPage(
+          service: service,
+          captchaOpener: captchaOpener,
+          scanOpener: scanOpener,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('账号页未登录：登录表单、忘记密码与返回登录', (tester) async {
+    final service = FnthinkAccountService(
+      client: MockClient((_) async => _json({'ok': true})),
+      store: _MemoryStore(),
+      contracts: loader,
+      credentialsBuilder: () async => _FakeCredentials(contract),
+    );
+    addTearDown(service.dispose);
+    await pumpAccount(tester, service);
+
+    expect(find.text('账号与设备'), findsOneWidget);
+    expect(find.byKey(const ValueKey('account-site-cn')), findsOneWidget);
+    expect(find.byKey(const ValueKey('account-site-global')), findsOneWidget);
+    expect(find.byKey(const ValueKey('account-identifier')), findsOneWidget);
+    expect(find.byKey(const ValueKey('account-password')), findsOneWidget);
+    expect(find.byKey(const ValueKey('account-login-button')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('account-forgot-button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('account-forgot-email')), findsOneWidget);
+    expect(find.byKey(const ValueKey('account-forgot-submit')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('account-back-login')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('account-login-button')), findsOneWidget);
+  });
+
+  testWidgets('登录密码错误后要求验证码，带 token 重试进入已登录', (tester) async {
+    var loginCalls = 0;
+    String? secondCaptcha;
+    final store = _MemoryStore();
+    final creds = _FakeCredentials(contract);
+    final service = FnthinkAccountService(
+      client: MockClient((req) async {
+        if (req.url.path == '/api/account/login') {
+          loginCalls++;
+          final body = (jsonDecode(req.body) as Map).cast<String, Object?>();
+          if (loginCalls == 1) {
+            return _json({
+              'ok': false,
+              'error': 'invalid_credentials',
+              'captchaRequired': true,
+              'resetCaptcha': true,
+            }, status: 401);
+          }
+          secondCaptcha = body['captchaToken'] as String?;
+          return _json(
+            {'ok': true, 'account': _accountJson()},
+            headers: {
+              'set-cookie': 'fn_account_sid=cookie-1; Path=/; HttpOnly',
+            },
+          );
+        }
+        if (req.url.path == '/api/account/devices') {
+          return _json({'ok': true, 'devices': []});
+        }
+        if (req.url.path == '/api/account/me') {
+          return _json({'ok': true, 'account': _accountJson()});
+        }
+        return _json({'ok': false, 'error': 'not_found'}, status: 404);
+      }),
+      store: store,
+      contracts: loader,
+      credentialsBuilder: () async => creds,
+      now: () => DateTime.utc(2026, 12, 26, 12),
+      nonceGenerator: () => 'nonce-fixed-123456',
+    );
+    addTearDown(service.dispose);
+    await pumpAccount(
+      tester,
+      service,
+      captchaOpener: (context, baseUrl) async => 'captcha-token-1',
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('account-identifier')),
+      'alice',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('account-password')),
+      'wrong',
+    );
+    await tester.tap(find.byKey(const ValueKey('account-login-button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('account-login-error')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('account-captcha-button')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('account-captcha-button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('account-captcha-ok')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('account-login-button')));
+    await tester.pumpAndSettle();
+    expect(loginCalls, 2);
+    expect(secondCaptcha, 'captcha-token-1');
+    expect(find.byKey(const ValueKey('account-me-status')), findsOneWidget);
+    expect(find.byKey(const ValueKey('account-binding-desc')), findsOneWidget);
+    expect(find.byKey(const ValueKey('account-bind-scan')), findsOneWidget);
+  });
+
+  testWidgets('2FA 登录：先进入验证码视图，提交后进入已登录', (tester) async {
+    var verifyCalls = 0;
+    final store = _MemoryStore();
+    final service = FnthinkAccountService(
+      client: MockClient((req) async {
+        if (req.url.path == '/api/account/login') {
+          return _json({
+            'ok': true,
+            'twoFactorRequired': true,
+            'challengeToken': 'challenge-1',
+            'expiresInSeconds': 300,
+          });
+        }
+        if (req.url.path == '/api/account/login/2fa') {
+          verifyCalls++;
+          final body = (jsonDecode(req.body) as Map).cast<String, Object?>();
+          expect(body['challengeToken'], 'challenge-1');
+          expect(body['code'], '123456');
+          return _json(
+            {'ok': true, 'account': _accountJson(totpEnabled: true)},
+            headers: {
+              'set-cookie': 'fn_account_sid=cookie-2fa; Path=/; HttpOnly',
+            },
+          );
+        }
+        if (req.url.path == '/api/account/devices') {
+          return _json({'ok': true, 'devices': []});
+        }
+        if (req.url.path == '/api/account/me') {
+          return _json({
+            'ok': true,
+            'account': _accountJson(totpEnabled: true),
+          });
+        }
+        return _json({'ok': false, 'error': 'not_found'}, status: 404);
+      }),
+      store: store,
+      contracts: loader,
+      credentialsBuilder: () async => _FakeCredentials(contract),
+    );
+    addTearDown(service.dispose);
+    await pumpAccount(tester, service);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('account-identifier')),
+      'alice',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('account-password')),
+      'pw',
+    );
+    await tester.tap(find.byKey(const ValueKey('account-login-button')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('account-two-factor-hint')),
+      findsOneWidget,
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('account-2fa-code')),
+      '123456',
+    );
+    await tester.tap(find.byKey(const ValueKey('account-2fa-button')));
+    await tester.pumpAndSettle();
+    expect(verifyCalls, 1);
+    expect(find.byKey(const ValueKey('account-me-status')), findsOneWidget);
+  });
+
+  testWidgets('登录后扫码绑定本机、关闭状态可见并更新绑定', (tester) async {
+    final creds = _FakeCredentials(contract);
+    final localCode = creds.ensureAddressCode();
+    final store = _MemoryStore();
+    final bindBodies = <Map<String, Object?>>[];
+    final service = FnthinkAccountService(
+      client: MockClient((req) async {
+        final path = req.url.path;
+        if (path == '/api/account/login') {
+          return _json(
+            {'ok': true, 'account': _accountJson()},
+            headers: {
+              'set-cookie': 'fn_account_sid=cookie-bind; Path=/; HttpOnly',
+            },
+          );
+        }
+        if (path == '/api/account/me') {
+          return _json({'ok': true, 'account': _accountJson()});
+        }
+        if (path == '/api/account/devices') {
+          final bound = bindBodies.isNotEmpty;
+          return _json({
+            'ok': true,
+            'devices': bound
+                ? [
+                    {
+                      'addressCode': (await localCode).value,
+                      'displayName': bindBodies.last['alias'],
+                      'alias': bindBodies.last['alias'],
+                      'registeredName': 'Pixel 9',
+                      'name': 'Pixel 9',
+                      'role': 'owner',
+                      'presence': 'online',
+                      'statusVisible': bindBodies.last['statusVisible'],
+                      'sameAccountL1': false,
+                      'archiveEnabled': false,
+                      'boundAt': 1766731000000,
+                      'status': null,
+                    },
+                  ]
+                : <Object>[],
+          });
+        }
+        if (path == '/api/account/devices/bind') {
+          final body = (jsonDecode(req.body) as Map).cast<String, Object?>();
+          bindBodies.add(body);
+          return _json({
+            'ok': true,
+            'device': {
+              'addressCode': body['addressCode'],
+              'alias': body['alias'],
+              'displayName': body['alias'],
+              'statusVisible': body['statusVisible'],
+              'sameAccountL1': false,
+              'archiveEnabled': false,
+              'boundAt': 1766731000000,
+            },
+          });
+        }
+        if (path == '/api/account/devices/status') {
+          return _json({'ok': true, 'stored': true});
+        }
+        return _json({'ok': false, 'error': 'not_found'}, status: 404);
+      }),
+      store: store,
+      contracts: loader,
+      credentialsBuilder: () async => creds,
+      snapshotReader: () async => _snapshot(),
+      signer: (_) async => base64Encode(utf8.encode('sig')),
+      now: () => DateTime.utc(2026, 12, 26, 12),
+      nonceGenerator: () => 'nonce-fixed-123456',
+    );
+    addTearDown(service.dispose);
+    final code = (await localCode).value;
+    await pumpAccount(
+      tester,
+      service,
+      scanOpener: (context, accountService) async => code,
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('account-identifier')),
+      'alice',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('account-password')),
+      'pw',
+    );
+    await tester.tap(find.byKey(const ValueKey('account-login-button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('account-bind-button')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('account-bind-scan')));
+    await tester.pumpAndSettle();
+    final addressField = tester.widget<TextField>(
+      find.byKey(const ValueKey('account-bind-address')),
+    );
+    expect(addressField.controller?.text.replaceAll(' ', ''), code);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('account-bind-alias')),
+      '主力机',
+    );
+    await tester.tap(find.byKey(const ValueKey('account-bind-button')));
+    await tester.pumpAndSettle();
+    expect(bindBodies, hasLength(1));
+    expect(bindBodies.single['addressCode'], code);
+    expect(bindBodies.single['alias'], '主力机');
+    expect(bindBodies.single['statusVisible'], isTrue);
+    expect(find.byKey(const ValueKey('account-bound-status')), findsOneWidget);
+    expect(find.byKey(const ValueKey('account-bound-alias')), findsOneWidget);
+
+    // 关闭状态可见后更新绑定，绑定态改走不可见提示。
+    await tester.tap(find.byKey(const ValueKey('account-bind-status-visible')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('account-rebind-button')));
+    await tester.pumpAndSettle();
+    expect(bindBodies, hasLength(2));
+    expect(bindBodies.last['statusVisible'], isFalse);
+    expect(
+      find.byKey(const ValueKey('account-status-hidden-hint')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('account-bind-info')), findsOneWidget);
+  });
+}

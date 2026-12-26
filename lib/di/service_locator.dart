@@ -19,6 +19,8 @@ import '../services/vendor_family.dart';
 import '../services/filter_service.dart';
 import '../services/fnthink_channel_service.dart';
 import '../services/fnthink_contract_loader.dart';
+import '../services/fnthink_account_service.dart';
+import '../services/fnthink_credential_store.dart';
 import '../services/fnthink_identity_service.dart';
 import '../services/fnthink_inbox_display.dart';
 import '../services/fnthink_alert_display.dart';
@@ -119,6 +121,17 @@ void setupLocator() {
   // 那两件事发生在第一次 startIfEnabled 里，不在 setupLocator 里。
   getIt.registerLazySingleton<FnthinkContractLoader>(
     () => FnthinkContractLoader(),
+  );
+  // 可选账号体系（二期）：两站登录/绑定/状态上报。lazy 注册本身不碰安全存储，
+  // 第一次进账号页才 init；不登录时它不会启动任何定时器。
+  getIt.registerLazySingleton<FnthinkAccountService>(
+    () => FnthinkAccountService(
+      contracts: getIt<FnthinkContractLoader>(),
+      credentialsBuilder: () async => FnthinkCredentialStore(
+        contract: await getIt<FnthinkContractLoader>().load(),
+      ),
+      snapshotReader: () => getIt<DeviceInfoService>().getDeviceSnapshot(),
+    ),
   );
   // 「被杀之后还有人去问一次货」的那半（T33 第二片 / §4-9）。注册在协调者**之前**：
   // 协调者 factory 里那行 `getIt<FnthinkPresenceScheduler>()` 在第一次取协调者时才展开，

@@ -12823,6 +12823,546 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'仅比较包名与关键词，不保存通知正文；建议使用专用机器人或专用邮箱，避免使用私人聊天、系统短信或电话作为门铃应用。'**
   String get moduleGuideBypassWakeNote;
+
+  /// No description provided for @moreAccountTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'账号与设备'**
+  String get moreAccountTitle;
+
+  /// No description provided for @moreAccountSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'可选 · 登录账号、绑定本机并查看设备状态'**
+  String get moreAccountSubtitle;
+
+  /// No description provided for @accountTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'账号与设备'**
+  String get accountTitle;
+
+  /// No description provided for @accountSiteTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'账号站点'**
+  String get accountSiteTitle;
+
+  /// No description provided for @accountSiteCn.
+  ///
+  /// In zh, this message translates to:
+  /// **'国内站 notice.fnthink.com'**
+  String get accountSiteCn;
+
+  /// No description provided for @accountSiteGlobal.
+  ///
+  /// In zh, this message translates to:
+  /// **'国际站 notice.fnthink.top'**
+  String get accountSiteGlobal;
+
+  /// No description provided for @accountSiteHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'两站账号与绑定互不通用；不登录也能继续使用推送、配对与远程控制。'**
+  String get accountSiteHint;
+
+  /// No description provided for @accountNotLoggedIn.
+  ///
+  /// In zh, this message translates to:
+  /// **'未登录'**
+  String get accountNotLoggedIn;
+
+  /// No description provided for @accountLoggedInAs.
+  ///
+  /// In zh, this message translates to:
+  /// **'已登录：{username}'**
+  String accountLoggedInAs(String username);
+
+  /// No description provided for @accountLoginTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录账号'**
+  String get accountLoginTitle;
+
+  /// No description provided for @accountIdentifierLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'用户名或邮箱'**
+  String get accountIdentifierLabel;
+
+  /// No description provided for @accountPasswordLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'密码'**
+  String get accountPasswordLabel;
+
+  /// No description provided for @accountLoginButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录'**
+  String get accountLoginButton;
+
+  /// No description provided for @accountLoggingIn.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录中…'**
+  String get accountLoggingIn;
+
+  /// No description provided for @accountForgotPassword.
+  ///
+  /// In zh, this message translates to:
+  /// **'忘记密码'**
+  String get accountForgotPassword;
+
+  /// No description provided for @accountNoAccountHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有账号？请先在对应站点官网注册并完成邮箱验证，再回来登录。'**
+  String get accountNoAccountHint;
+
+  /// No description provided for @accountCaptchaTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'人机验证'**
+  String get accountCaptchaTitle;
+
+  /// No description provided for @accountCaptchaRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'连续失败后需要先完成人机验证，再提交登录。'**
+  String get accountCaptchaRequired;
+
+  /// No description provided for @accountCaptchaButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'进行人机验证'**
+  String get accountCaptchaButton;
+
+  /// No description provided for @accountCaptchaDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'人机验证已完成，可以继续提交'**
+  String get accountCaptchaDone;
+
+  /// No description provided for @accountCaptchaFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'人机验证未完成，请重试'**
+  String get accountCaptchaFailed;
+
+  /// No description provided for @accountTwoFactorTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'二步验证'**
+  String get accountTwoFactorTitle;
+
+  /// No description provided for @accountTwoFactorHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入验证器 App 的 6 位动态码，或使用一枚恢复码。'**
+  String get accountTwoFactorHint;
+
+  /// No description provided for @accountTwoFactorLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'动态码或恢复码'**
+  String get accountTwoFactorLabel;
+
+  /// No description provided for @accountTwoFactorButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'验证并登录'**
+  String get accountTwoFactorButton;
+
+  /// No description provided for @accountResendVerification.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新发送验证邮件'**
+  String get accountResendVerification;
+
+  /// No description provided for @accountVerificationSent.
+  ///
+  /// In zh, this message translates to:
+  /// **'如果该邮箱存在待验证账号，验证邮件已重新发送。'**
+  String get accountVerificationSent;
+
+  /// No description provided for @accountForgotHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入注册邮箱，我们会发送重置链接；请查收邮件并在官网打开链接完成重置。'**
+  String get accountForgotHint;
+
+  /// No description provided for @accountEmailLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'邮箱'**
+  String get accountEmailLabel;
+
+  /// No description provided for @accountSendReset.
+  ///
+  /// In zh, this message translates to:
+  /// **'发送重置邮件'**
+  String get accountSendReset;
+
+  /// No description provided for @accountResetSent.
+  ///
+  /// In zh, this message translates to:
+  /// **'如果该邮箱已注册，我们已发送重置邮件，请查收。'**
+  String get accountResetSent;
+
+  /// No description provided for @accountBackToLogin.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回登录'**
+  String get accountBackToLogin;
+
+  /// No description provided for @accountMeTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'我的账号'**
+  String get accountMeTitle;
+
+  /// No description provided for @accountEmail.
+  ///
+  /// In zh, this message translates to:
+  /// **'邮箱：{email}'**
+  String accountEmail(String email);
+
+  /// No description provided for @accountTotpOn.
+  ///
+  /// In zh, this message translates to:
+  /// **'二步验证：已开启'**
+  String get accountTotpOn;
+
+  /// No description provided for @accountTotpOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'二步验证：未开启'**
+  String get accountTotpOff;
+
+  /// No description provided for @accountRefresh.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新'**
+  String get accountRefresh;
+
+  /// No description provided for @accountLogout.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出登录'**
+  String get accountLogout;
+
+  /// No description provided for @accountLogoutConfirmTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出登录？'**
+  String get accountLogoutConfirmTitle;
+
+  /// No description provided for @accountLogoutConfirmBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出后会清除本机保存的账号会话；本机在服务端的绑定保留，下次登录会自动恢复。推送、配对与授权不受影响。'**
+  String get accountLogoutConfirmBody;
+
+  /// No description provided for @accountBindingTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机绑定'**
+  String get accountBindingTitle;
+
+  /// No description provided for @accountBindingDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'绑定后可在官网个人中心查看本机状态快照；不改设备身份、配对或推送授权。'**
+  String get accountBindingDesc;
+
+  /// No description provided for @accountLocalAddressCode.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机地址码：{code}'**
+  String accountLocalAddressCode(String code);
+
+  /// No description provided for @accountLocalAddressNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机地址码尚未生成（提交绑定时生成）'**
+  String get accountLocalAddressNone;
+
+  /// No description provided for @accountBindAddressLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'18 位设备地址码'**
+  String get accountBindAddressLabel;
+
+  /// No description provided for @accountBindScan.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫码填入'**
+  String get accountBindScan;
+
+  /// No description provided for @accountBindAliasLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'备注名（可选）'**
+  String get accountBindAliasLabel;
+
+  /// No description provided for @accountBindStatusVisible.
+  ///
+  /// In zh, this message translates to:
+  /// **'向账号显示设备状态'**
+  String get accountBindStatusVisible;
+
+  /// No description provided for @accountBindStatusVisibleDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启后按节奏上报电量、网络、存储等快照；关闭后不上报。'**
+  String get accountBindStatusVisibleDesc;
+
+  /// No description provided for @accountBindButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'绑定本机'**
+  String get accountBindButton;
+
+  /// No description provided for @accountRebindButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新绑定设置'**
+  String get accountRebindButton;
+
+  /// No description provided for @accountBindingBusy.
+  ///
+  /// In zh, this message translates to:
+  /// **'处理中…'**
+  String get accountBindingBusy;
+
+  /// No description provided for @accountBoundTo.
+  ///
+  /// In zh, this message translates to:
+  /// **'已绑定到 {username}（{site}）'**
+  String accountBoundTo(String username, String site);
+
+  /// No description provided for @accountBoundAlias.
+  ///
+  /// In zh, this message translates to:
+  /// **'备注名：{alias}'**
+  String accountBoundAlias(String alias);
+
+  /// No description provided for @accountUnbind.
+  ///
+  /// In zh, this message translates to:
+  /// **'解除绑定'**
+  String get accountUnbind;
+
+  /// No description provided for @accountUnbindConfirmTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'解除绑定？'**
+  String get accountUnbindConfirmTitle;
+
+  /// No description provided for @accountUnbindConfirmBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'解除后官网将不再显示这台设备；设备身份、配对与推送授权不受影响。'**
+  String get accountUnbindConfirmBody;
+
+  /// No description provided for @accountStatusLastReport.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近上报：{time}'**
+  String accountStatusLastReport(String time);
+
+  /// No description provided for @accountStatusNotReported.
+  ///
+  /// In zh, this message translates to:
+  /// **'尚未上报设备状态'**
+  String get accountStatusNotReported;
+
+  /// No description provided for @accountStatusHiddenHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'已关闭「向账号显示设备状态」，不会上报快照。'**
+  String get accountStatusHiddenHint;
+
+  /// No description provided for @accountStatusError.
+  ///
+  /// In zh, this message translates to:
+  /// **'上次上报失败：{error}'**
+  String accountStatusError(String error);
+
+  /// No description provided for @accountBindingHintNeedRegister.
+  ///
+  /// In zh, this message translates to:
+  /// **'绑定会使用本机 Ed25519 私钥签名；本机需已在幻念推送服务完成设备登记。'**
+  String get accountBindingHintNeedRegister;
+
+  /// No description provided for @accountBindMismatchHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'只能绑定当前这台设备；输入的地址码必须与本机地址码一致。'**
+  String get accountBindMismatchHint;
+
+  /// No description provided for @accountBindSuccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'已绑定本机并开始同步状态'**
+  String get accountBindSuccess;
+
+  /// No description provided for @accountUnbindSuccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'已解除绑定'**
+  String get accountUnbindSuccess;
+
+  /// No description provided for @accountScanTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫描设备地址码'**
+  String get accountScanTitle;
+
+  /// No description provided for @accountScanHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'将本机地址码二维码放进取景框'**
+  String get accountScanHint;
+
+  /// No description provided for @accountScanRejected.
+  ///
+  /// In zh, this message translates to:
+  /// **'不是有效的 18 位设备地址码，请重试'**
+  String get accountScanRejected;
+
+  /// No description provided for @accountScanUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前无法使用相机，请返回并手动输入 18 位地址码'**
+  String get accountScanUnavailable;
+
+  /// No description provided for @accountErrorNetwork.
+  ///
+  /// In zh, this message translates to:
+  /// **'网络不可用或请求超时，请稍后重试'**
+  String get accountErrorNetwork;
+
+  /// No description provided for @accountErrorInvalidCredentials.
+  ///
+  /// In zh, this message translates to:
+  /// **'用户名、邮箱或密码错误'**
+  String get accountErrorInvalidCredentials;
+
+  /// No description provided for @accountErrorCaptchaFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'人机验证无效或已过期，请重新验证'**
+  String get accountErrorCaptchaFailed;
+
+  /// No description provided for @accountErrorCaptchaUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前站点的人机验证暂不可用，请稍后再试'**
+  String get accountErrorCaptchaUnavailable;
+
+  /// No description provided for @accountErrorTooManyAttempts.
+  ///
+  /// In zh, this message translates to:
+  /// **'尝试次数过多，请稍后再试'**
+  String get accountErrorTooManyAttempts;
+
+  /// No description provided for @accountErrorEmailNotVerified.
+  ///
+  /// In zh, this message translates to:
+  /// **'邮箱尚未验证，请查收验证邮件'**
+  String get accountErrorEmailNotVerified;
+
+  /// No description provided for @accountErrorInvalid2fa.
+  ///
+  /// In zh, this message translates to:
+  /// **'动态码或恢复码不正确'**
+  String get accountErrorInvalid2fa;
+
+  /// No description provided for @accountErrorChallengeExpired.
+  ///
+  /// In zh, this message translates to:
+  /// **'验证已过期，请重新登录'**
+  String get accountErrorChallengeExpired;
+
+  /// No description provided for @accountErrorMailNotConfigured.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前站点尚未配置邮件服务'**
+  String get accountErrorMailNotConfigured;
+
+  /// No description provided for @accountErrorInvalidEmail.
+  ///
+  /// In zh, this message translates to:
+  /// **'邮箱格式不正确'**
+  String get accountErrorInvalidEmail;
+
+  /// No description provided for @accountErrorInvalidAddress.
+  ///
+  /// In zh, this message translates to:
+  /// **'地址码格式不正确'**
+  String get accountErrorInvalidAddress;
+
+  /// No description provided for @accountErrorLocalMismatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'只能绑定当前这台设备（输入的地址码与本机不一致）'**
+  String get accountErrorLocalMismatch;
+
+  /// No description provided for @accountErrorInvalidAlias.
+  ///
+  /// In zh, this message translates to:
+  /// **'备注名过长或包含无效字符'**
+  String get accountErrorInvalidAlias;
+
+  /// No description provided for @accountErrorSigning.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机签名不可用，请确认设备身份正常'**
+  String get accountErrorSigning;
+
+  /// No description provided for @accountErrorBoundElsewhere.
+  ///
+  /// In zh, this message translates to:
+  /// **'该设备已被其他账号绑定'**
+  String get accountErrorBoundElsewhere;
+
+  /// No description provided for @accountErrorNotBound.
+  ///
+  /// In zh, this message translates to:
+  /// **'设备尚未绑定或已解绑'**
+  String get accountErrorNotBound;
+
+  /// No description provided for @accountErrorInvalidSignature.
+  ///
+  /// In zh, this message translates to:
+  /// **'设备签名校验失败；请确认本机已在幻念推送服务完成设备登记'**
+  String get accountErrorInvalidSignature;
+
+  /// No description provided for @accountErrorNonceReused.
+  ///
+  /// In zh, this message translates to:
+  /// **'请求重复，请重试'**
+  String get accountErrorNonceReused;
+
+  /// No description provided for @accountErrorUnauthorized.
+  ///
+  /// In zh, this message translates to:
+  /// **'登录已失效，请重新登录'**
+  String get accountErrorUnauthorized;
+
+  /// No description provided for @accountErrorEncryption.
+  ///
+  /// In zh, this message translates to:
+  /// **'站点未配置加密密钥，暂不支持二步验证'**
+  String get accountErrorEncryption;
+
+  /// No description provided for @accountErrorGeneric.
+  ///
+  /// In zh, this message translates to:
+  /// **'操作失败（{code}）'**
+  String accountErrorGeneric(String code);
 }
 
 class _AppLocalizationsDelegate
