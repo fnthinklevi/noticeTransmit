@@ -1863,7 +1863,7 @@ Three probes on 2026-10-01, same device, same receiver:
 "whoever sent it inlined CJK the first time, hit GBK, then switched to a file".
 On Windows `curl.exe` receives argv encoded as ANSI/GBK while the server decodes as UTF-8,
 producing replacement characters. (Sending conventions are fixed in the deployment guide,
-`docs/server_deploy_and_update_guide.md` §4.1.)
+`docs/server_deploy_and_update_guide.md` §5.5.)
 
 ### Per-candidate conclusions on the device side
 
