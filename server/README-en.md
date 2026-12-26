@@ -230,9 +230,10 @@ server/
 │   ├── store.js           # Storage / persistence (rate limits, sessions, IP blocks, TOTP, recovery-code lock)
 │   ├── otp.js             # TOTP wrapper (otplib v13, explicit crypto/base32 plugins)
 │   ├── middleware.js      # Security headers / rate limit / blocking / auth / errors
-│   ├── routes/            # Routes (auth.js / version.js / alerts.js / ops.js / echo.js)
+│   ├── routes/            # Routes (auth.js / version.js / alerts.js / ops.js / echo.js / account.js)
+│   ├── account/           # Optional account module (config / db / security / mailer / captcha — 5 modules)
 │   └── fnthink/           # Fnthink surface (25 modules: routes / delivery / pairing / endpoints / long-poll waiters / SSE doorbell / rate limit / version echo …)
-├── test/                  # HTTP contract tests (jest + supertest, 54 files / 1061 cases)
+├── test/                  # HTTP contract tests (jest + supertest, 58 files / 1119 cases)
 ├── package.json           # Dependencies and scripts (engines.node = ">=24")
 ├── package-lock.json      # Lock file used by npm ci
 ├── babel.config.js        # Jest ESM compatibility
@@ -247,11 +248,14 @@ server/
 │   ├── sessions.json      # Admin sessions (24h TTL)
 │   ├── blocked_ips.json   # IP block list (memory-authoritative, write-behind)
 │   ├── failed_attempts.json # 2FA failure counters (10-minute window)
-│   └── rate_limit.json    # Rate-limit counters (only entries inside the current window)
+│   ├── rate_limit.json    # Rate-limit counters (only entries inside the current window)
+│   └── account/           # Optional account SQLite DB (account.sqlite by default; runtime state, never commit/overwrite)
 └── public/                # Static assets (tracked in the repo; NOT auto-created)
     ├── index.html         # Marketing site
     ├── admin.html         # Admin console page
     ├── admin.js           # Console script (external file, required by the strict CSP)
+    ├── account.html / account.js / account.css / account-entry.js  # Optional account entry & personal center
+    ├── captcha.html / captcha.js  # Native WebView captcha page (Cap / Turnstile)
     ├── i18n.js            # zh/EN dictionary for the marketing site
     ├── app_icon.png / favicon.ico
     └── apks/              # APK archive dir (git-ignored; exists on the server only)
@@ -272,7 +276,7 @@ Provided via `.env` (template: `server/.env.example`) or real environment variab
 | --- | --- | --- |
 | `PORT` | Server listen port | `3456` |
 | `ADMIN_TOKEN_HASH` | bcrypt hash of the admin token (not the plaintext). **If unset, the process logs an error and calls `process.exit(1)`** | none (mandatory) |
-| `ENCRYPTION_KEY` | AES-256-GCM key for the TOTP secret, **must be 64 hex characters** (32 bytes). An invalid format is discarded with a warning and the secret is stored in plaintext | none (strongly recommended) |
+| `ENCRYPTION_KEY` | AES-256-GCM master key for the admin / account TOTP secrets and web archive payloads, **must be 64 hex characters** (32 bytes). The account module derives separated TOTP and archive subkeys via HKDF (loss means TOTP unavailable and archives undecryptable); an invalid admin key format is discarded with a warning and the admin secret is stored in plaintext | none (strongly recommended) |
 | `NODE_ENV` | Runtime environment. Only affects whether error responses leak internals: `development` adds the `error` field, anything else returns just "服务器内部错误" | unset (`.env.example` ships `production`) |
 | `TRUST_PROXY` | Reverse-proxy hops to trust. `0` = trust no proxy headers (fail-safe default for direct deployments); a single Nginx layer needs `1`, Nginx + CDN needs `2`. Left unset behind a proxy, IP blocking and rate limiting all count the proxy IP; set without a proxy, attackers can spoof `X-Forwarded-For` to evade blocks | `0` |
 | `FNTHINK_GEO_TRUST` | **Declares which geo header this network's edge overwrites**: `cf` (trust `cf-ipcountry`) / `header` (trust the `FNTHINK_GEO_HEADER` one) / `cf,header`. Measured after deployment on 2026-10-07: Cloudflare **overwrites** an inbound `cf-ipcountry` (a forged header is ignored), while the EdgeOne host **forwards it verbatim** to the origin (whatever you send comes back) ⇒ the origin sees one header and cannot tell who wrote it, so trust can only be declared. **Undeclared = no conclusion** (`country:null`, the app falls back to latency alone); writing `1` / `true` also counts as undeclared | unset |
@@ -299,7 +303,24 @@ node -e "console.log(require('bcryptjs').hashSync('<your-admin-token>', 10))"
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-> ⚠️ Once `ENCRYPTION_KEY` has been used to enable 2FA it **can never be rotated**: with a different key the ciphertext in `data/totp.json` cannot be decrypted, verification answers 500 "服务端二步验证密钥配置错误" (not counted as a failure, no IP block), and the only way out is the reset procedure below. When you back up `data/`, keep the `ENCRYPTION_KEY` from `.env` in the same off-site backup.
+> ⚠️ Once `ENCRYPTION_KEY` has been used to enable 2FA or the optional account module it **can never be rotated**: with a different key the ciphertext in `data/totp.json` and the account DB cannot be decrypted (admin verification answers 500 "服务端二步验证密钥配置错误" — not counted as a failure, no IP block; account features answer `encryption_key_missing`). When you back up `data/` (including `data/account/`), keep the `ENCRYPTION_KEY` from `.env` in the same off-site backup.
+
+**Optional account module configuration (phases 1–3; leaving it unset does not affect update / Fnthink endpoints)**: the two sites (`notice.fnthink.com` / `notice.fnthink.top`) deploy independently — separate DB, `.env`, `ENCRYPTION_KEY` and sessions; never share or copy them across sites. Full template in `.env.example`; deployment setup and acceptance steps live in the deployment guide's configuration / acceptance sections (§4.1 / §5.4).
+
+| Variable | Description | Default / constraint |
+| --- | --- | --- |
+| `ACCOUNT_SITE_URL` | Public site origin used for email links (verify / reset / email change) | Falls back to request origin; no trailing `/` |
+| `ACCOUNT_REGISTRATION_MODE` | `open` / `invite` / `closed` | Default `invite`; invalid values behave as `closed` |
+| `ACCOUNT_INVITE_CODE` | Shared invite code for `invite` mode | Unset rejects registration in invite mode; never commit the real value |
+| `ACCOUNT_DATA_DIR` / `ACCOUNT_DB_FILE` | Override the account SQLite directory or file (WAL) | `<DATA_DIR>/account/account.sqlite` |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASSWORD` / `SMTP_FROM` / `SMTP_FROM_NAME` | Generic standard SMTP variables (verification, password reset, email change confirm/notice, deletion notice, archive unlock codes, login notices) | Any missing credential makes `mailConfigured=false` (fail closed); port `465`, `SMTP_SECURE` defaults `true`, sender name defaults「通知推送助手」 |
+| `CAPTCHA_PROVIDER` | `off` / `cap` / `turnstile` / `hcaptcha` | In production `off` or unset is treated as misconfigured (fail closed `503 captcha_misconfigured`); `off` only for local dev/tests |
+| `CAPTCHA_SECRET` / `CAPTCHA_SITE_KEY` / `CAPTCHA_VERIFY_URL` | Cap secret (≥32 bytes) or Turnstile/hCaptcha secret; site key (not used by Cap); optional siteverify URL override (private proxy/tests) | empty; Turnstile/hCaptcha need both secret + site key |
+| `ACCOUNT_ARCHIVE_RETENTION_DAYS` | Read-only web archive retention in days (1–90) | `7`; invalid values fall back to default |
+| `ACCOUNT_ARCHIVE_MAX_RECORDS` | Max archived records per account (1–1000) | `200`; invalid values fall back to default |
+| `ENCRYPTION_KEY` (reused) | Master key for account TOTP and archive encryption (64 hex chars) | Required by account TOTP/archive; missing returns `encryption_key_missing` |
+
+> Reverse proxy / CDN must pass through `/captcha.html` and `/captcha.js` (same-origin WebView captcha page); all `/api/account/*` responses carry `Cache-Control: no-store`.
 
 **Changing the port:**
 
@@ -346,7 +367,7 @@ PORT=8080 npm start
 
 ## 🔌 API Reference
 
-All endpoints (admin routes in `lib/routes/{auth,version,alerts,ops}.js`; public face in `lib/fnthink/routes.js` and `lib/routes/echo.js`):
+All endpoints (admin routes in `lib/routes/{auth,version,alerts,ops}.js`; public face in `lib/fnthink/routes.js` and `lib/routes/echo.js`; optional account module in `lib/routes/account.js` and `lib/account/*`):
 
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
@@ -356,6 +377,7 @@ All endpoints (admin routes in `lib/routes/{auth,version,alerts,ops}.js`; public
 | `POST` | `/api/echo` | `ECHO_TOKEN` (404 when unset) | Generic intake echo (T09; used for generic stamping) |
 | `GET`  | `/metrics` | `METRICS_TOKEN` (404 when unset) | Prometheus text exposition, hand-written with zero new dependencies (T187 slice 1). Process / HTTP / security families; labels are route **templates** and bucket names only — never raw paths, bodies, credentials or address codes |
 | `POST/GET` | `/api/fnthink/*` | per route (signature / secret / rate limit) | Fnthink surface, **20 routes**: 16 protocol routes + 4 `/p/…` intake forms; full table below |
+| `GET/POST/PATCH/DELETE` | `/api/account/*` | per route (session cookie / device Ed25519 signature / rate limit) | Optional account module, **40 routes**: register/login / 2FA / TOTP / password & email changes / device bindings & status / export & deletion / read-only web archive / same-account quick requests / trusted-device confirmation; groups in "6. Optional Account Module" below |
 | `POST` | `/api/admin/login` | Token (+ OTP / recovery code) | Login, returns `sessionId` |
 | `POST` | `/api/admin/logout` | Session/Token | Revoke the current session |
 | `GET`  | `/api/admin/totp/setup` | Session/Token | Generates secret + QR when 2FA is off; only status when it is on (secret never leaked again) |
@@ -498,6 +520,23 @@ scrape_configs:
       - targets: ["127.0.0.1:3456"]
 ```
 
+### 6. Optional Account Module (phases 1–3)
+
+Mounted at `/api/account/*` (`lib/routes/account.js` + 5 modules in `lib/account/`), backed by a separate SQLite database (Node built-in `node:sqlite`, default `<DATA_DIR>/account/account.sqlite`, WAL) and physically isolated from `fnthink_*` device data. The account session cookie is `fn_account_sid` (7 days); device-side endpoints authenticate with Ed25519 signatures + timestamp/nonce (no cookie). The two sites deploy independently and never share accounts or data.
+
+| Group | Routes | Notes |
+| --- | --- | --- |
+| Config / captcha | `GET /config`, `POST /captcha/challenge`, `POST /captcha/redeem` | Returns registration mode, mail and captcha config (never the invite code); Cap challenge + one-time token; production `off` fails closed |
+| Register / verify / login | `POST /register`, `POST /verify-email`, `POST /resend-verification`, `POST /login`, `POST /login/2fa`, `POST /logout`, `GET /me` | Email verification + invite mode + login risk checks / escalating captcha; login skips device confirmation, writes an audit row, and sends a best-effort login notice email (unset SMTP or send failure never blocks login); 2FA challenge 5 min, session 7 days |
+| Password / email / TOTP | `POST /password/forgot`, `POST /password/reset`, `POST /password/change`, `POST /email/change/request`, `POST /email/change/confirm`, `POST /totp/setup`, `POST /totp/enable`, `POST /totp/disable` | Password change / email change request / disabling TOTP require 428 confirmation while a trusted device exists; email change revokes all sessions and notifies the old address; TOTP recovery codes are one-time |
+| Device management | `GET /devices`, `PATCH /devices/:addressCode`, `DELETE /devices/:addressCode`, `POST /devices/bind`, `POST /devices/status` | List / rename / unbind (clears that device's archive); device-signed bind accepts `statusVisible` / `sameAccountL1` / `archiveEnabled` and preserves the `role` of an existing valid binding on rebind; signed status snapshots |
+| Export / delete | `POST /export`, `POST /delete` | Export includes devices, audit log and decrypted archive; deletion requires password + TOTP (if enabled) + username confirmation, cascades phase-3 data in the account DB and sends a best-effort deletion notice |
+| Read-only web archive | `POST /devices/archive`, `GET /archive/status`, `POST /archive/unlock`, `POST /archive/lock`, `GET /archive`, `GET /archive/:id`, `DELETE /archive/:id` | Archive encrypted at rest with AES-256-GCM (server can decrypt — **not E2EE**), default retention 7 days / 200 records per account; unlock for 15 minutes per session via email code (10-min TTL, 60-s cooldown, 5 failures → 15-min lock) or TOTP/recovery code; list sorted by `postedAt/occurredAt` descending, `before` takes a list item id cursor |
+| Same-account quick requests | `POST /requests`, `GET /requests`, `POST /devices/requests/poll`, `POST /devices/requests/:id/result` | The website only creates 10-minute pending `message` / `l1` requests; the sender device performs the real send via signed `/api/fnthink/*` calls. `message` needs an existing target→sender grant; `l1` may also be allowed by the target's `sameAccountL1`; plain text and read-only L1 only — no L2/L3 |
+| Trusted-device confirmation | `POST /devices/trust`, `POST /devices/confirmations/poll`, `POST /devices/confirmations/:id/decide`, `GET /confirmations/:id` | Device-signed `owner` / `trusted` switch; while an effective trusted device exists, password change / email change request / TOTP disable / export / delete return `428 trusted_confirmation_required` (5-minute one-time confirmation); after a trusted device approves, the website retries with `confirmationId` and consumes it atomically; untrusting the last trusted device returns to no-trusted mode automatically |
+
+**Note**: account endpoints use `{ok:false,error:<code>,...}` (not the admin `code` style). Common codes: `invalid_credentials` / `email_not_verified` / `too_many_attempts` / `captcha_required` / `captcha_invalid` / `captcha_misconfigured` / `mail_not_configured` / `invalid_archive` / `archive_locked` / `archive_not_enabled` / `target_not_authorized` / `request_already_finished` / `trusted_confirmation_required` / `trusted_confirmation_rejected` / `trusted_confirmation_expired` / `trusted_device_required`. A `401` clears the account page's local login state.
+
 ### Error codes
 
 | HTTP | `code` | Meaning | What to do |
@@ -523,7 +562,7 @@ scrape_configs:
 
 "Which build is this server actually running?" used to depend on memory: `contractVersion` is always 1, and `status:ok` only means the process is alive. It is now **one manifest plus one self-check**:
 
-- **File set**: `tools/server_file_set.json` (the single source of truth, 42 files: `server.js`, `lib/**`, `package.json` / `package-lock.json`, and `protocol/fnthink-v1.json`).
+- **File set**: `tools/server_file_set.json` (the single source of truth, 48 files: `server.js`, `lib/**` including the 5 `lib/account/` modules and `lib/routes/account.js`, `package.json` / `package-lock.json`, and `protocol/fnthink-v1.json`).
 - **Header block**: every included file starts with a `/* @fnthink-file` block (JSON uses a top-level `_file`) carrying the file version, server release version (from the root `pubspec.yaml`), author, last editor and date. A script maintains it — **do not edit it by hand**.
 - **Manifest**: `server/server-manifest.json` (a build artifact, uploaded together with `server/`), sha256 per file. Hashes are **line-ending normalized** (CRLF→LF) so a Windows checkout and CI cannot disagree.
 
@@ -1503,7 +1542,7 @@ Scripts from `package.json` (run inside `server/`, Node 24 required):
 | --- | --- | --- |
 | `npm start` | `node server.js` | Start the service |
 | `npm run dev` | `node server.js` | Same (no hot reload) |
-| `npm test` | `jest --verbose` | HTTP contract tests: **54 files / 1061 cases** under `server/test/` drive real requests through supertest — security headers, login/logout/session expiry, the version save chain, the full TOTP flow, concurrent recovery-code replay, prototype-key forgery, the 5-failure IP block, and the Fnthink surface |
+| `npm test` | `jest --verbose` | HTTP contract tests: **58 files / 1119 cases** under `server/test/` drive real requests through supertest — security headers, login/logout/session expiry, the version save chain, the full TOTP flow, concurrent recovery-code replay, prototype-key forgery, the 5-failure IP block, the Fnthink surface, and the optional account module phases 1–3 (register/login + login notices, signed bindings/status, export/delete, archive upload + MFA unlock, same-account quick requests, trusted-device confirmation) |
 | `npm run format` | `prettier --write "lib/**/*.js" server.js "test/**/*.js"` | Format |
 | `npm run format:check` | `prettier --check …` | Check only (used by CI) |
 
@@ -1745,12 +1784,20 @@ If your own egress IP got blocked and a restart is inconvenient, set `DISABLE_IP
 | `data/blocked_ips.json` | First IP block | **Memory** (loaded on first access, written back on change) | Blocked IP list. Deleting the file needs a restart |
 | `data/failed_attempts.json` | First 2FA failure | **Memory** (loaded at startup) | Failure counters within the 10-minute window |
 | `data/rate_limit.json` | Flushed by the 60-second timer | **Memory** (loaded at startup) | Rate-limit counters, only in-window entries; deleted once everything expired |
+| `data/account/account.sqlite` (plus `-wal` / `-shm`) | First account API access / account data change | **SQLite on disk** (WAL, foreign keys on) | Optional account DB (`ACCOUNT_DATA_DIR` / `ACCOUNT_DB_FILE` override the path); holds accounts, sessions, device bindings, status snapshots, encrypted archive payloads, trusted confirmations, etc. **Never overwrite or copy across sites**; back it up together with `ENCRYPTION_KEY` |
 
-`data/` is created automatically when missing (`DATA_DIR` relocates it). Everything except `version.json` is runtime state and is not tracked in git — **deployment uploads must avoid this directory entirely**.
+`data/` is created automatically when missing (`DATA_DIR` relocates it). Everything except `version.json` is runtime state and is not tracked in git — **deployment uploads must avoid this directory entirely** (including `data/account/`).
 
 ---
 
 ## 📝 Changelog
+
+### 2026-12-26: Optional account module (phases 1–3)
+
+- ✅ Added `/api/account/*` (40 routes): separate SQLite account DB, generic SMTP transactional mail (registration verification, password reset, email change, deletion notice, archive unlock codes, login notices), Cap / Turnstile / hCaptcha (fail closed in production), invite-mode registration, login risk control with escalating captcha, TOTP/recovery codes, email change, device-signed bindings and status snapshots, data export, and self-service deletion.
+- ✅ Phase 3 adds read-only web archive receiving (AES-256-GCM at rest, default 7 days / 200 records per account, unlock via email code or TOTP), same-account quick message / quick L1 request queue (executed by the sender device), and trusted-device confirmation (428 approval for sensitive actions, 5-minute one-time confirmation).
+- ✅ Website adds `account.html` / `account.js` / `account.css` personal center (archive, quick requests, trusted confirmation UI) and `captcha.html` / `captcha.js` native WebView captcha pages; zh/EN copy synchronized.
+- ✅ Tests: **58 files / 1119 cases** under `server/test/` green; `server-manifest.json` 48 files consistent at v1.6.13.
 
 ### Server v1.1.1 (synchronized with app v1.5.33)
 

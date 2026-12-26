@@ -173,9 +173,10 @@ server/
 │   ├── store.js           # 存储/持久化（限流、会话、IP 封锁、TOTP 配置、恢复码临界区）
 │   ├── otp.js             # TOTP 封装（otplib v13，需显式注入 crypto/base32 插件）
 │   ├── middleware.js      # 安全头/限流/封锁/鉴权/错误处理
-│   ├── routes/            # 路由（auth.js / version.js / alerts.js / ops.js / echo.js）
+│   ├── routes/            # 路由（auth.js / version.js / alerts.js / ops.js / echo.js / account.js）
+│   ├── account/           # 可选账号模块（config / db / security / mailer / captcha 5 模块）
 │   └── fnthink/           # 幻念协议面（25 个模块：routes / 投递 / 配对 / 端点 / 长轮询唤醒 / SSE 门铃 / 限流 / 版本回声 …）
-├── test/                  # HTTP 契约测试（jest + supertest，54 个文件 / 1061 例）
+├── test/                  # HTTP 契约测试（jest + supertest，58 个文件 / 1119 例）
 ├── package.json           # 依赖与 scripts（engines.node = ">=24"）
 ├── package-lock.json      # 依赖锁（npm ci 使用）
 ├── babel.config.js        # Jest ESM 兼容
@@ -190,11 +191,14 @@ server/
 │   ├── sessions.json      # 管理会话（TTL 24h）
 │   ├── blocked_ips.json   # IP 封锁记录（内存为准，变更落盘）
 │   ├── failed_attempts.json # 2FA 失败计数（10 分钟窗口）
-│   └── rate_limit.json    # 限流计数（仅当前窗口内的记录）
+│   ├── rate_limit.json    # 限流计数（仅当前窗口内的记录）
+│   └── account/           # 可选账号独立 SQLite 库（默认 account.sqlite；运行期产物，不可入库/覆盖）
 └── public/                # 静态资源（随仓库入库，服务不自动创建）
     ├── index.html         # 官网首页
     ├── admin.html         # 管理后台页面
     ├── admin.js           # 管理后台脚本（CSP 要求外置，无内联脚本）
+    ├── account.html / account.js / account.css / account-entry.js  # 可选账号入口与个人中心
+    ├── captcha.html / captcha.js  # 原生 WebView 人机验证页（Cap / Turnstile）
     ├── i18n.js            # 官网中/英字典
     ├── app_icon.png / favicon.ico
     └── apks/              # APK 归档目录（.gitignore 已忽略，不会进仓库）
@@ -215,7 +219,7 @@ server/
 | ---------------------------- | ---- | ------ |
 | `PORT`                       | 服务监听端口 | `3456` |
 | `ADMIN_TOKEN_HASH`           | 管理员 Token 的 bcrypt 哈希（非明文）。**未配置时服务直接 `process.exit(1)` 不启动** | 无（必填） |
-| `ENCRYPTION_KEY`             | TOTP secret 的 AES-256-GCM 密钥，**必须是 64 位十六进制**（32 字节）。格式非法会被忽略并告警，secret 转为明文存储 | 无（强烈建议配置） |
+| `ENCRYPTION_KEY`             | 管理员 / 账号 TOTP secret 与网页收信归档的 AES-256-GCM 主密钥，**必须是 64 位十六进制**（32 字节）。账号模块用 HKDF 域分隔派生 TOTP 与归档子钥（丢失后 TOTP 不可用、归档无法解锁）；管理后台 TOTP 格式非法会被忽略并告警，secret 转为明文存储 | 无（强烈建议配置） |
 | `NODE_ENV`                   | 运行环境。仅影响错误响应是否回显内部异常细节：`development` 会带 `error` 字段，其他值只回 `服务器内部错误` | 未设（生产按 `.env.example` 写 `production`） |
 | `TRUST_PROXY`                | 信任的反向代理跳数。0 = 不信任任何 `X-Forwarded-For`（直连部署的 fail-safe 默认）；Nginx 单层反代需设 `1`，Nginx+CDN 设 `2`。不设则 IP 封锁/限流全部记在代理 IP 上，误设则攻击者可伪造头绕封 | `0` |
 | `FNTHINK_GEO_TRUST`          | **声明这台网络里哪个地理头是由边缘覆盖的**：`cf`（信任 `cf-ipcountry`）/ `header`（信任 `FNTHINK_GEO_HEADER` 那一个）/ `cf,header`。2026-10-07 部署实测：Cloudflare **覆盖**入站 `cf-ipcountry`（一发伪造头无效），而 EdgeOne 那台把它**原样透传**进源站（伪造什么就回什么）⇒ 源站只看得到一条头，分不出是谁写的，信任只能由部署声明。**没声明一律不出结论**（`country:null`，客户端退回只按时延挑一台），写成 `1` / `true` 也算没声明 | 未设 |
@@ -242,7 +246,24 @@ node -e "console.log(require('bcryptjs').hashSync('<你的管理员令牌>', 10)
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-> ⚠️ `ENCRYPTION_KEY` 一旦用于启用二步验证就**不可更换**：换了新密钥后 `data/totp.json` 里的密文解不开，验证会返回 500「服务端二步验证密钥配置错误」（不计失败次数、不封 IP），必须按后文重置二步验证重新绑定。备份 `data/` 时请把 `.env` 里的 `ENCRYPTION_KEY` 一起异地保存。
+> ⚠️ `ENCRYPTION_KEY` 一旦用于启用二步验证或可选账号模块就**不可更换**：换了新密钥后 `data/totp.json` 与账号库里的密文都解不开，验证会返回 `500「服务端二步验证密钥配置错误」`（不计失败次数、不封 IP）或 `encryption_key_missing`，必须重置/重新绑定。备份 `data/`（含 `data/account/`）时请把 `.env` 里的 `ENCRYPTION_KEY` 一起异地保存。
+
+**可选账号体系配置（第一至三期，默认不配置不影响更新与幻念接口）**：两站（`notice.fnthink.com` / `notice.fnthink.top`）各自独立部署，独立数据库、`.env`、`ENCRYPTION_KEY` 与会话，不能共用或跨站复制；完整变量模板见 `.env.example`，上线配置与验收步骤见部署手册的配置参考 / 上线验收章节（§4.1 / §5.4）。
+
+| 变量 | 说明 | 默认值 / 约束 |
+| ---- | ---- | ------------ |
+| `ACCOUNT_SITE_URL` | 站点对外地址（邮件里的验证 / 重置 / 换绑链接） | 未设时退回当前请求来源；末尾不要带 `/` |
+| `ACCOUNT_REGISTRATION_MODE` | 注册模式：`open` 公开 / `invite` 邀请制 / `closed` 关闭 | 缺省 `invite`；非法值按 `closed` |
+| `ACCOUNT_INVITE_CODE` | `invite` 模式共享邀请码 | 未设则该模式拒绝注册；不要提交真实值 |
+| `ACCOUNT_DATA_DIR` / `ACCOUNT_DB_FILE` | 账号库目录或文件覆盖（独立 SQLite，WAL） | `<DATA_DIR>/account/account.sqlite` |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASSWORD` / `SMTP_FROM` / `SMTP_FROM_NAME` | 通用标准 SMTP 七变量（注册验证、找回密码、换绑确认/通知、注销通知、归档解锁验证码、登录提醒） | 缺任一凭据即 `mailConfigured=false` fail closed；端口 `465`、`SMTP_SECURE` 默认 `true`、发件人名默认「通知推送助手」 |
+| `CAPTCHA_PROVIDER` | `off` / `cap` / `turnstile` / `hcaptcha` | 生产环境 `off` 或缺省按未配置 fail closed（`503 captcha_misconfigured`），仅本地开发/测试可 `off` |
+| `CAPTCHA_SECRET` / `CAPTCHA_SITE_KEY` / `CAPTCHA_VERIFY_URL` | Cap secret（≥32 字节）或 Turnstile/hCaptcha secret；站点公钥（Cap 不用）；siteverify 地址覆盖（私有代理/测试） | 空；Turnstile/hCaptcha 需 secret + siteKey |
+| `ACCOUNT_ARCHIVE_RETENTION_DAYS` | 第三期网页只读收信归档保留天数（1–90） | `7`；非法值回落默认 |
+| `ACCOUNT_ARCHIVE_MAX_RECORDS` | 第三期每账号归档条数上限（1–1000） | `200`；非法值回落默认 |
+| `ENCRYPTION_KEY`（复用） | 账号 TOTP 与归档加密主密钥（64 位十六进制） | 账号 TOTP/归档依赖；缺失返回 `encryption_key_missing` |
+
+> 部署时反代 / CDN 需放行 `/captcha.html` 与 `/captcha.js`（同源 WebView 人机验证页）；`/api/account/*` 响应统一 `Cache-Control: no-store`。
 
 **修改端口的方式：**
 
@@ -289,7 +310,7 @@ PORT=8080 npm start
 
 ## 🔌 API 接口文档
 
-所有端点（管理面路由见 `lib/routes/{auth,version,alerts,ops}.js`；公网面见 `lib/fnthink/routes.js` 与 `lib/routes/echo.js`）：
+所有端点（管理面路由见 `lib/routes/{auth,version,alerts,ops}.js`；公网面见 `lib/fnthink/routes.js`、`lib/routes/echo.js`；可选账号见 `lib/routes/account.js` 与 `lib/account/*`）：
 
 | 方法 | 路径 | 鉴权 | 说明 |
 | ---- | ---- | ---- | ---- |
@@ -298,6 +319,7 @@ PORT=8080 npm start
 | `GET`  | `/health` | 公开（豁免 IP 封锁） | 健康检查：`status` / `timestamp` / `supportedMajor` / `contractVersion` / `protocolVersion` / `clientContractVersionMismatch`（`null` = 还没收到过带版本的请求） |
 | `POST` | `/api/echo` | `ECHO_TOKEN`（未配置则 404） | 通用收件回声口（T09；generic 盖章用） |
 | `POST/GET` | `/api/fnthink/*` | 按路由（验签 / 口令 / 限流） | 幻念协议面 **20 条**：16 条协议路由 + 4 条 `/p/…` 接入入口；完整表见下文「公网路由总表」 |
+| `GET/POST/PATCH/DELETE` | `/api/account/*` | 按路由（Cookie 会话 / 设备 Ed25519 签名 / 限流） | 可选账号体系 **40 条**：注册登录 / 2FA / TOTP / 改密换绑 / 设备绑定与状态 / 导出注销 / 网页只读收信归档 / 同账号快捷请求 / 可信设备确认；分组见下文「6. 可选账号体系」 |
 | `POST` | `/api/admin/login` | Token（+ OTP / 恢复码） | 登录，成功返回 `sessionId` |
 | `POST` | `/api/admin/logout` | 会话/Token | 吊销当前会话 |
 | `GET`  | `/api/admin/totp/setup` | 会话/Token | 未启用时生成 secret + 二维码；已启用时只回状态（不再泄露 secret） |
@@ -442,6 +464,23 @@ scrape_configs:
       - targets: ["127.0.0.1:3456"]
 ```
 
+### 6. 可选账号体系（第一至三期）
+
+挂载在 `/api/account/*`（`lib/routes/account.js` + `lib/account/` 5 个模块），使用独立 SQLite（Node 内置 `node:sqlite`，默认 `<DATA_DIR>/account/account.sqlite`，WAL），与 `fnthink_*` 设备数据物理隔离。账号会话 Cookie 为 `fn_account_sid`（7 天）；设备侧接口使用 Ed25519 签名 + 时间戳/nonce（不走 Cookie）。两站独立部署，不跨站共享账号与数据。
+
+| 分组 | 路由 | 要点 |
+| ---- | ---- | ---- |
+| 配置 / 验证码 | `GET /config`、`POST /captcha/challenge`、`POST /captcha/redeem` | 返回注册模式、邮件与验证码配置（不泄露邀请码）；Cap 挑战与一次性 token；生产 `off` fail closed |
+| 注册 / 验证 / 登录 | `POST /register`、`POST /verify-email`、`POST /resend-verification`、`POST /login`、`POST /login/2fa`、`POST /logout`、`GET /me` | 邮箱验证 + 邀请制 + 登录风控/升级验证码；登录不走设备确认，成功写审计并 best-effort 发登录提醒邮件（SMTP 未配置或失败不阻塞）；2FA 挑战 5 分钟、会话 7 天 |
+| 密码 / 邮箱 / TOTP | `POST /password/forgot`、`POST /password/reset`、`POST /password/change`、`POST /email/change/request`、`POST /email/change/confirm`、`POST /totp/setup`、`POST /totp/enable`、`POST /totp/disable` | 改密 / 换邮箱 / 关闭 TOTP 在存在可信设备时需 428 确认；换邮箱确认后吊销全部会话并通知旧邮箱；TOTP 恢复码一次性消费 |
+| 设备管理 | `GET /devices`、`PATCH /devices/:addressCode`、`DELETE /devices/:addressCode`、`POST /devices/bind`、`POST /devices/status` | 列表 / 改名 / 解绑（清该设备归档）；设备签名绑定支持 `statusVisible` / `sameAccountL1` / `archiveEnabled`，重新绑定保留有效已绑定设备的 `role`；状态上报 Ed25519 签名 |
+| 导出 / 注销 | `POST /export`、`POST /delete` | 导出含设备、审计与解密归档；注销需密码 + TOTP（若启用）+ 用户名确认，级联清理账号库三期数据并 best-effort 发注销通知 |
+| 网页只读收信 | `POST /devices/archive`、`GET /archive/status`、`POST /archive/unlock`、`POST /archive/lock`、`GET /archive`、`GET /archive/:id`、`DELETE /archive/:id` | 归档 AES-256-GCM 静态加密（服务端可解密，**非 E2EE**），默认保留 7 天 / 每账号 200 条；邮箱验证码（10 分钟有效、60 秒冷却、连错 5 次锁 15 分钟）或 TOTP/恢复码解锁当前会话 15 分钟；列表按 `postedAt/occurredAt` 倒序，`before` 传列表项 id 分页 |
+| 同账号快捷请求 | `POST /requests`、`GET /requests`、`POST /devices/requests/poll`、`POST /devices/requests/:id/result` | 网页只创建 `message` / `l1` 待执行请求（10 分钟过期）；真正发送由发送端设备签名走 `/api/fnthink/*`。`message` 需目标已授权发送端；`l1` 另可由目标 `sameAccountL1` 放行；仅纯文本与只读 L1，不支持 L2/L3 |
+| 可信设备确认 | `POST /devices/trust`、`POST /devices/confirmations/poll`、`POST /devices/confirmations/:id/decide`、`GET /confirmations/:id` | 设备签名切换 `owner` / `trusted`；存在有效 trusted 设备时，改密 / 换邮箱申请 / 关闭 TOTP / 导出 / 注销返回 `428 trusted_confirmation_required`（5 分钟一次性确认），可信设备批准后网页带 `confirmationId` 重试并原子消费；取消最后一台可信设备自动回到无 trusted 模式 |
+
+**说明**：账号接口错误码（非管理面 `code` 风格）使用 `{ok:false,error:<code>,...}`，常见 `invalid_credentials` / `email_not_verified` / `too_many_attempts` / `captcha_required` / `captcha_invalid` / `captcha_misconfigured` / `mail_not_configured` / `invalid_archive` / `archive_locked` / `archive_not_enabled` / `target_not_authorized` / `request_already_finished` / `trusted_confirmation_required` / `trusted_confirmation_rejected` / `trusted_confirmation_expired` / `trusted_device_required`；账号页与会话失效时客户端返回 401 自动清登录态。
+
 ### 错误码约定
 
 | HTTP | `code` | 含义 | 处理建议 |
@@ -467,7 +506,7 @@ scrape_configs:
 
 "这台服务器跑的是不是最新那版"以前只能靠人记：`contractVersion` 永远是 1，`status:ok` 只说明进程在。现在改成**一份清单 + 一次自检**：
 
-- **名单**：`tools/server_file_set.json`（唯一真值，42 个文件：`server.js`、`lib/**`、`package.json`/`package-lock.json`，以及 `protocol/fnthink-v1.json`）。
+- **名单**：`tools/server_file_set.json`（唯一真值，48 个文件：`server.js`、`lib/**`（含 `lib/account/` 5 个模块与 `lib/routes/account.js`）、`package.json`/`package-lock.json`，以及 `protocol/fnthink-v1.json`）。
 - **头注释**：每个被纳入的文件开头都有一块 `/* @fnthink-file`（JSON 用顶层 `_file`），写着文件版本、服务端版本（取根 `pubspec.yaml` 的发版版本）、作者、修改人、日期。这块由脚本维护，**不要手改**。
 - **清单**：`server/server-manifest.json`（构建产物，随 `server/` 一起上传），逐文件 sha256。哈希按**行尾归一化**（CRLF→LF）计算，避免 Windows 工作区与 CI 各算出一个版本。
 
@@ -1443,7 +1482,7 @@ curl -sk -o /dev/null -w '%{http_code}\n' https://push.example.com/api/fnthink/s
 |------|----------|------|
 | `npm start` | `node server.js` | 启动服务 |
 | `npm run dev` | `node server.js` | 同上（无热重载） |
-| `npm test` | `jest --verbose` | HTTP 契约测试：`server/test/` 共 **54 个文件 / 1061 例**，用 supertest 打真实请求，覆盖安全头、登录/注销/会话过期、版本保存链路、TOTP 全流程、恢复码并发重放、原型键伪造、2FA 连续失败触发封锁，以及幻念协议面 |
+| `npm test` | `jest --verbose` | HTTP 契约测试：`server/test/` 共 **58 个文件 / 1119 例**，用 supertest 打真实请求，覆盖安全头、登录/注销/会话过期、版本保存链路、TOTP 全流程、恢复码并发重放、原型键伪造、2FA 连续失败触发封锁、幻念协议面，以及可选账号一至三期（注册登录与登录提醒、绑定/状态签名、导出注销、归档收信与 MFA 解锁、同账号快捷请求、可信设备确认） |
 | `npm run format` | `prettier --write "lib/**/*.js" server.js "test/**/*.js"` | 格式化 |
 | `npm run format:check` | `prettier --check …` | 只检查不改（CI 用） |
 
@@ -1683,12 +1722,20 @@ pm2 restart update-server
 | `data/blocked_ips.json` | 首次触发封锁 | **内存**（启动后首次访问读入，变更写回） | 被封锁 IP 列表。删文件须重启才生效 |
 | `data/failed_attempts.json` | 首次 2FA 失败 | **内存**（启动时读入） | 10 分钟窗口内的失败计数 |
 | `data/rate_limit.json` | 60 秒定时器落盘 | **内存**（启动时读入） | 限流计数，只保留当前窗口内的记录；全部过期时删除该文件 |
+| `data/account/account.sqlite`（及 `-wal` / `-shm`） | 首次访问账号接口 / 账号数据变更 | **SQLite 磁盘**（WAL，外键开启） | 可选账号库（`ACCOUNT_DATA_DIR` / `ACCOUNT_DB_FILE` 可改路径）；含账号、会话、设备绑定、状态快照、归档密文与可信确认等表。**不要覆盖/跨站复制**，备份时与 `ENCRYPTION_KEY` 一起异地保存 |
 
-`data/` 目录不存在时由 `store.js` 自动创建（`DATA_DIR` 可改路径）；除 `version.json` 外均为运行期产物、不入库，**部署上传时必须整体避开该目录**。
+`data/` 目录不存在时由 `store.js` 自动创建（`DATA_DIR` 可改路径）；除 `version.json` 外均为运行期产物、不入库，**部署上传时必须整体避开该目录**（包括 `data/account/`）。
 
 ---
 
 ## 📝 更新日志
+
+### 2026-12-26：可选账号体系（第一至三期）
+
+- ✅ 新增可选账号模块 `/api/account/*`（40 条路由）：独立 SQLite 账号库、通用 SMTP 事务邮件（注册验证 / 找回 / 换绑 / 注销 / 归档解锁验证码 / 登录提醒）、Cap / Turnstile / hCaptcha 人机验证（生产 fail closed）、邀请制注册、登录风控与升级验证码、TOTP/恢复码、邮箱换绑、设备签名绑定与状态上报、数据导出与自助注销。
+- ✅ 第三期新增网页只读收信归档（AES-256-GCM 静态加密，默认保留 7 天 / 每账号 200 条，邮箱验证码或 TOTP 解锁只读查看）、同账号快捷消息 / 快捷 L1 请求队列（发送端设备签名执行）、可信设备确认（敏感操作 428 审批，5 分钟一次性确认）。
+- ✅ 官网新增 `account.html` / `account.js` / `account.css` 个人中心（含归档、快捷请求、可信确认界面）与 `captcha.html` / `captcha.js` 原生 WebView 验证码页；中英词条同步。
+- ✅ 测试：`server/test/` 共 **58 个文件 / 1119 例**全绿；`server-manifest.json` 48 个文件头块与清单一致（v1.6.13）。
 
 ### 服务端版本：1.1.1（v1.5.33 同步）
 
