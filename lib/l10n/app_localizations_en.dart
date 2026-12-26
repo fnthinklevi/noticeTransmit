@@ -7833,13 +7833,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountLocalAddressNone =>
-      'Device address code not generated yet (created when binding)';
+      'Device address code not generated yet (created when you tap Fill local address code or bind)';
 
   @override
   String get accountBindAddressLabel => '18-character device address code';
 
   @override
   String get accountBindScan => 'Scan QR';
+
+  @override
+  String get accountBindFillLocal => 'Fill local address code';
 
   @override
   String get accountBindAliasLabel => 'Alias (optional)';

@@ -13085,7 +13085,7 @@ abstract class AppLocalizations {
   /// No description provided for @accountLocalAddressNone.
   ///
   /// In zh, this message translates to:
-  /// **'本机地址码尚未生成（提交绑定时生成）'**
+  /// **'本机地址码尚未生成（点击「填入本机地址码」或提交绑定时生成）'**
   String get accountLocalAddressNone;
 
   /// No description provided for @accountBindAddressLabel.
@@ -13099,6 +13099,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'扫码填入'**
   String get accountBindScan;
+
+  /// No description provided for @accountBindFillLocal.
+  ///
+  /// In zh, this message translates to:
+  /// **'填入本机地址码'**
+  String get accountBindFillLocal;
 
   /// No description provided for @accountBindAliasLabel.
   ///

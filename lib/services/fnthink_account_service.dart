@@ -645,6 +645,17 @@ class FnthinkAccountService extends ChangeNotifier {
     return code?.formatted;
   }
 
+  /// 账号页「填入本机地址码」按钮：用户显式点按才走生成口（第一次真要绑定/收货），
+  /// 返回分组展示形式；凭证损坏或读取失败返回 null（不悄悄换一枚）。
+  Future<String?> ensureLocalAddressCodeLabel() async {
+    try {
+      final code = await (await _credentialsBuilder()).ensureAddressCode();
+      return code.formatted;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _persistSite() => _store.write(siteStoreKey, _site.id);
 
   Future<void> _saveSession(FnthinkAccountSession session) async {

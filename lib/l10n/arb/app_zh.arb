@@ -4399,9 +4399,10 @@
       }
     }
   },
-  "accountLocalAddressNone": "本机地址码尚未生成（提交绑定时生成）",
+  "accountLocalAddressNone": "本机地址码尚未生成（点击「填入本机地址码」或提交绑定时生成）",
   "accountBindAddressLabel": "18 位设备地址码",
   "accountBindScan": "扫码填入",
+  "accountBindFillLocal": "填入本机地址码",
   "accountBindAliasLabel": "备注名（可选）",
   "accountBindStatusVisible": "向账号显示设备状态",
   "accountBindStatusVisibleDesc": "开启后按节奏上报电量、网络、存储等快照；关闭后不上报。",

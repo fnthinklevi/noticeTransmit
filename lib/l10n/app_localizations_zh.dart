@@ -7341,13 +7341,16 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get accountLocalAddressNone => '本机地址码尚未生成（提交绑定时生成）';
+  String get accountLocalAddressNone => '本机地址码尚未生成（点击「填入本机地址码」或提交绑定时生成）';
 
   @override
   String get accountBindAddressLabel => '18 位设备地址码';
 
   @override
   String get accountBindScan => '扫码填入';
+
+  @override
+  String get accountBindFillLocal => '填入本机地址码';
 
   @override
   String get accountBindAliasLabel => '备注名（可选）';

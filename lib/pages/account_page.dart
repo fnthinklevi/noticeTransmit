@@ -500,6 +500,27 @@ class _AccountPageState extends State<AccountPage> {
     });
   }
 
+  /// 把本机地址码直接填进绑定输入框：已生成读存量，未生成按这次显式点按生成一枚，
+  /// 免去用户扫码或手抄 18 位地址码；输入框展示分组形式，提交时仍走契约解析。
+  Future<void> _fillLocalAddressCode() async {
+    if (_busy) return;
+    final l10n = AppLocalizations.of(context);
+    var label = _localAddressLabel ?? await _service.localAddressCodeLabel();
+    label ??= await _service.ensureLocalAddressCodeLabel();
+    if (!mounted) return;
+    if (label == null || label.isEmpty) {
+      setState(() {
+        _bindError = l10n.accountErrorInvalidAddress;
+      });
+      return;
+    }
+    setState(() {
+      _localAddressLabel = label;
+      _bindAddressController.text = label!;
+      _bindError = null;
+    });
+  }
+
   Future<void> _submitBind() async {
     if (_busy) return;
     final l10n = AppLocalizations.of(context);
@@ -1459,6 +1480,15 @@ class _AccountPageState extends State<AccountPage> {
             onPressed: _busy ? null : () => unawaited(_scanBindAddress()),
           ),
         ],
+      ),
+      const SizedBox(height: 4),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: FnthinkInlineAction(
+          key: const ValueKey('account-bind-fill-local'),
+          label: l10n.accountBindFillLocal,
+          onPressed: _busy ? null : () => unawaited(_fillLocalAddressCode()),
+        ),
       ),
       const SizedBox(height: 4),
       FnthinkNote(

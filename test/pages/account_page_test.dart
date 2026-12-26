@@ -434,4 +434,94 @@ void main() {
     );
     expect(find.byKey(const ValueKey('account-bind-info')), findsOneWidget);
   });
+
+  testWidgets('未绑定页「填入本机地址码」：未生成时显式生成并填入，已生成不换码', (tester) async {
+    final creds = _FakeCredentials(contract);
+    final bindBodies = <Map<String, Object?>>[];
+    final service = FnthinkAccountService(
+      client: MockClient((req) async {
+        final path = req.url.path;
+        if (path == '/api/account/login') {
+          return _json(
+            {'ok': true, 'account': _accountJson()},
+            headers: {
+              'set-cookie': 'fn_account_sid=cookie-fill; Path=/; HttpOnly',
+            },
+          );
+        }
+        if (path == '/api/account/me') {
+          return _json({'ok': true, 'account': _accountJson()});
+        }
+        if (path == '/api/account/devices') {
+          return _json({'ok': true, 'devices': <Object>[]});
+        }
+        if (path == '/api/account/devices/bind') {
+          final body = (jsonDecode(req.body) as Map).cast<String, Object?>();
+          bindBodies.add(body);
+          return _json({
+            'ok': true,
+            'device': {
+              'addressCode': body['addressCode'],
+              'alias': body['alias'],
+              'displayName': body['alias'],
+              'statusVisible': body['statusVisible'],
+              'sameAccountL1': body['sameAccountL1'],
+              'archiveEnabled': body['archiveEnabled'],
+              'boundAt': 1766731000000,
+            },
+          });
+        }
+        if (path == '/api/account/devices/status') {
+          return _json({'ok': true, 'stored': true});
+        }
+        return _json({'ok': false, 'error': 'not_found'}, status: 404);
+      }),
+      store: _MemoryStore(),
+      contracts: loader,
+      credentialsBuilder: () async => creds,
+      snapshotReader: () async => _snapshot(),
+      signer: (_) async => base64Encode(utf8.encode('sig')),
+      now: () => DateTime.utc(2026, 12, 26, 12),
+      nonceGenerator: () => 'nonce-fixed-123456',
+    );
+    addTearDown(service.dispose);
+    await pumpAccount(tester, service);
+    expect(creds.code, isNull);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('account-identifier')),
+      'alice',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('account-password')),
+      'pw',
+    );
+    await tester.tap(find.byKey(const ValueKey('account-login-button')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('account-bind-fill-local')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('本机地址码尚未生成'), findsOneWidget);
+    expect(creds.code, isNull, reason: '未点「填入本机地址码」不得顺手生成');
+
+    await tester.tap(find.byKey(const ValueKey('account-bind-fill-local')));
+    await tester.pumpAndSettle();
+    final generated = creds.code!;
+    final field = tester.widget<TextField>(
+      find.byKey(const ValueKey('account-bind-address')),
+    );
+    expect(field.controller?.text, generated.formatted);
+    expect(find.text('本机地址码：${generated.formatted}'), findsOneWidget);
+
+    // 已生成后再点仍用同一枚地址码，不换码。
+    await tester.tap(find.byKey(const ValueKey('account-bind-fill-local')));
+    await tester.pumpAndSettle();
+    expect(creds.code, generated);
+
+    await tester.tap(find.byKey(const ValueKey('account-bind-button')));
+    await tester.pumpAndSettle();
+    expect(bindBodies, hasLength(1));
+    expect(bindBodies.single['addressCode'], generated.value);
+  });
 }
