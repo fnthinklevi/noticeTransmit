@@ -12,13 +12,14 @@ import java.security.KeyStore
 /**
  * 原生端加密存储访问器（C2）。
  *
- * 与 flutter_secure_storage 9.2.4（encryptedSharedPreferences: true）保持完全同源：
- * - 同一文件：`FlutterSecureStorage`
- * - 同一主密钥：AndroidKeyStore 中 alias 为 [MasterKey.DEFAULT_MASTER_KEY_ALIAS]
- * - 同一加密方案：PrefKey AES256_SIV + PrefValue AES256_GCM
+ * 原生侧自己维护一份 androidx EncryptedSharedPreferences 加密存储：
+ * - 文件：`FlutterSecureStorage`
+ * - 主密钥：AndroidKeyStore 中 alias 为 [MasterKey.DEFAULT_MASTER_KEY_ALIAS]
+ * - 加密方案：PrefKey AES256_SIV + PrefValue AES256_GCM
  *
- * 因此 Flutter 端经 flutter_secure_storage 写入的 `secure_webhook_channels` 等键，
- * 原生端可在此直接读取；原生端写入的键 Flutter 端同样可读。
+ * Dart 侧 flutter_secure_storage 10/11 使用自定义 cipher，以带默认前缀的原始键写入
+ * 同一文件；两边键空间隔离、各自维护同逻辑键的副本。原生端通过 `setWebhookChannels`
+ * / `setAppChannels` 收到 Dart 同步的值后写这里，后台发送读这里。
  *
  * ⚠️ 低版本系统（API < 23）不支持 EncryptedSharedPreferences，
  * 构造失败时回退普通 SharedPreferences（此时无加密保护，保持旧行为）。
@@ -142,8 +143,8 @@ object SecurePrefs {
     /**
      * 让 flutter_secure_storage 10.x 跳过旧 EncryptedSharedPreferences（ESP）迁移。
      *
-     * 现场：插件初始化时看到 `FlutterSecureStorage` 里还有旧 ESP 的数据，于是尝试
-     * `EncryptedSharedPreferences.create(...).all` 去迁移；但旧主密钥已经失效，读就抛
+     * 现场（插件仍在 10.x 时）：插件初始化时看到 `FlutterSecureStorage` 里还有旧 ESP 的数据，
+     * 于是尝试 `EncryptedSharedPreferences.create(...).all` 去迁移；但旧主密钥已经失效，读就抛
      * `SecurityException: Could not decrypt key`。插件捕获后**回退到旧 ESP**，下一次
      * 冷启动又重试，日志里每次启动都出现两次 `E/FlutterSecureStorage`。
      *
@@ -151,6 +152,9 @@ object SecurePrefs {
      * 旧 ESP 里的密文本来就已经不可解密。这里在 Flutter 引擎初始化**之前**探测一次：
      * 旧 ESP 读不出来就把插件的 `ENCRYPTED_PREFERENCES_MIGRATED` 标记写为 true，
      * 插件下一行 `if (!isAlreadyMigrated ...)` 直接跳过旧 ESP，走自定义 cipher。
+     *
+     * v11 插件已彻底移除 ESP 后端与迁移流程，不再读取本标记；但这里对旧 keyset 元数据与
+     * 孤立主密钥的清理、以及"绝不在探测阶段补建主密钥"的边界仍保留。
      *
      * 口径（2026-12-18 收紧）：不再为了"探测"去 `buildMasterKey` ——
      * `MasterKey.Builder.build()` 内部 `MasterKeys.getOrCreate` 会**当场生成**主密钥，

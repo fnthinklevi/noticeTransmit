@@ -30,9 +30,10 @@ class SecureStorageUnavailable implements Exception {
 /// - Android: 自定义 AES-GCM 数据加密 + RSA-OAEP 密钥包裹（AndroidKeyStore）
 /// - iOS: 使用 Keychain
 ///
-/// v10 起 `encryptedSharedPreferences` 已废弃：旧 EncryptedSharedPreferences
-/// 数据在首次访问时自动迁移到自定义 cipher；直跳 v11 会丢失迁移路径，
-/// 所以本仓先停在 10.x，等迁移在设备上验证过再抬 11。
+/// v10 起 `encryptedSharedPreferences` 已废弃并自动迁移到自定义 cipher；v11 已
+/// 删除旧 EncryptedSharedPreferences 迁移路径与后端，但继续使用 v10 落盘的自定义
+/// cipher 数据（同文件 `FlutterSecureStorage`、同键前缀、同包裹密钥），因此先经 v10
+/// 在设备上完成迁移、验证旧数据可读后，可以升到 v11。
 ///
 /// ⚠ T222：每一次读写都**有界**（[opTimeout]），失败一律抛
 /// [SecureStorageUnavailable] —— 插件在密钥失效时可能永远不 complete，

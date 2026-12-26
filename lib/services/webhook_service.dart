@@ -58,8 +58,8 @@ class WebhookService {
 
   /// 同步完整通道配置 + 启用 URL 到原生端
   Future<void> _syncToNative() async {
-    // 写加密副本（C2）：flutter_secure_storage 加密文件（EncryptedSharedPreferences），
-    // 原生端 SecurePrefs 用同一文件/主密钥读取 `secure_webhook_channels`，含 secret。
+    // 写 Dart 侧加密副本（C2）：flutter_secure_storage 自定义 cipher 文件（含 secret）；
+    // 原生端 SecurePrefs 另有自己的 ESP 加密副本，由下面的 setWebhookChannels 同步写入。
     // 与原生 setWebhookChannels 的写入同 key 同值（幂等），双端均保持最新 ——
     // 「同值」由下面两处都走 [ChannelConfigCodec.webhookToNative] 保证，不再各发一份。
     final native = _channels

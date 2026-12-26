@@ -252,7 +252,7 @@ Do not copy numbers by hand, and do not keep a second readings list anywhere els
 | Dart test lines (test/) | 109915 <!--k:dart_loc_test--> |
 | Kotlin lines (android main) | 30055 <!--k:kotlin_loc_main--> |
 | Kotlin test lines (android test) | 24133 <!--k:kotlin_loc_test--> |
-| App version (pubspec) | 1.6.13+226 <!--k:app_version--> |
+| App version (pubspec) | 1.6.13+227 <!--k:app_version--> |
 | Database schema version | 31 <!--k:db_version--> |
 | Flutter (CI pin) | 3.50.4 <!--k:flutter_version--> |
 | Dart SDK floor (pubspec) | 3.14.0 <!--k:dart_sdk--> |
