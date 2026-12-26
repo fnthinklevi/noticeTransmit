@@ -377,7 +377,10 @@ class MergePushManager(private val context: Context) {
                 } else {
                     outcome.result
                 }
-                DeliveryNotifier.notify(context, member.id, outcome.wireType, forwarded, outcome.channelUrl, viaBackup = viaBackup)
+                DeliveryNotifier.notify(
+                    context, member.id, outcome.wireType, forwarded, outcome.channelUrl, viaBackup = viaBackup,
+                    channelId = outcome.channelId,
+                )
             }
             for (channel in report.unrouted) {
                 val status = when (channel.kind) {

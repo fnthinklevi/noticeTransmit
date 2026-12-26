@@ -189,6 +189,7 @@ class MainActivity : FlutterActivity() {
                     "message" to (intent.getStringExtra("message") ?: ""),
                     "httpCode" to (intent.getIntExtra("http_code", 0)),
                     "channelUrl" to (intent.getStringExtra("channel_url") ?: ""),
+                    "channelId" to (intent.getStringExtra("channel_id") ?: ""),
                     "viaBackup" to intent.getBooleanExtra("via_backup", false),
                     // T220：与 DeliveryResultStore 的同名键成对（两条路径给同一组读数）。
                     "attempts" to intent.getIntExtra("attempts", 0),

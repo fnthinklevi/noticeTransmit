@@ -329,6 +329,7 @@ object EmailRetryQueue {
                 type = "EMAIL",
                 status = DeliveryNotifier.STATUS_DROPPED,
                 message = reason,
+                channelId = item.configId,
             )
         }
     }
@@ -360,6 +361,7 @@ object EmailRetryQueue {
                         WebhookResponseParser.DeliveryStatus.BIZ_FAIL, 0,
                         I18n.msg("err.emailQueueRemoved"), false
                     ),
+                    channelId = item.configId,
                 )
             }
             return
@@ -380,6 +382,7 @@ object EmailRetryQueue {
                             WebhookResponseParser.DeliveryStatus.SUCCESS, 0,
                             I18n.msg("err.emailResent"), false
                         ),
+                        channelId = item.configId,
                     )
                 }
                 Log.i(TAG, "邮件重放成功: configId=${item.configId} record=${item.recordId}")

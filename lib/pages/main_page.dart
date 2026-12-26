@@ -754,6 +754,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
           data['message']?.toString() ?? '',
           httpCode: (data['httpCode'] as num?)?.toInt() ?? 0,
           channelUrl: data['channelUrl']?.toString() ?? '',
+          channelId: data['channelId']?.toString() ?? '',
           viaBackup: data['viaBackup'] == true,
           // T220：与 drainPendingDeliveries 读同一对键（原生旧版不带 ⇒ 0 ⇒ 按"没报"处理）。
           attempts: (data['attempts'] as num?)?.toInt() ?? 0,

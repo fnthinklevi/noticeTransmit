@@ -289,8 +289,9 @@ class ChannelRoutingContractTest {
         val email = svc.substringAfter("private fun dispatchEmail(")
         assertEquals(
             1,
-            Regex("""notify\((?:this|context), info\.id, "EMAIL", \w+, viaBackup = viaBackup\)""").findAll(email).count(),
-            "邮件真实结果没带降级标记（paused 分支应保持不带：那条消息没发出去）"
+            Regex("""notify\((?:this|context), info\.id, "EMAIL", \w+, viaBackup = viaBackup,\s*channelId = config\.id,?\s*\)""")
+                .findAll(email).count(),
+            "邮件真实结果没带降级标记或通道 id（paused 分支应保持不带：那条消息没发出去）"
         )
         assertEquals(
             0,

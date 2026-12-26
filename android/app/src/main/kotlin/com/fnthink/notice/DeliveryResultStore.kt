@@ -36,7 +36,8 @@ object DeliveryResultStore {
         channelUrl: String = "",
         viaBackup: Boolean = false,
         attempts: Int = 0,
-        elapsedMs: Int = 0
+        elapsedMs: Int = 0,
+        channelId: String = "",
     ) {
         if (notificationId.isEmpty() || type.isEmpty()) return
         val p = prefs(context)
@@ -48,6 +49,7 @@ object DeliveryResultStore {
             put("message", message)
             put("httpCode", httpCode)
             put("channelUrl", channelUrl)
+            put("channelId", channelId)
             put("viaBackup", viaBackup)
             // T220：与实时广播同一组键名；0 = 这条链没报，Dart 侧据此不覆盖旧读数。
             put("attempts", attempts)
@@ -56,8 +58,10 @@ object DeliveryResultStore {
         var replaced = false
         for (i in 0 until arr.length()) {
             val item = arr.optJSONObject(i) ?: continue
+            // v32：同通知同类型的两条通道各自保留结果（旧条目没有 channelId ⇒ 按 "" 同一格）。
             if (item.optString("notificationId") == notificationId &&
-                item.optString("type") == type
+                item.optString("type") == type &&
+                item.optString("channelId") == channelId
             ) {
                 arr.put(i, newItem)
                 replaced = true
@@ -87,6 +91,7 @@ object DeliveryResultStore {
                     "message" to item.optString("message"),
                     "httpCode" to item.optInt("httpCode", 0),
                     "channelUrl" to item.optString("channelUrl"),
+                    "channelId" to item.optString("channelId"),
                     "viaBackup" to item.optBoolean("viaBackup", false),
                     // T220：与实时广播那两枚键同名（Dart 两侧读的是同一对）。
                     "attempts" to item.optInt("attempts", 0),

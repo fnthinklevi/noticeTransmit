@@ -144,7 +144,7 @@
 - 🎭 **混淆规则就绪** —— 已配置 ProGuard/R8 规则（`proguard-rules.pro`），release 启用代码混淆与资源压缩
 - 📡 **Token 安全传输** —— 仅接受 Header 传递，禁止 URL 参数
 - 🎲 **安全随机数** —— 使用 `crypto.randomUUID()` 生成会话 ID
-- 🗄️ **SQLite 加密** —— 通知记录、通道配置与送达日志（schema v31，12 张表）全部经 SQLCipher AES-256 加密，密钥由 flutter_secure_storage 托管于 AndroidKeyStore
+- 🗄️ **SQLite 加密** —— 通知记录、通道配置与送达日志（schema v32，12 张表）全部经 SQLCipher AES-256 加密，密钥由 flutter_secure_storage 托管于 AndroidKeyStore
 - 🔑 **Webhook 密钥安全** —— Webhook URL（含钉钉/企微/飞书认证 key）使用 AndroidKeyStore 加密存储
 - 🔐 **SSL 证书固定（仅原生侧）** —— Kotlin `NetworkClient` 的 OkHttp `CertificatePinner` 已就位，**默认未启用**（须注入 `CERT_PINS` + `ENABLE_CERT_PINNING`，Debug 构建恒关闭），当前通过 CDN 间接保护；轮换与启用流程见 [docs/cert_rotation_runbook.md](docs/cert_rotation_runbook.md)。**Dart 侧不做证书固定**（B11，2026-12-13）：原先挂在 `badCertificateCallback` 上的那段只在标准 TLS 校验**失败**时才被调用 —— 合法证书从不比对指纹，指纹匹配反而是「放行一个本来会被拒的证书」，等于开后门；已删除。更新链路的可信根是安装前的 **APK 签名校验**（可信根 = 本机已装应用的签名，独立于任何分发服务器）
 - 🧩 **小部件广播防护** —— 桌面小部件的启停广播受签名级自定义权限 `com.fnthink.notice.permission.WIDGET_CONTROL` 保护，第三方应用因签名不匹配无法伪造 `TOGGLE_PUSH`
@@ -273,7 +273,7 @@ L1 只做上述六项只读查询，不改设置，也不读通知原文 / 短�
 |------|------|
 | 前端 | Flutter 3.50.4（Dart 3.14.4） |
 | 状态管理 / 依赖注入 | get_it (^9.3.0) + Service 类 |
-| 本地数据库 | sqflite_sqlcipher (^3.4.1) · SQLCipher AES-256 · schema v31 / 12 张表 |
+| 本地数据库 | sqflite_sqlcipher (^3.4.1) · SQLCipher AES-256 · schema v32 / 12 张表 |
 | 键值存储 | shared_preferences (^2.5.6) · flutter_secure_storage (^11.2.0，v11 移除 AndroidX EncryptedSharedPreferences 后端，沿用自定义 cipher 与默认键前缀，可读取 v10 已落盘数据) · 原生 SecurePrefs 走 androidx.security 1.1.0 |
 | 原生服务 | Kotlin 2.5.0（Android），主源码 121 个 Kotlin 文件 |
 | 网络请求 | http（Dart） / OkHttp 5.5.1（Kotlin） |
@@ -335,7 +335,7 @@ noticeTransmit/
 ├── lib/                                  # Flutter 端（263 个 Dart 文件，含 4 个 gen-l10n 产物）
 │   ├── main.dart                         # 主入口（初始化顺序 + WorkManager 注册）
 │   ├── update_manager.dart               # 应用内更新（多源回退 + sha256 校验）
-│   ├── database/database_helper.dart     # SQLCipher schema v31（12 张表）
+│   ├── database/database_helper.dart     # SQLCipher schema v32（12 张表）
 │   ├── di/service_locator.dart           # get_it 服务注册
 │   ├── l10n/arb/                         # app_zh.arb · app_en.arb（各 2118 词条 + 生成代码）
 │   ├── models/                           # 数据模型（12 个文件）
@@ -489,20 +489,20 @@ push 到仓库本体时漂移由 CI 自动校平并回写（`--fix`），PR / fo
 <!-- readings:v1（tools/gen_readings.py 生成与校验；手改会被 CI --check 拦下）
 | 读数 | 值 |
 |---|---|
-| App 全量测试（flutter test） | 4314 例 <!--k:dart_tests--> |
+| App 全量测试（flutter test） | 4324 例 <!--k:dart_tests--> |
 | App 测试文件数（test/） | 378 个 <!--k:dart_test_files--> |
 | 幻念推送包测试（fnthink_push） | 614 例 <!--k:push_tests--> |
-| Kotlin JVM 单元测试 | 1135 例 <!--k:kotlin_tests--> |
-| Kotlin 测试类数 | 150 类 <!--k:kotlin_classes--> |
+| Kotlin JVM 单元测试 | 1139 例 <!--k:kotlin_tests--> |
+| Kotlin 测试类数 | 151 类 <!--k:kotlin_classes--> |
 | 服务端契约测试（jest） | 1061 例 <!--k:jest_tests--> |
 | 服务端测试套件数 | 54 套件 <!--k:jest_suites--> |
 | l10n 词条（zh；en 同数锁定） | 2118 条 <!--k:l10n_keys--> |
-| Dart 源码行数（lib/） | 109709 行 <!--k:dart_loc_lib--> |
-| Dart 测试行数（test/） | 109959 行 <!--k:dart_loc_test--> |
-| Kotlin 源码行数（android main） | 30059 行 <!--k:kotlin_loc_main--> |
-| Kotlin 测试行数（android test） | 24133 行 <!--k:kotlin_loc_test--> |
+| Dart 源码行数（lib/） | 109770 行 <!--k:dart_loc_lib--> |
+| Dart 测试行数（test/） | 110246 行 <!--k:dart_loc_test--> |
+| Kotlin 源码行数（android main） | 30213 行 <!--k:kotlin_loc_main--> |
+| Kotlin 测试行数（android test） | 24379 行 <!--k:kotlin_loc_test--> |
 | 应用版本（pubspec） | 1.6.13+230 <!--k:app_version--> |
-| 数据库 schema 版本 | 31 v <!--k:db_version--> |
+| 数据库 schema 版本 | 32 v <!--k:db_version--> |
 | Flutter（CI pin） | 3.50.4 <!--k:flutter_version--> |
 | Dart SDK 地板（pubspec） | 3.14.0 <!--k:dart_sdk--> |
 | Android Gradle Plugin | 9.5.3 <!--k:agp--> |

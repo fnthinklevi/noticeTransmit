@@ -75,6 +75,7 @@ object FnthinkReceiptPoller {
         notificationId: String,
         channelUrl: String,
         result: WebhookResponseParser.ParseResult,
+        channelId: String = "",
     ) {
         if (!shouldSchedule(channelUrl, result)) return
         val messageId = result.messageId?.takeIf { it.isNotBlank() } ?: return
@@ -85,6 +86,7 @@ object FnthinkReceiptPoller {
             messageId = messageId,
             attempts = result.attempts,
             elapsedMs = result.elapsedMs,
+            channelId = channelId,
         )
     }
 
@@ -98,12 +100,14 @@ object FnthinkReceiptPoller {
         messageId: String,
         attempts: Int = 0,
         elapsedMs: Int = 0,
+        channelId: String = "",
     ) {
         if (notificationId.isBlank() || channelUrl.isBlank() || messageId.isBlank()) return
         val app = context.applicationContext
         val entry = Entry(
             notificationId = notificationId,
             channelUrl = channelUrl,
+            channelId = channelId,
             messageId = messageId,
             attempts = attempts,
             elapsedMs = elapsedMs,
@@ -141,6 +145,7 @@ object FnthinkReceiptPoller {
                 messageId = entry.messageId,
                 attempts = entry.attempts,
                 elapsedMs = entry.elapsedMs,
+                channelId = entry.channelId,
             )
         }
     }
@@ -206,6 +211,7 @@ object FnthinkReceiptPoller {
                 channelUrl = entry.channelUrl,
                 attempts = entry.attempts,
                 elapsedMs = entry.elapsedMs,
+                channelId = entry.channelId,
             )
             Log.w(TAG, "receipt terminal messageId=${shortId(entry.messageId)} status=$status")
         } catch (e: Exception) {
@@ -340,6 +346,7 @@ object FnthinkReceiptPoller {
     private data class Entry(
         val notificationId: String,
         val channelUrl: String,
+        val channelId: String = "",
         val messageId: String,
         val attempts: Int,
         val elapsedMs: Int,
@@ -348,6 +355,7 @@ object FnthinkReceiptPoller {
         fun toJson(createdAt: Long): JSONObject = JSONObject().apply {
             put("notificationId", notificationId)
             put("channelUrl", channelUrl)
+            put("channelId", channelId)
             put("messageId", messageId)
             put("attempts", attempts)
             put("elapsedMs", elapsedMs)
@@ -363,6 +371,7 @@ object FnthinkReceiptPoller {
                 return Entry(
                     notificationId = notificationId,
                     channelUrl = channelUrl,
+                    channelId = item.optString("channelId", ""),
                     messageId = messageId,
                     attempts = item.optInt("attempts", 0),
                     elapsedMs = item.optInt("elapsedMs", 0),

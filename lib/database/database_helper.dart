@@ -111,7 +111,7 @@ class DatabaseHelper
   /// 否则库会被贴上旧版本号（历史缺陷：迁移期用 version:3 建库，而 _onCreate 已是全量
   /// schema）→ 下次启动触发 onUpgrade(3→N)，对已存在的列重复 ALTER 抛 duplicate column，
   /// 打开失败即备份重建空库，用户历史与库内通道配置全丢。
-  static const int dbVersion = 31;
+  static const int dbVersion = 32;
 
   /// 开库后给每条连接的锁等待上界（毫秒）。机制说明见 [_tuneOpen]。
   ///
@@ -813,6 +813,7 @@ class DatabaseHelper
       CREATE TABLE IF NOT EXISTS webhook_delivery_log (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         channel_url TEXT NOT NULL,
+        channel_id TEXT NOT NULL DEFAULT '',
         notification_id TEXT,
         tag TEXT,
         status TEXT NOT NULL,
@@ -1404,6 +1405,19 @@ class DatabaseHelper
       }
     }
 
+    if (oldVersion < 32) {
+      // v32：送达日志补通道行 id（同类型多条通道时，通道状态页的「最近一次失败」
+      // 才能归到真正失败的那一条，不被同族其它通道的血缘连坐）。
+      // 只加列、DEFAULT '' —— 存量行不知道属于哪条通道，不猜；读侧只在同类型
+      // 仅一条活跃通道时兼容回退，多条时宁可不显示也不张冠李戴。
+      await _addColumnIfMissing(
+        db,
+        'webhook_delivery_log',
+        'channel_id',
+        "TEXT NOT NULL DEFAULT ''",
+      );
+    }
+
     if (oldVersion < 29) {
       // v29 / T188 片1 第②刀：通用 webhook 的自定义请求头（JSON 对象）。
       // 只加列、不写缺省 —— 存量行没有头可读（它们本来就是"不加头"发的），
@@ -1888,10 +1902,12 @@ class DatabaseHelper
     int? httpCode,
     String? message,
     int retryable = 0,
+    String channelId = '',
   }) async {
     final db = await database;
     await db.insert('webhook_delivery_log', {
       'channel_url': channelUrl,
+      'channel_id': channelId,
       'notification_id': notificationId,
       'tag': tag,
       'status': status,
@@ -2707,7 +2723,7 @@ class DatabaseHelper
         .subtract(Duration(days: days))
         .millisecondsSinceEpoch;
     return await db.rawQuery(
-      'SELECT tag, status, http_code, message, timestamp '
+      'SELECT tag, channel_id, status, http_code, message, timestamp '
       'FROM webhook_delivery_log WHERE timestamp >= ? AND tag != ? '
       'ORDER BY timestamp DESC LIMIT ?',
       [since, deliveryKeyBlocked, limit],

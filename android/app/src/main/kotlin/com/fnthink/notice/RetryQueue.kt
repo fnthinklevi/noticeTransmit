@@ -32,6 +32,8 @@ data class RetryItem(
     /** 应用通道（自建应用体系）：非空时重放走 AppChannelSender（token 按凭据重取），v1.5.73 */
     val appChannelId: String = "",
     val appType: String = "",
+    /** v32：通道行 id（webhook 重放成功/丢弃回传时写进送达日志的归属列）。 */
+    val channelId: String = "",
     /**
      * T251：这一条在队列里的**最大重放次数**（通道自己的重试预算，默认 3；
      * Server酱/PushPlus 这类「失败也计数」的平台为 1）。入队时由调用方按通道盖戳。
@@ -133,6 +135,7 @@ object RetryQueueLogic {
                     put("recordId", item.recordId)
                     put("appChannelId", item.appChannelId)
                     put("appType", item.appType)
+                    put("channelId", item.channelId)
                     put("method", item.method)
                     put("headers", JSONObject(item.headers))
                     put("queueReplays", item.queueReplays)
@@ -160,6 +163,8 @@ object RetryQueueLogic {
                     recordId = o.optString("recordId", ""),
                     appChannelId = o.optString("appChannelId", ""),
                     appType = o.optString("appType", ""),
+                    // 升级前落盘的队列没有这一枚 ⇒ 空串；回传日志落空，页面只在单通道时兼容旧行。
+                    channelId = o.optString("channelId", ""),
                     // 升级前落盘的队列没有这一枚 ⇒ POST，而那正是它们当初实发的方法（不是猜的）
                     method = HttpMethods.normalize(o.optString("method", "")),
                     // 升级前落盘的队列没有自定义头 ⇒ 空；回来的一律再过一遍白名单
@@ -270,6 +275,7 @@ object RetryQueue {
         extraHeaders: Map<String, String> = emptyMap(),
         appChannelId: String? = null,
         appTypeLabel: String? = null,
+        channelId: String? = null,
         method: String = HttpMethods.DEFAULT,
     ): Boolean {
         val context = appContext ?: run {
@@ -294,6 +300,7 @@ object RetryQueue {
             createdAt = now,
             appChannelId = appChannelId ?: "",
             appType = appTypeLabel ?: webhookType.name,
+            channelId = channelId?.takeIf { it.isNotEmpty() } ?: appChannelId ?: "",
             method = method,
             // 入队那一刻就把自定义头抄进来（过了白名单）：重放读的是这一份，不是再看当时的配置。
             //
@@ -496,6 +503,7 @@ object RetryQueue {
                 status = DeliveryNotifier.STATUS_DROPPED,
                 message = reason,
                 channelUrl = item.url,
+                channelId = item.channelId.ifEmpty { item.appChannelId },
             )
         }
     }
@@ -539,6 +547,7 @@ object RetryQueue {
             extraHeaders = item.headers,
             force = true,
             recordId = item.recordId,
+            channelId = item.channelId.ifEmpty { item.appChannelId },
             onResult = { result ->
                 // 幻念端点重放拿到 202 也是「服务端收下了」：要移出队列、挂 /status
                 // 轮询并回传 queued，不能当「重放仍失败」留着重放。
@@ -557,7 +566,13 @@ object RetryQueue {
                         ).filterNot { it.id == item.id }
                         prefs.edit().putString(SECURE_KEY, RetryQueueLogic.toJson(items)).commit()
                     }
-                    FnthinkReceiptPoller.scheduleIfQueued(context, item.recordId, item.url, result)
+                    FnthinkReceiptPoller.scheduleIfQueued(
+                        context,
+                        item.recordId,
+                        item.url,
+                        result,
+                        channelId = item.channelId.ifEmpty { item.appChannelId },
+                    )
                     // 重放成功：记录从「推送失败」如实翻转为「推送成功」
                     // T220：`copy` 而不是新造一个 —— 上面那一发已经带着 attempts/elapsedMs，
                     // 新造会把这次重放的取证丢掉（Dart 侧于是留着上一轮的旧读数）。
@@ -566,7 +581,8 @@ object RetryQueue {
                         item.recordId,
                         item.webhookType,
                         result.copy(retryable = false),
-                        item.url
+                        item.url,
+                        channelId = item.channelId.ifEmpty { item.appChannelId },
                     )
                     Log.i(TAG, "重放成功: ${NetworkClient.sanitizeUrlHost(item.url)} record=${item.recordId}")
                 } else {

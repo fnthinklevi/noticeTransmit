@@ -14,6 +14,8 @@ internal data class ChannelDeliveryOutcome(
     val wireType: String,
     val result: ParseResult,
     val channelUrl: String = "",
+    /** v32：通道行 id；同类型多条配置时，失败摘要按它归属到真正失败的那一条。 */
+    val channelId: String = "",
 )
 
 /**
@@ -78,12 +80,22 @@ internal class ChannelDispatchCollector(
         key: String,
         result: ParseResult,
         channelUrl: String = "",
+        channelId: String = "",
     ) {
         val report = synchronized(lock) {
             if (completed || key !in expectedWireTypes) return@synchronized null
             if (!seen.add(key)) return@synchronized null
             val wireType = expectedWireTypes.getValue(key)
-            outcomes.add(ChannelDeliveryOutcome(wireType, result, channelUrl))
+            val resolvedChannelId = channelId.ifEmpty {
+                when {
+                    key.startsWith("webhook:") -> key.removePrefix("webhook:")
+                    key.startsWith("app:") -> key.removePrefix("app:")
+                    key.startsWith("email:") -> key.removePrefix("email:")
+                    key.startsWith("fnthink-hook:") -> key.removePrefix("fnthink-hook:")
+                    else -> ""
+                }
+            }
+            outcomes.add(ChannelDeliveryOutcome(wireType, result, channelUrl, resolvedChannelId))
             if (seen.size >= expectedWireTypes.size) {
                 completed = true
                 ChannelDispatchReport(outcomes.toList(), unrouted)

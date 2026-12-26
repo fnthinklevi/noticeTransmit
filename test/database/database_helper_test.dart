@@ -427,10 +427,12 @@ void main() {
       String notificationId = 'n-stats',
       int httpCode = 0,
       String message = '',
+      String channelId = '',
       int? timestamp,
     }) async {
       await db.insert('webhook_delivery_log', {
         'channel_url': '',
+        'channel_id': channelId,
         'notification_id': notificationId,
         'tag': tag,
         'status': status,
@@ -527,6 +529,74 @@ void main() {
 
       final recent = await helper.getRecentDeliveryLogs(days: 30);
       expect(recent.map((r) => r['tag']), isNot(contains('chan:blocked')));
+    });
+
+    test('v32：插入送达日志落 channel_id，近期日志原样读回', () async {
+      await helper.insertDeliveryLog(
+        channelUrl: 'https://example.com/hook',
+        channelId: 'wh-main',
+        notificationId: 'n-v32',
+        tag: 'chan:generic',
+        status: 'failed',
+        httpCode: 500,
+        message: 'server error',
+      );
+      final direct = await db.query(
+        'webhook_delivery_log',
+        where: 'notification_id = ?',
+        whereArgs: ['n-v32'],
+      );
+      expect(direct.single['channel_id'], 'wh-main');
+      final recent = await helper.getRecentDeliveryLogs(days: 30);
+      expect(
+        recent.any((r) => r['channel_id'] == 'wh-main'),
+        isTrue,
+        reason: 'getRecentDeliveryLogs 必须把 channel_id 带出来给摘要分组',
+      );
+    });
+
+    test('v32：v31 老库补 channel_id 列保留旧行，默认空串（不猜归属）', () async {
+      final dir = Directory.systemTemp.createTempSync('nt-v32-db-');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final oldDb = await databaseFactoryFfi.openDatabase(
+        join(dir.path, 'v31.db'),
+      );
+      await oldDb.execute('''
+        CREATE TABLE webhook_delivery_log (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          channel_url TEXT NOT NULL,
+          notification_id TEXT,
+          tag TEXT,
+          status TEXT,
+          http_code INTEGER,
+          message TEXT,
+          retryable INTEGER DEFAULT 0,
+          timestamp INTEGER
+        )
+      ''');
+      await oldDb.insert('webhook_delivery_log', {
+        'channel_url': 'https://example.com/old',
+        'notification_id': 'n-old',
+        'tag': 'chan:generic',
+        'status': 'failed',
+        'http_code': 500,
+        'message': 'old failure',
+        'retryable': 0,
+        'timestamp': 1,
+      });
+      await helper.upgradeSchemaForTest(oldDb, 31, 32);
+      final cols = await oldDb.rawQuery(
+        'PRAGMA table_info(webhook_delivery_log)',
+      );
+      expect(
+        cols.map((c) => c['name']),
+        contains('channel_id'),
+        reason: 'v32 必须给老库补列',
+      );
+      final rows = await oldDb.query('webhook_delivery_log');
+      expect(rows, hasLength(1));
+      expect(rows.single['channel_id'], '', reason: '存量行保持空串，读侧不猜归属');
+      await oldDb.close();
     });
 
     test('历史详情读旧 chan:blocked+failed 时按 intercepted（未推送）展示', () async {

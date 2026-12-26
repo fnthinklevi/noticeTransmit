@@ -270,6 +270,7 @@ class PhoneCallReceiver : BroadcastReceiver() {
             tag = tag,
             webhookType = channelConfig.type,
             secret = channelConfig.secret,
+            channelId = channelConfig.id,
             onResult = { result ->
                 // 隐私：URL 含平台 secret，只记 host
                 Log.d(TAG, "Call delivery: ${NetworkClient.sanitizeUrlHost(channelConfig.url)} → status=${result.status}")
@@ -285,6 +286,7 @@ class PhoneCallReceiver : BroadcastReceiver() {
                     result,
                     channelConfig.url,
                     viaBackup = viaBackup,
+                    channelId = channelConfig.id,
                 )
                 // 来电转发同样绕开 WebhookSender：端点 202 的 messageId 也要挂回执轮询。
                 FnthinkReceiptPoller.scheduleIfQueued(
@@ -292,6 +294,7 @@ class PhoneCallReceiver : BroadcastReceiver() {
                     notificationId,
                     channelConfig.url,
                     result,
+                    channelId = channelConfig.id,
                 )
             }
         )

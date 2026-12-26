@@ -152,14 +152,28 @@ String channelFailureKindText(
   DeliveryFailureKind.unknown => l10n.channelFailureKindUnknown,
 };
 
-/// 从送达日志（**按时间倒序**，即调用方的 `ORDER BY timestamp DESC`）汇总每个 tag 的失败读数。
+/// 通道失败摘要的归属键：同类型多条通道（如两个通用 Webhook）必须按**通道行 id**
+/// 各记各的，不能共用族级 `chan:<slug>`；没有 id 的旧日志（迁移前落盘）仍用族键。
+///
+/// 分隔符 `::` 只在 tag（固定 `chan:<slug>`）与 id 之间用一次，tag 本身不含它；
+/// 因此不同 `(deliveryKey, channelId)` 不会拼出同一把钥匙。
+String channelFailureKey(String deliveryKey, String channelId) =>
+    channelId.isEmpty ? deliveryKey : '$deliveryKey::$channelId';
+
+/// 从送达日志（**按时间倒序**，即调用方的 `ORDER BY timestamp DESC`）汇总每个通道的失败读数。
+///
+/// 归属：
+///  - 新日志带 `channel_id` ⇒ 按 `channelFailureKey(tag, channel_id)` 分账，同族两条
+///    通道互不连坐（一条失败不会让健康的兄弟通道也显示「最近一次失败」）；
+///  - 存量日志没有 `channel_id` ⇒ 仍按原生 `tag` 分账，由通道状态页在「同类型只剩
+///    一条活跃通道」时兼容读取，多条并存时不猜归属。
 ///
 /// 折叠规则：
-///  - 「最近一次失败」= 这个 tag 在窗口内**最新的一条 `failed`**，即便它之后已经又成功了
+///  - 「最近一次失败」= 这个通道在窗口内**最新的一条 `failed`**，即便它之后已经又成功了
 ///    （那正是要留的证据：通道恢复了，但上一次错在何时、错在哪一类仍要读得出来）。
 ///  - `consecutiveFailures` = 从那条失败往前数**相邻**的 `failed` 条数：遇到 `success`
 ///    或任何非失败终态（`queued` 等）就停 —— "连续"只数真正挨着的失败。
-///  - 窗口内一条失败都没有的 tag **不出现**（调用方据此不画占位）。
+///  - 窗口内一条失败都没有的通道 **不出现**（调用方据此不画占位）。
 ///  - ⚠ 同一事件被广播与补拉双写时，`insertDeliveryLog` 已做幂等拦截；这里不再按内容去重
 ///    （按内容去重会把"同一轮里两条不同的失败"折成一次，那是另一种失真）。
 Map<String, ChannelFailureSummary> summarizeChannelFailures(
@@ -170,29 +184,31 @@ Map<String, ChannelFailureSummary> summarizeChannelFailures(
   for (final row in rows) {
     final tag = row['tag']?.toString() ?? '';
     if (tag.isEmpty || tag == deliveryKeyBlocked) continue;
+    final channelId = row['channel_id']?.toString() ?? '';
+    final key = channelFailureKey(tag, channelId);
     final status = row['status']?.toString() ?? '';
-    final existing = out[tag];
+    final existing = out[key];
     if (existing == null) {
-      // 还没找到这个 tag 的最近一次失败：只有真失败才开账，成功/其它一律继续往前找。
+      // 还没找到这个通道的最近一次失败：只有真失败才开账，成功/其它一律继续往前找。
       if (status != 'failed') continue;
       final httpCode = (row['http_code'] as num?)?.toInt() ?? 0;
       final message = row['message']?.toString() ?? '';
-      out[tag] = ChannelFailureSummary(
+      out[key] = ChannelFailureSummary(
         lastFailedAt: (row['timestamp'] as num?)?.toInt() ?? 0,
         httpCode: httpCode,
         message: message,
         kind: deliveryFailureKindOf(httpCode: httpCode, message: message),
         consecutiveFailures: 1,
       );
-      counting.add(tag);
+      counting.add(key);
       continue;
     }
-    if (!counting.contains(tag)) continue;
+    if (!counting.contains(key)) continue;
     if (status == 'failed') {
-      out[tag] = existing._addOlderFailure();
+      out[key] = existing._addOlderFailure();
     } else {
-      // 连续链断开：保留已数到的次数，这个 tag 到此为止。
-      counting.remove(tag);
+      // 连续链断开：保留已数到的次数，这个通道到此为止。
+      counting.remove(key);
     }
   }
   return out;

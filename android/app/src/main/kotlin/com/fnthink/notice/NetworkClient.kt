@@ -154,6 +154,8 @@ class NetworkClient {
             extraHeaders: Map<String, String> = emptyMap(),
             appChannelId: String? = null,
             appTypeLabel: String? = null,
+            // v32：通道行 id（同类型多条通道区分失败摘要归属）；缺省 null ⇒ 入队按空串处理。
+            channelId: String? = null,
             // T188 片1：请求方法。缺省 POST ⇒ 七个调用点里没传的一律保持既有行为。
             // ⚠ 值必须已经过 `ChannelDispatch.plan` 按描述符过滤；这里不再判合法性（判了就是第二处裁决）。
             method: String = HttpMethods.DEFAULT,
@@ -297,6 +299,7 @@ class NetworkClient {
                                     extraHeaders = extraHeaders,
                                     appChannelId = appChannelId,
                                     appTypeLabel = appTypeLabel,
+                                    channelId = channelId,
                                     method = method,
                                 )
                                 else -> {}

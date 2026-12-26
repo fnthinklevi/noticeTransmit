@@ -159,8 +159,10 @@ void main() {
       int timestamp = 0,
       int httpCode = 0,
       String message = '',
+      String channelId = '',
     }) => {
       'tag': tag,
+      'channel_id': channelId,
       'status': status,
       'http_code': httpCode,
       'message': message,
@@ -219,6 +221,63 @@ void main() {
       ]);
       expect(out['chan:a']!.lastFailedAt, 500);
       expect(out['chan:b']!.lastFailedAt, 400);
+    });
+
+    test('同族两条通用 Webhook 各自记账：一条失败不连坐健康的兄弟通道', () {
+      final out = summarizeChannelFailures([
+        row(
+          tag: 'chan:generic',
+          channelId: 'wh-main',
+          status: 'failed',
+          timestamp: 500,
+          httpCode: 500,
+        ),
+        row(
+          tag: 'chan:generic',
+          channelId: 'wh-backup',
+          status: 'success',
+          timestamp: 600,
+        ),
+      ]);
+      final mainKey = channelFailureKey('chan:generic', 'wh-main');
+      final backupKey = channelFailureKey('chan:generic', 'wh-backup');
+      expect(out[mainKey]!.lastFailedAt, 500);
+      expect(out[backupKey], isNull, reason: '健康备用通道不能读到主通道的失败');
+      expect(out['chan:generic'], isNull, reason: '带 channel_id 的行不再落进旧族级桶');
+    });
+
+    test('同族两条通道的连续失败链各自独立，兄弟通道的成功不打断本通道连败', () {
+      final out = summarizeChannelFailures([
+        row(
+          tag: 'chan:generic',
+          channelId: 'wh-main',
+          status: 'failed',
+          timestamp: 500,
+          httpCode: 500,
+        ),
+        row(
+          tag: 'chan:generic',
+          channelId: 'wh-backup',
+          status: 'success',
+          timestamp: 450,
+        ),
+        row(
+          tag: 'chan:generic',
+          channelId: 'wh-main',
+          status: 'failed',
+          timestamp: 400,
+          httpCode: 500,
+        ),
+      ]);
+      final mainKey = channelFailureKey('chan:generic', 'wh-main');
+      expect(out[mainKey]!.consecutiveFailures, 2);
+    });
+
+    test('无 channel_id 的存量日志仍按族键汇总，供单通道场景兼容读取', () {
+      final out = summarizeChannelFailures([
+        row(tag: 'chan:generic', status: 'failed', timestamp: 500),
+      ]);
+      expect(out['chan:generic']!.lastFailedAt, 500);
     });
 
     test('拦截伪通道 chan:blocked 的旧 failed 行不算任何通道失败', () {

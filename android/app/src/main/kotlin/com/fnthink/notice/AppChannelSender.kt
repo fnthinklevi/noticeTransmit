@@ -106,7 +106,7 @@ class AppChannelSender(private val context: Context) {
                 context, "app", cfg.id,
                 status = failed.status,
             )
-            notifyDeliveryResult(info.id, cfg.type, failed, cfg.baseUrl, viaBackup)
+            notifyDeliveryResult(info.id, cfg.type, failed, cfg.baseUrl, viaBackup, cfg.id)
             onTargetComplete?.invoke(cfg, failed)
         }
     }
@@ -125,7 +125,7 @@ class AppChannelSender(private val context: Context) {
                 WebhookResponseParser.DeliveryStatus.BIZ_FAIL, 0, I18n.msg("err.unknownAppChannel"), false
             )
             // 与其他失败分支一致：回传终态，避免记录停留在「发送中」且无痕迹
-            notifyDeliveryResult(info.id, cfg.type, fail, cfg.baseUrl, viaBackup)
+            notifyDeliveryResult(info.id, cfg.type, fail, cfg.baseUrl, viaBackup, cfg.id)
             onResultDone?.invoke(fail)
             return
         }
@@ -135,7 +135,7 @@ class AppChannelSender(private val context: Context) {
             val fail = WebhookResponseParser.ParseResult(
                 WebhookResponseParser.DeliveryStatus.BIZ_FAIL, 0, e.message ?: I18n.msg("err.invalidAddress"), false
             )
-            notifyDeliveryResult(info.id, cfg.type, fail, cfg.baseUrl, viaBackup)
+            notifyDeliveryResult(info.id, cfg.type, fail, cfg.baseUrl, viaBackup, cfg.id)
             onResultDone?.invoke(fail)
             return
         }
@@ -157,7 +157,7 @@ class AppChannelSender(private val context: Context) {
             val fail = WebhookResponseParser.ParseResult(
                 WebhookResponseParser.DeliveryStatus.BIZ_FAIL, 0, e.message ?: I18n.msg("err.payloadBuild"), false
             )
-            notifyDeliveryResult(info.id, cfg.type, fail, cfg.baseUrl, viaBackup)
+            notifyDeliveryResult(info.id, cfg.type, fail, cfg.baseUrl, viaBackup, cfg.id)
             onResultDone?.invoke(fail)
             return
         }
@@ -211,7 +211,7 @@ class AppChannelSender(private val context: Context) {
                             I18n.msgf(key, rawMsg), true
                         )
                     }
-                    notifyDeliveryResult(info.id, cfg.type, result, cfg.baseUrl, viaBackup)
+                    notifyDeliveryResult(info.id, cfg.type, result, cfg.baseUrl, viaBackup, cfg.id)
                     onResultDone?.invoke(result)
                     return
                 }
@@ -222,7 +222,7 @@ class AppChannelSender(private val context: Context) {
                 val fail = WebhookResponseParser.ParseResult(
                     WebhookResponseParser.DeliveryStatus.BIZ_FAIL, 0, msg, false
                 )
-                notifyDeliveryResult(info.id, cfg.type, fail, cfg.baseUrl, viaBackup)
+                notifyDeliveryResult(info.id, cfg.type, fail, cfg.baseUrl, viaBackup, cfg.id)
                 onResultDone?.invoke(fail)
                 return
             }
@@ -237,6 +237,7 @@ class AppChannelSender(private val context: Context) {
                 force = force,
                 extraHeaders = headers,
                 appChannelId = cfg.id,
+                channelId = cfg.id,
                 appTypeLabel = cfg.type,
                 onResult = { result ->
                     Log.d(TAG, "Delivery(app:${cfg.type}) ${NetworkClient.sanitizeUrlHost(cfg.baseUrl)} → status=${result.status} msg=${result.message}")
@@ -249,7 +250,7 @@ class AppChannelSender(private val context: Context) {
                         deliver(1)
                         return@sendWithRetry
                     }
-                    notifyDeliveryResult(info.id, cfg.type, result, cfg.baseUrl, viaBackup)
+                    notifyDeliveryResult(info.id, cfg.type, result, cfg.baseUrl, viaBackup, cfg.id)
                     onResultDone?.invoke(result)
                 }
             )
@@ -310,6 +311,7 @@ class AppChannelSender(private val context: Context) {
             secret = null,
             contentType = item.contentType,
             force = true,
+            channelId = cfg.id,
             extraHeaders = headers,
             onResult = { result ->
                 if (result.status == WebhookResponseParser.DeliveryStatus.SUCCESS) {
@@ -323,7 +325,8 @@ class AppChannelSender(private val context: Context) {
                             WebhookResponseParser.DeliveryStatus.SUCCESS,
                             result.httpCode, result.message, false
                         ),
-                        item.url
+                        item.url,
+                        channelId = cfg.id,
                     )
                     Log.i(TAG, "应用通道重放成功 record=${item.recordId}")
                 }
@@ -342,8 +345,12 @@ class AppChannelSender(private val context: Context) {
         result: WebhookResponseParser.ParseResult,
         channelUrl: String,
         viaBackup: Boolean = false,
+        channelId: String = "",
     ) {
-        DeliveryNotifier.notify(context, notificationId, type, result, channelUrl, viaBackup)
+        DeliveryNotifier.notify(
+            context, notificationId, type, result, channelUrl, viaBackup,
+            channelId = channelId,
+        )
     }
 }
 

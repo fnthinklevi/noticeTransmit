@@ -94,6 +94,115 @@ class DeliveryTelemetrySourceGuardTest {
         )
     }
 
+    @Test
+    fun channelIdTravelsFromSenderThroughBothNativeResultPathsToDart() {
+        // v32：同类型多条通道（如两个通用 Webhook）的失败摘要要各归各的，不能共用族级 tag。
+        // 这条链任何一环漏传，表现都是"失败又记回同族所有通道身上"。
+        assertTrue(
+            "广播必须带 channel_id",
+            notifier.contains("""putExtra("channel_id", channelId)"""),
+        )
+        assertTrue(
+            "持久化兜底同样要带（命令式参数列表末尾别掉）",
+            notifier.contains("DeliveryResultStore.push(") &&
+                notifier.contains("channelId,"),
+        )
+        assertTrue(
+            "队列落盘/出队字段成对",
+            store.contains("""put("channelId", channelId)""") &&
+                store.contains(""""channelId" to item.optString("channelId")"""),
+        )
+        assertTrue(
+            "队列去重必须带上 channelId：同通知两条同类型通道的结果不能互相覆盖",
+            store.contains("""item.optString("channelId") == channelId"""),
+        )
+        assertTrue(
+            "Activity 读广播 extra 时必须映射回 channelId",
+            activity.contains("""getStringExtra("channel_id")"""),
+        )
+        for (source in listOf(service, mainPage)) {
+            assertTrue(
+                "Dart 两条读口都要读 channelId",
+                source.contains("['channelId']"),
+            )
+        }
+        assertTrue(
+            "写口必须把 channelId 落进送达日志",
+            service.contains("channelId: channelId,") &&
+                service.contains("String channelId = '',"),
+        )
+        val db = stripComments(repoFile("lib/database/database_helper.dart").readText(Charsets.UTF_8))
+        assertTrue(
+            "webhook_delivery_log 建表/迁移/SELECT/insert 四处都要有 channel_id",
+            db.contains("channel_id TEXT NOT NULL DEFAULT ''") &&
+                db.contains("'channel_id': channelId") &&
+                db.contains("SELECT tag, channel_id, status") &&
+                db.contains("if (oldVersion < 32)"),
+        )
+        val summary = stripComments(
+            repoFile("lib/services/channel_failure_summary.dart").readText(Charsets.UTF_8),
+        )
+        assertTrue(
+            "摘要按 tag+channel_id 分账，无 id 旧行才用族键",
+            summary.contains("channelFailureKey(tag, channelId)"),
+        )
+    }
+
+    @Test
+    fun everyNativeChannelSenderPassesItsOwnChannelId() {
+        fun kt(name: String) = stripComments(File(SRC + name).readText(Charsets.UTF_8))
+        val webhook = kt("WebhookSender.kt")
+        assertEquals(
+            "WebhookSender 三条终态出口（异常/参数缺失/正常回执）都要带 cfg.id",
+            3,
+            Regex("""notifyDeliveryResult\(info\.id, cfg\.type, \w+, cfg\.url, cfg\.id, viaBackup\)""")
+                .findAll(webhook).count(),
+        )
+        assertTrue(
+            "WebhookSender 直接发送也要把通道 id 交给重试队列",
+            webhook.contains("channelId = cfg.id,"),
+        )
+        assertTrue(
+            "AppChannelSender 回传助手要把通道 id 透给 DeliveryNotifier",
+            kt("AppChannelSender.kt").contains("channelId = channelId,"),
+        )
+        val retry = kt("RetryQueue.kt")
+        assertTrue(
+            "重试队列条目带 channelId（缺省回落 appChannelId），重放成功/丢弃都回传它",
+            retry.contains("""put("channelId", item.channelId)""") &&
+                retry.contains("channelId = item.channelId.ifEmpty { item.appChannelId }"),
+        )
+        val fanout = kt("ChannelFanout.kt")
+        assertTrue(
+            "ChannelFanout 四族真实发送都带各自通道 id",
+            fanout.contains("channelId = cfg.id") &&
+                fanout.contains("channelId = config.id"),
+        )
+        val emailRetry = kt("EmailRetryQueue.kt")
+        assertEquals(
+            "邮件重试丢弃/通道移除/重放成功三条回传都要带 item.configId",
+            3,
+            Regex("""channelId = item\.configId""").findAll(emailRetry).count(),
+        )
+        val poller = kt("FnthinkReceiptPoller.kt")
+        assertTrue(
+            "202 回执轮询条目保存并回传 channelId",
+            poller.contains("""put("channelId", channelId)""") &&
+                poller.contains("channelId = entry.channelId,"),
+        )
+        val merge = kt("MergePushManager.kt")
+        assertTrue(
+            "聚合成员回写保留真实通道 id",
+            merge.contains("channelId = outcome.channelId"),
+        )
+        val report = kt("ChannelDispatchReport.kt")
+        assertTrue(
+            "聚合结果结构带 channelId，且兜底可从目标 key 还原",
+            report.contains("val channelId: String = \"\",") &&
+                report.contains("""key.startsWith("fnthink-hook:") -> key.removePrefix("fnthink-hook:")"""),
+        )
+    }
+
     private fun repoFile(rel: String): File {
         val candidates = listOf(File("../.."), File("."), File(".."))
         for (root in candidates) {

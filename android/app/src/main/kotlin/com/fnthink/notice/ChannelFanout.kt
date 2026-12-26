@@ -225,7 +225,7 @@ internal class ChannelFanout(
             configs = routed.webhooks,
             viaBackup = routed.viaBackup,
             onTargetComplete = collector?.let { c ->
-                { cfg, result -> c.record("webhook:" + cfg.id, result, cfg.url) }
+                { cfg, result -> c.record("webhook:" + cfg.id, result, cfg.url, cfg.id) }
             },
         )
         appChannelSender.sendOnly(
@@ -234,7 +234,7 @@ internal class ChannelFanout(
             configs = routed.apps,
             viaBackup = routed.viaBackup,
             onTargetComplete = collector?.let { c ->
-                { cfg, result -> c.record("app:" + cfg.id, result, cfg.baseUrl) }
+                { cfg, result -> c.record("app:" + cfg.id, result, cfg.baseUrl, cfg.id) }
             },
         )
         dispatchEmail(
@@ -243,7 +243,7 @@ internal class ChannelFanout(
             configs = routed.emails,
             viaBackup = routed.viaBackup,
             onTargetComplete = collector?.let { c ->
-                { cfg, result -> c.record("email:" + cfg.id, result) }
+                { cfg, result -> c.record("email:" + cfg.id, result, "", cfg.id) }
             },
         )
         dispatchFnthink(
@@ -252,7 +252,18 @@ internal class ChannelFanout(
             configs = routed.fnthinks,
             viaBackup = routed.viaBackup,
             onTargetComplete = collector?.let { c ->
-                { key, result, url -> c.record(key, result, url) }
+                { key, result, url ->
+                    c.record(
+                        key,
+                        result,
+                        url,
+                        if (key.startsWith("fnthink-hook:")) {
+                            key.removePrefix("fnthink-hook:")
+                        } else {
+                            ""
+                        },
+                    )
+                }
             },
         )
     }
@@ -546,6 +557,7 @@ internal class ChannelFanout(
                 webhookType = WebhookPayloadBuilder.WebhookType.GENERIC,
                 secret = null,
                 recordId = info.id,
+                channelId = cfg.id,
                 force = force,
                 onResult = { result ->
                     Log.d(TAG, "Delivery(fnthink hook ${cfg.id}) ${NetworkClient.sanitizeUrlHost(cfg.target)} → status=${result.status}")
@@ -555,10 +567,13 @@ internal class ChannelFanout(
                     )
                     // 送达键用族 slug（`chan:fnthink`，T60 已占）：`channelKey` 会在第一个
                     // 冒号处截断，带通道 id 的写法会读成"未知通道"回退成 generic。
-                    DeliveryNotifier.notify(context, info.id, "fnthink", result, cfg.target, viaBackup)
+                    DeliveryNotifier.notify(context, info.id, "fnthink", result, cfg.target, viaBackup,
+                        channelId = cfg.id)
                     // 幻念通道里配的 webhook 目标同样是直发端点：202 的 messageId
                     // 必须挂上 /status 轮询，否则这一格永远停在 queued。
-                    FnthinkReceiptPoller.scheduleIfQueued(context, info.id, cfg.target, result)
+                    FnthinkReceiptPoller.scheduleIfQueued(
+                        context, info.id, cfg.target, result, channelId = cfg.id,
+                    )
                     onTargetComplete?.invoke(key, result, cfg.target)
                 },
             )
@@ -578,6 +593,7 @@ internal class ChannelFanout(
                 failed,
                 cfg.target,
                 viaBackup,
+                channelId = cfg.id,
             )
             onTargetComplete?.invoke(key, failed, cfg.target)
         }
@@ -638,7 +654,9 @@ internal class ChannelFanout(
                         }
                     }
                 }
-                DeliveryNotifier.notify(context, info.id, "EMAIL", result, viaBackup = viaBackup)
+                DeliveryNotifier.notify(context, info.id, "EMAIL", result, viaBackup = viaBackup,
+                    channelId = config.id,
+                )
                 onTargetComplete?.invoke(config, result)
             }
         } catch (e: Exception) {

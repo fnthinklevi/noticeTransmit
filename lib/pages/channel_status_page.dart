@@ -462,7 +462,7 @@ class _ChannelStatusPageState extends State<ChannelStatusPage> {
           for (final family in _familyOrder)
             ..._familySection(context, l10n, family, [
               ...channels.where((c) => c.family == family),
-            ]),
+            ], channels),
         ],
       ),
     );
@@ -489,6 +489,7 @@ class _ChannelStatusPageState extends State<ChannelStatusPage> {
     AppLocalizations l10n,
     String family,
     List<ActiveChannel> items,
+    List<ActiveChannel> allChannels,
   ) {
     if (items.isEmpty) return const [];
     return [
@@ -503,7 +504,7 @@ class _ChannelStatusPageState extends State<ChannelStatusPage> {
           ),
         ),
       ),
-      ...items.map((c) => _row(context, l10n, c)),
+      ...items.map((c) => _row(context, l10n, c, allChannels)),
     ];
   }
 
@@ -511,6 +512,7 @@ class _ChannelStatusPageState extends State<ChannelStatusPage> {
     BuildContext context,
     AppLocalizations l10n,
     ActiveChannel channel,
+    List<ActiveChannel> allChannels,
   ) {
     final state = channel.healthState;
     final color = switch (state) {
@@ -536,7 +538,15 @@ class _ChannelStatusPageState extends State<ChannelStatusPage> {
 
     // T220 片2b：最近一次失败那一行。**只在真有失败时画** —— "从未失败"不立牌子
     // （那是替用户造一个"有问题"的暗示）。这一格是取证，通道恢复之后照样留着。
-    final failure = _failures[channel.deliveryKey];
+    // v32：按「送达族键 + 通道行 id」精确定位；只有该类型现存一条活跃通道时，
+    // 才兼容读取迁移前没带 channel_id 的旧族级日志（多条并存时宁可不画也不张冠李戴）。
+    var failure = _failures[channelFailureKey(channel.deliveryKey, channel.id)];
+    if (failure == null) {
+      final peers = allChannels
+          .where((c) => c.deliveryKey == channel.deliveryKey)
+          .length;
+      if (peers == 1) failure = _failures[channel.deliveryKey];
+    }
     final failureLine = failure == null
         ? null
         : l10n.channelFailureLastLine(

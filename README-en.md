@@ -139,7 +139,7 @@ Fully bilingual (zh / en ARB; key count in the readings table under "Quality & C
 - 🎭 **Obfuscation Rules Ready** — ProGuard / R8 rules file configured (`proguard-rules.pro`), release builds enable code obfuscation and resource shrinking
 - 📡 **Secure Token Transmission** — token only accepted via Header, URL parameters disabled
 - 🎲 **Cryptographic Randomness** — session IDs generated using `crypto.randomUUID()`
-- 🗄️ **SQLite Encryption** — notification records, Webhook / mail / self-built app channel configs and the delivery log (schema v31, 12 tables) are all stored with SQLCipher AES-256 encryption; the key is held in AndroidKeyStore via flutter_secure_storage
+- 🗄️ **SQLite Encryption** — notification records, Webhook / mail / self-built app channel configs and the delivery log (schema v32, 12 tables) are all stored with SQLCipher AES-256 encryption; the key is held in AndroidKeyStore via flutter_secure_storage
 - 🔑 **Webhook Key Protection** — Webhook URLs (including DingTalk / WeCom / Feishu auth keys) encrypted via AndroidKeyStore
 - 🔐 **SSL Certificate Pinning (native side only)** — the OkHttp `CertificatePinner` in Kotlin `NetworkClient` is in place, **disabled by default** (requires injecting `CERT_PINS` + `ENABLE_CERT_PINNING`; always off in Debug builds), currently protected indirectly via Cloudflare CDN; see [docs/cert_rotation_runbook.md](docs/cert_rotation_runbook.md) for rotation / enablement. **The Dart side does no certificate pinning** (B11, 2026-12-13): the old `badCertificateCallback` hook only fires when standard TLS validation **fails** — a valid certificate never had its fingerprint checked, and a fingerprint match meant "accept a certificate that would have been rejected", i.e. a back door rather than a guard; it has been removed. The update chain's root of trust is the pre-install **APK signature check** (anchored on the already-installed app's signing certificate, independent of any distribution server)
 - 🧩 **Widget Broadcast Guard** — home-screen widget toggle broadcasts are protected by the signature-level custom permission `com.fnthink.notice.permission.WIDGET_CONTROL`, so third-party apps cannot forge a `TOGGLE_PUSH` broadcast to silently pause or resume pushes
@@ -267,7 +267,7 @@ What comes back is an ordinary message (with receipts, stored in both sides’ m
 |--------|------------|
 | Frontend | Flutter 3.50.4 (Dart 3.14.4) |
 | State Management / DI | get_it (^9.3.0) + Service classes |
-| Local Database | sqflite_sqlcipher (^3.4.1) · SQLCipher AES-256 · schema v31 / 12 tables |
+| Local Database | sqflite_sqlcipher (^3.4.1) · SQLCipher AES-256 · schema v32 / 12 tables |
 | Key-Value Storage | shared_preferences (^2.5.6) · flutter_secure_storage (^11.2.0; v11 drops the AndroidX EncryptedSharedPreferences backend while keeping its custom cipher format and default key prefix, so v10 data stays readable) · native SecurePrefs uses androidx.security 1.1.0 |
 | Native Service | Kotlin 2.5.0 (Android), 121 Kotlin files in the main sourceset |
 | HTTP Client | http (Dart) / OkHttp 5.5.1 (Kotlin) |
@@ -329,7 +329,7 @@ noticeTransmit/
 ├── lib/                                  # Flutter code (263 Dart files, incl. 4 gen-l10n outputs)
 │   ├── main.dart                         # Entry point (init order + WorkManager registration)
 │   ├── update_manager.dart               # In-app update (multi-source fallback + sha256 check)
-│   ├── database/database_helper.dart     # Database layer (SQLCipher, schema v31 / 12 tables)
+│   ├── database/database_helper.dart     # Database layer (SQLCipher, schema v32 / 12 tables)
 │   ├── di/service_locator.dart           # get_it service registration
 │   ├── l10n/arb/                         # app_zh.arb · app_en.arb (key sets locked together + generated)
 │   ├── models/                           # Data models (12 files)
@@ -491,20 +491,20 @@ committed back (`--fix`), while PR / fork runs fail the build and ask for a loca
 <!-- readings:v1 (generated & checked by tools/gen_readings.py; CI --check blocks manual edits)
 | Reading | Value |
 |---|---|
-| Dart unit tests (flutter test) | 4314 <!--k:dart_tests--> |
+| Dart unit tests (flutter test) | 4324 <!--k:dart_tests--> |
 | Dart test files (test/) | 378 <!--k:dart_test_files--> |
 | fnthink_push package tests | 614 <!--k:push_tests--> |
-| Kotlin JVM unit tests | 1135 <!--k:kotlin_tests--> |
-| Kotlin test classes | 150 <!--k:kotlin_classes--> |
+| Kotlin JVM unit tests | 1139 <!--k:kotlin_tests--> |
+| Kotlin test classes | 151 <!--k:kotlin_classes--> |
 | Server contract tests (jest) | 1061 <!--k:jest_tests--> |
 | Server test suites | 54 <!--k:jest_suites--> |
 | l10n keys (zh; en locked to same count) | 2118 <!--k:l10n_keys--> |
-| Dart lines (lib/) | 109709 <!--k:dart_loc_lib--> |
-| Dart test lines (test/) | 109959 <!--k:dart_loc_test--> |
-| Kotlin lines (android main) | 30059 <!--k:kotlin_loc_main--> |
-| Kotlin test lines (android test) | 24133 <!--k:kotlin_loc_test--> |
+| Dart lines (lib/) | 109770 <!--k:dart_loc_lib--> |
+| Dart test lines (test/) | 110246 <!--k:dart_loc_test--> |
+| Kotlin lines (android main) | 30213 <!--k:kotlin_loc_main--> |
+| Kotlin test lines (android test) | 24379 <!--k:kotlin_loc_test--> |
 | App version (pubspec) | 1.6.13+230 <!--k:app_version--> |
-| Database schema version | 31 <!--k:db_version--> |
+| Database schema version | 32 <!--k:db_version--> |
 | Flutter (CI pin) | 3.50.4 <!--k:flutter_version--> |
 | Dart SDK floor (pubspec) | 3.14.0 <!--k:dart_sdk--> |
 | Android Gradle Plugin | 9.5.3 <!--k:agp--> |

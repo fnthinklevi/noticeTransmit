@@ -251,7 +251,10 @@ void main() {
     );
 
     failures = {
-      channelDeliveryKey('dingtalk'): const ChannelFailureSummary(
+      channelFailureKey(
+        channelDeliveryKey('dingtalk'),
+        wh1Id,
+      ): const ChannelFailureSummary(
         // 时刻取"现在"，这一行的"多久之前"由现有的分档尺给，不在这里编文案。
         lastFailedAt: 0,
         httpCode: 502,
@@ -277,6 +280,72 @@ void main() {
       find.textContaining(l10n.channelFailureKindHttpServer),
       findsWidgets,
       reason: '502 必须归到"对端服务器出错"那一档，而不是笼统一句失败',
+    );
+  });
+
+  testWidgets('同类型多条通道：失败摘要只归到真正失败的那一条', (tester) async {
+    tester.view.physicalSize = const Size(1200, 2800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await seedAll();
+    await webhookService.saveChannels([
+      ...webhookService.channels,
+      {
+        'id': 'wh-2',
+        'name': '备用群',
+        'type': 'dingtalk',
+        'url': 'https://oapi.dingtalk.com/robot/send?access_token=SECRET456',
+        'enabled': true,
+      },
+    ]);
+    final wh2Id =
+        webhookService.channels.firstWhere((c) => c['name'] == '备用群')['id']
+            as String;
+    failures = {
+      channelFailureKey(
+        channelDeliveryKey('dingtalk'),
+        wh1Id,
+      ): const ChannelFailureSummary(
+        lastFailedAt: 0,
+        httpCode: 500,
+        message: '服务器错误 HTTP 500',
+        kind: DeliveryFailureKind.httpServer,
+        consecutiveFailures: 1,
+      ),
+    };
+
+    await tester.pumpWidget(buildApp());
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(ValueKey('channel-failure-webhook-$wh1Id')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(ValueKey('channel-failure-webhook-$wh2Id')),
+      findsNothing,
+      reason: '同族健康通道不能读到兄弟通道的失败摘要',
+    );
+
+    // 迁移前的旧族级日志（无 channel_id）：同类型有多条活跃通道时不猜归属，两边都不画。
+    failures = {
+      channelDeliveryKey('dingtalk'): const ChannelFailureSummary(
+        lastFailedAt: 0,
+        httpCode: 500,
+        message: '迁移前旧日志',
+        kind: DeliveryFailureKind.httpServer,
+        consecutiveFailures: 1,
+      ),
+    };
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(buildApp());
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(ValueKey('channel-failure-webhook-$wh1Id')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(ValueKey('channel-failure-webhook-$wh2Id')),
+      findsNothing,
     );
   });
 

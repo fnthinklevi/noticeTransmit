@@ -188,7 +188,7 @@ class WebhookSender(private val context: Context) {
                 context, "webhook", cfg.id,
                 status = failed.status,
             )
-            notifyDeliveryResult(info.id, cfg.type, failed, cfg.url, viaBackup)
+            notifyDeliveryResult(info.id, cfg.type, failed, cfg.url, cfg.id, viaBackup)
             onResultDone?.invoke(failed)
         }
     }
@@ -387,7 +387,7 @@ class WebhookSender(private val context: Context) {
                 WebhookResponseParser.DeliveryStatus.BIZ_FAIL,
                 0, missingReason, false
             )
-            notifyDeliveryResult(info.id, cfg.type, earlyFail, cfg.url, viaBackup)
+            notifyDeliveryResult(info.id, cfg.type, earlyFail, cfg.url, cfg.id, viaBackup)
             onResultDone?.invoke(earlyFail)
             return
         }
@@ -400,6 +400,7 @@ class WebhookSender(private val context: Context) {
             webhookType = cfg.type,
             secret = plan.secretForSigner,
             recordId = info.id,
+            channelId = cfg.id,
             contentType = plan.contentType,
             // 描述符过滤后的方法（平台通道一律回到 POST）；plan 是唯一裁决点，这里不再判一次
             method = plan.httpMethod,
@@ -422,7 +423,7 @@ class WebhookSender(private val context: Context) {
                         "\u2192 status=${result.status} msg=${result.message}"
                 )
                 // 送达结果回传 Flutter 后由 updateDelivery 统一写入 webhook_delivery_log（DB v5）
-                notifyDeliveryResult(info.id, cfg.type, result, cfg.url, viaBackup)
+                notifyDeliveryResult(info.id, cfg.type, result, cfg.url, cfg.id, viaBackup)
                 onResultDone?.invoke(result)
             }
         )
@@ -437,12 +438,18 @@ class WebhookSender(private val context: Context) {
         type: WebhookPayloadBuilder.WebhookType,
         result: WebhookResponseParser.ParseResult,
         channelUrl: String,
+        channelId: String,
         viaBackup: Boolean
     ) {
-        DeliveryNotifier.notify(context, notificationId, type, result, channelUrl, viaBackup)
+        DeliveryNotifier.notify(
+            context, notificationId, type, result, channelUrl, viaBackup,
+            channelId = channelId,
+        )
         // 幻念端点 202 只是「服务端收下了」；202 body 带回的 messageId 才是查最终
         // delivered/displayed 的钥匙。统一入口挂轮询，后续终态会再回传一次，
         // 历史那一格才会从「已推送到服务器 · 待目标设备上线」翻成对端回执。
-        FnthinkReceiptPoller.scheduleIfQueued(context, notificationId, channelUrl, result)
+        FnthinkReceiptPoller.scheduleIfQueued(
+            context, notificationId, channelUrl, result, channelId = channelId,
+        )
     }
 }

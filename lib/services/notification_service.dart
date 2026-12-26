@@ -434,6 +434,7 @@ class NotificationService {
           map['message']?.toString() ?? '',
           httpCode: (map['httpCode'] as num?)?.toInt() ?? 0,
           channelUrl: map['channelUrl']?.toString() ?? '',
+          channelId: map['channelId']?.toString() ?? '',
           viaBackup: map['viaBackup'] == true,
           // T220：原生这一发试了几次、花了多久。旧版原生不带这两枚键 ⇒ 0，按"没报"处理。
           attempts: (map['attempts'] as num?)?.toInt() ?? 0,
@@ -942,6 +943,7 @@ class NotificationService {
     String message, {
     int httpCode = 0,
     String channelUrl = '',
+    String channelId = '',
     bool viaBackup = false,
     int attempts = 0,
     int elapsedMs = 0,
@@ -1063,6 +1065,7 @@ class NotificationService {
       try {
         await DatabaseHelper().insertDeliveryLog(
           channelUrl: channelUrl,
+          channelId: channelId,
           notificationId: notificationId,
           tag: deliveryKey,
           status: normalized,

@@ -311,6 +311,7 @@ object SmsDispatcher {
             tag = "sms",
             webhookType = channelConfig.type,
             secret = channelConfig.secret,
+            channelId = channelConfig.id,
             onResult = { result ->
                 // 隐私：URL 含平台 secret，只记 host
                 Log.d(TAG, "SMS delivery: ${NetworkClient.sanitizeUrlHost(channelConfig.url)} → status=${result.status}")
@@ -327,6 +328,7 @@ object SmsDispatcher {
                     result,
                     channelConfig.url,
                     viaBackup = viaBackup,
+                    channelId = channelConfig.id,
                 )
                 // 短信转发不走 WebhookSender；202 后同样要把 messageId 交给轮询器，
                 // 否则目标设备秒收、历史那一格却永远停在「待目标设备上线」。
@@ -335,6 +337,7 @@ object SmsDispatcher {
                     notificationId,
                     channelConfig.url,
                     result,
+                    channelId = channelConfig.id,
                 )
             }
         )
