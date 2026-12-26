@@ -12,7 +12,7 @@
 - **幻念推送** —— 两台设备之间直接投递，无第三方账号、无平台转发，签名可验、送达可查
 - **远程控制** —— 由另一台已配对设备下发，分 L1（只读基础状态查询，配对即有）/ L2（应用动作）/ L3（系统设置）三档；逐项授权、可撤销、有回执
 
-[![Flutter](https://badgen.net/badge/Flutter/3.47.7/02569B?icon=flutter)](https://flutter.dev/)
+[![Flutter](https://badgen.net/badge/Flutter/3.50.4/02569B?icon=flutter)](https://flutter.dev/)
 [![AGP](https://badgen.net/badge/AGP/9.4.1/3DDC84?icon=android)](https://developer.android.com/build/releases/gradle-plugin)
 [![Gradle](https://badgen.net/badge/Gradle/9.8.2/02303A?icon=gradle)](https://gradle.org/)
 [![Platform](https://badgen.net/badge/Platform/Android/3DDC84?icon=android)](#)
@@ -271,7 +271,7 @@ L1 只做上述六项只读查询，不改设置，也不读通知原文 / 短�
 
 | 模块 | 技术 |
 |------|------|
-| 前端 | Flutter 3.47.7（Dart 3.13.5） |
+| 前端 | Flutter 3.50.4（Dart 3.14.4） |
 | 状态管理 / 依赖注入 | get_it (^9.3.0) + Service 类 |
 | 本地数据库 | sqflite_sqlcipher (^3.4.1) · SQLCipher AES-256 · schema v31 / 12 张表 |
 | 键值存储 | shared_preferences (^2.5.6) · flutter_secure_storage (^10.3.1，自带 vendored 加密实现) · 原生 SecurePrefs 走 androidx.security 1.1.0 |
@@ -408,8 +408,8 @@ noticeTransmit/
 
 | 工具 | 最低版本 | 推荐版本 | 说明 |
 |------|----------|----------|------|
-| **Flutter SDK** | 3.47.7 | 3.47.x stable | 三份 CI workflow 与本地同钉 3.47.7 |
-| **Dart SDK** | 3.13.0 | 3.13.5 | `pubspec.yaml` 声明 `sdk: ^3.13.0`，随 Flutter 3.47.7 自带 |
+| **Flutter SDK** | 3.50.4 | 3.47.x stable | 三份 CI workflow 与本地同钉 3.50.4 |
+| **Dart SDK** | 3.14.0 | 3.14.4 | `pubspec.yaml` 声明 `sdk: ^3.14.0`，随 Flutter 3.50.4 自带 |
 | **Android Gradle Plugin (AGP)** | 9.4.1 | 9.4.1 | 项目已配置 |
 | **Gradle** | 9.8.2 | 9.8.2 | 项目已配置（gradle-wrapper.properties） |
 | **Kotlin** | 2.4.21 | 2.4.21 | AGP 内置 Kotlin 编译；`settings.gradle.kts` 的 KGP 声明带 `apply false`，只做编译器版本钉 |
@@ -420,10 +420,10 @@ noticeTransmit/
 
 #### 版本兼容性说明
 
-- **Flutter 3.47 以下版本**：`pubspec.yaml` 的 `sdk: ^3.13.0` 会在 `pub get` 阶段直接拒绝。请先执行 `flutter upgrade`。
+- **Flutter 3.47 以下版本**：`pubspec.yaml` 的 `sdk: ^3.14.0` 会在 `pub get` 阶段直接拒绝。请先执行 `flutter upgrade`。
 - **AGP 8.x 及以下**：本项目已迁移到 AGP 9.x，无法降级使用。
 - **Kotlin**：编译由 **AGP 9 的内置 Kotlin** 承担，项目侧不 apply KGP。`settings.gradle.kts` 仍声明 `org.jetbrains.kotlin.android` 2.4.21 但带 `apply false`，只做 classpath 版本钉（AGP 9.4.1 自带的是 2.2.10）。
-- **`android.newDsl=false` 必须保留**：Flutter 3.47.7 仍在调 legacy variant API，翻成默认的 true 会在配置期直接失败。`android.builtInKotlin=true` 也要显式写 —— Flutter migrator 只看这个 key 在不在，缺了就回写 `false`。
+- **`android.newDsl=false` 当前仍保留**：尚未切换 AGP 新 DSL；`android.builtInKotlin=true` 必须显式写 —— Flutter migrator 只看这个 key 在不在，缺了就回写 `false`。
 
 ### 构建 APK
 
@@ -503,8 +503,8 @@ push 到仓库本体时漂移由 CI 自动校平并回写（`--fix`），PR / fo
 | Kotlin 测试行数（android test） | 24133 行 <!--k:kotlin_loc_test--> |
 | 应用版本（pubspec） | 1.6.13+226 <!--k:app_version--> |
 | 数据库 schema 版本 | 31 v <!--k:db_version--> |
-| Flutter（CI pin） | 3.47.7 <!--k:flutter_version--> |
-| Dart SDK 地板（pubspec） | 3.13.0 <!--k:dart_sdk--> |
+| Flutter（CI pin） | 3.50.4 <!--k:flutter_version--> |
+| Dart SDK 地板（pubspec） | 3.14.0 <!--k:dart_sdk--> |
 | Android Gradle Plugin | 9.4.1 <!--k:agp--> |
 | Gradle（wrapper） | 9.8.2 <!--k:gradle--> |
 | Node.js（server engines） | >=24 <!--k:node_engine--> |

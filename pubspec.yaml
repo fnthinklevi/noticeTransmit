@@ -20,9 +20,9 @@ version: 1.6.13+226
 license: apache-2.0
 
 environment:
-  # Flutter 3.47.7 / Dart 3.13.5（CI 三处 pin 同值）：地板抬到 3.13，
+  # Flutter 3.50.4 / Dart 3.14.4（CI 三处 pin 同值）：地板抬到 3.14，
   # 让"用旧 SDK 构建"在 pub get 这一层就断，而不是等到 formatter／分析器给出不同结果。
-  sdk: ^3.13.0
+  sdk: ^3.14.0
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions

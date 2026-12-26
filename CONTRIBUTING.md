@@ -25,8 +25,8 @@
 
 | 工具 | 版本 | 说明 |
 |------|------|------|
-| Flutter SDK | 3.47.7 | `analyze.yml` / `build-apk.yml` / `integration_test.yml` 与本地同钉 `3.47.7`（stable channel），自带 Dart 3.13.5 |
-| Dart SDK | ^3.13.0 | `pubspec.yaml` 的 `environment.sdk` |
+| Flutter SDK | 3.50.4 | `analyze.yml` / `build-apk.yml` / `integration_test.yml` 与本地同钉 `3.50.4`（stable channel），自带 Dart 3.14.4 |
+| Dart SDK | ^3.14.0 | `pubspec.yaml` 的 `environment.sdk` |
 | Android Gradle Plugin | 9.4.1 | 见 `android/settings.gradle.kts`，不支持 8.x 及以下 |
 | Gradle | 9.8.2 | 见 `android/gradle/wrapper/gradle-wrapper.properties`；请始终用 `./gradlew`，不要用系统 gradle |
 | Kotlin | 2.4.21 | 由 AGP 内置 Kotlin 编译；`settings.gradle.kts` 的 KGP 声明带 `apply false`，只做编译器版本钉 |
@@ -39,7 +39,7 @@
 环境准备：
 
 ```bash
-flutter --version         # 期望 Flutter 3.47.7 / Dart 3.13.5
+flutter --version         # 期望 Flutter 3.50.4 / Dart 3.14.4
 flutter pub get
 
 # 服务端（仅改 server/ 时需要）
@@ -240,8 +240,8 @@ PR / fork 场景判红、要求本地 `--fix`。不要再手抄数字，也不�
 | Kotlin 测试行数（android test） | 24133 行 <!--k:kotlin_loc_test--> |
 | 应用版本（pubspec） | 1.6.13+226 <!--k:app_version--> |
 | 数据库 schema 版本 | 31 v <!--k:db_version--> |
-| Flutter（CI pin） | 3.47.7 <!--k:flutter_version--> |
-| Dart SDK 地板（pubspec） | 3.13.0 <!--k:dart_sdk--> |
+| Flutter（CI pin） | 3.50.4 <!--k:flutter_version--> |
+| Dart SDK 地板（pubspec） | 3.14.0 <!--k:dart_sdk--> |
 | Android Gradle Plugin | 9.4.1 <!--k:agp--> |
 | Gradle（wrapper） | 9.8.2 <!--k:gradle--> |
 | Node.js（server engines） | >=24 <!--k:node_engine--> |

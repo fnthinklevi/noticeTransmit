@@ -12,7 +12,7 @@ A privacy-first Android notification forwarding and device collaboration tool. T
 - **Fnthink Push** — direct device-to-device delivery: no third-party account, no platform relay, signed and verifiable, with real delivery receipts
 - **Remote Control** — issued from another paired device across three levels: L1 read-only basic status queries (granted by pairing), L2 app actions, and L3 system settings; item-by-item authorization, cancellable, with receipts
 
-[![Flutter](https://badgen.net/badge/Flutter/3.47.7/02569B?icon=flutter)](https://flutter.dev/)
+[![Flutter](https://badgen.net/badge/Flutter/3.50.4/02569B?icon=flutter)](https://flutter.dev/)
 [![AGP](https://badgen.net/badge/AGP/9.4.1/3DDC84?icon=android)](https://developer.android.com/build/releases/gradle-plugin)
 [![Gradle](https://badgen.net/badge/Gradle/9.8.2/02303A?icon=gradle)](https://gradle.org/)
 [![Platform](https://badgen.net/badge/Platform/Android/3DDC84?icon=android)](#)
@@ -265,7 +265,7 @@ What comes back is an ordinary message (with receipts, stored in both sides’ m
 
 | Module | Technology |
 |--------|------------|
-| Frontend | Flutter 3.47.7 (Dart 3.13.5) |
+| Frontend | Flutter 3.50.4 (Dart 3.14.4) |
 | State Management / DI | get_it (^9.3.0) + Service classes |
 | Local Database | sqflite_sqlcipher (^3.4.1) · SQLCipher AES-256 · schema v31 / 12 tables |
 | Key-Value Storage | shared_preferences (^2.5.6) · flutter_secure_storage (^10.3.1, ships a vendored crypto implementation) · native SecurePrefs uses androidx.security 1.1.0 |
@@ -404,8 +404,8 @@ noticeTransmit/
 
 | Tool | Minimum Version | Recommended Version | Description |
 |------|----------------|--------------------|-------------|
-| **Flutter SDK** | 3.47.7 | 3.47.x stable | All three CI workflows and local dev pin 3.47.7 |
-| **Dart SDK** | 3.13.0 | 3.13.5 | `pubspec.yaml` declares `sdk: ^3.13.0`, bundled with Flutter 3.47.7 |
+| **Flutter SDK** | 3.50.4 | 3.47.x stable | All three CI workflows and local dev pin 3.50.4 |
+| **Dart SDK** | 3.14.0 | 3.14.4 | `pubspec.yaml` declares `sdk: ^3.14.0`, bundled with Flutter 3.50.4 |
 | **Android Gradle Plugin (AGP)** | 9.4.1 | 9.4.1 | Already configured in project |
 | **Gradle** | 9.8.2 | 9.8.2 | Already configured (see gradle-wrapper.properties) |
 | **Kotlin** | 2.4.21 | 2.4.21 | Kotlin is compiled by AGP built-in Kotlin; the KGP declaration in `settings.gradle.kts` carries `apply false` and only pins the compiler version |
@@ -416,10 +416,10 @@ noticeTransmit/
 
 #### Version Compatibility Notes
 
-- **Flutter below 3.47**: `sdk: ^3.13.0` in `pubspec.yaml` rejects the SDK at `pub get`. Please run `flutter upgrade`.
+- **Flutter below 3.47**: `sdk: ^3.14.0` in `pubspec.yaml` rejects the SDK at `pub get`. Please run `flutter upgrade`.
 - **AGP 8.x and below**: This project has migrated to AGP 9.x, cannot be downgraded.
 - **Kotlin**: compilation is handled by **AGP 9 built-in Kotlin**; the project does not apply KGP. `settings.gradle.kts` still declares `org.jetbrains.kotlin.android` 2.4.21 with `apply false`, purely as a classpath version pin (AGP 9.4.1 bundles 2.2.10).
-- **`android.newDsl=false` must stay**: Flutter 3.47.7 still uses the legacy variant API, and flipping it to the default `true` fails at configuration time. `android.builtInKotlin=true` must also be written explicitly — Flutter's migrator only checks whether the key exists and writes `false` back otherwise.
+- **`android.newDsl=false` is still kept for now**: the project has not switched to the new AGP DSL yet. `android.builtInKotlin=true` must be written explicitly — Flutter's migrator only checks whether the key exists and writes `false` back otherwise.
 
 ### Build APK
 
@@ -505,8 +505,8 @@ committed back (`--fix`), while PR / fork runs fail the build and ask for a loca
 | Kotlin test lines (android test) | 24133 <!--k:kotlin_loc_test--> |
 | App version (pubspec) | 1.6.13+226 <!--k:app_version--> |
 | Database schema version | 31 <!--k:db_version--> |
-| Flutter (CI pin) | 3.47.7 <!--k:flutter_version--> |
-| Dart SDK floor (pubspec) | 3.13.0 <!--k:dart_sdk--> |
+| Flutter (CI pin) | 3.50.4 <!--k:flutter_version--> |
+| Dart SDK floor (pubspec) | 3.14.0 <!--k:dart_sdk--> |
 | Android Gradle Plugin | 9.4.1 <!--k:agp--> |
 | Gradle (wrapper) | 9.8.2 <!--k:gradle--> |
 | Node.js (server engines) | >=24 <!--k:node_engine--> |

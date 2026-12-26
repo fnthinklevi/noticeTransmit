@@ -29,7 +29,7 @@ on:
 env:
   # ⚠ 必须与 analyze.yml / build-apk.yml 一致：以前这里只写 channel: stable，于是冒烟
   #   跑在「当时最新的 stable」上（失败表现是 Gradle 构建成功后 0 tests、看不到异常文本）。
-  FLUTTER_VERSION: '3.47.7'
+  FLUTTER_VERSION: '3.50.4'
 
 jobs:
   device-basic:

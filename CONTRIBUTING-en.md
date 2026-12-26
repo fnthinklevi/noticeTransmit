@@ -25,8 +25,8 @@ This project uses **AGP 9.4.1 + Gradle 9.8.2**, which imposes explicit toolchain
 
 | Tool | Version | Notes |
 |------|---------|-------|
-| Flutter SDK | 3.47.7 | `analyze.yml` / `build-apk.yml` / `integration_test.yml` and local dev all pin `3.47.7` (stable channel), which bundles Dart 3.13.5 |
-| Dart SDK | ^3.13.0 | `environment.sdk` in `pubspec.yaml` |
+| Flutter SDK | 3.50.4 | `analyze.yml` / `build-apk.yml` / `integration_test.yml` and local dev all pin `3.50.4` (stable channel), which bundles Dart 3.14.4 |
+| Dart SDK | ^3.14.0 | `environment.sdk` in `pubspec.yaml` |
 | Android Gradle Plugin | 9.4.1 | See `android/settings.gradle.kts`; AGP 8.x and below are unsupported |
 | Gradle | 9.8.2 | See `android/gradle/wrapper/gradle-wrapper.properties`; always use `./gradlew`, never a system Gradle |
 | Kotlin | 2.4.21 | Compiled by AGP built-in Kotlin; the KGP declaration in `settings.gradle.kts` carries `apply false` and only pins the compiler version |
@@ -39,7 +39,7 @@ This project uses **AGP 9.4.1 + Gradle 9.8.2**, which imposes explicit toolchain
 Preparation:
 
 ```bash
-flutter --version         # expect Flutter 3.47.7 / Dart 3.13.5
+flutter --version         # expect Flutter 3.50.4 / Dart 3.14.4
 flutter pub get
 
 # Server (only needed when changing server/)
@@ -254,8 +254,8 @@ Do not copy numbers by hand, and do not keep a second readings list anywhere els
 | Kotlin test lines (android test) | 24133 <!--k:kotlin_loc_test--> |
 | App version (pubspec) | 1.6.13+226 <!--k:app_version--> |
 | Database schema version | 31 <!--k:db_version--> |
-| Flutter (CI pin) | 3.47.7 <!--k:flutter_version--> |
-| Dart SDK floor (pubspec) | 3.13.0 <!--k:dart_sdk--> |
+| Flutter (CI pin) | 3.50.4 <!--k:flutter_version--> |
+| Dart SDK floor (pubspec) | 3.14.0 <!--k:dart_sdk--> |
 | Android Gradle Plugin | 9.4.1 <!--k:agp--> |
 | Gradle (wrapper) | 9.8.2 <!--k:gradle--> |
 | Node.js (server engines) | >=24 <!--k:node_engine--> |
