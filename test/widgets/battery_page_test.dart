@@ -1,9 +1,9 @@
 import 'dart:io';
 
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 // 阈值框的**字段**仍是 Material 的（Slider / TextField），弹层外壳是 Cupertino 的（T90 片14）
 // ⇒ 两边各引一处，用 show 限定避免同名件冲突。
-import 'package:flutter/material.dart' show AlertDialog, TextField;
+import 'package:material_ui/material_ui.dart' show AlertDialog, TextField;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:notice_transmit/pages/battery_page.dart';

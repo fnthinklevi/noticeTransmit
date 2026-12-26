@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:fnthink_push/fnthink_push.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notice_transmit/l10n/app_localizations.dart';
 import 'package:notice_transmit/services/fnthink_l2_actions.dart';

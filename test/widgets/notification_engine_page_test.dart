@@ -1,5 +1,5 @@
 import 'package:notice_transmit/services/device_info_service.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:notice_transmit/pages/battery_page.dart';

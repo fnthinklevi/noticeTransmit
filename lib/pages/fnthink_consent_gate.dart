@@ -22,7 +22,7 @@
 ///    不猜"大概同意过了"（那正是 T56 立这道门时反对的形状）。
 library;
 
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/fnthink_contract_loader.dart';

@@ -1,7 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart' show Icons, IconButton, TickerMode;
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart'
+    show Icons, IconButton, TickerMode;
 
 import '../l10n/app_localizations.dart';
 import '../services/module_guide.dart';

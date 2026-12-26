@@ -1,6 +1,5 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../l10n/app_localizations.dart';
@@ -15,7 +14,8 @@ import 'app_background.dart';
 ///
 /// 四层各挡一个真实的运行期坑，顺序不能换：
 ///
-/// ① 外层 `Localizations` 装 `flutter_localizations` 的 Global 三项。**禁止**
+/// ① 外层 `Localizations` 装 `GlobalMaterialLocalizations.delegates`（`material_ui`
+///    已包含 Material / Cupertino / Widgets 三项 delegate）。**禁止**
 ///    `DefaultCupertinoLocalizations` / `DefaultMaterialLocalizations`：它们只认 `en`，
 ///    在 `locale: zh_CN` 下 `CupertinoLocalizations.of` 取不到 ⇒ 所有
 ///    `showCupertinoDialog` / `CupertinoAlertDialog` 抛 "No CupertinoLocalizations found"，
@@ -52,11 +52,7 @@ class AppRoot extends StatelessWidget {
       adaptiveQuality: true,
       child: Localizations(
         locale: locale,
-        delegates: const <LocalizationsDelegate<dynamic>>[
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
+        delegates: GlobalMaterialLocalizations.delegates,
         child: ScaffoldMessenger(
           child: Theme(
             data: dark ? AppTheme.darkTheme() : AppTheme.lightTheme(),

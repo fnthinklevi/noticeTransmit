@@ -84,6 +84,8 @@ dependencies:
   # 扫码页在画 ReaderWidget 前先自己查一次相机列表，空列表时走降级屏
   # （flutter_zxing 的 ReaderWidget 对空列表不回调 onControllerCreated）。
   camera: ^0.12.2
+  material_ui: ^1.14.0
+  cupertino_ui: ^1.1.8
 
 dev_dependencies:
   flutter_test:

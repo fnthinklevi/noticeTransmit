@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 // 值输入格现在仍是 Material 的 `TextField`（`_buildTextFieldSection`，属于还没迁的那一屏）
 // ⇒ 按类型找它得引 material 的这一名；用 show 限定，避免与 cupertino 的同名件冲突。
-import 'package:flutter/material.dart'
+import 'package:material_ui/material_ui.dart'
     show AlertDialog, IconButton, Icons, InkWell, TextField;
 import 'package:notice_transmit/l10n/app_localizations.dart';
 import 'package:notice_transmit/pages/rule_edit_page.dart';

@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:fnthink_push/fnthink_push.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:notice_transmit/pages/permission_settings_page.dart';

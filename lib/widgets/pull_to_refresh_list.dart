@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// 列表/内容页的 **Cupertino 下拉刷新壳** —— 全站唯一构造
 /// `CupertinoSliverRefreshControl(` 的地方（守卫③见

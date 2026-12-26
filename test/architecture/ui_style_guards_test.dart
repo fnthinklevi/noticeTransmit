@@ -90,20 +90,16 @@ void main() {
       ], reason: '长出第二个根 = 主题/本地化/ messenger 三件事各说各话');
     });
 
-    test('AppRoot 装 Global* 三项与 ScaffoldMessenger，且不碰 Default*', () {
+    test('AppRoot 装 GlobalMaterialLocalizations.delegates 与 ScaffoldMessenger，且不碰 Default*', () {
       final appRoot = codeByPath['lib/widgets/app_root.dart'];
       expect(appRoot, isNotNull, reason: 'AppRoot 没了 = 前两条断言全成空转');
-      for (final delegate in const [
-        'GlobalMaterialLocalizations.delegate',
-        'GlobalWidgetsLocalizations.delegate',
-        'GlobalCupertinoLocalizations.delegate',
-      ]) {
-        expect(
-          appRoot,
-          contains(delegate),
-          reason: '少 $delegate ⇒ zh 环境下 Cupertino/Material 弹窗取不到本地化',
-        );
-      }
+      expect(
+        appRoot,
+        contains('GlobalMaterialLocalizations.delegates'),
+        reason:
+            'material_ui 的 GlobalMaterialLocalizations.delegates 一次包含 Material / '
+            'Cupertino / Widgets 三项；少了它 ⇒ zh 环境下 Cupertino/Material 弹窗取不到本地化',
+      );
       expect(
         appRoot,
         contains('ScaffoldMessenger('),
