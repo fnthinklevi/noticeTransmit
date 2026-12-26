@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/app.js
- * @fileVersion 5
+ * @fileVersion 6
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-12-13
+ * @date        2026-12-26
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -31,6 +31,7 @@ const middleware = require('./middleware');
 const authRoutes = require('./routes/auth');
 const alertRoutes = require('./routes/alerts');
 const opsRoutes = require('./routes/ops');
+const accountRoutes = require('./routes/account');
 const versionRoutes = require('./routes/version');
 
 const app = express();
@@ -144,6 +145,9 @@ app.use('/api/admin', alertRoutes);
 // 运维入口（A5：列状态 / 冻结 / 解冻 / 吊销 / 一键全部失效）。放在同一条鉴权 + 认证限流链之后：
 // 这些是会动的写操作，而"一键全部失效"的误点代价是一整个设备群失联。
 app.use('/api/admin', opsRoutes);
+// 可选账号体系（第一期）：两站各自部署一套，数据与会话在本机 SQLite / .env 内独立。
+// 走全局 IP 限流；敏感路由在 account 路由内部另有按路由桶的限流与登录风控。
+app.use('/api/account', accountRoutes);
 app.use('/', versionRoutes);
 // T187 片1：`/metrics`（Prometheus 文本面）。⚠ 两道门都在**请求时**读 env：
 // `METRICS_ENABLED` 关或 `METRICS_TOKEN` 没配 ⇒ 透传给应用级 404，与未知路由同形

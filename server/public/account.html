@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#070b16" />
+  <meta name="robots" content="noindex,nofollow" />
+  <title>通知推送助手 · 账号中心</title>
+  <link rel="icon" type="image/png" href="app_icon.png" sizes="any" />
+  <link rel="shortcut icon" href="favicon.ico" />
+  <link rel="stylesheet" href="account.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap bar">
+      <a class="brand" href="index.html">
+        <img src="app_icon.png" alt="" />
+        <span id="brandName">通知推送助手</span>
+      </a>
+      <div class="top-actions">
+        <button type="button" id="langToggle" class="btn ghost small">English</button>
+        <a class="btn ghost small" href="index.html" id="homeLink">返回首页</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="app" class="wrap main" aria-live="polite">
+    <div class="card narrow center">
+      <p class="page-sub" id="bootText">加载中…</p>
+    </div>
+  </main>
+
+  <footer class="wrap foot" id="footerText"></footer>
+
+  <noscript>
+    <div class="wrap main"><div class="notice warn">此页面需要启用 JavaScript。</div></div>
+  </noscript>
+  <script src="account.js" defer></script>
+</body>
+</html>

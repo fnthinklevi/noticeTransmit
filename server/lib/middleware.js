@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/middleware.js
- * @fileVersion 4
+ * @fileVersion 5
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-12-13
+ * @date        2026-12-26
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -72,7 +72,36 @@ function securityHeaders(req, res, next) {
       "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'",
     );
   }
-  if (req.path.startsWith('/api/admin')) {
+  // 账号页 CSP 按站点验证码配置分流（两站各自一份 .env）：
+  //  · Cap 内嵌：仅同源脚本 + wasm-unsafe-eval，worker 用 blob:（Cap 的 Worker 由 Blob 启动）；
+  //  · Turnstile：允许 challenges.cloudflare.com 的脚本与 iframe；
+  //  · 其余（含 off / 本地调试）：保持最严格的同源策略。
+  if (
+    req.path === '/account.html' ||
+    req.path.endsWith('/account.html') ||
+    req.path === '/account'
+  ) {
+    const provider = String(process.env.CAPTCHA_PROVIDER || 'off')
+      .trim()
+      .toLowerCase();
+    let scriptSrc = "'self'";
+    let extra = '';
+    if (provider === 'cap') {
+      scriptSrc = "'self' 'wasm-unsafe-eval'";
+      extra = "; worker-src 'self' blob:";
+    } else if (provider === 'turnstile') {
+      scriptSrc = "'self' https://challenges.cloudflare.com";
+      extra = '; frame-src https://challenges.cloudflare.com';
+    } else if (provider === 'hcaptcha') {
+      scriptSrc = "'self' https://js.hcaptcha.com";
+      extra = '; frame-src https://newassets.hcaptcha.com https://hcaptcha.com';
+    }
+    res.setHeader(
+      'Content-Security-Policy',
+      `default-src 'self'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'${extra}`,
+    );
+  }
+  if (req.path.startsWith('/api/admin') || req.path.startsWith('/api/account')) {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
   }
   next();

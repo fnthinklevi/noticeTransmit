@@ -1,7 +1,7 @@
 {
   "_file": {
     "file": "server/package.json",
-    "fileVersion": 2,
+    "fileVersion": 3,
     "version": "v1.6.13",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
@@ -29,14 +29,16 @@
   },
   "jest": {
     "transformIgnorePatterns": [
-      "node_modules/(?!(@scure|@noble)/)"
+      "node_modules/(?!(@scure|@noble|capjs-core)/)"
     ]
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
+    "capjs-core": "^0.1.26",
     "cors": "^2.8.5",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "nodemailer": "^11.3.0",
     "otplib": "^13.6.0",
     "qrcode": "^1.5.3"
   },

@@ -5,6 +5,8 @@
   var D = {};
 D['通知推送助手 · 让每条通知，抵达每个平台'] = 'NoticeTransmit';
 D['通知推送助手'] = 'NoticeTransmit';
+D['账号登录'] = 'Sign in';
+D['个人中心'] = 'Account';
   D['让每条通知，<br><span class="grad">抵达每个平台</span>'] = 'Every Notification, Every Platform';
   D['让每条通知，'] = 'Every notification,';
   D['抵达每个平台'] = 'every platform.';

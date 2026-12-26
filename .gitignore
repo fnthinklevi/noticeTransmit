@@ -86,6 +86,9 @@ server/data/totp.json
 server/data/sessions.json
 server/data/rate_limit.json
 server/data/.single-instance.lock
+# 账号体系 SQLite（含 WAL/SHM 伴生文件；两站各自独立，不入库）
+server/data/account/
+server/data/account.sqlite*
 
 # Gradle build artifacts
 install_dir/

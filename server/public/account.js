@@ -1,0 +1,1691 @@
+(function () {
+  'use strict';
+
+  // ================= 国际化 =================
+  const I18N = {
+    zh: {
+      brand: '通知推送助手',
+      home: '返回首页',
+      footer: '账号体系为可选功能，用于管理已绑定设备；通知 .com 与 .top 两站数据相互独立，不互通。',
+      loading: '加载中…',
+      loadFailed: '加载失败，请检查网络后重试',
+      retry: '重试',
+      error: '操作失败，请稍后重试',
+      retryAfter: '（{n} 秒后可重试）',
+      loginTitle: '登录账号',
+      loginSub: '使用邮箱或用户名登录，管理已绑定的设备与安全设置。',
+      identifier: '邮箱或用户名',
+      identifierPlaceholder: 'name@example.com 或用户名',
+      password: '密码',
+      login: '登录',
+      loggingIn: '登录中…',
+      noAccount: '还没有账号？',
+      registerLink: '注册账号',
+      registerClosed: '当前站点已关闭注册',
+      forgotLink: '忘记密码？',
+      captchaLoginHint: '请先完成上方人机验证，再点击登录。',
+      captchaHint: '请先完成上方人机验证。',
+      captchaMisconfigured: '站点尚未正确配置人机验证，暂时无法提交，请联系站点管理员。',
+      captchaLoadFailed: '人机验证组件加载失败，请刷新页面或检查网络。',
+      capInitial: '点击完成人机验证',
+      capVerifying: '验证中…',
+      capSolved: '验证通过',
+      capError: '验证失败，请重试',
+      registerTitle: '注册账号',
+      registerSub: '注册后需要完成邮箱验证才能登录。',
+      username: '用户名',
+      usernameHint: '2–24 位字母、数字、下划线或连字符',
+      email: '邮箱',
+      passwordHint: '8–128 位，至少包含字母、数字、符号中的两类',
+      confirmPassword: '确认密码',
+      passwordMismatch: '两次输入的密码不一致',
+      invite: '邀请码',
+      inviteHint: '当前为邀请制注册，请填写站点提供的邀请码。',
+      submitRegister: '提交注册',
+      submitting: '提交中…',
+      haveAccount: '已有账号？',
+      loginLink: '去登录',
+      mailNotConfigured: '邮件服务尚未配置，当前无法注册或找回密码。',
+      registerDoneTitle: '验证邮件已发送',
+      registerDoneBody: '请查收发送至 {email} 的验证邮件，点击邮件中的链接完成验证。链接 30 分钟内有效。',
+      resend: '重新发送验证邮件',
+      resending: '发送中…',
+      resendDone: '如果该邮箱存在待验证账号，验证邮件已重新发送。',
+      verifyPendingTitle: '等待邮箱验证',
+      verifyPendingBody: '请打开发送至 {email} 的邮件并点击验证链接完成注册。',
+      verifyingTitle: '正在验证邮箱',
+      verifyingBody: '请稍候…',
+      verifySuccess: '邮箱已验证，欢迎使用。',
+      verifyFailed: '验证链接无效或已过期，请重新登录并申请重发验证邮件。',
+      twofaTitle: '二次验证',
+      twofaSub: '输入认证器中的 6 位动态码，或使用一枚恢复码。',
+      twofaCode: '动态码或恢复码',
+      verify: '验证',
+      verifying: '验证中…',
+      backToLogin: '返回登录',
+      twofaExpired: '二次验证已过期，请重新登录。',
+      forgotTitle: '找回密码',
+      forgotSub: '输入注册邮箱，我们会发送重置链接（30 分钟内有效）。',
+      sendReset: '发送重置邮件',
+      forgotSent: '如果该邮箱已注册，我们已发送重置邮件，请查收。',
+      resetTitle: '重置密码',
+      resetSub: '设置新的登录密码。重置后所有已登录设备会被退出。',
+      newPassword: '新密码',
+      resetSubmit: '重置密码',
+      resetDone: '密码已重置，请使用新密码登录。',
+      changeEmailConfirmTitle: '确认更换邮箱',
+      changeEmailConfirmSub: '确认后账号邮箱将更新为新邮箱，所有旧会话会被退出登录。',
+      confirmChange: '确认更换邮箱',
+      confirming: '确认中…',
+      changeEmailDone: '邮箱已更换，请使用新邮箱重新登录。',
+      greeting: '你好，{username}',
+      greetingSub: '在这里管理账号安全与你绑定的设备。',
+      logout: '退出登录',
+      loggingOut: '退出中…',
+      accountInfo: '账号信息',
+      usernameLabel: '用户名',
+      emailLabel: '邮箱',
+      createdAt: '注册时间',
+      verified: '邮箱已验证',
+      twofaStatus: '二步验证',
+      enabled: '已开启',
+      disabled: '未开启',
+      security: '安全设置',
+      changePassword: '修改密码',
+      currentPassword: '当前密码',
+      savePassword: '保存新密码',
+      passwordChanged: '密码已修改，其他设备已退出登录。',
+      twofa: '二步验证（TOTP）',
+      twofaSetupHint: '使用认证器 App 扫描二维码或手动输入密钥，然后输入 6 位动态码完成启用。',
+      totpSecret: '手动输入密钥：',
+      totpQrAlt: '二步验证二维码',
+      enableTotp: '启用二步验证',
+      cancel: '取消',
+      totpEnabledDone: '二步验证已启用，请妥善保存恢复码。',
+      recoveryTitle: '请立即保存恢复码',
+      recoveryHint: '以下 8 枚一次性恢复码只显示这一次。忘记动态码或更换认证器时，每枚恢复码可使用一次。',
+      copyCodes: '复制恢复码',
+      copied: '已复制',
+      savedCodes: '我已保存，关闭',
+      disableTotpHint: '输入当前密码以关闭二步验证。',
+      confirmDisable: '关闭二步验证',
+      totpDisabledDone: '二步验证已关闭。',
+      changeEmail: '更换邮箱',
+      changeEmailHint: '确认邮件会发送至新邮箱；确认前仍可使用旧邮箱登录。开启二步验证时需填写动态码或恢复码。',
+      newEmail: '新邮箱',
+      totpOrRecovery: '动态码或恢复码',
+      requestChange: '发送确认邮件',
+      changeRequested: '确认邮件已发送至新邮箱，请在 30 分钟内查收并确认。',
+      devices: '已绑定设备',
+      devicesSub: '这里展示你账号下已绑定设备的状态与最新快照；绑定入口将在 Android 应用内提供。',
+      noDevices: '暂未绑定设备',
+      noDevicesHint: '网页端不提供直接添加设备；后续 Android 版本将在应用内提供账号绑定入口。',
+      alias: '备注名',
+      aliasPlaceholder: '给这台设备起个名字（留空则使用设备名）',
+      saveAlias: '保存备注',
+      aliasSaved: '设备备注已保存。',
+      unbind: '解除绑定',
+      unbindConfirm: '确定要解除绑定这台设备吗？解绑后该设备的状态将不再显示在此账号中。',
+      unbound: '设备已解除绑定。',
+      online: '在线',
+      offline: '离线',
+      unknown: '未知',
+      lastSeen: '最近在线：{time}',
+      neverSeen: '暂无在线记录',
+      snapshot: '最新状态',
+      snapshotEmpty: '尚未收到状态上报。',
+      updatedAt: '更新于 {time}',
+      registeredName: '设备名',
+      addressCode: '地址码',
+      boundAt: '绑定时间',
+      statusVisible: '状态可见',
+      sessionExpired: '登录状态已失效，请重新登录。',
+      captchaRequired: '请输入人机验证后重试。',
+    },
+    en: {
+      brand: 'NoticeTransmit',
+      home: 'Back to home',
+      footer: 'Accounts are optional and used to manage bound devices. The .com and .top sites are independent and do not share data.',
+      loading: 'Loading…',
+      loadFailed: 'Failed to load. Check your connection and try again.',
+      retry: 'Retry',
+      error: 'Something went wrong. Please try again.',
+      retryAfter: ' (retry in {n}s)',
+      loginTitle: 'Sign in',
+      loginSub: 'Sign in with your email or username to manage bound devices and security settings.',
+      identifier: 'Email or username',
+      identifierPlaceholder: 'name@example.com or username',
+      password: 'Password',
+      login: 'Sign in',
+      loggingIn: 'Signing in…',
+      noAccount: 'No account yet?',
+      registerLink: 'Create an account',
+      registerClosed: 'Registration is closed on this site',
+      forgotLink: 'Forgot password?',
+      captchaLoginHint: 'Complete the human verification above, then sign in.',
+      captchaHint: 'Complete the human verification above.',
+      captchaMisconfigured: 'Human verification is not configured correctly on this site. Please contact the site administrator.',
+      captchaLoadFailed: 'Failed to load the verification widget. Refresh the page or check your connection.',
+      capInitial: 'Verify you are human',
+      capVerifying: 'Verifying…',
+      capSolved: 'Verified',
+      capError: 'Verification failed, please retry',
+      registerTitle: 'Create an account',
+      registerSub: 'You need to verify your email before signing in.',
+      username: 'Username',
+      usernameHint: '2–24 letters, digits, underscores or hyphens',
+      email: 'Email',
+      passwordHint: '8–128 characters, at least two of letters, digits and symbols',
+      confirmPassword: 'Confirm password',
+      passwordMismatch: 'The passwords do not match',
+      invite: 'Invite code',
+      inviteHint: 'Registration is invite-only on this site. Enter the invite code you received.',
+      submitRegister: 'Create account',
+      submitting: 'Submitting…',
+      haveAccount: 'Already have an account?',
+      loginLink: 'Sign in',
+      mailNotConfigured: 'Email service is not configured, so registration and password recovery are unavailable.',
+      registerDoneTitle: 'Verification email sent',
+      registerDoneBody: 'Check the verification email sent to {email} and click the link inside. The link is valid for 30 minutes.',
+      resend: 'Resend verification email',
+      resending: 'Sending…',
+      resendDone: 'If that email belongs to a pending account, a verification email has been sent.',
+      verifyPendingTitle: 'Verify your email',
+      verifyPendingBody: 'Open the email sent to {email} and click the verification link to finish registration.',
+      verifyingTitle: 'Verifying your email',
+      verifyingBody: 'Please wait…',
+      verifySuccess: 'Email verified. Welcome!',
+      verifyFailed: 'The verification link is invalid or expired. Sign in and request a new email.',
+      twofaTitle: 'Two-factor verification',
+      twofaSub: 'Enter the 6-digit code from your authenticator app, or use a recovery code.',
+      twofaCode: 'Code or recovery code',
+      verify: 'Verify',
+      verifying: 'Verifying…',
+      backToLogin: 'Back to sign in',
+      twofaExpired: 'The verification has expired. Please sign in again.',
+      forgotTitle: 'Forgot password',
+      forgotSub: 'Enter your registered email and we will send a reset link (valid for 30 minutes).',
+      sendReset: 'Send reset email',
+      forgotSent: 'If that email is registered, a reset email has been sent.',
+      resetTitle: 'Reset password',
+      resetSub: 'Set a new password. All signed-in sessions will be revoked.',
+      newPassword: 'New password',
+      resetSubmit: 'Reset password',
+      resetDone: 'Password reset. Sign in with your new password.',
+      changeEmailConfirmTitle: 'Confirm email change',
+      changeEmailConfirmSub: 'After confirmation, your account email will change and all old sessions will be signed out.',
+      confirmChange: 'Confirm email change',
+      confirming: 'Confirming…',
+      changeEmailDone: 'Email changed. Please sign in with the new email.',
+      greeting: 'Hello, {username}',
+      greetingSub: 'Manage your account security and bound devices here.',
+      logout: 'Sign out',
+      loggingOut: 'Signing out…',
+      accountInfo: 'Account',
+      usernameLabel: 'Username',
+      emailLabel: 'Email',
+      createdAt: 'Joined',
+      verified: 'Email verified',
+      twofaStatus: 'Two-factor auth',
+      enabled: 'Enabled',
+      disabled: 'Disabled',
+      security: 'Security',
+      changePassword: 'Change password',
+      currentPassword: 'Current password',
+      savePassword: 'Save new password',
+      passwordChanged: 'Password changed. Other sessions have been signed out.',
+      twofa: 'Two-factor authentication (TOTP)',
+      twofaSetupHint: 'Scan the QR code or enter the secret in your authenticator app, then enter the 6-digit code to enable.',
+      totpSecret: 'Manual secret: ',
+      totpQrAlt: 'Two-factor QR code',
+      enableTotp: 'Enable two-factor auth',
+      cancel: 'Cancel',
+      totpEnabledDone: 'Two-factor authentication enabled. Save your recovery codes.',
+      recoveryTitle: 'Save your recovery codes now',
+      recoveryHint: 'These 8 one-time codes are shown only once. Use one if you lose your authenticator.',
+      copyCodes: 'Copy codes',
+      copied: 'Copied',
+      savedCodes: 'I have saved them',
+      disableTotpHint: 'Enter your current password to disable two-factor authentication.',
+      confirmDisable: 'Disable two-factor auth',
+      totpDisabledDone: 'Two-factor authentication disabled.',
+      changeEmail: 'Change email',
+      changeEmailHint: 'A confirmation email will be sent to the new address. The old email still works until confirmed. If two-factor auth is on, enter a code or recovery code.',
+      newEmail: 'New email',
+      totpOrRecovery: 'Code or recovery code',
+      requestChange: 'Send confirmation email',
+      changeRequested: 'Confirmation email sent to the new address. Confirm it within 30 minutes.',
+      devices: 'Bound devices',
+      devicesSub: 'Bound devices and their latest status snapshots. Device binding will be available inside the Android app.',
+      noDevices: 'No bound devices',
+      noDevicesHint: 'Devices cannot be added directly from the website; the Android app will provide account binding in a later release.',
+      alias: 'Alias',
+      aliasPlaceholder: 'Give this device a name (empty uses device name)',
+      saveAlias: 'Save alias',
+      aliasSaved: 'Device alias saved.',
+      unbind: 'Unbind',
+      unbindConfirm: 'Unbind this device? Its status will no longer appear in this account.',
+      unbound: 'Device unbound.',
+      online: 'Online',
+      offline: 'Offline',
+      unknown: 'Unknown',
+      lastSeen: 'Last seen: {time}',
+      neverSeen: 'No presence record',
+      snapshot: 'Latest status',
+      snapshotEmpty: 'No status report received yet.',
+      updatedAt: 'Updated {time}',
+      registeredName: 'Device name',
+      addressCode: 'Address code',
+      boundAt: 'Bound at',
+      statusVisible: 'Status visible',
+      sessionExpired: 'Your session has expired. Please sign in again.',
+      captchaRequired: 'Complete human verification and try again.',
+    },
+  };
+
+  const ERR = {
+    zh: {
+      invalid_request: '请求参数不完整或格式不正确',
+      invalid_username: '用户名需为 2–24 位字母、数字、下划线或连字符',
+      invalid_email: '邮箱格式不正确',
+      weak_password: '密码需为 8–128 位，且至少包含字母、数字、符号中的两类',
+      email_taken: '该邮箱已被使用',
+      username_taken: '该用户名已被使用',
+      registration_closed: '当前站点已关闭注册',
+      invite_required: '请输入邀请码',
+      invite_invalid: '邀请码不正确',
+      invite_not_configured: '邀请码尚未配置，暂时无法注册',
+      mail_not_configured: '邮件服务尚未配置，暂时无法发送邮件',
+      mail_send_failed: '邮件发送失败，请稍后重试',
+      captcha_required: '请先完成人机验证',
+      captcha_invalid: '人机验证未通过，请重新验证',
+      captcha_misconfigured: '人机验证服务尚未正确配置',
+      invalid_token: '链接无效或已过期，请重新申请',
+      invalid_credentials: '邮箱/用户名或密码错误',
+      email_not_verified: '请先完成邮箱验证',
+      too_many_attempts: '尝试次数过多，请稍后再试',
+      invalid_2fa_code: '二步验证码或恢复码不正确',
+      challenge_expired: '二步验证已过期，请重新登录',
+      email_unchanged: '新邮箱与当前邮箱相同',
+      cooldown: '操作过于频繁，请稍后再试',
+      rate_limited: '请求过于频繁，请稍后再试',
+      encryption_key_missing: '服务端加密密钥未配置或不可用',
+      unauthorized: '请先登录',
+      bad_origin: '请求来源校验失败',
+      invalid_alias: '设备备注最多 40 个字符，且不能包含控制字符',
+      invalid_address_code: '设备地址码格式不正确',
+      invalid_signature: '设备签名校验失败',
+      signature_expired: '设备签名时间戳无效或已过期',
+      invalid_nonce: '设备请求 nonce 格式不正确',
+      nonce_reused: '设备请求已被使用（nonce 重复）',
+      device_bound_elsewhere: '该设备已被其他账号绑定',
+      device_not_bound: '设备未绑定或已解绑',
+      invalid_status: '设备状态快照格式不正确',
+      totp_already_enabled: '二步验证已启用',
+      totp_not_setup: '请先开始设置二步验证',
+      totp_not_enabled: '二步验证尚未启用',
+      fnthink_unavailable: '设备服务暂时不可用',
+    },
+    en: {
+      invalid_request: 'The request is incomplete or malformed',
+      invalid_username: 'Username must be 2–24 letters, digits, underscores or hyphens',
+      invalid_email: 'Invalid email address',
+      weak_password: 'Password must be 8–128 characters with at least two of letters, digits and symbols',
+      email_taken: 'That email is already in use',
+      username_taken: 'That username is already taken',
+      registration_closed: 'Registration is closed on this site',
+      invite_required: 'An invite code is required',
+      invite_invalid: 'Invalid invite code',
+      invite_not_configured: 'Invite registration is not configured yet',
+      mail_not_configured: 'Email service is not configured',
+      mail_send_failed: 'Failed to send email. Please try again later',
+      captcha_required: 'Complete human verification first',
+      captcha_invalid: 'Human verification failed. Please verify again',
+      captcha_misconfigured: 'Human verification is not configured correctly',
+      invalid_token: 'The link is invalid or expired. Please request a new one',
+      invalid_credentials: 'Incorrect email/username or password',
+      email_not_verified: 'Verify your email first',
+      too_many_attempts: 'Too many attempts. Please try again later',
+      invalid_2fa_code: 'Incorrect code or recovery code',
+      challenge_expired: 'Verification expired. Please sign in again',
+      email_unchanged: 'The new email is the same as the current one',
+      cooldown: 'Too many requests. Please try again later',
+      rate_limited: 'Too many requests. Please try again later',
+      encryption_key_missing: 'Server encryption key is missing or unavailable',
+      unauthorized: 'Please sign in first',
+      bad_origin: 'Request origin check failed',
+      invalid_alias: 'Alias must be at most 40 characters with no control characters',
+      invalid_address_code: 'Invalid device address code',
+      invalid_signature: 'Device signature verification failed',
+      signature_expired: 'Device signature timestamp is invalid or expired',
+      invalid_nonce: 'Invalid device request nonce',
+      nonce_reused: 'This device request has already been used (duplicate nonce)',
+      device_bound_elsewhere: 'This device is already bound to another account',
+      device_not_bound: 'Device is not bound or has been unbound',
+      invalid_status: 'Invalid device status snapshot',
+      totp_already_enabled: 'Two-factor authentication is already enabled',
+      totp_not_setup: 'Start two-factor setup first',
+      totp_not_enabled: 'Two-factor authentication is not enabled',
+      fnthink_unavailable: 'Device service is temporarily unavailable',
+    },
+  };
+
+  // ================= 状态与工具 =================
+  const app = document.getElementById('app');
+  const brandName = document.getElementById('brandName');
+  const langToggle = document.getElementById('langToggle');
+  const homeLink = document.getElementById('homeLink');
+  const footerText = document.getElementById('footerText');
+
+  function domainDefaultLang() {
+    const saved = localStorage.getItem('lang');
+    if (saved === 'en' || saved === 'zh') return saved;
+    return /\.top$/i.test(location.hostname) ? 'en' : 'zh';
+  }
+
+  const state = {
+    lang: domainDefaultLang(),
+    config: null,
+    me: null,
+    devices: [],
+    view: 'loading',
+    loginCaptchaRequired: false,
+    captchaToken: null,
+    captchaReset: null,
+    challengeToken: null,
+    pendingEmail: null,
+    verifyToken: null,
+    resetToken: null,
+    changeEmailToken: null,
+    loginNotice: null,
+    loginNoticeKind: 'ok',
+    forgotSent: false,
+    totpSetup: null,
+    recoveryCodes: null,
+    dashboardNotice: null,
+    fatalError: null,
+  };
+
+  let uidCounter = 0;
+  function uid(prefix) {
+    uidCounter += 1;
+    return (prefix || 'f') + uidCounter;
+  }
+
+  function t(key, vars) {
+    const dict = I18N[state.lang] || I18N.zh;
+    let text = Object.prototype.hasOwnProperty.call(dict, key) ? dict[key] : key;
+    if (vars) {
+      for (const [k, v] of Object.entries(vars)) {
+        text = text.replace(new RegExp('\\{' + k + '\\}', 'g'), String(v));
+      }
+    }
+    return text;
+  }
+
+  function h(tag, props) {
+    const el = document.createElement(tag);
+    if (props) {
+      for (const [key, val] of Object.entries(props)) {
+        if (val === null || val === undefined || val === false) continue;
+        if (key === 'class') el.className = val;
+        else if (key === 'text') el.textContent = val;
+        else if (key === 'on') {
+          for (const [evt, handler] of Object.entries(val)) el.addEventListener(evt, handler);
+        } else if (key === 'dataset') Object.assign(el.dataset, val);
+        else if (key === 'value' || key === 'checked' || key === 'disabled' || key === 'hidden' || key === 'selected') {
+          el[key] = val;
+        } else {
+          el.setAttribute(key, val === true ? '' : String(val));
+        }
+      }
+    }
+    for (let i = 2; i < arguments.length; i += 1) appendChild(el, arguments[i]);
+    return el;
+  }
+
+  function appendChild(parent, child) {
+    if (child === null || child === undefined || child === false) return;
+    if (Array.isArray(child)) {
+      for (const item of child) appendChild(parent, item);
+      return;
+    }
+    if (child instanceof Node) parent.appendChild(child);
+    else parent.appendChild(document.createTextNode(String(child)));
+  }
+
+  function fmtDate(ms) {
+    if (!ms) return '—';
+    try {
+      return new Date(ms).toLocaleString(state.lang === 'zh' ? 'zh-CN' : 'en-US', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    } catch (_) {
+      return new Date(ms).toISOString();
+    }
+  }
+
+  async function api(path, options) {
+    const opts = options || {};
+    const headers = { Accept: 'application/json' };
+    if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+    const res = await fetch('/api/account' + path, {
+      method: opts.method || 'GET',
+      credentials: 'same-origin',
+      headers,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+    });
+    let data = null;
+    try {
+      data = await res.json();
+    } catch (_) {
+      data = null;
+    }
+    if (!res.ok) {
+      const err = new Error((data && data.message) || 'HTTP ' + res.status);
+      err.status = res.status;
+      err.code = data && data.error;
+      err.data = data || {};
+      throw err;
+    }
+    return data || {};
+  }
+
+  function errorText(err) {
+    const code = err && err.code;
+    const dict = ERR[state.lang] || ERR.zh;
+    let base = (code && dict[code]) || (state.lang === 'en' && code ? 'Request failed (' + code + ')' : null) || (err && err.message) || t('error');
+    const data = (err && err.data) || {};
+    if (data.retryAfterSeconds) base += t('retryAfter', { n: data.retryAfterSeconds });
+    return base;
+  }
+
+  function notice(text, kind) {
+    return h('div', { class: 'notice' + (kind ? ' ' + kind : ''), text });
+  }
+
+  function field(labelText, inputEl, hintText) {
+    const wrap = h('div', { class: 'field' });
+    wrap.append(h('label', { for: inputEl.id, text: labelText }), inputEl);
+    if (hintText) wrap.append(h('p', { class: 'hint', text: hintText }));
+    return wrap;
+  }
+
+  function textInput(name, type, autocomplete, placeholder) {
+    return h('input', {
+      id: uid('in'),
+      name,
+      type: type || 'text',
+      autocomplete: autocomplete || 'off',
+      placeholder: placeholder || '',
+      required: true,
+    });
+  }
+
+  function showError(el, err) {
+    el.textContent = errorText(err);
+    el.hidden = false;
+  }
+
+  function clearError(el) {
+    el.textContent = '';
+    el.hidden = true;
+  }
+
+  function setBusy(btn, busy, normalText, busyText) {
+    btn.disabled = busy;
+    btn.textContent = busy ? busyText : normalText;
+  }
+
+  function goLogin(noticeText, kind) {
+    state.me = null;
+    state.devices = [];
+    state.loginCaptchaRequired = false;
+    state.captchaToken = null;
+    state.challengeToken = null;
+    state.totpSetup = null;
+    state.recoveryCodes = null;
+    state.loginNotice = noticeText || null;
+    state.loginNoticeKind = kind || 'ok';
+    state.view = 'login';
+    render();
+  }
+
+  function renderStatic() {
+    brandName.textContent = t('brand');
+    langToggle.textContent = state.lang === 'zh' ? 'English' : '中文';
+    homeLink.textContent = t('home');
+    footerText.textContent = t('footer');
+    document.documentElement.lang = state.lang === 'zh' ? 'zh-CN' : 'en';
+    document.title = t('brand') + ' · ' + (state.lang === 'zh' ? '账号中心' : 'Account');
+  }
+
+  // ================= 人机验证组件 =================
+  const scriptCache = new Map();
+
+  function loadScript(src) {
+    if (scriptCache.has(src)) return scriptCache.get(src);
+    const p = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = () => resolve();
+      s.onerror = () => reject(new Error('script load failed'));
+      document.head.appendChild(s);
+    });
+    scriptCache.set(src, p);
+    p.catch(() => scriptCache.delete(src));
+    return p;
+  }
+
+  async function mountCaptcha(container) {
+    if (!container || !state.config) return;
+    const cap = state.config.captcha || { provider: 'off' };
+    container.dataset.mounted = '1';
+    container.textContent = '';
+    state.captchaToken = null;
+    state.captchaReset = null;
+    if (!cap.configured) {
+      container.append(notice(t('captchaMisconfigured'), 'warn'));
+      return;
+    }
+    if (cap.provider === 'off') return;
+    try {
+      if (cap.provider === 'cap') {
+        window.CAP_CUSTOM_WASM_URL = '/cap-wasm/cap_wasm_bg.wasm';
+        window.CAP_CUSTOM_HASHWX_URL = '/cap-wasm/hashwx.wasm';
+        window.CAP_PAKO_URL = '/cap-pako.js';
+        await loadScript('/cap-widget.js');
+        if (!container.isConnected) return;
+        const widget = document.createElement('cap-widget');
+        widget.setAttribute('data-cap-api-endpoint', cap.apiEndpoint || '/api/account/captcha/');
+        widget.setAttribute('data-cap-theme', 'dark');
+        widget.setAttribute('data-cap-i18n-initial-state', t('capInitial'));
+        widget.setAttribute('data-cap-i18n-verifying-label', t('capVerifying'));
+        widget.setAttribute('data-cap-i18n-solved-label', t('capSolved'));
+        widget.setAttribute('data-cap-i18n-error-label', t('capError'));
+        widget.addEventListener('solve', (event) => {
+          state.captchaToken = (event && event.detail && event.detail.token) || widget.token || '';
+        });
+        widget.addEventListener('reset', () => {
+          state.captchaToken = null;
+        });
+        widget.addEventListener('error', () => {
+          state.captchaToken = null;
+        });
+        container.append(widget);
+        state.captchaReset = () => {
+          state.captchaToken = null;
+          try {
+            if (typeof widget.reset === 'function') widget.reset();
+          } catch (_) {
+            /* 忽略组件重置异常 */
+          }
+        };
+      } else if (cap.provider === 'turnstile') {
+        await loadScript(cap.scriptUrl);
+        if (!container.isConnected || !window.turnstile) return;
+        const host = h('div');
+        container.append(host);
+        const widgetId = window.turnstile.render(host, {
+          sitekey: cap.siteKey,
+          theme: 'dark',
+          callback: (token) => {
+            state.captchaToken = token || '';
+          },
+          'expired-callback': () => {
+            state.captchaToken = null;
+          },
+          'error-callback': () => {
+            state.captchaToken = null;
+          },
+        });
+        state.captchaReset = () => {
+          state.captchaToken = null;
+          try {
+            window.turnstile.reset(widgetId);
+          } catch (_) {
+            /* 忽略组件重置异常 */
+          }
+        };
+      } else if (cap.provider === 'hcaptcha') {
+        await loadScript(cap.scriptUrl);
+        if (!container.isConnected || !window.hcaptcha) return;
+        const host = h('div');
+        container.append(host);
+        const widgetId = window.hcaptcha.render(host, {
+          sitekey: cap.siteKey,
+          theme: 'dark',
+          callback: (token) => {
+            state.captchaToken = token || '';
+          },
+          'expired-callback': () => {
+            state.captchaToken = null;
+          },
+          'error-callback': () => {
+            state.captchaToken = null;
+          },
+        });
+        state.captchaReset = () => {
+          state.captchaToken = null;
+          try {
+            window.hcaptcha.reset(widgetId);
+          } catch (_) {
+            /* 忽略组件重置异常 */
+          }
+        };
+      }
+    } catch (_) {
+      if (container.isConnected) container.append(notice(t('captchaLoadFailed'), 'error'));
+    }
+  }
+
+  function resetCaptcha() {
+    state.captchaToken = null;
+    if (typeof state.captchaReset === 'function') {
+      try {
+        state.captchaReset();
+      } catch (_) {
+        /* 忽略重置异常 */
+      }
+    }
+  }
+
+  function captchaRequiredNow(isLogin) {
+    const cap = (state.config && state.config.captcha) || { provider: 'off' };
+    const provider = cap.provider || 'off';
+    if (provider === 'off' && cap.configured !== false) return false;
+    if (isLogin) return state.loginCaptchaRequired;
+    return true;
+  }
+
+  function buildCaptchaBlock(show) {
+    const slot = h('div', { class: 'captcha-host' });
+    const wrap = h('div', { class: 'captcha-wrap', hidden: !show }, slot, h('p', { class: 'captcha-hint', text: show ? t('captchaHint') : '' }));
+    return { wrap, slot };
+  }
+
+  function mountCaptchaSoon(container, show) {
+    if (!show) return;
+    setTimeout(() => {
+      if (container.isConnected) mountCaptcha(container);
+    }, 0);
+  }
+
+  // ================= 视图：登录 =================
+  function renderLogin() {
+    const card = h('section', { class: 'card narrow' });
+    card.append(
+      h('h1', { class: 'page-title', text: t('loginTitle') }),
+      h('p', { class: 'page-sub', text: t('loginSub') }),
+    );
+    if (state.loginNotice) {
+      card.append(notice(state.loginNotice, state.loginNoticeKind || 'ok'));
+      state.loginNotice = null;
+    }
+    if (state.config && state.config.mailConfigured === false) {
+      card.append(notice(t('mailNotConfigured'), 'warn'));
+    }
+
+    const identifier = textInput('identifier', 'text', 'username', t('identifierPlaceholder'));
+    const password = textInput('password', 'password', 'current-password', '');
+    const showCaptcha = captchaRequiredNow(true);
+    const capBlock = buildCaptchaBlock(showCaptcha);
+    const errorBox = h('div', { class: 'form-error notice error', hidden: true });
+    const submit = h('button', { class: 'btn primary', type: 'submit', text: t('login') });
+
+    const form = h(
+      'form',
+      { novalidate: true },
+      field(t('identifier'), identifier),
+      field(t('password'), password),
+      capBlock.wrap,
+      errorBox,
+      h('div', { class: 'actions end' }, submit),
+    );
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearError(errorBox);
+      if (state.config.captcha.configured && captchaRequiredNow(true) && !state.captchaToken) {
+        errorBox.textContent = t('captchaRequired');
+        errorBox.hidden = false;
+        return;
+      }
+      setBusy(submit, true, t('login'), t('loggingIn'));
+      try {
+        const data = await api('/login', {
+          method: 'POST',
+          body: {
+            identifier: identifier.value,
+            password: password.value,
+            captchaToken: state.captchaToken || undefined,
+          },
+        });
+        state.loginCaptchaRequired = false;
+        state.captchaToken = null;
+        if (data.twoFactorRequired) {
+          state.challengeToken = data.challengeToken;
+          state.view = 'twofa';
+          render();
+          return;
+        }
+        state.me = data.account;
+        await loadDevices();
+        state.view = 'dashboard';
+        render();
+      } catch (err) {
+        const data = err.data || {};
+        if (err.code === 'email_not_verified') {
+          state.pendingEmail = data.email || identifier.value;
+          state.view = 'verifyPending';
+          render();
+          return;
+        }
+        const needCaptcha =
+          data.captchaRequired === true ||
+          err.code === 'captcha_required' ||
+          err.code === 'captcha_invalid';
+        if (needCaptcha) {
+          state.loginCaptchaRequired = true;
+          capBlock.wrap.hidden = false;
+          const hint = capBlock.wrap.querySelector('.captcha-hint');
+          if (hint) hint.textContent = t('captchaLoginHint');
+          if (!capBlock.slot.dataset.mounted) {
+            mountCaptcha(capBlock.slot);
+          } else if (data.resetCaptcha || err.code === 'captcha_invalid') {
+            resetCaptcha();
+          }
+        } else if (data.resetCaptcha) {
+          resetCaptcha();
+        }
+        showError(errorBox, err);
+      } finally {
+        if (submit.isConnected) setBusy(submit, false, t('login'), t('loggingIn'));
+      }
+    });
+
+    card.append(form);
+    const links = h('div', { class: 'actions between' });
+    const left = h('span', { class: 'muted' });
+    if (state.config && state.config.registrationMode !== 'closed') {
+      left.append(
+        t('noAccount') + ' ',
+        h('button', {
+          class: 'btn link',
+          type: 'button',
+          text: t('registerLink'),
+          on: { click: () => { state.view = 'register'; state.captchaToken = null; render(); } },
+        }),
+      );
+    } else {
+      left.textContent = t('registerClosed');
+    }
+    links.append(
+      left,
+      h('button', {
+        class: 'btn link',
+        type: 'button',
+        text: t('forgotLink'),
+        on: { click: () => { state.view = 'forgot'; state.forgotSent = false; state.captchaToken = null; render(); } },
+      }),
+    );
+    card.append(links);
+    app.append(card);
+    mountCaptchaSoon(capBlock.slot, showCaptcha);
+  }
+
+  // ================= 视图：注册 =================
+  function renderRegister() {
+    const card = h('section', { class: 'card narrow' });
+    card.append(
+      h('h1', { class: 'page-title', text: t('registerTitle') }),
+      h('p', { class: 'page-sub', text: t('registerSub') }),
+    );
+    if (state.config.registrationMode === 'closed') {
+      card.append(notice(t('registerClosed'), 'warn'));
+      card.append(
+        h('div', { class: 'actions' }, h('button', {
+          class: 'btn',
+          type: 'button',
+          text: t('backToLogin'),
+          on: { click: () => goLogin(null) },
+        })),
+      );
+      app.append(card);
+      return;
+    }
+    const mailReady = state.config.mailConfigured !== false;
+    if (!mailReady) card.append(notice(t('mailNotConfigured'), 'warn'));
+
+    const username = textInput('username', 'text', 'username', '');
+    const email = textInput('email', 'email', 'email', '');
+    const password = textInput('password', 'password', 'new-password', '');
+    const confirm = textInput('confirm', 'password', 'new-password', '');
+    const invite = textInput('inviteCode', 'text', 'off', '');
+    const showCaptcha = captchaRequiredNow(false);
+    const capBlock = buildCaptchaBlock(showCaptcha);
+    const errorBox = h('div', { class: 'form-error notice error', hidden: true });
+    const submit = h('button', { class: 'btn primary', type: 'submit', text: t('submitRegister'), disabled: !mailReady });
+
+    const form = h(
+      'form',
+      { novalidate: true },
+      field(t('username'), username, t('usernameHint')),
+      field(t('email'), email),
+      field(t('password'), password, t('passwordHint')),
+      field(t('confirmPassword'), confirm),
+    );
+    if (state.config.inviteRequired) {
+      form.append(field(t('invite'), invite, t('inviteHint')));
+    }
+    form.append(capBlock.wrap, errorBox, h('div', { class: 'actions end' }, submit));
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearError(errorBox);
+      if (!mailReady) return;
+      if (password.value !== confirm.value) {
+        errorBox.textContent = t('passwordMismatch');
+        errorBox.hidden = false;
+        return;
+      }
+      if (state.config.captcha.configured && captchaRequiredNow(false) && !state.captchaToken) {
+        errorBox.textContent = t('captchaRequired');
+        errorBox.hidden = false;
+        return;
+      }
+      setBusy(submit, true, t('submitRegister'), t('submitting'));
+      try {
+        await api('/register', {
+          method: 'POST',
+          body: {
+            username: username.value,
+            email: email.value,
+            password: password.value,
+            inviteCode: state.config.inviteRequired ? invite.value : undefined,
+            captchaToken: state.captchaToken || undefined,
+          },
+        });
+        state.pendingEmail = email.value.trim();
+        state.loginNotice = null;
+        state.view = 'verifyPending';
+        render();
+      } catch (err) {
+        if ((err.data || {}).resetCaptcha || err.code === 'captcha_invalid') resetCaptcha();
+        showError(errorBox, err);
+      } finally {
+        if (submit.isConnected) setBusy(submit, false, t('submitRegister'), t('submitting'));
+      }
+    });
+
+    card.append(form);
+    if (!mailReady) {
+      submit.disabled = true;
+    }
+    card.append(
+      h('div', { class: 'actions' }, h('span', { class: 'muted', text: t('haveAccount') + ' ' }),
+        h('button', { class: 'btn link', type: 'button', text: t('loginLink'), on: { click: () => goLogin(null) } })),
+    );
+    app.append(card);
+    mountCaptchaSoon(capBlock.slot, showCaptcha);
+  }
+
+  // ================= 视图：待验证 / 验证中 =================
+  function renderVerifyPending() {
+    const card = h('section', { class: 'card narrow center' });
+    card.append(
+      h('h1', { class: 'page-title', text: t('verifyPendingTitle') }),
+      h('p', { class: 'page-sub', text: t('verifyPendingBody', { email: state.pendingEmail || '' }) }),
+    );
+    const msg = h('div', { class: 'form-error notice ok', hidden: true });
+    const resend = h('button', { class: 'btn primary', type: 'button', text: t('resend') });
+    resend.addEventListener('click', async () => {
+      clearError(msg);
+      setBusy(resend, true, t('resend'), t('resending'));
+      try {
+        const data = await api('/resend-verification', {
+          method: 'POST',
+          body: { email: state.pendingEmail || '' },
+        });
+        msg.textContent = t('resendDone');
+        msg.className = 'form-error notice ok';
+        msg.hidden = false;
+      } catch (err) {
+        showError(msg, err);
+        msg.className = 'form-error notice error';
+      } finally {
+        setBusy(resend, false, t('resend'), t('resending'));
+      }
+    });
+    card.append(
+      h('div', { class: 'actions', style: null }, resend),
+      msg,
+      h('div', { class: 'actions' }, h('button', {
+        class: 'btn link',
+        type: 'button',
+        text: t('backToLogin'),
+        on: { click: () => goLogin(null) },
+      })),
+    );
+    app.append(card);
+  }
+
+  function renderVerifying() {
+    const card = h('section', { class: 'card narrow center' });
+    card.append(
+      h('h1', { class: 'page-title', text: t('verifyingTitle') }),
+      h('p', { class: 'page-sub', text: t('verifyingBody') }),
+    );
+    app.append(card);
+  }
+
+  async function handleVerifyToken(token) {
+    state.verifyToken = token;
+    state.view = 'verifying';
+    render();
+    try {
+      const data = await api('/verify-email', { method: 'POST', body: { token } });
+      state.me = data.account;
+      await loadDevices();
+      state.dashboardNotice = t('verifySuccess');
+      state.view = 'dashboard';
+      render();
+    } catch (err) {
+      state.view = 'login';
+      state.loginNotice = errorText(err) || t('verifyFailed');
+      state.loginNoticeKind = 'error';
+      render();
+    }
+  }
+
+  // ================= 视图：二次验证 =================
+  function renderTwoFactor() {
+    const card = h('section', { class: 'card narrow' });
+    card.append(
+      h('h1', { class: 'page-title', text: t('twofaTitle') }),
+      h('p', { class: 'page-sub', text: t('twofaSub') }),
+    );
+    const code = textInput('code', 'text', 'one-time-code', '');
+    const errorBox = h('div', { class: 'form-error notice error', hidden: true });
+    const submit = h('button', { class: 'btn primary', type: 'submit', text: t('verify') });
+    const form = h(
+      'form',
+      { novalidate: true },
+      field(t('twofaCode'), code),
+      errorBox,
+      h('div', { class: 'actions between' },
+        h('button', { class: 'btn link', type: 'button', text: t('backToLogin'), on: { click: () => goLogin(null) } }),
+        submit),
+    );
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearError(errorBox);
+      if (!state.challengeToken) {
+        goLogin(t('twofaExpired'), 'error');
+        return;
+      }
+      setBusy(submit, true, t('verify'), t('verifying'));
+      try {
+        const data = await api('/login/2fa', {
+          method: 'POST',
+          body: { challengeToken: state.challengeToken, code: code.value },
+        });
+        state.challengeToken = null;
+        state.me = data.account;
+        await loadDevices();
+        state.view = 'dashboard';
+        render();
+      } catch (err) {
+        if (err.code === 'challenge_expired') {
+          goLogin(t('twofaExpired'), 'error');
+          return;
+        }
+        showError(errorBox, err);
+      } finally {
+        if (submit.isConnected) setBusy(submit, false, t('verify'), t('verifying'));
+      }
+    });
+    card.append(form);
+    app.append(card);
+  }
+
+  // ================= 视图：忘记密码 / 重置密码 / 邮箱确认 =================
+  function renderForgot() {
+    const card = h('section', { class: 'card narrow' });
+    card.append(
+      h('h1', { class: 'page-title', text: t('forgotTitle') }),
+      h('p', { class: 'page-sub', text: t('forgotSub') }),
+    );
+    if (state.forgotSent) {
+      card.append(notice(t('forgotSent'), 'ok'));
+      card.append(
+        h('div', { class: 'actions' },
+          h('button', { class: 'btn', type: 'button', text: t('backToLogin'), on: { click: () => goLogin(null) } }),
+        ),
+      );
+      app.append(card);
+      return;
+    }
+    const mailReady = state.config.mailConfigured !== false;
+    if (!mailReady) card.append(notice(t('mailNotConfigured'), 'warn'));
+    const email = textInput('email', 'email', 'email', '');
+    const showCaptcha = captchaRequiredNow(false);
+    const capBlock = buildCaptchaBlock(showCaptcha);
+    const errorBox = h('div', { class: 'form-error notice error', hidden: true });
+    const submit = h('button', { class: 'btn primary', type: 'submit', text: t('sendReset'), disabled: !mailReady });
+    const form = h('form', { novalidate: true }, field(t('email'), email), capBlock.wrap, errorBox,
+      h('div', { class: 'actions between' },
+        h('button', { class: 'btn link', type: 'button', text: t('backToLogin'), on: { click: () => goLogin(null) } }),
+        submit));
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearError(errorBox);
+      if (!mailReady) return;
+      if (state.config.captcha.configured && captchaRequiredNow(false) && !state.captchaToken) {
+        errorBox.textContent = t('captchaRequired');
+        errorBox.hidden = false;
+        return;
+      }
+      setBusy(submit, true, t('sendReset'), t('submitting'));
+      try {
+        await api('/password/forgot', {
+          method: 'POST',
+          body: { email: email.value, captchaToken: state.captchaToken || undefined },
+        });
+        state.forgotSent = true;
+        render();
+      } catch (err) {
+        if ((err.data || {}).resetCaptcha || err.code === 'captcha_invalid') resetCaptcha();
+        showError(errorBox, err);
+      } finally {
+        if (submit.isConnected) setBusy(submit, false, t('sendReset'), t('submitting'));
+      }
+    });
+    card.append(form);
+    app.append(card);
+    mountCaptchaSoon(capBlock.slot, showCaptcha);
+  }
+
+  function renderReset() {
+    const card = h('section', { class: 'card narrow' });
+    card.append(
+      h('h1', { class: 'page-title', text: t('resetTitle') }),
+      h('p', { class: 'page-sub', text: t('resetSub') }),
+    );
+    const password = textInput('password', 'password', 'new-password', '');
+    const confirm = textInput('confirm', 'password', 'new-password', '');
+    const errorBox = h('div', { class: 'form-error notice error', hidden: true });
+    const submit = h('button', { class: 'btn primary', type: 'submit', text: t('resetSubmit') });
+    const form = h('form', { novalidate: true },
+      field(t('newPassword'), password, t('passwordHint')),
+      field(t('confirmPassword'), confirm),
+      errorBox,
+      h('div', { class: 'actions between' },
+        h('button', { class: 'btn link', type: 'button', text: t('backToLogin'), on: { click: () => goLogin(null) } }),
+        submit));
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearError(errorBox);
+      if (password.value !== confirm.value) {
+        errorBox.textContent = t('passwordMismatch');
+        errorBox.hidden = false;
+        return;
+      }
+      setBusy(submit, true, t('resetSubmit'), t('submitting'));
+      try {
+        await api('/password/reset', {
+          method: 'POST',
+          body: { token: state.resetToken, password: password.value },
+        });
+        state.resetToken = null;
+        goLogin(t('resetDone'));
+      } catch (err) {
+        showError(errorBox, err);
+      } finally {
+        if (submit.isConnected) setBusy(submit, false, t('resetSubmit'), t('submitting'));
+      }
+    });
+    card.append(form);
+    app.append(card);
+  }
+
+  function renderChangeEmailConfirm() {
+    const card = h('section', { class: 'card narrow' });
+    card.append(
+      h('h1', { class: 'page-title', text: t('changeEmailConfirmTitle') }),
+      h('p', { class: 'page-sub', text: t('changeEmailConfirmSub') }),
+    );
+    const errorBox = h('div', { class: 'form-error notice error', hidden: true });
+    const confirmBtn = h('button', { class: 'btn primary', type: 'button', text: t('confirmChange') });
+    confirmBtn.addEventListener('click', async () => {
+      clearError(errorBox);
+      setBusy(confirmBtn, true, t('confirmChange'), t('confirming'));
+      try {
+        await api('/email/change/confirm', { method: 'POST', body: { token: state.changeEmailToken } });
+        state.changeEmailToken = null;
+        goLogin(t('changeEmailDone'));
+      } catch (err) {
+        showError(errorBox, err);
+      } finally {
+        if (confirmBtn.isConnected) setBusy(confirmBtn, false, t('confirmChange'), t('confirming'));
+      }
+    });
+    card.append(
+      h('div', { class: 'actions' }, confirmBtn),
+      errorBox,
+      h('div', { class: 'actions' }, h('button', {
+        class: 'btn link',
+        type: 'button',
+        text: t('backToLogin'),
+        on: { click: () => goLogin(null) },
+      })),
+    );
+    app.append(card);
+  }
+
+  // ================= 视图：个人中心 =================
+  async function loadDevices() {
+    const data = await api('/devices');
+    state.devices = Array.isArray(data.devices) ? data.devices : [];
+  }
+
+  async function refreshMe() {
+    const data = await api('/me');
+    state.me = data.account;
+  }
+
+  function handleAuthFailure(err) {
+    if (err && err.status === 401) {
+      goLogin(t('sessionExpired'), 'error');
+      return true;
+    }
+    return false;
+  }
+
+  function buildDeviceItem(device, dashboardNoticeRef) {
+    const item = h('article', { class: 'device-item' });
+    const presence = device.presence || 'unknown';
+    const badgeClass = presence === 'online' ? 'ok' : presence === 'unknown' ? 'warn' : 'off';
+    const presenceLabel = presence === 'online' ? t('online') : presence === 'offline' ? t('offline') : t('unknown');
+    const name = device.displayName || device.registeredName || device.addressCode;
+    const topRight = h('div', { class: 'device-top-right' },
+      h('span', { class: 'badge ' + badgeClass, text: presenceLabel }),
+      device.statusVisible === false ? h('span', { class: 'badge off', text: t('statusVisible') + ': —' }) : null,
+    );
+    item.append(
+      h('div', { class: 'device-top' },
+        h('div', {},
+          h('h3', { class: 'device-name', text: name }),
+          h('p', { class: 'device-meta' },
+            t('addressCode') + ': ' + device.addressCode,
+            device.registeredName && device.registeredName !== name ? ' · ' + t('registeredName') + ': ' + device.registeredName : '',
+          ),
+          h('p', { class: 'device-meta' },
+            t('boundAt') + ': ' + fmtDate(device.boundAt),
+            ' · ' + (device.lastSeenAt ? t('lastSeen', { time: fmtDate(device.lastSeenAt) }) : t('neverSeen')),
+          ),
+        ),
+        topRight,
+      ),
+    );
+
+    const aliasInput = h('input', {
+      type: 'text',
+      maxlength: '40',
+      value: device.alias || '',
+      placeholder: t('aliasPlaceholder'),
+      'aria-label': t('alias'),
+    });
+    const aliasError = h('div', { class: 'form-error notice error', hidden: true });
+    const aliasSave = h('button', { class: 'btn small', type: 'submit', text: t('saveAlias') });
+    const aliasForm = h('form', { class: 'device-alias-form', novalidate: true }, aliasInput, aliasSave);
+    aliasForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearError(aliasError);
+      setBusy(aliasSave, true, t('saveAlias'), t('submitting'));
+      try {
+        await api('/devices/' + encodeURIComponent(device.addressCode), {
+          method: 'PATCH',
+          body: { alias: aliasInput.value },
+        });
+        state.dashboardNotice = t('aliasSaved');
+        await loadDevices();
+        render();
+      } catch (err) {
+        if (handleAuthFailure(err)) return;
+        showError(aliasError, err);
+      } finally {
+        if (aliasSave.isConnected) setBusy(aliasSave, false, t('saveAlias'), t('submitting'));
+      }
+    });
+    item.append(aliasForm, aliasError);
+
+    const snapshot = h('div', { class: 'snapshot' });
+    snapshot.append(h('div', { class: 'snapshot-head' },
+      h('span', { text: t('snapshot') }),
+      device.status && device.status.updatedAt ? h('span', { text: t('updatedAt', { time: fmtDate(device.status.updatedAt) }) }) : null,
+    ));
+    if (device.status && device.status.data && typeof device.status.data === 'object') {
+      const rows = Object.entries(device.status.data).map(([key, value]) => {
+        let shown;
+        if (value === null) shown = '—';
+        else if (typeof value === 'boolean') shown = value ? (state.lang === 'zh' ? '是' : 'Yes') : state.lang === 'zh' ? '否' : 'No';
+        else shown = String(value);
+        return h('div', { class: 'snapshot-row' }, h('dt', { text: key }), h('dd', { text: shown }));
+      });
+      snapshot.append(h('dl', { class: 'snapshot-grid' }, rows));
+    } else {
+      snapshot.append(h('p', { class: 'muted', text: t('snapshotEmpty') }));
+    }
+    item.append(snapshot);
+
+    const unbindBtn = h('button', { class: 'btn danger small', type: 'button', text: t('unbind') });
+    unbindBtn.addEventListener('click', async () => {
+      if (!window.confirm(t('unbindConfirm'))) return;
+      unbindBtn.disabled = true;
+      try {
+        await api('/devices/' + encodeURIComponent(device.addressCode), { method: 'DELETE' });
+        state.dashboardNotice = t('unbound');
+        await loadDevices();
+        render();
+      } catch (err) {
+        if (handleAuthFailure(err)) return;
+        dashboardNoticeRef.textContent = errorText(err);
+        dashboardNoticeRef.className = 'notice error';
+        dashboardNoticeRef.hidden = false;
+        unbindBtn.disabled = false;
+      }
+    });
+    item.append(h('div', { class: 'actions' }, unbindBtn));
+    return item;
+  }
+
+  function renderDashboard() {
+    const root = h('div');
+    const logoutBtn = h('button', { class: 'btn ghost small', type: 'button', text: t('logout') });
+    logoutBtn.addEventListener('click', async () => {
+      setBusy(logoutBtn, true, t('logout'), t('loggingOut'));
+      try {
+        await api('/logout', { method: 'POST', body: {} });
+      } catch (_) {
+        /* 登出失败也回到登录页 */
+      }
+      goLogin(null);
+    });
+    root.append(
+      h('div', { class: 'dash-head' },
+        h('div', {},
+          h('h1', { text: t('greeting', { username: state.me.username }) }),
+          h('p', { text: t('greetingSub') }),
+        ),
+        logoutBtn,
+      ),
+    );
+    if (state.dashboardNotice) {
+      root.append(notice(state.dashboardNotice, 'ok'));
+      state.dashboardNotice = null;
+    }
+
+    // 账号信息
+    const infoCard = h('section', { class: 'card' },
+      h('h2', { class: 'section-title', text: t('accountInfo') }),
+      h('dl', { class: 'kv' },
+        h('dt', { text: t('usernameLabel') }), h('dd', { text: state.me.username }),
+        h('dt', { text: t('emailLabel') }), h('dd', { text: state.me.email }),
+        h('dt', { text: t('createdAt') }), h('dd', { text: fmtDate(state.me.createdAt) }),
+        h('dt', { text: t('verified') }), h('dd', {}, h('span', { class: 'badge ok', text: state.me.emailVerified ? t('verified') : t('disabled') })),
+        h('dt', { text: t('twofaStatus') }), h('dd', {}, h('span', { class: 'badge ' + (state.me.totpEnabled ? 'ok' : 'off'), text: state.me.totpEnabled ? t('enabled') : t('disabled') })),
+      ),
+    );
+    root.append(infoCard);
+
+    // 安全设置
+    const security = h('section', { class: 'card' }, h('h2', { class: 'section-title', text: t('security') }));
+
+    if (state.recoveryCodes && state.recoveryCodes.length) {
+      const codesBox = h('div', { class: 'recovery-box' });
+      const codesEl = h('div', { class: 'recovery-codes' });
+      for (const code of state.recoveryCodes) codesEl.append(h('code', { text: code }));
+      const copyBtn = h('button', { class: 'btn small', type: 'button', text: t('copyCodes') });
+      copyBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(state.recoveryCodes.join('\n'));
+          copyBtn.textContent = t('copied');
+        } catch (_) {
+          copyBtn.textContent = t('copyCodes');
+        }
+      });
+      const savedBtn = h('button', {
+        class: 'btn small primary',
+        type: 'button',
+        text: t('savedCodes'),
+        on: { click: () => { state.recoveryCodes = null; render(); } },
+      });
+      codesBox.append(
+        h('h3', { text: t('recoveryTitle') }),
+        h('p', { class: 'muted', text: t('recoveryHint') }),
+        codesEl,
+        h('div', { class: 'actions' }, copyBtn, savedBtn),
+      );
+      security.append(codesBox);
+    }
+
+    // 修改密码
+    const pwCurrent = textInput('currentPassword', 'password', 'current-password', '');
+    const pwNew = textInput('newPassword', 'password', 'new-password', '');
+    const pwConfirm = textInput('newPasswordConfirm', 'password', 'new-password', '');
+    const pwError = h('div', { class: 'form-error notice error', hidden: true });
+    const pwSuccess = h('div', { class: 'form-error notice ok', hidden: true });
+    const pwSubmit = h('button', { class: 'btn small primary', type: 'submit', text: t('savePassword') });
+    const pwForm = h('form', { novalidate: true },
+      field(t('currentPassword'), pwCurrent),
+      field(t('newPassword'), pwNew, t('passwordHint')),
+      field(t('confirmPassword'), pwConfirm),
+      pwError,
+      pwSuccess,
+      h('div', { class: 'actions end' }, pwSubmit),
+    );
+    pwForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearError(pwError);
+      pwSuccess.hidden = true;
+      if (pwNew.value !== pwConfirm.value) {
+        pwError.textContent = t('passwordMismatch');
+        pwError.hidden = false;
+        return;
+      }
+      setBusy(pwSubmit, true, t('savePassword'), t('submitting'));
+      try {
+        await api('/password/change', {
+          method: 'POST',
+          body: { currentPassword: pwCurrent.value, newPassword: pwNew.value },
+        });
+        pwCurrent.value = '';
+        pwNew.value = '';
+        pwConfirm.value = '';
+        pwSuccess.textContent = t('passwordChanged');
+        pwSuccess.hidden = false;
+      } catch (err) {
+        if (handleAuthFailure(err)) return;
+        showError(pwError, err);
+      } finally {
+        if (pwSubmit.isConnected) setBusy(pwSubmit, false, t('savePassword'), t('submitting'));
+      }
+    });
+    security.append(h('div', { class: 'sub-block' },
+      h('h3', { text: t('changePassword') }),
+      pwForm,
+    ));
+
+    // 二步验证
+    const totpBlock = h('div', { class: 'sub-block' },
+      h('h3', { text: t('twofa') }),
+    );
+    if (!state.me.totpEnabled) {
+      if (!state.totpSetup) {
+        const setupBtn = h('button', { class: 'btn small', type: 'button', text: t('enableTotp') });
+        const setupError = h('div', { class: 'form-error notice error', hidden: true });
+        setupBtn.addEventListener('click', async () => {
+          clearError(setupError);
+          setBusy(setupBtn, true, t('enableTotp'), t('submitting'));
+          try {
+            const data = await api('/totp/setup', { method: 'POST', body: {} });
+            state.totpSetup = data;
+            render();
+          } catch (err) {
+            if (handleAuthFailure(err)) return;
+            showError(setupError, err);
+            if (setupBtn.isConnected) setBusy(setupBtn, false, t('enableTotp'), t('submitting'));
+          }
+        });
+        totpBlock.append(
+          h('p', { class: 'section-sub', text: t('disabled') }),
+          setupBtn,
+          setupError,
+        );
+      } else {
+        const setup = state.totpSetup;
+        const enableCode = textInput('totpCode', 'text', 'one-time-code', '');
+        const enableError = h('div', { class: 'form-error notice error', hidden: true });
+        const enableBtn = h('button', { class: 'btn small primary', type: 'submit', text: t('enableTotp') });
+        const cancelBtn = h('button', {
+          class: 'btn small',
+          type: 'button',
+          text: t('cancel'),
+          on: { click: () => { state.totpSetup = null; render(); } },
+        });
+        const enableForm = h('form', { novalidate: true },
+          field(t('twofaCode'), enableCode, t('twofaSetupHint')),
+          enableError,
+          h('div', { class: 'actions' }, enableBtn, cancelBtn),
+        );
+        enableForm.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          clearError(enableError);
+          setBusy(enableBtn, true, t('enableTotp'), t('submitting'));
+          try {
+            const data = await api('/totp/enable', {
+              method: 'POST',
+              body: { code: enableCode.value },
+            });
+            state.totpSetup = null;
+            state.recoveryCodes = data.recoveryCodes || [];
+            state.dashboardNotice = t('totpEnabledDone');
+            await refreshMe();
+            render();
+          } catch (err) {
+            if (handleAuthFailure(err)) return;
+            showError(enableError, err);
+          } finally {
+            if (enableBtn.isConnected) setBusy(enableBtn, false, t('enableTotp'), t('submitting'));
+          }
+        });
+        const setupGrid = h('div', { class: 'totp-setup' },
+          h('div', { class: 'qr-box' }, h('img', { src: setup.qrCodeDataUrl, alt: t('totpQrAlt') })),
+          h('div', {},
+            h('p', { class: 'muted', text: t('twofaSetupHint') }),
+            h('p', { class: 'secret-line' }, t('totpSecret'), h('span', { class: 'mono', text: setup.secret })),
+            enableForm,
+          ),
+        );
+        totpBlock.append(setupGrid);
+      }
+    } else {
+      const disablePass = textInput('password', 'password', 'current-password', '');
+      const disableError = h('div', { class: 'form-error notice error', hidden: true });
+      const disableBtn = h('button', { class: 'btn small danger', type: 'submit', text: t('confirmDisable') });
+      const disableForm = h('form', { novalidate: true },
+        field(t('currentPassword'), disablePass, t('disableTotpHint')),
+        disableError,
+        h('div', { class: 'actions end' }, disableBtn),
+      );
+      disableForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        clearError(disableError);
+        setBusy(disableBtn, true, t('confirmDisable'), t('submitting'));
+        try {
+          await api('/totp/disable', { method: 'POST', body: { password: disablePass.value } });
+          state.recoveryCodes = null;
+          state.totpSetup = null;
+          state.dashboardNotice = t('totpDisabledDone');
+          await refreshMe();
+          render();
+        } catch (err) {
+          if (handleAuthFailure(err)) return;
+          showError(disableError, err);
+          if (disableBtn.isConnected) setBusy(disableBtn, false, t('confirmDisable'), t('submitting'));
+        }
+      });
+      totpBlock.append(
+        h('p', { class: 'section-sub' }, h('span', { class: 'badge ok', text: t('enabled') })),
+        disableForm,
+      );
+    }
+    security.append(totpBlock);
+
+    // 更换邮箱
+    const newEmail = textInput('newEmail', 'email', 'email', '');
+    const emailPassword = textInput('password', 'password', 'current-password', '');
+    const emailCode = state.me.totpEnabled ? textInput('code', 'text', 'one-time-code', '') : null;
+    const emailError = h('div', { class: 'form-error notice error', hidden: true });
+    const emailSuccess = h('div', { class: 'form-error notice ok', hidden: true });
+    const emailSubmit = h('button', { class: 'btn small primary', type: 'submit', text: t('requestChange') });
+    const emailForm = h('form', { novalidate: true },
+      field(t('newEmail'), newEmail, t('changeEmailHint')),
+      field(t('currentPassword'), emailPassword),
+      emailCode ? field(t('totpOrRecovery'), emailCode) : null,
+      emailError,
+      emailSuccess,
+      h('div', { class: 'actions end' }, emailSubmit),
+    );
+    emailForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearError(emailError);
+      emailSuccess.hidden = true;
+      setBusy(emailSubmit, true, t('requestChange'), t('submitting'));
+      try {
+        const data = await api('/email/change/request', {
+          method: 'POST',
+          body: {
+            newEmail: newEmail.value,
+            password: emailPassword.value,
+            code: emailCode ? emailCode.value : undefined,
+          },
+        });
+        newEmail.value = '';
+        emailPassword.value = '';
+        if (emailCode) emailCode.value = '';
+        emailSuccess.textContent = t('changeRequested');
+        emailSuccess.hidden = false;
+      } catch (err) {
+        if (handleAuthFailure(err)) return;
+        showError(emailError, err);
+      } finally {
+        if (emailSubmit.isConnected) setBusy(emailSubmit, false, t('requestChange'), t('submitting'));
+      }
+    });
+    security.append(h('div', { class: 'sub-block' }, h('h3', { text: t('changeEmail') }), emailForm));
+    root.append(security);
+
+    // 设备
+    const devicesCard = h('section', { class: 'card' },
+      h('h2', { class: 'section-title', text: t('devices') }),
+      h('p', { class: 'section-sub', text: t('devicesSub') }),
+    );
+    const noticeRef = h('div', { class: 'notice error', hidden: true });
+    devicesCard.append(noticeRef);
+    if (!state.devices.length) {
+      devicesCard.append(h('div', { class: 'empty' },
+        h('strong', { text: t('noDevices') }),
+        t('noDevicesHint'),
+      ));
+    } else {
+      const list = h('div', { class: 'device-list' });
+      for (const device of state.devices) list.append(buildDeviceItem(device, noticeRef));
+      devicesCard.append(list);
+    }
+    root.append(devicesCard);
+    app.append(root);
+  }
+
+  function renderFatal() {
+    const card = h('section', { class: 'card narrow center' });
+    card.append(
+      h('h1', { class: 'page-title', text: t('loadFailed') }),
+      h('p', { class: 'page-sub', text: errorText(state.fatalError) }),
+      h('button', { class: 'btn primary', type: 'button', text: t('retry'), on: { click: () => location.reload() } }),
+    );
+    app.append(card);
+  }
+
+  function render() {
+    renderStatic();
+    state.captchaToken = null;
+    state.captchaReset = null;
+    app.textContent = '';
+    if (state.view === 'login') renderLogin();
+    else if (state.view === 'register') renderRegister();
+    else if (state.view === 'verifyPending') renderVerifyPending();
+    else if (state.view === 'verifying') renderVerifying();
+    else if (state.view === 'twofa') renderTwoFactor();
+    else if (state.view === 'forgot') renderForgot();
+    else if (state.view === 'reset') renderReset();
+    else if (state.view === 'changeEmailConfirm') renderChangeEmailConfirm();
+    else if (state.view === 'dashboard' && state.me) renderDashboard();
+    else if (state.view === 'fatal') renderFatal();
+    else {
+      app.append(h('section', { class: 'card narrow center' }, h('p', { class: 'page-sub', text: t('loading') })));
+    }
+  }
+
+  langToggle.addEventListener('click', () => {
+    state.lang = state.lang === 'zh' ? 'en' : 'zh';
+    localStorage.setItem('lang', state.lang);
+    render();
+  });
+
+  // ================= 启动 =================
+  async function init() {
+    renderStatic();
+    const params = new URLSearchParams(location.search);
+    const verifyToken = params.get('verify');
+    const resetToken = params.get('reset');
+    const changeEmailToken = params.get('change_email');
+    if (verifyToken || resetToken || changeEmailToken) {
+      try {
+        history.replaceState(null, '', location.pathname);
+      } catch (_) {
+        /* 忽略 history 不可用 */
+      }
+    }
+    state.verifyToken = verifyToken;
+    state.resetToken = resetToken;
+    state.changeEmailToken = changeEmailToken;
+
+    try {
+      state.config = await api('/config');
+    } catch (err) {
+      state.view = 'fatal';
+      state.fatalError = err;
+      render();
+      return;
+    }
+    if (verifyToken) {
+      await handleVerifyToken(verifyToken);
+      return;
+    }
+    if (resetToken) {
+      state.view = 'reset';
+      render();
+      return;
+    }
+    if (changeEmailToken) {
+      state.view = 'changeEmailConfirm';
+      render();
+      return;
+    }
+    try {
+      const data = await api('/me');
+      state.me = data.account;
+      await loadDevices();
+      state.view = 'dashboard';
+      render();
+    } catch (err) {
+      if (err && err.status === 401) {
+        state.view = 'login';
+        render();
+      } else {
+        state.view = 'fatal';
+        state.fatalError = err;
+        render();
+      }
+    }
+  }
+
+  init();
+})();
