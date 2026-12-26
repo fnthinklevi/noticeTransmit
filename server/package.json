@@ -1,11 +1,11 @@
 {
   "_file": {
     "file": "server/package.json",
-    "fileVersion": 1,
+    "fileVersion": 2,
     "version": "v1.6.13",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-10-19",
+    "date": "2026-12-26",
     "note": "属于服务端版本清单（server/tools/server_file_set.json）；由 npm run server:stamp 维护"
   },
   "name": "notification-update-server",
@@ -35,17 +35,17 @@
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",
-    "dotenv": "^18.0.8",
-    "express": "^5.1.0",
-    "otplib": "^13.0.1",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "otplib": "^13.6.0",
     "qrcode": "^1.5.3"
   },
   "devDependencies": {
-    "@babel/core": "^8.0.7",
-    "@babel/preset-env": "^8.0.7",
+    "@babel/core": "^8.1.9",
+    "@babel/preset-env": "^8.1.5",
     "babel-jest": "^30.5.2",
     "jest": "^30.5.2",
-    "prettier": "^3.9.8",
-    "supertest": "^7.0.0"
+    "prettier": "^3.10.3",
+    "supertest": "^7.3.2"
   }
 }

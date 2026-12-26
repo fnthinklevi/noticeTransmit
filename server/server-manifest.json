@@ -1,8 +1,8 @@
 {
   "_why": "服务端版本清单（构建产物）。由 npm run server:manifest 生成；运行时由 lib/serverVersion.js 逐文件 sha256 自检，/health 报 match/drift/unknown。不要手改：改文件请重跑 stamp + manifest。",
   "version": "v1.6.13",
-  "commit": "f971abe0",
-  "generatedAt": "2026-12-20T11:50:02.451Z",
+  "commit": "b99d0075",
+  "generatedAt": "2026-12-26T03:45:48.337Z",
   "algorithm": "sha256",
   "fileCount": 42,
   "files": {
@@ -44,8 +44,8 @@
     "lib/singleInstance.js": "da247d1c244d73dac3c2bf4e6e3af1afeddad1bd4446f6670e01182fc4b848db",
     "lib/store.js": "d5a5d715ef333da0422c323ad5b9e2b143af6e4f0b3656009226fe77bb6d3a30",
     "lib/token_compare.js": "1aab152e9c93717f9e131f04d6e25680221c2c896296d2b1d4541dc94eaefd60",
-    "package-lock.json": "d5720e40900e668d178837e27925327b0b71d079497f1ac640057a1b4d8c378f",
-    "package.json": "2b22f3a1001a4ec30d3a670a290248cee96f859a966c7033e322ec7c78610c9e",
+    "package-lock.json": "15fd00286545d5adbc78ae04c61027aa112ddc641bf96fafdbee066c4cb7fea8",
+    "package.json": "706a7ab6cfd398e3f04e73631e1c66138231439d7caccd6eade02d9ec7990ce7",
     "protocol/fnthink-v1.json": "8e909b7b7ed4bfacced8310711110bb003bf96433f4367983709398b7adfdd27",
     "server.js": "564b8ed47a4bdc03fcb339d60091cf3ecf00087ec392b062b039d51cf3140c4c"
   }
