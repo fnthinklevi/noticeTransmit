@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:cryptography/cryptography.dart';
 
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +14,10 @@ import 'package:notice_transmit/models/device_snapshot.dart';
 import 'package:notice_transmit/services/fnthink_account_service.dart';
 import 'package:notice_transmit/services/fnthink_contract_loader.dart';
 import 'package:notice_transmit/services/fnthink_credential_store.dart';
+
+const _uuidDefault = '00000000-0000-4000-8000-000000000042';
+const _uuidCn = '00000000-0000-4000-8000-0000000000c1';
+const _uuidGl = '00000000-0000-4000-8000-0000000000c2';
 
 class _MemoryStore implements FnthinkAccountStore {
   final Map<String, String> data = {};
@@ -60,7 +67,7 @@ http.Response _json(
 );
 
 Map<String, Object?> _accountJson({
-  int id = 42,
+  String id = _uuidDefault,
   String username = 'alice',
   String email = 'alice@example.test',
   bool totpEnabled = false,
@@ -139,7 +146,7 @@ void main() {
         if (req.url.path == '/api/account/login') {
           final isCn = req.url.host == 'notice.fnthink.com';
           return _json(
-            {'ok': true, 'account': _accountJson(id: isCn ? 1 : 2)},
+            {'ok': true, 'account': _accountJson(id: isCn ? _uuidCn : _uuidGl)},
             headers: {
               'set-cookie':
                   'fn_account_sid=${isCn ? 'cn-cookie' : 'global-cookie'}; Path=/; HttpOnly',
@@ -151,7 +158,10 @@ void main() {
         }
         if (req.url.path == '/api/account/me') {
           final isCn = req.url.host == 'notice.fnthink.com';
-          return _json({'ok': true, 'account': _accountJson(id: isCn ? 1 : 2)});
+          return _json({
+            'ok': true,
+            'account': _accountJson(id: isCn ? _uuidCn : _uuidGl),
+          });
         }
         return _json({'ok': false, 'error': 'not_found'}, status: 404);
       },
@@ -167,7 +177,7 @@ void main() {
     );
     expect(result.loggedIn, isTrue);
     expect(service.account?.username, 'alice');
-    expect(service.account?.id, 1);
+    expect(service.account?.id, _uuidCn);
     expect(store.data['fnthink.account.session.cn'], contains('cn-cookie'));
     expect(store.data.containsKey('fnthink.account.session.global'), isFalse);
 
@@ -175,7 +185,7 @@ void main() {
     expect(service.isLoggedIn, isFalse);
     expect(service.account, isNull);
     await service.login(identifier: 'alice', password: 'Str0ng!Passw0rd');
-    expect(service.account?.id, 2);
+    expect(service.account?.id, _uuidGl);
     expect(
       store.data['fnthink.account.session.global'],
       contains('global-cookie'),
@@ -183,10 +193,10 @@ void main() {
 
     await service.switchSite(FnthinkAccountSite.cn);
     expect(service.isLoggedIn, isTrue);
-    expect(service.account?.id, 1);
+    expect(service.account?.id, _uuidCn);
 
     final me = await service.refreshAccount();
-    expect(me?.id, 1);
+    expect(me?.id, _uuidCn);
     final meReq = requests.lastWhere((r) => r.url.path == '/api/account/me');
     expect(meReq.headers['cookie'], 'fn_account_sid=cn-cookie');
     expect(meReq.headers['origin'], 'https://notice.fnthink.com');
@@ -196,13 +206,13 @@ void main() {
     final restored = buildService(
       store: store,
       handler: (req) async =>
-          _json({'ok': true, 'account': _accountJson(id: 1)}),
+          _json({'ok': true, 'account': _accountJson(id: _uuidCn)}),
     );
     addTearDown(restored.dispose);
     await restored.init();
     expect(restored.site, FnthinkAccountSite.cn);
     expect(restored.isLoggedIn, isTrue);
-    expect(restored.account?.id, 1);
+    expect(restored.account?.id, _uuidCn);
   });
 
   test('登录错误一次后 captchaRequired：异常带附加字段，带 token 可重试成功', () async {
@@ -403,7 +413,7 @@ void main() {
     );
     expect(bindings.addressCode, creds.code!.value);
     expect(bindings.alias, '我的主力机');
-    expect(bindings.accountId, 42);
+    expect(bindings.accountId, _uuidDefault);
     expect(service.binding?.alias, '我的主力机');
     expect(service.autoReportRunning, isTrue);
     expect(store.data['fnthink.account.binding'], contains('我的主力机'));
@@ -423,7 +433,7 @@ void main() {
       signedTexts.first,
       [
         'fnthink-account-bind-v1',
-        '42',
+        _uuidDefault,
         creds.code!.value,
         '1',
         '0',
@@ -865,7 +875,9 @@ void main() {
           return _json(
             {
               'ok': true,
-              'account': _accountJson(id: req.url.host.contains('com') ? 1 : 2),
+              'account': _accountJson(
+                id: req.url.host.contains('com') ? _uuidGl : _uuidCn,
+              ),
             },
             headers: {
               'set-cookie':
@@ -934,6 +946,126 @@ void main() {
     );
     expect(service.isLoggedIn, isFalse);
     expect(store.data.containsKey('fnthink.account.session.cn'), isFalse);
+  });
+
+  test('真实 UUID account.id：登录不抛类型异常、绑定签名与服务端九行原文一致', () async {
+    final store = _MemoryStore();
+    const realUuid = 'ae4eaeb3-aec5-4aa2-88d0-3cfba9fa664b';
+    final ed = Ed25519();
+    final seed = Uint8List.fromList(List<int>.generate(32, (i) => i + 1));
+    final kp = await ed.newKeyPairFromSeed(seed);
+    final pub = await kp.extractPublicKey();
+
+    final service = buildService(
+      store: store,
+      creds: _FakeCredentials(contract),
+      signer: (bytes) async {
+        final sig = await ed.sign(bytes, keyPair: kp);
+        return base64Encode(sig.bytes);
+      },
+      handler: (req) async {
+        if (req.url.path == '/api/account/login') {
+          return _json(
+            {'ok': true, 'account': _accountJson(id: realUuid)},
+            headers: {
+              'set-cookie': 'fn_account_sid=uuid-cookie; Path=/; HttpOnly',
+            },
+          );
+        }
+        if (req.url.path == '/api/account/devices/bind') {
+          final body = (jsonDecode(req.body) as Map).cast<String, Object?>();
+          final sigB64 = body['signature']! as String;
+          final canonical = fnthinkAccountBindSignedText(
+            accountId: realUuid,
+            addressCode: body['addressCode']! as String,
+            statusVisible: body['statusVisible']! as bool,
+            sameAccountL1: body['sameAccountL1']! as bool,
+            archiveEnabled: body['archiveEnabled']! as bool,
+            alias: body['alias']! as String,
+            nonce: body['nonce']! as String,
+            ts: (body['ts']! as num).toInt(),
+          );
+          expect(canonical.split('\n')[1], realUuid);
+          final okSig = await ed.verify(
+            utf8.encode(canonical),
+            signature: Signature(base64Decode(sigB64), publicKey: pub),
+          );
+          if (!okSig) {
+            return _json({
+              'ok': false,
+              'error': 'invalid_signature',
+            }, status: 401);
+          }
+          return _json({
+            'ok': true,
+            'device': {
+              'addressCode': body['addressCode'],
+              'alias': body['alias'],
+              'statusVisible': body['statusVisible'],
+              'sameAccountL1': body['sameAccountL1'],
+              'archiveEnabled': body['archiveEnabled'],
+              'boundAt': 1766731200000,
+            },
+          });
+        }
+        return _json({'ok': false, 'error': 'not_found'}, status: 404);
+      },
+    );
+    addTearDown(service.dispose);
+    await service.init();
+    final login = await service.login(
+      identifier: 'alice@probe.test',
+      password: 'Str0ng!PassA',
+    );
+    expect(login.loggedIn, isTrue);
+    expect(service.account?.id, realUuid);
+
+    final creds = await _FakeCredentials(contract).ensureAddressCode();
+    final binding = await service.bindDevice(
+      addressCodeInput: creds.value,
+      alias: '手机A',
+      statusVisible: true,
+      sameAccountL1: true,
+      archiveEnabled: true,
+    );
+    expect(binding.accountId, realUuid);
+    expect(binding.belongsTo(FnthinkAccountSite.cn, realUuid), isTrue);
+
+    // 模拟冷启动恢复：从安全存储读回字符串 UUID 会话。
+    final restored = buildService(
+      store: store,
+      handler: (req) async =>
+          _json({'ok': true, 'account': _accountJson(id: realUuid)}),
+    );
+    addTearDown(restored.dispose);
+    await restored.init();
+    expect(restored.isLoggedIn, isTrue);
+    expect(restored.account?.id, realUuid);
+  });
+
+  test('本地旧缓存整型 accountId 迁移为字符串且不会误配真实 UUID', () {
+    final b = FnthinkAccountBinding.fromJson({
+      'site': 'cn',
+      'accountId': 42,
+      'accountUsername': 'legacy',
+      'addressCode': 'ABCDEFGHJKMNPQRSTVW',
+      'alias': 'old',
+      'statusVisible': true,
+      'sameAccountL1': false,
+      'archiveEnabled': false,
+      'boundAtMs': 1000,
+    });
+    expect(b, isNotNull);
+    expect(b!.accountId, '42');
+    expect(b.belongsTo(FnthinkAccountSite.cn, '42'), isTrue);
+    expect(
+      b.belongsTo(
+        FnthinkAccountSite.cn,
+        'ae4eaeb3-aec5-4aa2-88d0-3cfba9fa664b',
+      ),
+      isFalse,
+    );
+    expect(b.belongsTo(FnthinkAccountSite.cn, ''), isFalse);
   });
 }
 

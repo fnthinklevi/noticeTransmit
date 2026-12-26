@@ -51,7 +51,7 @@ http.Response _json(
 );
 
 Map<String, Object?> _accountJson({
-  int id = 42,
+  String id = '00000000-0000-4000-8000-000000000042',
   String username = 'alice',
   String email = 'alice@example.test',
   bool totpEnabled = false,

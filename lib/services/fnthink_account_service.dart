@@ -71,7 +71,10 @@ class FnthinkAccountInfo {
     this.updatedAt,
   });
 
-  final int id;
+  /// 服务端 `accounts.id` 是 UUID 字符串（`server/lib/account/security.js`
+  /// `publicAccount` 返回 `row.id`），不能按 int 解析：否则真实服务器返回 UUID 时
+  /// `json['id'] as num?` 直接抛 TypeError，Android 端登录/恢复会话全挂。
+  final String id;
   final String username;
   final String email;
   final bool totpEnabled;
@@ -81,7 +84,8 @@ class FnthinkAccountInfo {
 
   factory FnthinkAccountInfo.fromJson(Map<String, Object?> json) =>
       FnthinkAccountInfo(
-        id: (json['id'] as num?)?.toInt() ?? 0,
+        // 兼容早期测试包可能落盘的整型 id：统一转字符串，不抛类型异常。
+        id: json['id']?.toString() ?? '',
         username: json['username'] as String? ?? '',
         email: json['email'] as String? ?? '',
         totpEnabled: json['totpEnabled'] == true,
@@ -158,7 +162,7 @@ class FnthinkAccountBinding {
   });
 
   final FnthinkAccountSite site;
-  final int accountId;
+  final String accountId;
   final String accountUsername;
   final String addressCode;
   final String alias;
@@ -170,8 +174,8 @@ class FnthinkAccountBinding {
   /// 第三期：本机是否为当前账号的「可信设备」（可签批网页敏感操作）。
   final bool trusted;
 
-  bool belongsTo(FnthinkAccountSite site, int accountId) =>
-      this.site == site && this.accountId == accountId;
+  bool belongsTo(FnthinkAccountSite site, String accountId) =>
+      accountId.isNotEmpty && this.site == site && this.accountId == accountId;
 
   FnthinkAccountBinding copyWith({
     String? alias,
@@ -215,7 +219,7 @@ class FnthinkAccountBinding {
     if (site == null || addressCode.isEmpty) return null;
     return FnthinkAccountBinding(
       site: site,
-      accountId: (map['accountId'] as num?)?.toInt() ?? 0,
+      accountId: map['accountId']?.toString() ?? '',
       accountUsername: map['accountUsername'] as String? ?? '',
       addressCode: addressCode,
       alias: map['alias'] as String? ?? '',
@@ -302,7 +306,7 @@ class FnthinkStatusReportResult {
 
 /// 绑定签名原文（`fnthink-account-bind-v1`），按一期服务端逐行拼法，单测可独立核对。
 String fnthinkAccountBindSignedText({
-  required int accountId,
+  required String accountId,
   required String addressCode,
   required bool statusVisible,
   required bool sameAccountL1,
@@ -312,7 +316,7 @@ String fnthinkAccountBindSignedText({
   required int ts,
 }) => [
   'fnthink-account-bind-v1',
-  '$accountId',
+  accountId,
   addressCode,
   statusVisible ? '1' : '0',
   sameAccountL1 ? '1' : '0',

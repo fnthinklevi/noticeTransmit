@@ -68,7 +68,7 @@ void main() {
   });
 
   Map<String, Object?> accountJson() => {
-    'id': 42,
+    'id': '00000000-0000-4000-8000-000000000042',
     'username': 'alice',
     'email': 'alice@example.test',
     'emailVerifiedAt': 1700000000000,
@@ -90,7 +90,7 @@ void main() {
     }),
     'fnthink.account.binding': jsonEncode({
       'site': 'cn',
-      'accountId': 42,
+      'accountId': '00000000-0000-4000-8000-000000000042',
       'accountUsername': 'alice',
       'addressCode': localCode.value,
       'alias': 'phone',
@@ -243,7 +243,7 @@ void main() {
     expect(
       signed,
       fnthinkAccountBindSignedText(
-        accountId: 42,
+        accountId: '00000000-0000-4000-8000-000000000042',
         addressCode: localCode.value,
         statusVisible: false,
         sameAccountL1: true,
