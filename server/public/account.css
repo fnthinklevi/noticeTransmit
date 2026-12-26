@@ -273,3 +273,56 @@ textarea { resize: vertical; min-height: 78px; }
   .sub-block form .field, .sub-block > .field, .sub-block form > .actions, .sub-block > .actions { max-width: 100%; }
   .device-alias-form { max-width: 100%; }
 }
+
+/* 个人中心宽屏布局重构：账号信息紧贴两列展示，安全子块 2×2 卡片网格 + 底部整宽危险区，消灭右半侧空白 */
+.account-info-card .kv { grid-template-columns: max-content minmax(0, 1fr); column-gap: 14px; row-gap: 10px; align-items: center; }
+
+.security-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; align-items: stretch; }
+.security-grid.setup-open { grid-template-columns: minmax(0, 1fr); }
+.security-grid > .sub-block,
+.security-grid > .sub-block:first-of-type {
+  margin: 0;
+  padding: 18px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.018);
+}
+.security-grid > .sub-block > h3 { margin: 0 0 14px; }
+.security-grid .sub-block form .field, .security-grid .sub-block > .field { max-width: none; width: 100%; }
+.security-grid .sub-block form > .actions, .security-grid .sub-block > .actions {
+  max-width: none;
+  width: 100%;
+  justify-content: flex-start;
+  margin-top: 14px;
+}
+.security-grid .sub-block .totp-setup { max-width: none; }
+.totp-status-line { margin-bottom: 10px; }
+.totp-desc { margin: 0 0 16px; line-height: 1.65; }
+
+.security-grid > .sub-block.unsafe-zone,
+.security-grid > .sub-block.unsafe-zone:first-of-type {
+  grid-column: 1 / -1;
+  margin-top: 0;
+  padding: 18px 20px;
+  border: 1px solid rgba(251, 113, 133, 0.3);
+  background: rgba(251, 113, 133, 0.045);
+}
+.unsafe-zone > h3 { margin: 0 0 8px; color: #ffc3cc; }
+.unsafe-zone > .unsafe-desc { margin-bottom: 14px; line-height: 1.65; }
+.unsafe-zone > form { display: flex; flex-wrap: wrap; column-gap: 16px; align-items: flex-start; }
+.unsafe-zone > form > .field { flex: 1 1 220px; max-width: none; width: auto; margin-bottom: 10px; }
+.unsafe-zone > form > .actions, .unsafe-zone > form > .form-error, .unsafe-zone > form > .notice { flex: 0 0 100%; }
+.unsafe-zone form > .actions { margin-top: 4px; }
+
+@media (min-width: 721px) {
+  .account-info-card .kv { grid-template-columns: minmax(80px, auto) minmax(0, 1fr) minmax(80px, auto) minmax(0, 1fr); column-gap: 14px; row-gap: 12px; }
+  .account-info-card .kv dd { padding-right: 12px; }
+}
+@media (max-width: 900px) {
+  .security-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 420px) {
+  .security-grid { gap: 12px; }
+  .security-grid > .sub-block, .security-grid > .sub-block:first-of-type { padding: 14px; }
+  .unsafe-zone > form > .field { flex-basis: 100%; }
+}

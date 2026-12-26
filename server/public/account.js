@@ -135,6 +135,7 @@
       snapshot: '最新状态',
       snapshotEmpty: '尚未收到状态上报。',
       updatedAt: '更新于 {time}',
+      twofaDesc: '开启后，登录与敏感操作需额外输入验证器动态码。',
       snapModel: '型号',
       snapBrand: '品牌',
       snapManufacturer: '厂商',
@@ -387,6 +388,7 @@
       snapshot: 'Latest status',
       snapshotEmpty: 'No status report received yet.',
       updatedAt: 'Updated {time}',
+      twofaDesc: 'After enabling, sign-in and sensitive actions require an authenticator code.',
       snapModel: 'Model',
       snapBrand: 'Brand',
       snapManufacturer: 'Manufacturer',
@@ -2311,7 +2313,7 @@
     }
 
     // 账号信息
-    const infoCard = h('section', { class: 'card' },
+    const infoCard = h('section', { class: 'card account-info-card' },
       h('h2', { class: 'section-title', text: t('accountInfo') }),
       h('dl', { class: 'kv' },
         h('dt', { text: t('usernameLabel') }), h('dd', { text: state.me.username }),
@@ -2324,7 +2326,8 @@
     root.append(infoCard);
 
     // 安全设置
-    const security = h('section', { class: 'card' }, h('h2', { class: 'section-title', text: t('security') }));
+    const security = h('section', { class: 'card security-card' }, h('h2', { class: 'section-title', text: t('security') }));
+    const securityGrid = h('div', { class: 'security-grid' + (state.totpSetup ? ' setup-open' : '') });
 
     if (state.recoveryCodes && state.recoveryCodes.length) {
       const codesBox = h('div', { class: 'recovery-box' });
@@ -2353,6 +2356,7 @@
       );
       security.append(codesBox);
     }
+    security.append(securityGrid);
 
     // 修改密码
     const pwCurrent = textInput('currentPassword', 'password', 'current-password', '');
@@ -2404,13 +2408,13 @@
         if (pwSubmit.isConnected) setBusy(pwSubmit, false, t('savePassword'), t('submitting'));
       }
     });
-    security.append(h('div', { class: 'sub-block' },
+    const pwBlock = h('div', { class: 'sub-block security-cell' },
       h('h3', { text: t('changePassword') }),
       pwForm,
-    ));
+    );
 
     // 二步验证
-    const totpBlock = h('div', { class: 'sub-block' },
+    const totpBlock = h('div', { class: 'sub-block security-cell' + (state.totpSetup ? ' span-all' : '') },
       h('h3', { text: t('twofa') }),
     );
     if (!state.me.totpEnabled) {
@@ -2431,7 +2435,8 @@
           }
         });
         totpBlock.append(
-          h('p', { class: 'section-sub', text: t('disabled') }),
+          h('p', { class: 'section-sub totp-status-line' }, h('span', { class: 'badge off', text: t('disabled') })),
+          h('p', { class: 'muted totp-desc', text: t('twofaDesc') }),
           setupBtn,
           setupError,
         );
@@ -2447,7 +2452,7 @@
           on: { click: () => { state.totpSetup = null; render(); } },
         });
         const enableForm = h('form', { novalidate: true },
-          field(t('twofaCode'), enableCode, t('twofaSetupHint')),
+          field(t('twofaCode'), enableCode),
           enableError,
           h('div', { class: 'actions' }, enableBtn, cancelBtn),
         );
@@ -2520,7 +2525,6 @@
         disableForm,
       );
     }
-    security.append(totpBlock);
 
     // 更换邮箱
     const newEmail = textInput('newEmail', 'email', 'email', '');
@@ -2568,7 +2572,7 @@
         if (emailSubmit.isConnected) setBusy(emailSubmit, false, t('requestChange'), t('submitting'));
       }
     });
-    security.append(h('div', { class: 'sub-block' }, h('h3', { text: t('changeEmail') }), emailForm));
+    const emailBlock = h('div', { class: 'sub-block security-cell' }, h('h3', { text: t('changeEmail') }), emailForm);
 
     // 导出账号数据（第二期）
     const exportPassword = textInput('exportPassword', 'password', 'current-password', '');
@@ -2639,7 +2643,7 @@
         if (exportSubmit.isConnected) setBusy(exportSubmit, false, t('exportButton'), t('exporting'));
       }
     });
-    security.append(h('div', { class: 'sub-block' }, h('h3', { text: t('exportData') }), exportForm));
+    const exportBlock = h('div', { class: 'sub-block security-cell' }, h('h3', { text: t('exportData') }), exportForm);
 
     // 注销账号（第二期）
     const deletePassword = textInput('deletePassword', 'password', 'current-password', '');
@@ -2648,11 +2652,11 @@
     const deleteError = h('div', { class: 'form-error notice error', hidden: true });
     const deleteSubmit = h('button', { class: 'btn small danger', type: 'submit', text: t('deleteButton') });
     const deleteForm = h('form', { novalidate: true },
-      field(t('currentPassword'), deletePassword, t('deleteHint')),
+      field(t('currentPassword'), deletePassword),
       deleteCode ? field(t('totpOrRecovery'), deleteCode) : null,
       field(t('deleteConfirmLabel'), deleteConfirm),
       deleteError,
-      h('div', { class: 'actions end' }, deleteSubmit),
+      h('div', { class: 'actions' }, deleteSubmit),
     );
     deleteForm.addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -2680,9 +2684,13 @@
         if (deleteSubmit.isConnected) setBusy(deleteSubmit, false, t('deleteButton'), t('deleting'));
       }
     });
-    security.append(
-      h('div', { class: 'sub-block unsafe-zone' }, h('h3', { text: t('deleteAccount') }), deleteForm),
+    const unsafeBlock = h('div', { class: 'sub-block unsafe-zone' },
+      h('h3', { text: t('deleteAccount') }),
+      h('p', { class: 'section-sub unsafe-desc', text: t('deleteHint') }),
+      deleteForm,
     );
+    // 按内容高度配对：改密 ↔ 换邮箱（表单组），二步验证 ↔ 导出数据（轻量组），注销通栏垫底。
+    securityGrid.append(pwBlock, emailBlock, totpBlock, exportBlock, unsafeBlock);
 
     root.append(security);
 

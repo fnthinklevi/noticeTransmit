@@ -149,6 +149,7 @@ async function bootDashboard({
   totpEnabled = false,
   onTrust,
   onConfirmationPoll,
+  onTotpSetup,
 } = {}) {
   const app = new FakeElement('div');
   app.id = 'app';
@@ -250,6 +251,9 @@ async function bootDashboard({
         ? await onConfirmationPoll(url)
         : { ok: true, confirmation: { id: 'conf-default', status: 'approved' } };
       return { ok: true, status: 200, json: async () => data };
+    } else if (url.startsWith('/api/account/totp/setup') && onTotpSetup) {
+      const res = await onTotpSetup();
+      body = { ok: true, ...(res || {}) };
     } else if (url.startsWith('/api/account/devices')) {
       body = { ok: true, devices: serverState.devices, serverTime: Date.now() };
     } else if (url.startsWith('/api/account/archive/status')) {
@@ -792,5 +796,83 @@ describe('个人中心设备状态快照本地化显示', () => {
     const m2 = snapshotMap(app2);
     expect(m2['充电状态']).toBe('已充满');
     expect(m2['网络']).toBe('未联网');
+  });
+});
+
+describe('个人中心宽屏网格排版结构', () => {
+  test('账号信息两列类与 label-value 成对，安全子块按配对顺序收进 securityGrid', async () => {
+    const { app, langToggle } = await bootDashboard({ initialRequests: [] });
+    const infoCard = findAll(app, (el) => el.className === 'card account-info-card')[0];
+    expect(infoCard).toBeTruthy();
+    const dl = infoCard.children.find((c) => c.className === 'kv');
+    expect(dl).toBeTruthy();
+    expect(dl.children).toHaveLength(10); // 5 对 dt/dd
+
+    const secCard = findAll(app, (el) => el.className === 'card security-card')[0];
+    expect(secCard).toBeTruthy();
+    const grid = secCard.children.find((c) => c.className === 'security-grid');
+    expect(grid).toBeTruthy();
+    const cells = grid.children;
+    expect(cells).toHaveLength(5);
+    const titles = cells.map((c) => c.children[0].textContent);
+    expect(titles).toEqual([
+      '修改密码',
+      '更换邮箱',
+      '二步验证（TOTP）',
+      '导出账号数据',
+      '注销账号',
+    ]);
+    expect(cells[4].className).toContain('unsafe-zone');
+    expect(cells[2].className).not.toContain('span-all');
+    expect(grid.className).not.toContain('setup-open');
+    // security 卡片内不应再有游离在 securityGrid 之外的 sub-block
+    const strayBlocks = findAll(secCard, (el) =>
+      el.className.split(' ').includes('sub-block'),
+    ).filter((el) => el.parentNode !== grid);
+    expect(strayBlocks).toHaveLength(0);
+
+    const descZh = findAll(app, (el) => el.className === 'muted totp-desc')[0];
+    expect(descZh.textContent).toBe('开启后，登录与敏感操作需额外输入验证器动态码。');
+    await langToggle.listeners.click[0]();
+    const descEn = findAll(app, (el) => el.className === 'muted totp-desc')[0];
+    expect(descEn.textContent).toBe(
+      'After enabling, sign-in and sensitive actions require an authenticator code.',
+    );
+  });
+
+  test('点击启用二步验证进入扫码态后网格切 setup-open 单列且 totp 块带 span-all', async () => {
+    const { app, body } = await bootDashboard({
+      initialRequests: [],
+      onTotpSetup: async () => ({
+        secret: 'JBSWY3DPEHPK3PXP',
+        qrCodeDataUrl: 'data:image/png;base64,AAAA',
+      }),
+    });
+    const setupBtn = findAll(
+      app,
+      (el) =>
+        el.localName === 'button' && el.type === 'button' && el.textContent === '启用二步验证',
+    )[0];
+    expect(setupBtn).toBeTruthy();
+    await setupBtn.listeners.click[0]({ preventDefault: () => {} });
+    await waitFor(
+      () => findAll(body, (el) => el.className === 'security-grid setup-open').length === 1,
+      'totp setup grid',
+    );
+
+    const grid = findAll(body, (el) => el.className === 'security-grid setup-open')[0];
+    expect(grid.children).toHaveLength(5);
+    expect(grid.children[2].className).toBe('sub-block security-cell span-all');
+    expect(findAll(grid.children[2], (el) => el.className === 'totp-setup')).toHaveLength(1);
+
+    // 切英文后说明与标签同步
+    const lt = findAll(body, (el) => el.id === 'langToggle')[0];
+    await lt.listeners.click[0]();
+    await waitFor(
+      () => findAll(body, (el) => el.className === 'security-grid setup-open').length === 1,
+      'en setup grid',
+    );
+    expect(body.textContent).toContain('Scan the QR code or enter the secret');
+    expect(body.textContent.split('Scan the QR code or enter the secret').length - 1).toBe(1);
   });
 });
