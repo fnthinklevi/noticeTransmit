@@ -824,13 +824,14 @@ describe('同账号快捷发信 / 快捷 L1', () => {
     ).toHaveLength(0);
   });
 
-  test('l1 仅接受契约 L1 词表；sameAccountL1 或配对授权放行；失败回传带 errorCode', async () => {
+  test('l1 仅接受契约 L1 词表；须先配对授权且目标开启 sameAccountL1 附加开关（不豁免配对）；失败回传带 errorCode', async () => {
     const user = await registerAccount('quickl1');
     const sender = registerDevice('L1 发送机');
     const target = registerDevice('L1 目标机');
     await bindDevice(user.agent, user.account.id, sender);
     await bindDevice(user.agent, user.account.id, target, { sameAccountL1: false });
 
+    // 未配对 + 附加开关关：403
     const denied = await postAgent(user.agent, '/api/account/requests', {
       senderAddressCode: sender.addressCode,
       targetAddressCode: target.addressCode,
@@ -838,6 +839,7 @@ describe('同账号快捷发信 / 快捷 L1', () => {
       item: 'battery:get',
     });
     expect(denied.status).toBe(403);
+    expect(denied.body.error).toBe('target_not_authorized');
     const badItem = await postAgent(user.agent, '/api/account/requests', {
       senderAddressCode: sender.addressCode,
       targetAddressCode: target.addressCode,
@@ -847,6 +849,30 @@ describe('同账号快捷发信 / 快捷 L1', () => {
     expect(badItem.status).toBe(400);
     expect(badItem.body.error).toBe('invalid_request_payload');
 
+    // 未配对 + 附加开关开：仍 403（S7 选项 A：sameAccountL1 绝不豁免配对）
+    await bindDevice(user.agent, user.account.id, target, { sameAccountL1: true });
+    const unpairedQuickOn = await postAgent(user.agent, '/api/account/requests', {
+      senderAddressCode: sender.addressCode,
+      targetAddressCode: target.addressCode,
+      kind: 'l1',
+      item: 'battery:get',
+    });
+    expect(unpairedQuickOn.status).toBe(403);
+    expect(unpairedQuickOn.body.error).toBe('target_not_authorized');
+
+    // 已配对授权但附加开关关闭：403（证明 sameAccountL1 仍是有效的附加开关）
+    approveGrant(target, sender, 'L1');
+    await bindDevice(user.agent, user.account.id, target, { sameAccountL1: false });
+    const pairedSwitchOff = await postAgent(user.agent, '/api/account/requests', {
+      senderAddressCode: sender.addressCode,
+      targetAddressCode: target.addressCode,
+      kind: 'l1',
+      item: 'battery:get',
+    });
+    expect(pairedSwitchOff.status).toBe(403);
+    expect(pairedSwitchOff.body.error).toBe('target_not_authorized');
+
+    // 已配对授权 + 附加开关开启：200 放行
     await bindDevice(user.agent, user.account.id, target, { sameAccountL1: true });
     const allowed = await postAgent(user.agent, '/api/account/requests', {
       senderAddressCode: sender.addressCode,

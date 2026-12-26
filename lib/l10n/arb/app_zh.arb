@@ -4477,7 +4477,7 @@
   "accountErrorUnauthorized": "登录已失效，请重新登录",
   "accountErrorEncryption": "站点未配置加密密钥，暂不支持二步验证",
   "accountBindSameAccountL1": "同账号快捷 L1",
-  "accountBindSameAccountL1Desc": "开启后，同账号的其他设备无需逐项配对授权即可发起只读状态类 L1 指令（L2/L3 永远不行）。",
+  "accountBindSameAccountL1Desc": "需与本账号发送端完成幻念配对授权。在此基础上，开启后才允许通过官网快捷请求向本机发起只读状态类 L1 指令（L2/L3 永远不行）；不会跳过配对授权。",
   "accountBindArchiveEnabled": "网页只读收信",
   "accountBindArchiveEnabledDesc": "开启后，本机通知会签名并加密上传到当前站点官网，登录并完成验证码/TOTP 验证后可在个人中心只读查看。默认保留 7 天。",
   "accountArchiveQueueIdle": "网页归档已开启，通知入库后会自动同步。",
@@ -4522,7 +4522,7 @@
   "accountErrorRelayConsent": "本机尚未同意幻念通知中转而无法发送",
   "accountErrorTrustedRequired": "仅可信设备可以处理该确认",
   "accountErrorConfirmNotPending": "该确认已处理或已过期",
-  "accountErrorTargetNotAuthorized": "目标设备尚未与本机配对授权，且对方未开启同账号快捷 L1",
+  "accountErrorTargetNotAuthorized": "目标设备尚未在幻念配对中授权发送端（快捷 L1 还需目标开启同账号快捷 L1）",
   "accountErrorGeneric": "操作失败（{code}）",
   "@accountErrorGeneric": {
     "placeholders": {

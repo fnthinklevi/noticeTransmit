@@ -1,8 +1,8 @@
 {
   "_why": "服务端版本清单（构建产物）。由 npm run server:manifest 生成；运行时由 lib/serverVersion.js 逐文件 sha256 自检，/health 报 match/drift/unknown。不要手改：改文件请重跑 stamp + manifest。",
   "version": "v1.6.13",
-  "commit": "4984c0a2",
-  "generatedAt": "2026-12-26T13:28:45.495Z",
+  "commit": "f71aff15",
+  "generatedAt": "2026-12-26T14:16:45.471Z",
   "algorithm": "sha256",
   "fileCount": 48,
   "files": {
@@ -40,7 +40,7 @@
     "lib/metrics.js": "81d1e7c45a1eaefbc83fbf76f3afe6035bba99c2572d201696dd09d2f911dd8a",
     "lib/middleware.js": "11a16863d232f4717d6aaafc7d09e43d8930825f3d77ae4a61db84c4dab4f3fb",
     "lib/otp.js": "c9a5dc786a40a9c5fa93d36aa222dd6f0706675d6173e4e3244e9a97bb4f70dc",
-    "lib/routes/account.js": "bee6174104ec3c924306e27b63e991920bd7480da90ceb20cfbbb067f4389326",
+    "lib/routes/account.js": "56b5e6affac3b6a2aa3158422a38c1b58518edd79a6401a2bab7f6a5e254224b",
     "lib/routes/alerts.js": "4f399881b4f481486e89a405d4dadd8e2efd1bd835e51883c91c156bc721d88a",
     "lib/routes/auth.js": "87078673c7b065bcc4d856c35e3f92aea8d239943edc0249e0daadf0e31e6e2b",
     "lib/routes/echo.js": "71b1a4ad13082c71b903cbeee284a0d1e105c857da2947f14dda3f883e50a260",

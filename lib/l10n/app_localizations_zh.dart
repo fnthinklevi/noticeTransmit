@@ -7492,7 +7492,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get accountBindSameAccountL1Desc =>
-      '开启后，同账号的其他设备无需逐项配对授权即可发起只读状态类 L1 指令（L2/L3 永远不行）。';
+      '需与本账号发送端完成幻念配对授权。在此基础上，开启后才允许通过官网快捷请求向本机发起只读状态类 L1 指令（L2/L3 永远不行）；不会跳过配对授权。';
 
   @override
   String get accountBindArchiveEnabled => '网页只读收信';
@@ -7583,7 +7583,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get accountErrorConfirmNotPending => '该确认已处理或已过期';
 
   @override
-  String get accountErrorTargetNotAuthorized => '目标设备尚未与本机配对授权，且对方未开启同账号快捷 L1';
+  String get accountErrorTargetNotAuthorized =>
+      '目标设备尚未在幻念配对中授权发送端（快捷 L1 还需目标开启同账号快捷 L1）';
 
   @override
   String accountErrorGeneric(String code) {

@@ -8006,7 +8006,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountBindSameAccountL1Desc =>
-      'When enabled, other devices on this account can send read-only status L1 commands without per-item pairing grants (L2/L3 never allowed).';
+      'Only allows same-account quick L1 read-only status requests from the website to this device when the sender is already authorized in Fnthink pairing (L2/L3 never allowed); it never bypasses pairing.';
 
   @override
   String get accountBindArchiveEnabled => 'Read-only web inbox';
@@ -8105,7 +8105,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountErrorTargetNotAuthorized =>
-      'The target device is not paired with this device, and quick L1 is off on the target';
+      'Target has not authorized the sender in Fnthink pairing (quick L1 also needs quick L1 enabled on target)';
 
   @override
   String accountErrorGeneric(String code) {

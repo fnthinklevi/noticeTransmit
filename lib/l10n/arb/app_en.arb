@@ -4366,7 +4366,7 @@
   "accountErrorUnauthorized": "Session expired; sign in again",
   "accountErrorEncryption": "This site is missing an encryption key; two-factor verification is unavailable",
   "accountBindSameAccountL1": "Same-account quick L1",
-  "accountBindSameAccountL1Desc": "When enabled, other devices on this account can send read-only status L1 commands without per-item pairing grants (L2/L3 never allowed).",
+  "accountBindSameAccountL1Desc": "Only allows same-account quick L1 read-only status requests from the website to this device when the sender is already authorized in Fnthink pairing (L2/L3 never allowed); it never bypasses pairing.",
   "accountBindArchiveEnabled": "Read-only web inbox",
   "accountBindArchiveEnabledDesc": "When enabled, notifications are signed and encrypted to this site’s dashboard for read-only viewing after email code or TOTP verification. Retained 7 days by default.",
   "accountArchiveQueueIdle": "Web archive is on; new notifications sync automatically after being saved.",
@@ -4411,6 +4411,6 @@
   "accountErrorRelayConsent": "Fnthink relay has not been consented on this device; cannot send",
   "accountErrorTrustedRequired": "Only a trusted device can handle this confirmation",
   "accountErrorConfirmNotPending": "This confirmation was already handled or has expired",
-  "accountErrorTargetNotAuthorized": "The target device is not paired with this device, and quick L1 is off on the target",
+  "accountErrorTargetNotAuthorized": "Target has not authorized the sender in Fnthink pairing (quick L1 also needs quick L1 enabled on target)",
   "accountErrorGeneric": "Operation failed ({code})"
 }

@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/routes/account.js
- * @fileVersion 6
+ * @fileVersion 7
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -82,7 +82,7 @@ const MESSAGES = {
   invalid_request_payload: '请求内容格式不正确',
   request_not_found: '请求不存在或已过期',
   request_already_finished: '请求已经结束，不能重复回传结果',
-  target_not_authorized: '目标设备与发送端尚未授权，且目标未开启同账号快捷 L1',
+  target_not_authorized: '目标设备尚未在幻念配对中授权发送端（快捷 L1 还需目标开启同账号快捷 L1）',
   trusted_device_required: '仅可信设备可以处理该确认请求',
   trusted_confirmation_required: '该操作需要可信设备确认',
   trusted_confirmation_pending: '等待可信设备确认',
@@ -2790,10 +2790,11 @@ router.post(
     } catch (_) {
       return fail(res, 503, 'invalid_request');
     }
+    // S7 选项 A（2026-12-26 拍板）：message 与 l1 一律要求目标在幻念数据面已授权发送端
+    // （grantsBy）。same_account_l1 只是目标侧对「网页快捷 L1」的附加开关，绝不豁免配对 ——
+    // 数据面 sendNotice 同样按 grantsBy 判授权，若在此豁免建单，只会在发送端执行时 not-paired 空等超时。
     const grant = peerGrantFor(contract, targetCode, senderCode);
-    if (kind === 'message') {
-      if (!grant) return fail(res, 403, 'target_not_authorized');
-    } else if (!target.same_account_l1 && !grant) {
+    if (!grant || (kind === 'l1' && !target.same_account_l1)) {
       return fail(res, 403, 'target_not_authorized');
     }
 
