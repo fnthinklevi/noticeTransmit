@@ -31,10 +31,10 @@
 | Gradle | 9.9.4 | 见 `android/gradle/wrapper/gradle-wrapper.properties`；请始终用 `./gradlew`，不要用系统 gradle |
 | Kotlin | 2.5.0 | 由 AGP 内置 Kotlin 编译；`settings.gradle.kts` 的 KGP 声明带 `apply false`，只做编译器版本钉 |
 | JDK | 21 | AGP 9.x 要求；`compileOptions` 与 `jvmTarget` 均为 21 |
-| Android SDK | compileSdk 37 / targetSdk 37 / minSdk 24 | `minSdk = flutter.minSdkVersion`（Flutter 3.47 即 24） |
+| Android SDK | compileSdk 37 / targetSdk 37 / minSdk 24 | `minSdk = flutter.minSdkVersion`（Flutter 3.50 即 24） |
 | Node.js | **24 LTS** | `server/package.json` 的 `engines.node = ">=24"`；CI 与生产（pm2）同为 24。**旧文档中的「Node 18+ / 20」已失效** |
 | ktlint | 1.8.0 | 独立 CLI，首次运行由 `check_format.sh` 自动下载到 `~/.cache/ktlint`；规则见仓库根 `.editorconfig` |
-| Prettier | 3.9.8 | `server/` 的 devDependency，经 `npm run format` / `npm run format:check` 调用 |
+| Prettier | 3.10.3 | `server/` 的 devDependency，经 `npm run format` / `npm run format:check` 调用 |
 
 环境准备：
 
@@ -116,7 +116,7 @@ bash .github/scripts/check_format.sh --fix    # 就地格式化（三路一并�
 |------|------|----------------|
 | Dart | `dart format`（Flutter SDK 自带） | `lib test`（注意：不止 `lib/`） |
 | Kotlin | ktlint 1.8.0 独立 CLI（fat jar，不侵入 `build.gradle.kts`） | `android/app/src/**/*.kt`，规则见仓库根 `.editorconfig` |
-| 服务端 JS | Prettier 3.9.8 | 复用 `server/package.json` 的 `format` / `format:check`（作用域见 `server/.prettierignore`） |
+| 服务端 JS | Prettier 3.10.3 | 复用 `server/package.json` 的 `format` / `format:check`（作用域见 `server/.prettierignore`） |
 
 > `.editorconfig` 刻意关掉了 ktlint 的换行/续行类规则。原因见第 8.3 节：本仓库有大量
 > 「按源文本断言」的静态守卫，格式化重排代码会直接改掉守卫的断言语义。
@@ -234,8 +234,8 @@ PR / fork 场景判红、要求本地 `--fix`。不要再手抄数字，也不�
 | 服务端契约测试（jest） | 1061 例 <!--k:jest_tests--> |
 | 服务端测试套件数 | 54 套件 <!--k:jest_suites--> |
 | l10n 词条（zh；en 同数锁定） | 2118 条 <!--k:l10n_keys--> |
-| Dart 源码行数（lib/） | 109660 行 <!--k:dart_loc_lib--> |
-| Dart 测试行数（test/） | 109920 行 <!--k:dart_loc_test--> |
+| Dart 源码行数（lib/） | 109654 行 <!--k:dart_loc_lib--> |
+| Dart 测试行数（test/） | 109915 行 <!--k:dart_loc_test--> |
 | Kotlin 源码行数（android main） | 30055 行 <!--k:kotlin_loc_main--> |
 | Kotlin 测试行数（android test） | 24133 行 <!--k:kotlin_loc_test--> |
 | 应用版本（pubspec） | 1.6.13+226 <!--k:app_version--> |

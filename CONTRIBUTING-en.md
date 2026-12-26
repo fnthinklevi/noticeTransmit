@@ -31,10 +31,10 @@ This project uses **AGP 9.5.3 + Gradle 9.9.4**, which imposes explicit toolchain
 | Gradle | 9.9.4 | See `android/gradle/wrapper/gradle-wrapper.properties`; always use `./gradlew`, never a system Gradle |
 | Kotlin | 2.5.0 | Compiled by AGP built-in Kotlin; the KGP declaration in `settings.gradle.kts` carries `apply false` and only pins the compiler version |
 | JDK | 21 | Required by AGP 9.x; `compileOptions` and `jvmTarget` are both 21 |
-| Android SDK | compileSdk 37 / targetSdk 37 / minSdk 24 | `minSdk = flutter.minSdkVersion` (24 on Flutter 3.47) |
+| Android SDK | compileSdk 37 / targetSdk 37 / minSdk 24 | `minSdk = flutter.minSdkVersion` (24 on Flutter 3.50) |
 | Node.js | **24 LTS** | `server/package.json` declares `engines.node = ">=24"`; CI and production (pm2) both run 24. **Older "Node 18+ / 20" instructions are obsolete** |
 | ktlint | 1.8.0 | Standalone CLI; the fat jar is auto-downloaded to `~/.cache/ktlint` by `check_format.sh`; rules live in the repo-root `.editorconfig` |
-| Prettier | 3.9.8 | A `server/` devDependency, invoked via `npm run format` / `npm run format:check` |
+| Prettier | 3.10.3 | A `server/` devDependency, invoked via `npm run format` / `npm run format:check` |
 
 Preparation:
 
@@ -116,7 +116,7 @@ It covers three toolchains:
 |----------|------|----------------|
 | Dart | `dart format` (shipped with the Flutter SDK) | `lib test` (note: not just `lib/`) |
 | Kotlin | ktlint 1.8.0 standalone CLI (fat jar; does not touch `build.gradle.kts`) | `android/app/src/**/*.kt`, rules in the repo-root `.editorconfig` |
-| Server JS | Prettier 3.9.8 | reuses `server/package.json`'s `format` / `format:check` (scope in `server/.prettierignore`) |
+| Server JS | Prettier 3.10.3 | reuses `server/package.json`'s `format` / `format:check` (scope in `server/.prettierignore`) |
 
 > `.editorconfig` deliberately disables ktlint's wrapping rules. The reason is in Section 8.3: this
 > repo has many "read the source file and assert on its text" guards, and re-wrapping code would
@@ -248,8 +248,8 @@ Do not copy numbers by hand, and do not keep a second readings list anywhere els
 | Server contract tests (jest) | 1061 <!--k:jest_tests--> |
 | Server test suites | 54 <!--k:jest_suites--> |
 | l10n keys (zh; en locked to same count) | 2118 <!--k:l10n_keys--> |
-| Dart lines (lib/) | 109660 <!--k:dart_loc_lib--> |
-| Dart test lines (test/) | 109920 <!--k:dart_loc_test--> |
+| Dart lines (lib/) | 109654 <!--k:dart_loc_lib--> |
+| Dart test lines (test/) | 109915 <!--k:dart_loc_test--> |
 | Kotlin lines (android main) | 30055 <!--k:kotlin_loc_main--> |
 | Kotlin test lines (android test) | 24133 <!--k:kotlin_loc_test--> |
 | App version (pubspec) | 1.6.13+226 <!--k:app_version--> |

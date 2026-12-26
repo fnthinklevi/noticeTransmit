@@ -276,24 +276,24 @@ L1 只做上述六项只读查询，不改设置，也不读通知原文 / 短�
 | 本地数据库 | sqflite_sqlcipher (^3.4.1) · SQLCipher AES-256 · schema v31 / 12 张表 |
 | 键值存储 | shared_preferences (^2.5.6) · flutter_secure_storage (^10.3.1，自带 vendored 加密实现) · 原生 SecurePrefs 走 androidx.security 1.1.0 |
 | 原生服务 | Kotlin 2.5.0（Android），主源码 121 个 Kotlin 文件 |
-| 网络请求 | http（Dart） / OkHttp 5.5.0（Kotlin） |
-| 邮件发送 | com.sun.mail:android-mail 1.6.7（SMTP） |
+| 网络请求 | http（Dart） / OkHttp 5.5.1（Kotlin） |
+| 邮件发送 | com.sun.mail:android-mail 1.6.8（SMTP） |
 | 通知监听 | NotificationListenerService |
 | 后台保活 | Foreground Service + 长轮询 / SSE 门铃（空闲 `/poll` hold 25s；`/stream` 健康时轮询空闲退到 300s；屏幕灭且「锁屏持续接收」开启时由服务持 `PARTIAL_WAKE_LOCK`）；电量白名单 + 开机自启 |
-| 后台任务 | workmanager ^0.10.10（每日归档 + 兜底唤醒） |
+| 后台任务 | workmanager ^0.10.11（每日归档 + 兜底唤醒） |
 | 协程 | kotlinx.coroutines（SupervisorJob + Dispatchers.IO） |
 | 跨端通信 | MethodChannel `com.fnthink.notice/notification`（154 个方法 · 9 个 ChannelHandler + 2 个 Worker + 常驻服务引擎 3 个回报口） |
 | **协议契约** | `server/protocol/fnthink-v1.json`（单一真值，随服务端一起部署）＋ `protocol/fnthink-vectors-v1.json`（跨端向量表） |
 | **共享协议包** | `packages/fnthink_push`（30 个 Dart 文件：lib 16 + test 14，两端与 CLI 共读同一份契约与向量） |
 | **身份与签名** | Ed25519（AndroidKeyStore 硬件背书，API 33+；30–32 走 KeyStore 包裹软件密钥） |
 | 国际化 | gen-l10n + ARB（zh / en 各 2118 词条） |
-| 崩溃统计 | 腾讯 Bugly 4.1.9.3（默认关闭） |
+| 崩溃统计 | 腾讯 Bugly 4.1.9.7（默认关闭） |
 | 服务端 | Node.js 24 LTS（`engines: >=24`）+ Express 5.x（Token 鉴权 + 二步验证 + 幻念协议面）/ GitHub Pages 静态部署 |
 | 服务端依赖 | bcryptjs · cors · dotenv · express · otplib · qrcode |
-| TOTP / 密码哈希 | otplib (^13.0.1) / bcryptjs (^3.0.3) |
+| TOTP / 密码哈希 | otplib (^13.6.0) / bcryptjs (^3.0.3) |
 | 数据加密 | Node.js crypto（AES-256-GCM）/ AndroidKeyStore + flutter_secure_storage |
 | 构建工具 | Gradle 9.9.4 + AGP 9.5.3 + JDK 21 · minSdk 24 / compileSdk 37 / targetSdk 37 · Kotlin 由 AGP 内置编译（Kotlin 2.5.0 走 classpath 钉版） |
-| 代码质量 | flutter_lints ^6.0.0 · dart format · ktlint 1.8.0 · prettier 3.9.8 · Android lint（含 baseline） |
+| 代码质量 | flutter_lints ^6.0.0 · dart format · ktlint 1.8.0 · prettier 3.10.3 · Android lint（含 baseline） |
 | 测试 | flutter test（Dart 单测）· JUnit（Kotlin JVM 单测）· jest + supertest（服务端契约测试）· integration_test（例数见「质量保障与 CI」的读数表） |
 | CI/CD | GitHub Actions（analyze / build-apk / integration_test / deploy-pages） |
 | APK 签名 | Gradle signingConfig：V1+V2+V3 全开，密钥仅由环境变量或 `android/key.properties` 注入 |
@@ -408,7 +408,7 @@ noticeTransmit/
 
 | 工具 | 最低版本 | 推荐版本 | 说明 |
 |------|----------|----------|------|
-| **Flutter SDK** | 3.50.4 | 3.47.x stable | 三份 CI workflow 与本地同钉 3.50.4 |
+| **Flutter SDK** | 3.50.4 | 3.50.x stable | 三份 CI workflow 与本地同钉 3.50.4 |
 | **Dart SDK** | 3.14.0 | 3.14.4 | `pubspec.yaml` 声明 `sdk: ^3.14.0`，随 Flutter 3.50.4 自带 |
 | **Android Gradle Plugin (AGP)** | 9.5.3 | 9.5.3 | 项目已配置 |
 | **Gradle** | 9.9.4 | 9.9.4 | 项目已配置（gradle-wrapper.properties） |
@@ -420,7 +420,7 @@ noticeTransmit/
 
 #### 版本兼容性说明
 
-- **Flutter 3.47 以下版本**：`pubspec.yaml` 的 `sdk: ^3.14.0` 会在 `pub get` 阶段直接拒绝。请先执行 `flutter upgrade`。
+- **Flutter 3.50 以下版本**：`pubspec.yaml` 的 `sdk: ^3.14.0` 会在 `pub get` 阶段直接拒绝。请先执行 `flutter upgrade`。
 - **AGP 8.x 及以下**：本项目已迁移到 AGP 9.x，无法降级使用。
 - **Kotlin**：编译由 **AGP 9 的内置 Kotlin** 承担，项目侧不 apply KGP。`settings.gradle.kts` 仍声明 `org.jetbrains.kotlin.android` 2.5.0 但带 `apply false`，只做 classpath 版本钉（AGP 9.5.3 自带的是 2.2.10）。
 - **`android.newDsl=false` 兼容开关已移除**：Flutter 3.50 的 Gradle 插件已改用 Variant API，`file_picker 13.6.3` 带入的 `android_file_picker 2.4.1` 也已改用新 `LibraryExtension`，因此项目改用 AGP 新 DSL。`android.builtInKotlin=true` 仍必须显式写 —— Flutter migrator 只看这个 key 在不在，缺了就回写 `false`。
@@ -451,7 +451,7 @@ cd android && ./gradlew :app:lintDebug
 # 服务端契约测试（需 Node.js 24 LTS）
 cd server && npm ci && npm test
 
-# 三路格式校验（dart format + ktlint 1.8.0 + prettier 3.9.8；加 --fix 就地格式化）
+# 三路格式校验（dart format + ktlint 1.8.0 + prettier 3.10.3；加 --fix 就地格式化）
 bash .github/scripts/check_format.sh
 
 # 版本与文档一致性闸门
@@ -497,8 +497,8 @@ push 到仓库本体时漂移由 CI 自动校平并回写（`--fix`），PR / fo
 | 服务端契约测试（jest） | 1061 例 <!--k:jest_tests--> |
 | 服务端测试套件数 | 54 套件 <!--k:jest_suites--> |
 | l10n 词条（zh；en 同数锁定） | 2118 条 <!--k:l10n_keys--> |
-| Dart 源码行数（lib/） | 109660 行 <!--k:dart_loc_lib--> |
-| Dart 测试行数（test/） | 109920 行 <!--k:dart_loc_test--> |
+| Dart 源码行数（lib/） | 109654 行 <!--k:dart_loc_lib--> |
+| Dart 测试行数（test/） | 109915 行 <!--k:dart_loc_test--> |
 | Kotlin 源码行数（android main） | 30055 行 <!--k:kotlin_loc_main--> |
 | Kotlin 测试行数（android test） | 24133 行 <!--k:kotlin_loc_test--> |
 | 应用版本（pubspec） | 1.6.13+226 <!--k:app_version--> |
@@ -516,7 +516,7 @@ push 到仓库本体时漂移由 CI 自动校平并回写（`--fix`），PR / fo
 - **`build-apk.yml`（`v*` tag 或手动触发）** —— 前置 analyze → **4 架构 APK 构建**（arm64 ≈ 29MB / arm32 ≈ 25MB / x86_64 ≈ 31MB / all ≈ 80MB）→ 签名 → ABI 纯净度双闸 → **自动创建 GitHub Release**（中英双语 changelog + 4 个 APK assets）
 - **`integration_test.yml`（发版后必跑 + 每周二 03:00 UTC）** —— 双 job：① device-basic（smoke 4 例硬闸门 + connectedAndroidTest 软警告）；② walkthrough（release_walkthrough_test.dart **24 步全功能点击闸门**，覆盖历史页/三族通道 CRUD/规则约束/备份往返）。v1.6.6 起首次全绿（Run #24）
 - **`deploy-pages.yml`（`server/public/**` 或 `server/data/version.json` 变更 / 手动触发）** —— 零运维静态版本源发布
-- **格式统一** —— `.github/scripts/check_format.sh` 本地与 CI 跑同一支：`dart format` + ktlint 1.8.0 + prettier 3.9.8
+- **格式统一** —— `.github/scripts/check_format.sh` 本地与 CI 跑同一支：`dart format` + ktlint 1.8.0 + prettier 3.10.3
 - **版本一致性闸门** —— `.github/scripts/check_version_consistency.sh` 比对 `pubspec.yaml` / `update_manager.dart` / `MainActivity.kt` / `server/data/version.json` 四处版本与 build 号，并校验 `version.json` 的 sha256 字段完备性、官网 i18n 覆盖、README 依赖标注与 zh/en ARB 键集合一致
 - **本地发版预检** —— `.github/scripts/release_local.sh <A.B.C>`：版本一致性 → format/analyze → 4 个架构 APK 构建与纯净度验证 → version.json 的 fileSize/sha256 回填 → 徽章与 update.md 缺项检查
 

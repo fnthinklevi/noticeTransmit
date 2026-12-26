@@ -270,24 +270,24 @@ What comes back is an ordinary message (with receipts, stored in both sides’ m
 | Local Database | sqflite_sqlcipher (^3.4.1) · SQLCipher AES-256 · schema v31 / 12 tables |
 | Key-Value Storage | shared_preferences (^2.5.6) · flutter_secure_storage (^10.3.1, ships a vendored crypto implementation) · native SecurePrefs uses androidx.security 1.1.0 |
 | Native Service | Kotlin 2.5.0 (Android), 121 Kotlin files in the main sourceset |
-| HTTP Client | http (Dart) / OkHttp 5.5.0 (Kotlin) |
-| Email Sending | com.sun.mail:android-mail 1.6.7 (SMTP) |
+| HTTP Client | http (Dart) / OkHttp 5.5.1 (Kotlin) |
+| Email Sending | com.sun.mail:android-mail 1.6.8 (SMTP) |
 | Notification Listening | NotificationListenerService |
 | Background Survival | Android native Foreground Service + long polling / SSE doorbell (idle `/poll` holds 25 s; polling falls back to 300 s while `/stream` is healthy; the service holds a `PARTIAL_WAKE_LOCK` while the screen is off and "keep receiving while locked" is on) + battery whitelist + boot auto-start |
-| Background Tasks | workmanager ^0.10.10 (daily archive + wake-up fallback) |
+| Background Tasks | workmanager ^0.10.11 (daily archive + wake-up fallback) |
 | Coroutines | kotlinx.coroutines (SupervisorJob + Dispatchers.IO) |
 | Cross-platform Communication | MethodChannel `com.fnthink.notice/notification` (154 methods · 9 ChannelHandlers + 2 workers + 3 resident service-engine reporting entries) |
 | **Protocol Contract** | `server/protocol/fnthink-v1.json` (single source of truth, deployed with the server) + `protocol/fnthink-vectors-v1.json` (cross-side vectors) |
 | **Shared Protocol Package** | `packages/fnthink_push` (30 Dart files: 16 in lib + 14 tests; both ends and the CLI read one contract and one vector table) |
 | **Identity & Signature** | Ed25519 (AndroidKeyStore-backed, API 33+; 30–32 use a KeyStore-wrapped software key) |
 | Internationalization | gen-l10n + ARB (zh / en key sets locked together in CI) |
-| Crash Statistics | Tencent Bugly 4.1.9.3 (off by default) |
+| Crash Statistics | Tencent Bugly 4.1.9.7 (off by default) |
 | Server | Node.js 24 LTS (`engines: >=24`) + Express 5.x (token auth + two-step verification + the Fnthink protocol surface) / GitHub Pages static deploy |
 | Server Dependencies | bcryptjs · cors · dotenv · express · otplib · qrcode |
-| TOTP / Password Hashing | otplib (^13.0.1) / bcryptjs (^3.0.3) |
+| TOTP / Password Hashing | otplib (^13.6.0) / bcryptjs (^3.0.3) |
 | Data Encryption | Node.js crypto (AES-256-GCM) / AndroidKeyStore + flutter_secure_storage |
 | Build Tools | Gradle 9.9.4 + AGP 9.5.3 + JDK 21 · minSdk 24 / compileSdk 37 / targetSdk 37 · Kotlin compiled by AGP built-in Kotlin (2.5.0 pinned on the classpath) |
-| Code Quality | flutter_lints ^6.0.0 · dart format · ktlint 1.8.0 · prettier 3.9.8 · Android lint (with baseline) |
+| Code Quality | flutter_lints ^6.0.0 · dart format · ktlint 1.8.0 · prettier 3.10.3 · Android lint (with baseline) |
 | Testing | flutter test (Dart unit tests) · JUnit (Kotlin JVM unit tests) · jest + supertest (server contract tests) · integration_test (counts in the readings table under "Quality & CI") |
 | CI/CD | GitHub Actions (analyze / build-apk / integration_test / deploy-pages) |
 | APK Signing | Gradle signingConfig: V1+V2+V3 all enabled (`enableV1/V2/V3Signing`); keys injected only via env vars or `android/key.properties` |
@@ -404,7 +404,7 @@ noticeTransmit/
 
 | Tool | Minimum Version | Recommended Version | Description |
 |------|----------------|--------------------|-------------|
-| **Flutter SDK** | 3.50.4 | 3.47.x stable | All three CI workflows and local dev pin 3.50.4 |
+| **Flutter SDK** | 3.50.4 | 3.50.x stable | All three CI workflows and local dev pin 3.50.4 |
 | **Dart SDK** | 3.14.0 | 3.14.4 | `pubspec.yaml` declares `sdk: ^3.14.0`, bundled with Flutter 3.50.4 |
 | **Android Gradle Plugin (AGP)** | 9.5.3 | 9.5.3 | Already configured in project |
 | **Gradle** | 9.9.4 | 9.9.4 | Already configured (see gradle-wrapper.properties) |
@@ -416,7 +416,7 @@ noticeTransmit/
 
 #### Version Compatibility Notes
 
-- **Flutter below 3.47**: `sdk: ^3.14.0` in `pubspec.yaml` rejects the SDK at `pub get`. Please run `flutter upgrade`.
+- **Flutter below 3.50**: `sdk: ^3.14.0` in `pubspec.yaml` rejects the SDK at `pub get`. Please run `flutter upgrade`.
 - **AGP 8.x and below**: This project has migrated to AGP 9.x, cannot be downgraded.
 - **Kotlin**: compilation is handled by **AGP 9 built-in Kotlin**; the project does not apply KGP. `settings.gradle.kts` still declares `org.jetbrains.kotlin.android` 2.5.0 with `apply false`, purely as a classpath version pin (AGP 9.5.3 bundles 2.2.10).
 - **`android.newDsl=false` compatibility switch has been removed**: Flutter 3.50's Gradle plugin already uses the Variant API, and `android_file_picker 2.4.1` pulled in by `file_picker 13.6.3` also uses the new `LibraryExtension`, so the project now uses the new AGP DSL. `android.builtInKotlin=true` must still be written explicitly — Flutter's migrator only checks whether the key exists and writes `false` back otherwise.
@@ -452,7 +452,7 @@ cd android && ./gradlew :app:lintDebug
 # Server HTTP contract tests (requires Node.js 24 LTS)
 cd server && npm ci && npm test
 
-# Three-way format check (dart format + ktlint 1.8.0 + prettier 3.9.8; add --fix to rewrite files)
+# Three-way format check (dart format + ktlint 1.8.0 + prettier 3.10.3; add --fix to rewrite files)
 bash .github/scripts/check_format.sh
 
 # Version & documentation consistency gate
@@ -499,8 +499,8 @@ committed back (`--fix`), while PR / fork runs fail the build and ask for a loca
 | Server contract tests (jest) | 1061 <!--k:jest_tests--> |
 | Server test suites | 54 <!--k:jest_suites--> |
 | l10n keys (zh; en locked to same count) | 2118 <!--k:l10n_keys--> |
-| Dart lines (lib/) | 109660 <!--k:dart_loc_lib--> |
-| Dart test lines (test/) | 109920 <!--k:dart_loc_test--> |
+| Dart lines (lib/) | 109654 <!--k:dart_loc_lib--> |
+| Dart test lines (test/) | 109915 <!--k:dart_loc_test--> |
 | Kotlin lines (android main) | 30055 <!--k:kotlin_loc_main--> |
 | Kotlin test lines (android test) | 24133 <!--k:kotlin_loc_test--> |
 | App version (pubspec) | 1.6.13+226 <!--k:app_version--> |
@@ -518,7 +518,7 @@ committed back (`--fix`), while PR / fork runs fail the build and ask for a loca
 - **`build-apk.yml` (on `v*` tags or manual)** — pre-flight analyze -> **4-ABI APK build** (arm64 ≈ 29MB / arm32 ≈ 25MB / x86_64 ≈ 31MB / all ≈ 80MB) -> sign -> ABI purity double gate -> **auto-creates GitHub Release** (bilingual changelog + 4 APK assets)
 - **`integration_test.yml` (post-release mandatory + Tue 03:00 UTC weekly)** — two jobs: ① device-basic (smoke 4 cases hard gate + connectedAndroidTest soft warning); ② walkthrough (release_walkthrough_test.dart **24-step full-feature click gate**, covering history page / three channel families / rules engine / backup round-trip). First fully green on Run #24 after v1.6.6 fix round
 - **`deploy-pages.yml` (on changes to `server/public/**` or `server/data/version.json`, or manual)** — zero-maintenance static version source publishing
-- **Format unification** — `.github/scripts/check_format.sh` is the same script locally and in CI: `dart format` + ktlint 1.8.0 (rules in `.editorconfig`) + prettier 3.9.8 (config in `server/.prettierrc`)
+- **Format unification** — `.github/scripts/check_format.sh` is the same script locally and in CI: `dart format` + ktlint 1.8.0 (rules in `.editorconfig`) + prettier 3.10.3 (config in `server/.prettierrc`)
 - **Version consistency gate** — `.github/scripts/check_version_consistency.sh` compares version & build across `pubspec.yaml` / `update_manager.dart` / `MainActivity.kt` / `server/data/version.json`, and additionally validates the sha256 fields of `version.json`, website i18n coverage, README dependency annotations and the zh/en ARB key sets
 - **Local release pre-flight** — `.github/scripts/release_local.sh <A.B.C>`: version consistency -> format/analyze -> 4-ABI APK builds & purity checks -> fileSize/sha256 back-fill into version.json -> badge and update.md completeness checks
 
