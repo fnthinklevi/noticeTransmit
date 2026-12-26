@@ -1620,3 +1620,119 @@ expiresAt receipt receiptSentAt hasBody targetLastSeenAt trail trailDropped`。
   推送站点只放两个 location、`map/log_format` 脱敏要放 `http` 段、运行目录与 `.env` 的坑、3456 不放行。
 - 2026-09-28：首版。对应提交 `c42e154`→`0e8d520`→`2084f2c`→`247ba35`（README 去真实域名、加装章节、部署形态两章）与更早的 #130-A1/A2/A3（契约新增 `limits` 字段、改名两个键、加 413/400、加 `requestBodyMaxBytes`）。
 - ⚠ 遗留：设备侧 fnthink 客户端（#126）未做；公网面上线后只有探针流量。
+
+---
+
+## 10. 账号体系第一期部署（2026-12-26）
+
+> 适用范围：`server/` 新增的可选账号模块 + 官网账号入口/个人中心（`account.html`）。
+> 两站各自独立部署一套：`.com`（成都）与 `.top`（洛杉矶）各自独立的 `.env`、SQLite、密钥与会话，**不共享、不跨站复制**。
+> 本期**不改 Android App**；Android 登录/设备绑定/状态上报是第二期。
+
+### 10.0 本期部署物
+
+- 服务端新增：`server/lib/account/{config,db,security,mailer,captcha}.js`、`server/lib/routes/account.js`；`server/lib/app.js` 挂载 `/api/account/*`；`server/lib/middleware.js` 为 `account.html` 下发分站 CSP、`/api/account/*` 统一 `Cache-Control: no-store`。
+- 新增依赖：`nodemailer`（标准 SMTP 发信）、`capjs-core`（`.com` 内嵌 Cap 校验）；账号库用 Node 内置 `node:sqlite`，**不需要**原生编译 SQLite 依赖。生产 Node 必须 **24 LTS**（`server/package.json` `engines.node >= 24`）。
+- 官网静态资源：`server/public/account.html`、`account.css`、`account.js`、`account-entry.js`，以及随仓库自带的 `cap-widget.js` / `cap-pako.js` / `cap-wasm/cap_wasm_bg.wasm` / `cap-wasm/hashwx.wasm`；`index.html` 顶栏、移动菜单、页脚三处入口与 `i18n.js` 词条。
+
+### 10.1 上传前本地复核（本机）
+
+```bash
+cd server
+npm run server:verify     # 应为：48 个文件头块最新 + 清单一致（v1.6.13）
+npm test                  # 应为：56 套 / 1104 例全绿（账号 32 + 设备 11 例含在内）
+```
+
+上传 `server/` 时照旧排除 `.env`、`data/`、`node_modules/`（现有上传清单已排除，**不要覆盖线上 `data/`**）；`server/protocol/fnthink-v1.json` 一起上传。上传后在服务器上安装依赖：
+
+```bash
+cd /opt/update-server      # 按你现有实际目录
+npm ci --omit=dev          # 或 npm install --omit=dev；lockfile 已更新，必须安装新增两个依赖
+```
+
+确认线上 `node -v` 为 `v24.x`（`node:sqlite` 在 Node 24 可用；本机开发 Node 22 仅用于测试）。
+
+### 10.2 两站 `.env` 配置（各自一份，切勿提交）
+
+在每站现有 `.env` 上补变量（**不要删除/覆盖已有的 `PORT`、`ADMIN_TOKEN_HASH`、`ENCRYPTION_KEY`、`TRUST_PROXY` 等**）：
+
+```env
+# ── 公共（两站各自填）──
+NODE_ENV=production
+ACCOUNT_SITE_URL=https://notice.fnthink.com     # .top 填 https://notice.fnthink.top；末尾不要带斜杠
+ACCOUNT_REGISTRATION_MODE=invite                 # open 公开 / invite 邀请制 / closed 关闭
+ACCOUNT_INVITE_CODE=<高熵随机串，每站独立，例如 openssl rand -hex 24 的输出>
+
+# 通用标准 SMTP（七个变量，适配任意服务商；host/port/user/password/from 任一缺即拒绝发信）
+SMTP_HOST=<smtp.example.com>
+SMTP_PORT=465
+SMTP_SECURE=true                                 # 465 隐式 SSL 填 true；587 STARTTLS 填 false
+SMTP_USER=<登录用户名/完整邮箱>
+SMTP_PASSWORD=<授权码/应用专用密码/SMTP API Key>
+SMTP_FROM=<已验证发件地址>
+SMTP_FROM_NAME=通知推送助手
+```
+
+`.com`（成都，Cap 内嵌）追加：
+
+```env
+CAPTCHA_PROVIDER=cap
+CAPTCHA_SECRET=<至少 32 字节随机串，例如 openssl rand -hex 32；两站不可相同>
+# CAPTCHA_SITE_KEY 留空；CAPTCHA_VERIFY_URL 留空
+```
+
+`.top`（洛杉矶，Cloudflare Turnstile Free）追加：
+
+```env
+CAPTCHA_PROVIDER=turnstile
+CAPTCHA_SITE_KEY=<Cloudflare Turnstile site key>
+CAPTCHA_SECRET=<Cloudflare Turnstile secret>
+# CAPTCHA_VERIFY_URL 留空（默认 https://challenges.cloudflare.com/turnstile/v0/siteverify）
+```
+
+要点：
+
+- **`CAPTCHA_PROVIDER=off` 只允许本地开发/测试**：`NODE_ENV=production` 下 `off` 或缺省一律按「未配置」fail closed，注册/登录风控需要验证码时返回 `503 captcha_misconfigured`。两站上线必须分别设为 `cap` / `turnstile`。
+- **`ENCRYPTION_KEY` 必须沿用该站已有的 64 位十六进制值并做好离线备份**：账号模块用 HKDF 域分隔派生 TOTP 子钥（不与管理员 OTP 共用）；丢失/更换后已启用的 TOTP 无法解密，需要重新绑定。`.com` 与 `.top` 各自独立，不能共用。
+- **邀请码**：`invite` 模式必须填写 `ACCOUNT_INVITE_CODE`（未填 fail closed：`invite_not_configured`）；换邀请码只需改 `.env` 重启，不影响已注册账号。以后公开注册只改 `ACCOUNT_REGISTRATION_MODE=open`。
+- **SMTP**：不绑定服务商；465 通常 `SMTP_SECURE=true`，587 通常 `false`（nodemailer 自动 STARTTLS 升级，不关闭证书校验）。发件域需在服务商后台配好 SPF/DKIM/DMARC；QQ/企业邮箱等需用授权码/客户端专用密码。`ACCOUNT_SITE_URL` 必须与用户实际访问的 HTTPS 域名一致，否则邮件里的验证/重置链接打不开。
+- **可选变量**：`ACCOUNT_DATA_DIR` / `ACCOUNT_DB_FILE` 可覆盖账号库位置；默认 `<DATA_DIR>/account/account.sqlite`（`DATA_DIR` 默认 `server/data`）。建议目录权限 `700`、库文件 `600`。
+- **Turnstile 后台**：在 Cloudflare Turnstile 为该站点添加 `notice.fnthink.top` 域名，填入上方 Site Key / Secret Key；Cap 不需要外部账号或公网服务。
+
+### 10.3 反向代理与 CDN 放行
+
+- 反代/CDN 必须让以下路径到达 Node（不要命中旧静态目录或 CDN 缓存）：`/account.html`、`/account.css`、`/account.js`、`/account-entry.js`、`/cap-widget.js`、`/cap-pako.js`、`/cap-wasm/*`、`/api/account/*`；WASM 需保持 `Content-Type: application/wasm`。
+- `/api/account/*` 禁止缓存（服务端已发 `Cache-Control: no-store`，CDN 侧仍建议对 `/api/account/*` 与 `/account.html` 设为不缓存/旁路）；放行 `POST/PATCH/DELETE`，请求体上限至少 64KB（现默认 `express.json` 1MB 足够）。
+- 保留 `Host` 与 `X-Forwarded-Proto: https`（Nginx 常规 `proxy_set_header`），并确认 `TRUST_PROXY` 与现有链路一致（Nginx 单层 1，Nginx+CDN 按实际跳数），否则登录风控 IP 桶与限流会按代理 IP 记账。
+- **EdgeOne（.com）**：不要对 `/api/account/*` 启用 EdgeOne 人机校验/频控挑战（会直接拦截提交）；若开启 HTML 自动注入/JS 优化，对 `account.html` 关闭，避免破坏页面 CSP；`/cap-wasm/*.wasm` 不要改写。
+- **Cloudflare（.top）**：不要对 `/api/account/*` 启用 Under Attack/Managed Challenge；对 `account.html` 关闭 Rocket Loader/Auto Minify；页面 CSP 已按 `CAPTCHA_PROVIDER=turnstile` 自动放行 `https://challenges.cloudflare.com` 脚本与 iframe。
+- 不要把 `.env` 放进任何静态目录；`server/data/` 不对外暴露。
+
+### 10.4 数据目录与备份
+
+- 首次启动自动创建 `<DATA_DIR>/account/` 与 `account.sqlite`（WAL 模式，同时会出现 `-wal` / `-shm`）；账号模块不写 `fnthink_devices.json` 等设备数据，两者物理隔离。
+- **升级不覆盖**：`data/account/` 属于线上持久数据，上传代码不得删除或覆盖；更换 `DATA_DIR` 前先迁移整个账号目录。
+- **备份**：停止服务后连同 `account.sqlite`、`-wal`、`-shm` 一起复制；或使用 sqlite3 CLI `.backup` 做在线一致备份。不要在服务运行中只拷贝主库文件。
+- 回滚：回退 `server/` 代码并重装旧 `package-lock` 即可；**保留 `data/account/` 与 `.env` 不动**（旧代码不认识新增变量不影响启动）；再次升级回来账号数据仍在。若回滚官网静态文件，一并回退 `public/account*` 与 `index.html`。
+
+### 10.5 上线验证清单（两站分别执行）
+
+1. 健康与配置：
+   ```bash
+   curl -s https://notice.fnthink.com/api/account/config
+   ```
+   预期：`registrationMode:"invite"`、`inviteRequired:true`、`mailConfigured:true`、`captcha.provider:"cap"` 且 `configured:true`、`siteUrl:"https://notice.fnthink.com"`；`.top` 对应 `provider:"turnstile"` 且有 `siteKey`。响应不得出现 `CAPTCHA_SECRET` / `SMTP_PASSWORD`。
+2. 响应头：
+   ```bash
+   curl -sI https://notice.fnthink.com/account.html | grep -i -E 'content-security-policy|cache-control'
+   curl -sI https://notice.fnthink.com/api/account/me | grep -i cache-control   # no-store；未登录 401
+   curl -sI https://notice.fnthink.com/cap-wasm/cap_wasm_bg.wasm | head -n 5    # 200 + application/wasm
+   ```
+3. 页面：打开 `/account.html` 登录表单正常；首页顶栏/移动菜单/页脚三处入口可见，未登录显示「账号登录」，登录后变「个人中心」（英文站 `Sign in` / `Account`）。
+4. 注册闭环（用你自己的邮箱）：注册页出现 Cap 组件（`.com`）或 Turnstile（`.top`）→ 邀请码正确 → 提交返回待验证 → 收到来自 `SMTP_FROM` 的验证邮件，链接域名正确 → 点击验证进入个人中心空态（提示 Android 暂未接入绑定）。
+5. 负向检查：错邀请码 `403 invite_invalid`；缺少/错误验证码 `400 captcha_required` / `captcha_invalid`；生产 `CAPTCHA_PROVIDER=off` 时注册 `503 captcha_misconfigured`（不要在两站线上保留 off）。
+6. 可选：连续输错密码一次后页面出现人机验证；开启 TOTP 后用动态码/恢复码登录；如实际发信失败，先看服务端日志中 `[account]` 前缀与 SMTP 连通性/授权码，再核对 `mailConfigured`。
+
+### 10.6 变更记录
+
+- 2026-12-26（第一期账号体系）：新增账号模块、官网账号页/个人中心与入口、测试 43 例（服务端全量 56 套 / 1104 例）；新增变量见 §10.2；生产 `CAPTCHA_PROVIDER=off` 改为 fail closed。
