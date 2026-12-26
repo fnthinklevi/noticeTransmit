@@ -199,8 +199,8 @@ button, input { font: inherit; }
 .snapshot-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-bottom: 8px; font-size: 13px; color: var(--ink-dim); }
 .snapshot-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; margin: 0; font-size: 13px; }
 .snapshot-row { display: flex; justify-content: space-between; gap: 10px; padding: 5px 8px; border-radius: 7px; background: rgba(255, 255, 255, 0.028); min-width: 0; }
-.snapshot-row dt { color: var(--ink-dim); font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
-.snapshot-row dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.snapshot-row dt { color: var(--ink-dim); font-size: 12.5px; flex-shrink: 0; }
+.snapshot-row dd { margin: 0; text-align: right; overflow-wrap: anywhere; min-width: 0; }
 .trust-badge-slot { display: inline-flex; }
 .trust-actions { margin-top: 10px; }
 .trust-editor-form { margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--line-soft); }

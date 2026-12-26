@@ -135,6 +135,57 @@
       snapshot: '最新状态',
       snapshotEmpty: '尚未收到状态上报。',
       updatedAt: '更新于 {time}',
+      snapModel: '型号',
+      snapBrand: '品牌',
+      snapManufacturer: '厂商',
+      snapOsVersion: '系统版本',
+      snapNetwork: '网络',
+      snapNetworkValidated: '网络可用',
+      snapNetworkMetered: '按流量计费',
+      snapNetworkDown: '下行带宽',
+      snapNetworkUp: '上行带宽',
+      snapCellularDbm: '蜂窝信号强度',
+      snapCellularLevel: '蜂窝信号格数',
+      snapWifiRssi: 'Wi-Fi 信号强度',
+      snapBattery: '电量',
+      snapCharging: '正在充电',
+      snapChargingState: '充电状态',
+      snapBatteryTemp: '电池温度',
+      snapStorage: '存储空间',
+      snapStorageTotal: '总存储',
+      snapStorageFree: '可用存储',
+      snapMemory: '内存',
+      snapMemoryTotal: '总内存',
+      snapMemoryAvailable: '可用内存',
+      snapBrightness: '屏幕亮度',
+      snapUptime: '已运行时长',
+      snapCapturedAt: '采集时间',
+      snapOnlineState: '在线状态',
+      snapYes: '是',
+      snapNo: '否',
+      snapStateCharging: '充电中',
+      snapStateFull: '已充满',
+      snapStateNotCharging: '未充电',
+      snapStateDischarging: '放电中',
+      snapNetWifi: 'Wi-Fi',
+      snapNetCellular: '蜂窝数据',
+      snapNetVpn: 'VPN',
+      snapNetEthernet: '以太网',
+      snapNetNone: '未联网',
+      snapNetOther: '其他网络',
+      snapModeAuto: '自动',
+      snapModeManual: '手动',
+      snapOsWithSdk: 'Android {version}（API {sdk}）',
+      snapOsOnly: 'Android {version}',
+      snapSdkOnly: 'Android SDK {sdk}',
+      snapUptimeDhms: '{d} 天 {h} 小时 {m} 分',
+      snapUptimeHm: '{h} 小时 {m} 分',
+      snapUptimeM: '{m} 分钟',
+      snapStorageCombined: '已用 {used} GB / 共 {total} GB',
+      snapMemoryCombined: '可用 {avail} GB / 共 {total} GB',
+      snapBrightnessCombined: '{pct}%（{mode}）',
+      archiveEmailCodePlaceholder: '6 位验证码',
+      archiveTotpCodePlaceholder: '动态码或恢复码',
       registeredName: '设备名',
       addressCode: '地址码',
       boundAt: '绑定时间',
@@ -336,6 +387,57 @@
       snapshot: 'Latest status',
       snapshotEmpty: 'No status report received yet.',
       updatedAt: 'Updated {time}',
+      snapModel: 'Model',
+      snapBrand: 'Brand',
+      snapManufacturer: 'Manufacturer',
+      snapOsVersion: 'System version',
+      snapNetwork: 'Network',
+      snapNetworkValidated: 'Internet reachable',
+      snapNetworkMetered: 'Metered connection',
+      snapNetworkDown: 'Downlink bandwidth',
+      snapNetworkUp: 'Uplink bandwidth',
+      snapCellularDbm: 'Cellular signal',
+      snapCellularLevel: 'Signal level',
+      snapWifiRssi: 'Wi-Fi signal',
+      snapBattery: 'Battery',
+      snapCharging: 'Charging',
+      snapChargingState: 'Charging status',
+      snapBatteryTemp: 'Battery temperature',
+      snapStorage: 'Storage',
+      snapStorageTotal: 'Total storage',
+      snapStorageFree: 'Free storage',
+      snapMemory: 'Memory',
+      snapMemoryTotal: 'Total memory',
+      snapMemoryAvailable: 'Available memory',
+      snapBrightness: 'Screen brightness',
+      snapUptime: 'Uptime',
+      snapCapturedAt: 'Captured at',
+      snapOnlineState: 'Status',
+      snapYes: 'Yes',
+      snapNo: 'No',
+      snapStateCharging: 'Charging',
+      snapStateFull: 'Full',
+      snapStateNotCharging: 'Not charging',
+      snapStateDischarging: 'Discharging',
+      snapNetWifi: 'Wi-Fi',
+      snapNetCellular: 'Cellular',
+      snapNetVpn: 'VPN',
+      snapNetEthernet: 'Ethernet',
+      snapNetNone: 'Offline',
+      snapNetOther: 'Other network',
+      snapModeAuto: 'auto',
+      snapModeManual: 'manual',
+      snapOsWithSdk: 'Android {version} (API {sdk})',
+      snapOsOnly: 'Android {version}',
+      snapSdkOnly: 'Android SDK {sdk}',
+      snapUptimeDhms: '{d} d {h} h {m} m',
+      snapUptimeHm: '{h} h {m} m',
+      snapUptimeM: '{m} min',
+      snapStorageCombined: '{used} GB used of {total} GB',
+      snapMemoryCombined: '{avail} GB free of {total} GB',
+      snapBrightnessCombined: '{pct}% ({mode})',
+      archiveEmailCodePlaceholder: '6-digit code',
+      archiveTotpCodePlaceholder: 'Auth code or recovery code',
       registeredName: 'Device name',
       addressCode: 'Address code',
       boundAt: 'Bound at',
@@ -1526,6 +1628,162 @@
     return false;
   }
 
+  // 设备状态快照展示：标签、枚举、单位、时间全部本地化，不把原始 JSON 键/枚举码直接甩给用户。
+  // 字段与单位口径对齐原生 DeviceSnapshot.kt 与 Dart device_snapshot_page.dart。
+  function snapshotDisplayRows(data) {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return [];
+    const handled = new Set();
+    const rows = [];
+    const has = (k) => Object.prototype.hasOwnProperty.call(data, k) && data[k] !== null && data[k] !== undefined && data[k] !== '';
+    const numOf = (k) => {
+      if (!has(k)) return null;
+      const n = Number(data[k]);
+      return Number.isFinite(n) ? n : null;
+    };
+    const boolText = (v) => (v ? t('snapYes') : t('snapNo'));
+    const add = (label, value, keys) => {
+      if (value === null || value === undefined || value === '') return;
+      for (const k of keys || []) handled.add(k);
+      rows.push({ label, value: String(value) });
+    };
+    const chargingStateText = (st) => {
+      if (st === 'charging') return t('snapStateCharging');
+      if (st === 'full') return t('snapStateFull');
+      if (st === 'not_charging') return t('snapStateNotCharging');
+      if (st === 'discharging') return t('snapStateDischarging');
+      return null;
+    };
+    const networkText = (n) => {
+      if (n === 'wifi') return t('snapNetWifi');
+      if (n === 'cellular') return t('snapNetCellular');
+      if (n === 'vpn') return t('snapNetVpn');
+      if (n === 'ethernet') return t('snapNetEthernet');
+      if (n === 'none') return t('snapNetNone');
+      if (n === 'other') return t('snapNetOther');
+      return String(n);
+    };
+    const bandwidthText = (kbps) => (kbps >= 1000 ? (kbps / 1000).toFixed(1) + ' Mbps' : Math.round(kbps) + ' Kbps');
+    const gb = (mb) => (mb / 1024).toFixed(1);
+
+    if (has('brand')) add(t('snapBrand'), data.brand, ['brand']);
+    if (has('model')) add(t('snapModel'), data.model, ['model']);
+    if (has('manufacturer')) add(t('snapManufacturer'), data.manufacturer, ['manufacturer']);
+
+    const osVersion = has('osVersion') ? String(data.osVersion) : null;
+    const sdkInt = numOf('sdkInt');
+    if (osVersion && sdkInt !== null) {
+      add(t('snapOsVersion'), t('snapOsWithSdk', { version: osVersion, sdk: sdkInt }), ['osVersion', 'sdkInt']);
+    } else if (osVersion) {
+      add(t('snapOsVersion'), t('snapOsOnly', { version: osVersion }), ['osVersion']);
+    } else if (sdkInt !== null) {
+      add(t('snapOsVersion'), t('snapSdkOnly', { sdk: sdkInt }), ['sdkInt']);
+    }
+
+    if (has('network')) add(t('snapNetwork'), networkText(data.network), ['network']);
+    if (has('networkValidated')) add(t('snapNetworkValidated'), boolText(Boolean(data.networkValidated)), ['networkValidated']);
+    if (has('networkMetered')) add(t('snapNetworkMetered'), boolText(Boolean(data.networkMetered)), ['networkMetered']);
+    const down = numOf('networkDownKbps');
+    if (down !== null) add(t('snapNetworkDown'), bandwidthText(down), ['networkDownKbps']);
+    const up = numOf('networkUpKbps');
+    if (up !== null) add(t('snapNetworkUp'), bandwidthText(up), ['networkUpKbps']);
+    const cellDbm = numOf('cellularSignalDbm');
+    if (cellDbm !== null) add(t('snapCellularDbm'), cellDbm + ' dBm', ['cellularSignalDbm']);
+    const cellLevel = numOf('cellularSignalLevel');
+    if (cellLevel !== null) add(t('snapCellularLevel'), cellLevel + ' / 4', ['cellularSignalLevel']);
+    const wifiRssi = numOf('wifiRssiDbm');
+    if (wifiRssi !== null) add(t('snapWifiRssi'), wifiRssi + ' dBm', ['wifiRssiDbm']);
+
+    const batteryLevel = numOf('batteryLevel');
+    if (batteryLevel !== null) add(t('snapBattery'), Math.round(batteryLevel) + '%', ['batteryLevel']);
+    // batteryChargingState（三档）与 batteryCharging（布尔）同时存在时只展示三档那一行，避免同一件事重复两行。
+    const chargingState = has('batteryChargingState') ? chargingStateText(data.batteryChargingState) : null;
+    if (chargingState) {
+      add(t('snapChargingState'), chargingState, ['batteryChargingState', 'batteryCharging']);
+    } else if (has('batteryChargingState')) {
+      add(t('snapChargingState'), String(data.batteryChargingState), ['batteryChargingState']);
+      handled.add('batteryChargingState');
+    }
+    if (!handled.has('batteryCharging') && has('batteryCharging')) {
+      add(t('snapCharging'), boolText(Boolean(data.batteryCharging)), ['batteryCharging']);
+    }
+    const tempC = numOf('batteryTemperatureC');
+    if (tempC !== null) {
+      add(t('snapBatteryTemp'), tempC.toFixed(1) + (state.lang === 'zh' ? '℃' : '°C'), ['batteryTemperatureC']);
+    }
+
+    const storageTotal = numOf('storageTotalMb');
+    const storageFree = numOf('storageFreeMb');
+    if (storageTotal !== null && storageFree !== null) {
+      add(
+        t('snapStorage'),
+        t('snapStorageCombined', { used: gb(Math.max(0, storageTotal - storageFree)), total: gb(storageTotal) }),
+        ['storageTotalMb', 'storageFreeMb'],
+      );
+    } else {
+      if (storageTotal !== null) add(t('snapStorageTotal'), gb(storageTotal) + ' GB', ['storageTotalMb']);
+      if (storageFree !== null) add(t('snapStorageFree'), gb(storageFree) + ' GB', ['storageFreeMb']);
+    }
+
+    const memTotal = numOf('memoryTotalMb');
+    const memAvail = numOf('memoryAvailableMb');
+    if (memTotal !== null && memAvail !== null) {
+      add(
+        t('snapMemory'),
+        t('snapMemoryCombined', { avail: gb(memAvail), total: gb(memTotal) }),
+        ['memoryTotalMb', 'memoryAvailableMb'],
+      );
+    } else {
+      if (memTotal !== null) add(t('snapMemoryTotal'), gb(memTotal) + ' GB', ['memoryTotalMb']);
+      if (memAvail !== null) add(t('snapMemoryAvailable'), gb(memAvail) + ' GB', ['memoryAvailableMb']);
+    }
+
+    const brightness = numOf('brightnessPercent');
+    if (brightness !== null) {
+      handled.add('brightnessPercent');
+      const mode = data.brightnessMode === 'auto' ? t('snapModeAuto') : data.brightnessMode === 'manual' ? t('snapModeManual') : null;
+      if (mode) handled.add('brightnessMode');
+      add(
+        t('snapBrightness'),
+        mode ? t('snapBrightnessCombined', { pct: Math.round(brightness), mode }) : Math.round(brightness) + '%',
+        ['brightnessPercent'],
+      );
+    } else if (has('brightnessMode')) {
+      const mode = data.brightnessMode === 'auto' ? t('snapModeAuto') : data.brightnessMode === 'manual' ? t('snapModeManual') : null;
+      if (mode) add(t('snapBrightness'), mode, ['brightnessMode']);
+    }
+
+    const uptimeSec = numOf('uptimeSeconds');
+    if (uptimeSec !== null && uptimeSec >= 0) {
+      const totalSec = Math.floor(uptimeSec);
+      const d = Math.floor(totalSec / 86400);
+      const h = Math.floor((totalSec % 86400) / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const text = d > 0 ? t('snapUptimeDhms', { d, h, m }) : h > 0 ? t('snapUptimeHm', { h, m }) : t('snapUptimeM', { m });
+      add(t('snapUptime'), text, ['uptimeSeconds']);
+    }
+
+    if (has('online')) {
+      const val = typeof data.online === 'boolean' ? (data.online ? t('online') : t('offline')) : String(data.online);
+      add(t('snapOnlineState'), val, ['online']);
+    }
+    const capturedMs = numOf('capturedAtMs');
+    if (capturedMs !== null && capturedMs > 0) add(t('snapCapturedAt'), fmtDate(capturedMs), ['capturedAtMs']);
+
+    // 未来新增的未知字段兜底排在末尾，不静默丢字段；布尔/空值/对象也转成可读形式。
+    for (const key of Object.keys(data).sort()) {
+      if (handled.has(key)) continue;
+      const v = data[key];
+      let shown;
+      if (v === null || v === undefined) shown = '—';
+      else if (typeof v === 'boolean') shown = boolText(v);
+      else if (Array.isArray(v)) shown = v.join('、') || '—';
+      else if (typeof v === 'object') shown = JSON.stringify(v);
+      else shown = String(v);
+      rows.push({ label: key, value: shown });
+    }
+    return rows;
+  }
+
   function buildDeviceItem(device, dashboardNoticeRef) {
     const item = h('article', { class: 'device-item' });
     const trustBadgeSlot = h('span', { class: 'trust-badge-slot' });
@@ -1597,13 +1855,9 @@
       device.status && device.status.updatedAt ? h('span', { text: t('updatedAt', { time: fmtDate(device.status.updatedAt) }) }) : null,
     ));
     if (device.status && device.status.data && typeof device.status.data === 'object') {
-      const rows = Object.entries(device.status.data).map(([key, value]) => {
-        let shown;
-        if (value === null) shown = '—';
-        else if (typeof value === 'boolean') shown = value ? (state.lang === 'zh' ? '是' : 'Yes') : state.lang === 'zh' ? '否' : 'No';
-        else shown = String(value);
-        return h('div', { class: 'snapshot-row' }, h('dt', { text: key }), h('dd', { text: shown }));
-      });
+      const rows = snapshotDisplayRows(device.status.data).map((row) =>
+        h('div', { class: 'snapshot-row' }, h('dt', { text: row.label }), h('dd', { text: row.value })),
+      );
       snapshot.append(h('dl', { class: 'snapshot-grid' }, rows));
     } else {
       snapshot.append(h('p', { class: 'muted', text: t('snapshotEmpty') }));
@@ -1751,7 +2005,7 @@
 
       // 邮箱验证码方式
       if (st.mailConfigured) {
-        const codeInput = textInput('archiveEmailCode', 'text', 'one-time-code', '6 位验证码');
+        const codeInput = textInput('archiveEmailCode', 'text', 'one-time-code', t('archiveEmailCodePlaceholder'));
         codeInput.maxLength = 6;
         const sendBtn = h('button', { class: 'btn small', type: 'button', text: t('archiveSendCode') });
         sendBtn.addEventListener('click', async () => {
@@ -1800,7 +2054,7 @@
 
       // TOTP 方式
       if (st.totpEnabled) {
-        const totpInput = textInput('archiveTotpCode', 'text', 'one-time-code', '动态码或恢复码');
+        const totpInput = textInput('archiveTotpCode', 'text', 'one-time-code', t('archiveTotpCodePlaceholder'));
         const totpBtn = h('button', { class: 'btn small primary', type: 'submit', text: t('archiveTotpUnlock') });
         const totpForm = h('form', { novalidate: true },
           field(t('twofaCode'), totpInput),

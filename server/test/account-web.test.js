@@ -145,6 +145,7 @@ async function waitFor(cond, label) {
 
 async function bootDashboard({
   initialRequests,
+  initialDevices,
   totpEnabled = false,
   onTrust,
   onConfirmationPoll,
@@ -191,7 +192,7 @@ async function bootDashboard({
 
   const serverState = {
     requests: initialRequests.slice(),
-    devices: [
+    devices: initialDevices || [
       {
         addressCode: 'DEVADDRESSCODE0001',
         displayName: '手机A',
@@ -315,7 +316,7 @@ async function bootDashboard({
   const pwInput = () => findAll(app, (el) => el.name === 'currentPassword')[0];
   await waitFor(() => Boolean(pwInput()), 'dashboard password input rendered');
 
-  return { app, body, timers, serverState, fetchCalls, pwInput };
+  return { app, body, timers, serverState, fetchCalls, pwInput, langToggle: byId.langToggle };
 }
 
 describe('官网个人中心 account.js 快捷请求轮询与表单草稿保护', () => {
@@ -599,5 +600,197 @@ describe('官网个人中心 ERR 错误码词典覆盖', () => {
     expect(err.en.invalid_archive).toBeTruthy();
     expect(err.zh.request_expired).toBeTruthy();
     expect(err.en.request_expired).toBeTruthy();
+  });
+});
+
+describe('个人中心设备状态快照本地化显示', () => {
+  const userScreenshotStatus = {
+    updatedAt: 1798305315571,
+    data: {
+      batteryCharging: false,
+      batteryChargingState: 'not_charging',
+      batteryLevel: 86,
+      batteryTemperatureC: 33.9,
+      brand: 'Xiaomi',
+      capturedAtMs: 1798305315571,
+      cellularSignalDbm: -90,
+      cellularSignalLevel: 2,
+      memoryAvailableMb: 5811.3,
+      memoryTotalMb: 15113.5,
+      model: '2410DPN6CC',
+      network: 'cellular',
+      networkDownKbps: 18742,
+      networkMetered: true,
+      networkUpKbps: 11393,
+      networkValidated: true,
+      online: true,
+      osVersion: '17',
+      sdkInt: 37,
+      storageFreeMb: 42234.7,
+      storageTotalMb: 490276,
+      uptimeSeconds: 58296,
+    },
+  };
+
+  function makeDeviceWithStatus(data, updatedAt = 1798305315571) {
+    return [
+      {
+        addressCode: 'DEVADDRESSCODE0001',
+        registeredName: '小米15',
+        displayName: '小米15',
+        boundAt: 1798300000000,
+        role: 'trusted',
+        presence: 'online',
+        status: { updatedAt, data },
+      },
+    ];
+  }
+
+  function snapshotMap(app) {
+    const card = findAll(app, (el) => el.className === 'device-item')[0];
+    expect(card).toBeTruthy();
+    const out = {};
+    for (const row of findAll(card, (el) => el.className === 'snapshot-row')) {
+      const dt = row.children[0].textContent;
+      const dd = row.children[1].textContent;
+      out[dt] = dd;
+    }
+    return out;
+  }
+
+  test('按用户截图数据用中文标签与格式化值显示，不再露原始 JSON 键/枚举码/毫秒时间戳', async () => {
+    const { app } = await bootDashboard({
+      initialRequests: [],
+      initialDevices: makeDeviceWithStatus(userScreenshotStatus.data),
+    });
+    const m = snapshotMap(app);
+
+    expect(m['品牌']).toBe('Xiaomi');
+    expect(m['型号']).toBe('2410DPN6CC');
+    expect(m['系统版本']).toBe('Android 17（API 37）');
+    expect(m['网络']).toBe('蜂窝数据');
+    expect(m['网络可用']).toBe('是');
+    expect(m['按流量计费']).toBe('是');
+    expect(m['下行带宽']).toBe('18.7 Mbps');
+    expect(m['上行带宽']).toBe('11.4 Mbps');
+    expect(m['蜂窝信号强度']).toBe('-90 dBm');
+    expect(m['蜂窝信号格数']).toBe('2 / 4');
+    expect(m['电量']).toBe('86%');
+    expect(m['充电状态']).toBe('未充电');
+    expect(m['正在充电']).toBeUndefined(); // 三档状态已表达，不重复两行
+    expect(m['电池温度']).toBe('33.9℃');
+    expect(m['存储空间']).toBe(
+      `已用 ${((490276 - 42234.7) / 1024).toFixed(1)} GB / 共 ${(490276 / 1024).toFixed(1)} GB`,
+    );
+    expect(m['内存']).toBe(
+      `可用 ${(5811.3 / 1024).toFixed(1)} GB / 共 ${(15113.5 / 1024).toFixed(1)} GB`,
+    );
+    expect(m['已运行时长']).toBe('16 小时 11 分');
+    expect(m['在线状态']).toBe('在线');
+    expect(m['采集时间']).toBe(
+      new Date(1798305315571).toLocaleString('zh-CN', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    );
+
+    const rawKeys = [
+      'batteryCharging',
+      'batteryChargingState',
+      'batteryLevel',
+      'batteryTemperatureC',
+      'capturedAtMs',
+      'networkDownKbps',
+      'uptimeSeconds',
+    ];
+    for (const k of rawKeys) expect(m[k]).toBeUndefined();
+    for (const rawVal of ['not_charging', 'cellular', '1798305315571', '58296']) {
+      expect(Object.values(m)).not.toContain(rawVal);
+    }
+  });
+
+  test('点击 English 切英文、再点切回中文，快照标签和枚举全部跟随语言', async () => {
+    const { app, langToggle } = await bootDashboard({
+      initialRequests: [],
+      initialDevices: makeDeviceWithStatus(userScreenshotStatus.data),
+    });
+    await langToggle.listeners.click[0]();
+    let m = snapshotMap(app);
+    expect(m['Brand']).toBe('Xiaomi');
+    expect(m['Model']).toBe('2410DPN6CC');
+    expect(m['System version']).toBe('Android 17 (API 37)');
+    expect(m['Network']).toBe('Cellular');
+    expect(m['Internet reachable']).toBe('Yes');
+    expect(m['Metered connection']).toBe('Yes');
+    expect(m['Downlink bandwidth']).toBe('18.7 Mbps');
+    expect(m['Uplink bandwidth']).toBe('11.4 Mbps');
+    expect(m['Cellular signal']).toBe('-90 dBm');
+    expect(m['Signal level']).toBe('2 / 4');
+    expect(m['Battery']).toBe('86%');
+    expect(m['Charging status']).toBe('Not charging');
+    expect(m['Battery temperature']).toBe('33.9°C');
+    expect(m['Storage']).toBe(
+      `${((490276 - 42234.7) / 1024).toFixed(1)} GB used of ${(490276 / 1024).toFixed(1)} GB`,
+    );
+    expect(m['Memory']).toBe(
+      `${(5811.3 / 1024).toFixed(1)} GB free of ${(15113.5 / 1024).toFixed(1)} GB`,
+    );
+    expect(m['Uptime']).toBe('16 h 11 m');
+    expect(m['Status']).toBe('Online');
+    for (const label of Object.keys(m)) expect(label).not.toMatch(/[\u4e00-\u9fff]/);
+
+    await langToggle.listeners.click[0]();
+    m = snapshotMap(app);
+    expect(m['充电状态']).toBe('未充电');
+    expect(m['系统版本']).toBe('Android 17（API 37）');
+  });
+
+  test('充电三档、网络枚举、缺一半容量字段与未知字段的兜底显示', async () => {
+    const { app } = await bootDashboard({
+      initialRequests: [],
+      initialDevices: makeDeviceWithStatus({
+        batteryCharging: true,
+        batteryLevel: 100,
+        network: 'wifi',
+        charging_state_unused: 'ignored',
+        brightnessPercent: 60,
+        brightnessMode: 'auto',
+        storageFreeMb: 1024,
+        uptimeSeconds: 90000,
+        futureMetric: 42,
+        extraFlag: true,
+        nullableExtra: null,
+        capturedAtMs: null,
+        model: '',
+      }),
+    });
+    const m = snapshotMap(app);
+    expect(m['正在充电']).toBe('是');
+    expect(m['电量']).toBe('100%');
+    expect(m['网络']).toBe('Wi-Fi');
+    expect(m['屏幕亮度']).toBe('60%（自动）');
+    expect(m['可用存储']).toBe('1.0 GB');
+    expect(m['总存储']).toBeUndefined();
+    expect(m['已运行时长']).toBe('1 天 1 小时 0 分');
+    expect(m['futureMetric']).toBe('42');
+    expect(m['extraFlag']).toBe('是');
+    expect(m['nullableExtra']).toBe('—');
+    expect(m['采集时间']).toBeUndefined();
+    expect(m['型号']).toBeUndefined();
+
+    // 三档枚举全映射
+    const { app: app2 } = await bootDashboard({
+      initialRequests: [],
+      initialDevices: makeDeviceWithStatus({
+        batteryChargingState: 'full',
+        network: 'none',
+      }),
+    });
+    const m2 = snapshotMap(app2);
+    expect(m2['充电状态']).toBe('已充满');
+    expect(m2['网络']).toBe('未联网');
   });
 });
