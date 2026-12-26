@@ -9,6 +9,7 @@ import 'package:fnthink_push/fnthink_push.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/device_snapshot.dart';
+import 'fnthink_account_phase3.dart';
 import 'fnthink_contract_loader.dart';
 import 'fnthink_credential_store.dart';
 import 'fnthink_identity_service.dart';
@@ -153,6 +154,7 @@ class FnthinkAccountBinding {
     required this.sameAccountL1,
     required this.archiveEnabled,
     required this.boundAtMs,
+    this.trusted = false,
   });
 
   final FnthinkAccountSite site;
@@ -165,6 +167,9 @@ class FnthinkAccountBinding {
   final bool archiveEnabled;
   final int boundAtMs;
 
+  /// 第三期：本机是否为当前账号的「可信设备」（可签批网页敏感操作）。
+  final bool trusted;
+
   bool belongsTo(FnthinkAccountSite site, int accountId) =>
       this.site == site && this.accountId == accountId;
 
@@ -175,6 +180,7 @@ class FnthinkAccountBinding {
     bool? archiveEnabled,
     int? boundAtMs,
     String? accountUsername,
+    bool? trusted,
   }) => FnthinkAccountBinding(
     site: site,
     accountId: accountId,
@@ -185,6 +191,7 @@ class FnthinkAccountBinding {
     sameAccountL1: sameAccountL1 ?? this.sameAccountL1,
     archiveEnabled: archiveEnabled ?? this.archiveEnabled,
     boundAtMs: boundAtMs ?? this.boundAtMs,
+    trusted: trusted ?? this.trusted,
   );
 
   Map<String, Object?> toJson() => {
@@ -197,6 +204,7 @@ class FnthinkAccountBinding {
     'sameAccountL1': sameAccountL1,
     'archiveEnabled': archiveEnabled,
     'boundAtMs': boundAtMs,
+    'trusted': trusted,
   };
 
   static FnthinkAccountBinding? fromJson(Object? raw) {
@@ -215,6 +223,7 @@ class FnthinkAccountBinding {
       sameAccountL1: map['sameAccountL1'] == true,
       archiveEnabled: map['archiveEnabled'] == true,
       boundAtMs: (map['boundAtMs'] as num?)?.toInt() ?? 0,
+      trusted: map['trusted'] == true,
     );
   }
 }
@@ -467,6 +476,7 @@ class FnthinkAccountService extends ChangeNotifier {
     FnthinkIdentityService? identity,
     FnthinkDeviceSnapshotReader? snapshotReader,
     FnthinkAccountSigner? signer,
+    FnthinkSameAccountRequestExecutor? requestExecutor,
     DateTime Function()? now,
     String Function()? nonceGenerator,
     Map<FnthinkAccountSite, String>? baseUrlOverrides,
@@ -479,6 +489,8 @@ class FnthinkAccountService extends ChangeNotifier {
        _snapshotReader = snapshotReader ?? (() async => null),
        // ignore: prefer_initializing_formals
        _signer = signer,
+       // ignore: prefer_initializing_formals
+       _requestExecutor = requestExecutor,
        _now = now ?? DateTime.now,
        _nonceGenerator = nonceGenerator ?? _randomNonce,
        _baseUrlOverrides = baseUrlOverrides ?? const {} {
@@ -492,6 +504,10 @@ class FnthinkAccountService extends ChangeNotifier {
   static const bindingStoreKey = 'fnthink.account.binding';
   static const _sessionKeyPrefix = 'fnthink.account.session.';
   static const autoReportInterval = Duration(minutes: 1);
+  static const requestPollInterval = Duration(seconds: 30);
+  static const confirmationPollInterval = Duration(seconds: 30);
+  static const archiveRetryInterval = Duration(seconds: 60);
+  static const archiveQueueStoreKey = 'fnthink.account.archive.queue';
 
   final http.Client _client;
   final FnthinkAccountStore _store;
@@ -500,6 +516,7 @@ class FnthinkAccountService extends ChangeNotifier {
   final FnthinkIdentityService _identity;
   final FnthinkDeviceSnapshotReader _snapshotReader;
   final FnthinkAccountSigner? _signer;
+  final FnthinkSameAccountRequestExecutor? _requestExecutor;
   final DateTime Function() _now;
   final String Function() _nonceGenerator;
   final Map<FnthinkAccountSite, String> _baseUrlOverrides;
@@ -513,6 +530,22 @@ class FnthinkAccountService extends ChangeNotifier {
   bool _reportInFlight = false;
   DateTime? _lastStatusReportAt;
   String? _lastStatusError;
+
+  // ── 第三期（归档 / 可信确认 / 快捷请求）运行时状态 ──
+  Timer? _confirmationTimer;
+  Timer? _requestPollTimer;
+  Timer? _archiveRetryTimer;
+  bool _confirmationPollInFlight = false;
+  bool _requestPollInFlight = false;
+  bool _archiveFlushInFlight = false;
+  final List<FnthinkTrustedConfirmation> _pendingConfirmations = [];
+  final List<FnthinkArchiveQueueItem> _archiveQueue = [];
+  bool _archiveQueueLoaded = false;
+  String? _lastArchiveError;
+  String? _lastRequestPollError;
+  String? _lastConfirmationError;
+  DateTime? _lastArchiveSentAt;
+  final Set<String> _inFlightRequestIds = <String>{};
 
   bool get isInitialized => _initialized;
   FnthinkAccountSite get site => _site;
@@ -536,6 +569,16 @@ class FnthinkAccountService extends ChangeNotifier {
   DateTime? get lastStatusReportAt => _lastStatusReportAt;
   String? get lastStatusError => _lastStatusError;
   bool get autoReportRunning => _reportTimer != null;
+  List<FnthinkTrustedConfirmation> get pendingConfirmations =>
+      List<FnthinkTrustedConfirmation>.unmodifiable(_pendingConfirmations);
+  bool get confirmationPolling => _confirmationTimer != null;
+  bool get requestPolling => _requestPollTimer != null;
+  bool get archiveRetryRunning => _archiveRetryTimer != null;
+  int get archiveQueueLength => _archiveQueue.length;
+  String? get lastArchiveError => _lastArchiveError;
+  String? get lastRequestPollError => _lastRequestPollError;
+  String? get lastConfirmationError => _lastConfirmationError;
+  DateTime? get lastArchiveSentAt => _lastArchiveSentAt;
 
   String _sessionKey(FnthinkAccountSite site) => '$_sessionKeyPrefix${site.id}';
 
@@ -563,6 +606,7 @@ class FnthinkAccountService extends ChangeNotifier {
       }
     }
     _initialized = true;
+    await _loadArchiveQueue();
     _syncAutoReport();
     notifyListeners();
   }
@@ -596,7 +640,9 @@ class FnthinkAccountService extends ChangeNotifier {
     final b = _binding;
     if (b != null && b.site == site) {
       _binding = null;
+      _pendingConfirmations.clear();
       await _store.delete(bindingStoreKey);
+      await _dropArchiveQueueForSite(site);
     }
     _syncAutoReport();
   }
@@ -608,8 +654,13 @@ class FnthinkAccountService extends ChangeNotifier {
   }
 
   Future<void> _clearBinding() async {
+    final previous = _binding;
     _binding = null;
+    _pendingConfirmations.clear();
     await _store.delete(bindingStoreKey);
+    if (previous != null) {
+      await _dropArchiveQueueForSite(previous.site);
+    }
     _syncAutoReport();
   }
 
@@ -903,6 +954,7 @@ class FnthinkAccountService extends ChangeNotifier {
           sameAccountL1: matched.sameAccountL1,
           archiveEnabled: matched.archiveEnabled,
           boundAtMs: matched.boundAtMs ?? existing?.boundAtMs ?? 0,
+          trusted: matched.role == 'trusted',
         );
         if (!_sameBinding(existing, next)) await _saveBinding(next);
         return;
@@ -923,6 +975,7 @@ class FnthinkAccountService extends ChangeNotifier {
         a.statusVisible == b.statusVisible &&
         a.sameAccountL1 == b.sameAccountL1 &&
         a.archiveEnabled == b.archiveEnabled &&
+        a.trusted == b.trusted &&
         a.boundAtMs == b.boundAtMs;
   }
 
@@ -932,6 +985,8 @@ class FnthinkAccountService extends ChangeNotifier {
     required String addressCodeInput,
     required String alias,
     required bool statusVisible,
+    bool sameAccountL1 = false,
+    bool archiveEnabled = false,
   }) async {
     final current = session;
     if (current == null) {
@@ -958,8 +1013,8 @@ class FnthinkAccountService extends ChangeNotifier {
       accountId: current.account.id,
       addressCode: local.value,
       statusVisible: statusVisible,
-      sameAccountL1: false,
-      archiveEnabled: false,
+      sameAccountL1: sameAccountL1,
+      archiveEnabled: archiveEnabled,
       alias: trimmedAlias,
       nonce: nonce,
       ts: ts,
@@ -973,8 +1028,8 @@ class FnthinkAccountService extends ChangeNotifier {
         'addressCode': local.value,
         'alias': trimmedAlias,
         'statusVisible': statusVisible,
-        'sameAccountL1': false,
-        'archiveEnabled': false,
+        'sameAccountL1': sameAccountL1,
+        'archiveEnabled': archiveEnabled,
         'nonce': nonce,
         'ts': ts,
         'signature': signature,
@@ -993,9 +1048,14 @@ class FnthinkAccountService extends ChangeNotifier {
       statusVisible: deviceMap['statusVisible'] is bool
           ? deviceMap['statusVisible'] as bool
           : statusVisible,
-      sameAccountL1: false,
-      archiveEnabled: false,
+      sameAccountL1: deviceMap['sameAccountL1'] is bool
+          ? deviceMap['sameAccountL1'] as bool
+          : sameAccountL1,
+      archiveEnabled: deviceMap['archiveEnabled'] is bool
+          ? deviceMap['archiveEnabled'] as bool
+          : archiveEnabled,
       boundAtMs: (deviceMap['boundAt'] as num?)?.toInt() ?? nowMs,
+      trusted: deviceMap['role'] == 'trusted',
     );
     await _saveBinding(binding);
     notifyListeners();
@@ -1033,6 +1093,485 @@ class FnthinkAccountService extends ChangeNotifier {
     await _clearBinding();
     _lastStatusError = null;
     notifyListeners();
+  }
+
+  // ───────────────────────── 第三期：归档 / 可信设备确认 / 同账号快捷请求 ─────────────────────────
+
+  Future<String?> _localAddressMatchingBinding(
+    FnthinkAccountBinding currentBinding,
+  ) async {
+    final local = await _storedAddressCode();
+    if (local == null || local.value != currentBinding.addressCode) return null;
+    return local.value;
+  }
+
+  int _unixSeconds() => _now().toUtc().millisecondsSinceEpoch ~/ 1000;
+
+  /// 把本机标记/取消「可信设备」。签名用本机身份私钥，服务端按地址码验签。
+  Future<FnthinkAccountBinding> setTrustedDevice(bool trusted) async {
+    final current = session;
+    final currentBinding = binding;
+    if (current == null) throw const FnthinkAccountException('unauthorized');
+    if (currentBinding == null) {
+      throw const FnthinkAccountException('device_not_bound');
+    }
+    final localAddress = await _localAddressMatchingBinding(currentBinding);
+    if (localAddress == null) {
+      throw const FnthinkAccountException('local_address_mismatch');
+    }
+    final ts = _unixSeconds();
+    final nonce = _nonceGenerator();
+    final signedText = fnthinkAccountTrustSignedText(
+      addressCode: localAddress,
+      trusted: trusted,
+      nonce: nonce,
+      ts: ts,
+    );
+    final signature = await _signText(signedText);
+    final response = await _request(
+      current.site,
+      'POST',
+      '/devices/trust',
+      auth: false,
+      body: {
+        'addressCode': localAddress,
+        'trusted': trusted,
+        'nonce': nonce,
+        'ts': ts,
+        'signature': signature,
+      },
+    );
+    final nextTrusted = response.json['trusted'] is bool
+        ? response.json['trusted'] as bool
+        : response.json['role'] == 'trusted';
+    final next = currentBinding.copyWith(trusted: nextTrusted);
+    if (!nextTrusted) _pendingConfirmations.clear();
+    _lastConfirmationError = null;
+    await _saveBinding(next);
+    notifyListeners();
+    return next;
+  }
+
+  /// 可信设备拉取待签批的敏感操作（网页改密/换邮箱/关闭 TOTP/导出/注销）。
+  Future<List<FnthinkTrustedConfirmation>> refreshConfirmations() async {
+    final current = session;
+    final currentBinding = binding;
+    if (current == null) {
+      throw const FnthinkAccountException('unauthorized');
+    }
+    if (currentBinding == null || !currentBinding.trusted) {
+      _pendingConfirmations.clear();
+      return const [];
+    }
+    final localAddress = await _localAddressMatchingBinding(currentBinding);
+    if (localAddress == null) {
+      throw const FnthinkAccountException('local_address_mismatch');
+    }
+    final ts = _unixSeconds();
+    final nonce = _nonceGenerator();
+    final signedText = fnthinkAccountConfirmPollSignedText(
+      addressCode: localAddress,
+      nonce: nonce,
+      ts: ts,
+    );
+    final signature = await _signText(signedText);
+    try {
+      final response = await _request(
+        current.site,
+        'POST',
+        '/devices/confirmations/poll',
+        auth: false,
+        body: {
+          'addressCode': localAddress,
+          'nonce': nonce,
+          'ts': ts,
+          'signature': signature,
+        },
+      );
+      final list = <FnthinkTrustedConfirmation>[];
+      final rawList = response.json['confirmations'];
+      if (rawList is List) {
+        for (final raw in rawList) {
+          if (raw is Map) {
+            list.add(
+              FnthinkTrustedConfirmation.fromJson(raw.cast<String, Object?>()),
+            );
+          }
+        }
+      }
+      _pendingConfirmations
+        ..clear()
+        ..addAll(list);
+      _lastConfirmationError = null;
+      notifyListeners();
+      return List<FnthinkTrustedConfirmation>.unmodifiable(list);
+    } on FnthinkAccountException catch (e) {
+      if (e.code == 'trusted_device_required') {
+        _pendingConfirmations.clear();
+        await _saveBinding(currentBinding.copyWith(trusted: false));
+      } else if (e.code == 'device_not_bound') {
+        await _clearBinding();
+      }
+      _lastConfirmationError = e.code;
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  /// 可信设备对一条待确认操作签批（approve）或拒绝（reject）。
+  Future<void> decideConfirmation(
+    String confirmationId, {
+    required bool approve,
+  }) async {
+    final current = session;
+    final currentBinding = binding;
+    if (current == null) throw const FnthinkAccountException('unauthorized');
+    if (currentBinding == null) {
+      throw const FnthinkAccountException('device_not_bound');
+    }
+    if (!currentBinding.trusted) {
+      throw const FnthinkAccountException('trusted_device_required');
+    }
+    final localAddress = await _localAddressMatchingBinding(currentBinding);
+    if (localAddress == null) {
+      throw const FnthinkAccountException('local_address_mismatch');
+    }
+    final ts = _unixSeconds();
+    final nonce = _nonceGenerator();
+    final signedText = fnthinkAccountConfirmDecideSignedText(
+      addressCode: localAddress,
+      confirmationId: confirmationId,
+      approve: approve,
+      nonce: nonce,
+      ts: ts,
+    );
+    final signature = await _signText(signedText);
+    await _request(
+      current.site,
+      'POST',
+      '/devices/confirmations/$confirmationId/decide',
+      auth: false,
+      body: {
+        'addressCode': localAddress,
+        'decision': approve ? 'approve' : 'reject',
+        'nonce': nonce,
+        'ts': ts,
+        'signature': signature,
+      },
+    );
+    _pendingConfirmations.removeWhere((c) => c.id == confirmationId);
+    _lastConfirmationError = null;
+    notifyListeners();
+    try {
+      await refreshConfirmations();
+    } catch (_) {
+      // 签批已成功；列表刷新失败留给下一次轮询。
+    }
+  }
+
+  /// 发送端设备轮询同账号快捷请求（message / L1），逐条交给注入的执行器并回传结果。
+  Future<void> pollSameAccountRequestsOnce() async {
+    final current = session;
+    final currentBinding = binding;
+    final executor = _requestExecutor;
+    if (current == null || currentBinding == null || executor == null) return;
+    if (_requestPollInFlight) return;
+    final localAddress = await _localAddressMatchingBinding(currentBinding);
+    if (localAddress == null) return;
+    _requestPollInFlight = true;
+    try {
+      final ts = _unixSeconds();
+      final nonce = _nonceGenerator();
+      final signedText = fnthinkAccountRequestsPollSignedText(
+        addressCode: localAddress,
+        nonce: nonce,
+        ts: ts,
+      );
+      final signature = await _signText(signedText);
+      final response = await _request(
+        current.site,
+        'POST',
+        '/devices/requests/poll',
+        auth: false,
+        body: {
+          'addressCode': localAddress,
+          'nonce': nonce,
+          'ts': ts,
+          'signature': signature,
+        },
+      );
+      _lastRequestPollError = null;
+      final rawList = response.json['requests'];
+      if (rawList is! List) return;
+      for (final raw in rawList) {
+        if (raw is! Map) continue;
+        final request = FnthinkSameAccountRequest.fromJson(
+          raw.cast<String, Object?>(),
+        );
+        if (request.id.isEmpty || _inFlightRequestIds.contains(request.id)) {
+          continue;
+        }
+        _inFlightRequestIds.add(request.id);
+        unawaited(_executeSameAccountRequest(current, localAddress, request));
+      }
+    } on FnthinkAccountException catch (e) {
+      if (e.code == 'device_not_bound') {
+        await _clearBinding();
+      }
+      _lastRequestPollError = e.code;
+      notifyListeners();
+    } catch (e) {
+      _lastRequestPollError = _errorCodeOf(e);
+      notifyListeners();
+    } finally {
+      _requestPollInFlight = false;
+    }
+  }
+
+  Future<void> _executeSameAccountRequest(
+    FnthinkAccountSession current,
+    String localAddress,
+    FnthinkSameAccountRequest request,
+  ) async {
+    final executor = _requestExecutor;
+    if (executor == null) return;
+    String status = 'completed';
+    Map<String, Object?> result = const <String, Object?>{};
+    String? errorCode;
+    try {
+      final out = await executor(request);
+      if (out != null) result = out;
+    } on FnthinkAccountException catch (e) {
+      status = 'failed';
+      errorCode = e.code;
+    } catch (e) {
+      status = 'failed';
+      errorCode = _errorCodeOf(e);
+    }
+    try {
+      final canonicalResult = fnthinkCanonicalizeRequestResult(result);
+      final hash = crypto.sha256
+          .convert(utf8.encode(canonicalResult))
+          .toString();
+      final ts = _unixSeconds();
+      final nonce = _nonceGenerator();
+      final signedText = fnthinkAccountRequestResultSignedText(
+        addressCode: localAddress,
+        requestId: request.id,
+        status: status,
+        resultHash: hash,
+        nonce: nonce,
+        ts: ts,
+      );
+      final signature = await _signText(signedText);
+      await _request(
+        current.site,
+        'POST',
+        '/devices/requests/${request.id}/result',
+        auth: false,
+        body: {
+          'addressCode': localAddress,
+          'status': status,
+          'result': jsonDecode(canonicalResult),
+          if (errorCode != null && errorCode.isNotEmpty)
+            'errorCode': fnthinkClipAccountText(errorCode, 64),
+          'nonce': nonce,
+          'ts': ts,
+          'signature': signature,
+        },
+      );
+      _lastRequestPollError = null;
+    } on FnthinkAccountException catch (e) {
+      // 终态已被其他路径回传过 ⇒ 409 属于正常收尾，不记成错误。
+      if (e.code != 'request_already_finished') {
+        _lastRequestPollError = e.code;
+      }
+    } catch (e) {
+      _lastRequestPollError = _errorCodeOf(e);
+    } finally {
+      _inFlightRequestIds.remove(request.id);
+      notifyListeners();
+    }
+  }
+
+  // ── 归档（网页只读收信） ──
+
+  Future<void> _loadArchiveQueue() async {
+    if (_archiveQueueLoaded) return;
+    _archiveQueueLoaded = true;
+    final raw = await _store.read(archiveQueueStoreKey);
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return;
+      for (final item in decoded) {
+        final parsed = FnthinkArchiveQueueItem.fromJson(item);
+        if (parsed != null) _archiveQueue.add(parsed);
+      }
+      if (_archiveQueue.length > 100) {
+        _archiveQueue.removeRange(0, _archiveQueue.length - 100);
+      }
+    } catch (_) {
+      // 坏队列按空处理，不影响启动。
+    }
+  }
+
+  Future<void> _persistArchiveQueue() async {
+    try {
+      await _store.write(
+        archiveQueueStoreKey,
+        jsonEncode(_archiveQueue.map((e) => e.toJson()).toList()),
+      );
+    } catch (_) {
+      // 持久化失败不阻塞归档补传；内存队列仍会继续尝试。
+    }
+  }
+
+  Future<void> _dropArchiveQueueForSite(FnthinkAccountSite site) async {
+    final before = _archiveQueue.length;
+    _archiveQueue.removeWhere((item) => item.siteId == site.id);
+    if (_archiveQueue.length != before) await _persistArchiveQueue();
+  }
+
+  /// 通知入库成功后调用：仅在本机已登录、已绑定且开启「网页只读收信」时入队。
+  ///
+  /// 归档是**额外**能力，失败不回滚也不影响本地历史与通知转发。
+  Future<void> archiveNotification(Map<String, dynamic> record) async {
+    if (!_initialized) return;
+    final current = session;
+    final currentBinding = binding;
+    if (current == null ||
+        currentBinding == null ||
+        !currentBinding.archiveEnabled) {
+      return;
+    }
+    final id = '${record['id'] ?? ''}'.trim();
+    if (id.isEmpty || !RegExp(r'^[A-Za-z0-9_.:-]{1,64}$').hasMatch(id)) {
+      return;
+    }
+    await _loadArchiveQueue();
+    final payloadJson = fnthinkCanonicalizeArchivePayload(
+      title: '${record['title'] ?? ''}',
+      body: '${record['content'] ?? ''}',
+      appName: '${record['appName'] ?? ''}',
+      packageName: '${record['packageName'] ?? ''}',
+      postedAt:
+          (record['postTime'] as num?)?.toInt() ??
+          _now().toUtc().millisecondsSinceEpoch,
+    );
+    if (utf8.encode(payloadJson).length > 8192) return;
+    final item = FnthinkArchiveQueueItem(
+      siteId: current.site.id,
+      addressCode: currentBinding.addressCode,
+      archiveId: id,
+      payloadJson: payloadJson,
+    );
+    _archiveQueue.removeWhere(
+      (e) =>
+          e.siteId == item.siteId &&
+          e.addressCode == item.addressCode &&
+          e.archiveId == item.archiveId,
+    );
+    _archiveQueue.add(item);
+    if (_archiveQueue.length > 100) {
+      _archiveQueue.removeRange(0, _archiveQueue.length - 100);
+    }
+    await _persistArchiveQueue();
+    _syncAutoReport();
+    notifyListeners();
+    unawaited(_flushArchiveQueue());
+  }
+
+  /// 把当前绑定下已入队的归档逐条签名上传；网络失败保留队列，等下一个周期重试。
+  Future<void> flushArchiveQueue() => _flushArchiveQueue();
+
+  Future<void> _flushArchiveQueue() async {
+    if (_archiveFlushInFlight) return;
+    if (!_initialized) return;
+    final current = session;
+    final currentBinding = binding;
+    if (current == null ||
+        currentBinding == null ||
+        !currentBinding.archiveEnabled) {
+      return;
+    }
+    await _loadArchiveQueue();
+    if (_archiveQueue.isEmpty) return;
+    final localAddress = await _localAddressMatchingBinding(currentBinding);
+    if (localAddress == null) return;
+    _archiveFlushInFlight = true;
+    var changed = false;
+    try {
+      final snapshot = List<FnthinkArchiveQueueItem>.from(_archiveQueue);
+      for (final item in snapshot) {
+        if (item.siteId != current.site.id ||
+            item.addressCode != localAddress) {
+          continue;
+        }
+        if (!_archiveQueue.contains(item)) continue;
+        final ts = _unixSeconds();
+        final nonce = _nonceGenerator();
+        final hash = crypto.sha256
+            .convert(utf8.encode(item.payloadJson))
+            .toString();
+        final signedText = fnthinkAccountArchiveSignedText(
+          addressCode: item.addressCode,
+          archiveId: item.archiveId,
+          payloadHash: hash,
+          nonce: nonce,
+          ts: ts,
+        );
+        final signature = await _signText(signedText);
+        try {
+          await _request(
+            current.site,
+            'POST',
+            '/devices/archive',
+            auth: false,
+            body: {
+              'addressCode': item.addressCode,
+              'archiveId': item.archiveId,
+              'payload': jsonDecode(item.payloadJson),
+              'nonce': nonce,
+              'ts': ts,
+              'signature': signature,
+            },
+          );
+          _archiveQueue.remove(item);
+          changed = true;
+          _lastArchiveError = null;
+          _lastArchiveSentAt = _now();
+        } on FnthinkAccountException catch (e) {
+          if (e.code == 'archive_not_enabled') {
+            _archiveQueue.removeWhere(
+              (q) =>
+                  q.siteId == current.site.id && q.addressCode == localAddress,
+            );
+            await _saveBinding(currentBinding.copyWith(archiveEnabled: false));
+            changed = true;
+            _lastArchiveError = e.code;
+            break;
+          }
+          if (e.code == 'device_not_bound') {
+            await _clearBinding();
+            _lastArchiveError = e.code;
+            break;
+          }
+          if (e.code == 'invalid_archive') {
+            // 服务端判定超限或重复冲突的坏项丢掉，避免队列永远卡在队首。
+            _archiveQueue.remove(item);
+            changed = true;
+          }
+          _lastArchiveError = e.code;
+          break;
+        }
+      }
+    } finally {
+      _archiveFlushInFlight = false;
+      if (changed) await _persistArchiveQueue();
+      _syncAutoReport();
+      notifyListeners();
+    }
   }
 
   Future<String> _signText(String text) async {
@@ -1135,13 +1674,64 @@ class FnthinkAccountService extends ChangeNotifier {
     final shouldRun =
         _initialized && isLoggedIn && binding?.statusVisible == true;
     if (shouldRun) {
-      if (_reportTimer != null) return;
-      _reportTimer = Timer.periodic(autoReportInterval, (_) {
+      _reportTimer ??= Timer.periodic(autoReportInterval, (_) {
         unawaited(_autoReportTick());
       });
     } else {
       _reportTimer?.cancel();
       _reportTimer = null;
+    }
+    _syncPhase3Timers();
+  }
+
+  void _syncPhase3Timers() {
+    final currentBinding = binding;
+    // 可信设备确认轮询：只有本机被标成 trusted 才开，取消信任立即停。
+    if (_initialized && isLoggedIn && currentBinding?.trusted == true) {
+      _confirmationTimer ??= Timer.periodic(confirmationPollInterval, (_) {
+        unawaited(_confirmationTick());
+      });
+    } else {
+      _confirmationTimer?.cancel();
+      _confirmationTimer = null;
+    }
+    // 同账号快捷请求轮询：只要已登录且已绑定，并且装配了执行器，就接单执行。
+    if (_initialized &&
+        isLoggedIn &&
+        currentBinding != null &&
+        _requestExecutor != null) {
+      _requestPollTimer ??= Timer.periodic(requestPollInterval, (_) {
+        unawaited(pollSameAccountRequestsOnce());
+      });
+    } else {
+      _requestPollTimer?.cancel();
+      _requestPollTimer = null;
+    }
+    // 归档补传：仅当开启网页只读收信且队列非空时才有必要周期重试。
+    if (_initialized &&
+        isLoggedIn &&
+        currentBinding?.archiveEnabled == true &&
+        _archiveQueue.isNotEmpty) {
+      _archiveRetryTimer ??= Timer.periodic(archiveRetryInterval, (_) {
+        unawaited(_flushArchiveQueue());
+      });
+    } else {
+      _archiveRetryTimer?.cancel();
+      _archiveRetryTimer = null;
+    }
+  }
+
+  Future<void> _confirmationTick() async {
+    if (_confirmationPollInFlight) return;
+    _confirmationPollInFlight = true;
+    try {
+      await refreshConfirmations();
+    } on FnthinkAccountException catch (e) {
+      debugPrint('[account] 可信确认轮询失败：$e');
+    } catch (e) {
+      debugPrint('[account] 可信确认轮询异常：$e');
+    } finally {
+      _confirmationPollInFlight = false;
     }
   }
 
@@ -1172,6 +1762,12 @@ class FnthinkAccountService extends ChangeNotifier {
   void dispose() {
     _reportTimer?.cancel();
     _reportTimer = null;
+    _confirmationTimer?.cancel();
+    _confirmationTimer = null;
+    _requestPollTimer?.cancel();
+    _requestPollTimer = null;
+    _archiveRetryTimer?.cancel();
+    _archiveRetryTimer = null;
     super.dispose();
   }
 }

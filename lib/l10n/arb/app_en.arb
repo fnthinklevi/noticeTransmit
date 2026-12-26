@@ -4365,5 +4365,52 @@
   "accountErrorNonceReused": "Duplicate request. Try again.",
   "accountErrorUnauthorized": "Session expired; sign in again",
   "accountErrorEncryption": "This site is missing an encryption key; two-factor verification is unavailable",
+  "accountBindSameAccountL1": "Same-account quick L1",
+  "accountBindSameAccountL1Desc": "When enabled, other devices on this account can send read-only status L1 commands without per-item pairing grants (L2/L3 never allowed).",
+  "accountBindArchiveEnabled": "Read-only web inbox",
+  "accountBindArchiveEnabledDesc": "When enabled, notifications are signed and encrypted to this site’s dashboard for read-only viewing after email code or TOTP verification. Retained 7 days by default.",
+  "accountArchiveQueueIdle": "Web archive is on; new notifications sync automatically after being saved.",
+  "accountArchiveQueuePending": "{count} archived items waiting to upload.",
+  "@accountArchiveQueuePending": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accountArchiveQueuePendingError": "{count} archived items waiting to retry ({code}).",
+  "@accountArchiveQueuePendingError": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "accountTrustedSwitchTitle": "Mark as a trusted device",
+  "accountTrustedSwitchDesc": "When enabled, this device can approve or reject sensitive dashboard actions (password change, email change, disable TOTP, data export, account deletion).",
+  "accountTrustedHint": "Only mark a device you own and control.",
+  "accountTrustedEnable": "Make trusted",
+  "accountTrustedDisable": "Remove trust",
+  "accountTrustedConfirmTitle": "Mark as trusted device?",
+  "accountTrustedConfirmBody": "Trusted devices can approve password, email, TOTP, export and account deletion requests from the dashboard.",
+  "accountTrustedDisableConfirmTitle": "Remove trusted device?",
+  "accountTrustedDisableConfirmBody": "This device will stop receiving and approving sensitive dashboard actions.",
+  "accountTrustedEnabledInfo": "This device is now trusted",
+  "accountTrustedDisabledInfo": "Trusted status removed",
+  "accountConfirmRefresh": "Refresh pending confirmations",
+  "accountConfirmEmpty": "No sensitive actions are waiting for confirmation.",
+  "accountConfirmApproveTitle": "Approve this action?",
+  "accountConfirmRejectTitle": "Reject this action?",
+  "accountConfirmApprove": "Approve",
+  "accountConfirmReject": "Reject",
+  "accountConfirmApprovedInfo": "Approved; the dashboard action can proceed",
+  "accountConfirmRejectedInfo": "Action rejected",
+  "accountErrorRelayConsent": "Fnthink relay has not been consented on this device; cannot send",
+  "accountErrorTrustedRequired": "Only a trusted device can handle this confirmation",
+  "accountErrorConfirmNotPending": "This confirmation was already handled or has expired",
+  "accountErrorTargetNotAuthorized": "The target device is not paired with this device, and quick L1 is off on the target",
   "accountErrorGeneric": "Operation failed ({code})"
 }

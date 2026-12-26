@@ -46,6 +46,12 @@ class NotificationService {
           offlineDrainCallTimeout ?? _defaultOfflineDrainCallTimeout;
 
   final List<NotificationRecord> _records = [];
+
+  /// 新通知首次成功落库后的回调（可选账号体系·第三期「网页只读收信」接在这里）。
+  ///
+  /// 只对**本次真的插入成功**的记录触发一次；重复投递（库里已有）不重复触发，
+  /// 与归档服务端的幂等键一起保证网页归档不会因为补库重投多出一份。
+  void Function(Map<String, dynamic> record)? onRecordInserted;
   bool _serviceRunning = false;
   bool _serviceManuallyStopped = false;
 
@@ -703,6 +709,14 @@ class NotificationService {
         return true;
       }
       await DatabaseHelper().insertNotification(record);
+      final callback = onRecordInserted;
+      if (callback != null) {
+        try {
+          callback(record);
+        } catch (e) {
+          debugPrint('通知落库回调失败（不影响本地历史）: $e');
+        }
+      }
       return true;
     } catch (e) {
       debugPrint('保存通知记录到 DB 失败: $e');

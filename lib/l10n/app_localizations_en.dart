@@ -8002,6 +8002,112 @@ class AppLocalizationsEn extends AppLocalizations {
       'This site is missing an encryption key; two-factor verification is unavailable';
 
   @override
+  String get accountBindSameAccountL1 => 'Same-account quick L1';
+
+  @override
+  String get accountBindSameAccountL1Desc =>
+      'When enabled, other devices on this account can send read-only status L1 commands without per-item pairing grants (L2/L3 never allowed).';
+
+  @override
+  String get accountBindArchiveEnabled => 'Read-only web inbox';
+
+  @override
+  String get accountBindArchiveEnabledDesc =>
+      'When enabled, notifications are signed and encrypted to this site’s dashboard for read-only viewing after email code or TOTP verification. Retained 7 days by default.';
+
+  @override
+  String get accountArchiveQueueIdle =>
+      'Web archive is on; new notifications sync automatically after being saved.';
+
+  @override
+  String accountArchiveQueuePending(int count) {
+    return '$count archived items waiting to upload.';
+  }
+
+  @override
+  String accountArchiveQueuePendingError(int count, String code) {
+    return '$count archived items waiting to retry ($code).';
+  }
+
+  @override
+  String get accountTrustedSwitchTitle => 'Mark as a trusted device';
+
+  @override
+  String get accountTrustedSwitchDesc =>
+      'When enabled, this device can approve or reject sensitive dashboard actions (password change, email change, disable TOTP, data export, account deletion).';
+
+  @override
+  String get accountTrustedHint => 'Only mark a device you own and control.';
+
+  @override
+  String get accountTrustedEnable => 'Make trusted';
+
+  @override
+  String get accountTrustedDisable => 'Remove trust';
+
+  @override
+  String get accountTrustedConfirmTitle => 'Mark as trusted device?';
+
+  @override
+  String get accountTrustedConfirmBody =>
+      'Trusted devices can approve password, email, TOTP, export and account deletion requests from the dashboard.';
+
+  @override
+  String get accountTrustedDisableConfirmTitle => 'Remove trusted device?';
+
+  @override
+  String get accountTrustedDisableConfirmBody =>
+      'This device will stop receiving and approving sensitive dashboard actions.';
+
+  @override
+  String get accountTrustedEnabledInfo => 'This device is now trusted';
+
+  @override
+  String get accountTrustedDisabledInfo => 'Trusted status removed';
+
+  @override
+  String get accountConfirmRefresh => 'Refresh pending confirmations';
+
+  @override
+  String get accountConfirmEmpty =>
+      'No sensitive actions are waiting for confirmation.';
+
+  @override
+  String get accountConfirmApproveTitle => 'Approve this action?';
+
+  @override
+  String get accountConfirmRejectTitle => 'Reject this action?';
+
+  @override
+  String get accountConfirmApprove => 'Approve';
+
+  @override
+  String get accountConfirmReject => 'Reject';
+
+  @override
+  String get accountConfirmApprovedInfo =>
+      'Approved; the dashboard action can proceed';
+
+  @override
+  String get accountConfirmRejectedInfo => 'Action rejected';
+
+  @override
+  String get accountErrorRelayConsent =>
+      'Fnthink relay has not been consented on this device; cannot send';
+
+  @override
+  String get accountErrorTrustedRequired =>
+      'Only a trusted device can handle this confirmation';
+
+  @override
+  String get accountErrorConfirmNotPending =>
+      'This confirmation was already handled or has expired';
+
+  @override
+  String get accountErrorTargetNotAuthorized =>
+      'The target device is not paired with this device, and quick L1 is off on the target';
+
+  @override
   String accountErrorGeneric(String code) {
     return 'Operation failed ($code)';
   }

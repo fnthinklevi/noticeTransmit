@@ -13358,6 +13358,186 @@ abstract class AppLocalizations {
   /// **'站点未配置加密密钥，暂不支持二步验证'**
   String get accountErrorEncryption;
 
+  /// No description provided for @accountBindSameAccountL1.
+  ///
+  /// In zh, this message translates to:
+  /// **'同账号快捷 L1'**
+  String get accountBindSameAccountL1;
+
+  /// No description provided for @accountBindSameAccountL1Desc.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启后，同账号的其他设备无需逐项配对授权即可发起只读状态类 L1 指令（L2/L3 永远不行）。'**
+  String get accountBindSameAccountL1Desc;
+
+  /// No description provided for @accountBindArchiveEnabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'网页只读收信'**
+  String get accountBindArchiveEnabled;
+
+  /// No description provided for @accountBindArchiveEnabledDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启后，本机通知会签名并加密上传到当前站点官网，登录并完成验证码/TOTP 验证后可在个人中心只读查看。默认保留 7 天。'**
+  String get accountBindArchiveEnabledDesc;
+
+  /// No description provided for @accountArchiveQueueIdle.
+  ///
+  /// In zh, this message translates to:
+  /// **'网页归档已开启，通知入库后会自动同步。'**
+  String get accountArchiveQueueIdle;
+
+  /// No description provided for @accountArchiveQueuePending.
+  ///
+  /// In zh, this message translates to:
+  /// **'有 {count} 条归档等待上传。'**
+  String accountArchiveQueuePending(int count);
+
+  /// No description provided for @accountArchiveQueuePendingError.
+  ///
+  /// In zh, this message translates to:
+  /// **'有 {count} 条归档等待重试（{code}）。'**
+  String accountArchiveQueuePendingError(int count, String code);
+
+  /// No description provided for @accountTrustedSwitchTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'设为本账号的可信设备'**
+  String get accountTrustedSwitchTitle;
+
+  /// No description provided for @accountTrustedSwitchDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启后，可在本机批准或拒绝官网上的敏感操作（修改密码、换邮箱、关闭 TOTP、导出数据、注销账号）。'**
+  String get accountTrustedSwitchDesc;
+
+  /// No description provided for @accountTrustedHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'请只把你自己的主力设备设为可信设备。'**
+  String get accountTrustedHint;
+
+  /// No description provided for @accountTrustedEnable.
+  ///
+  /// In zh, this message translates to:
+  /// **'设为可信'**
+  String get accountTrustedEnable;
+
+  /// No description provided for @accountTrustedDisable.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消可信'**
+  String get accountTrustedDisable;
+
+  /// No description provided for @accountTrustedConfirmTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'设为可信设备？'**
+  String get accountTrustedConfirmTitle;
+
+  /// No description provided for @accountTrustedConfirmBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'可信设备可以签批官网上的改密、换邮箱、关闭 TOTP、数据导出与注销账号操作。'**
+  String get accountTrustedConfirmBody;
+
+  /// No description provided for @accountTrustedDisableConfirmTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消可信设备？'**
+  String get accountTrustedDisableConfirmTitle;
+
+  /// No description provided for @accountTrustedDisableConfirmBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消后本机不再收到官网敏感操作确认，也不能再签批。'**
+  String get accountTrustedDisableConfirmBody;
+
+  /// No description provided for @accountTrustedEnabledInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'已设为本账号可信设备'**
+  String get accountTrustedEnabledInfo;
+
+  /// No description provided for @accountTrustedDisabledInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'已取消可信设备'**
+  String get accountTrustedDisabledInfo;
+
+  /// No description provided for @accountConfirmRefresh.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新待确认操作'**
+  String get accountConfirmRefresh;
+
+  /// No description provided for @accountConfirmEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前没有等待确认的敏感操作。'**
+  String get accountConfirmEmpty;
+
+  /// No description provided for @accountConfirmApproveTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'批准该操作？'**
+  String get accountConfirmApproveTitle;
+
+  /// No description provided for @accountConfirmRejectTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'拒绝该操作？'**
+  String get accountConfirmRejectTitle;
+
+  /// No description provided for @accountConfirmApprove.
+  ///
+  /// In zh, this message translates to:
+  /// **'批准'**
+  String get accountConfirmApprove;
+
+  /// No description provided for @accountConfirmReject.
+  ///
+  /// In zh, this message translates to:
+  /// **'拒绝'**
+  String get accountConfirmReject;
+
+  /// No description provided for @accountConfirmApprovedInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'已批准，官网操作可继续'**
+  String get accountConfirmApprovedInfo;
+
+  /// No description provided for @accountConfirmRejectedInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'已拒绝该操作'**
+  String get accountConfirmRejectedInfo;
+
+  /// No description provided for @accountErrorRelayConsent.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机尚未同意幻念通知中转而无法发送'**
+  String get accountErrorRelayConsent;
+
+  /// No description provided for @accountErrorTrustedRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅可信设备可以处理该确认'**
+  String get accountErrorTrustedRequired;
+
+  /// No description provided for @accountErrorConfirmNotPending.
+  ///
+  /// In zh, this message translates to:
+  /// **'该确认已处理或已过期'**
+  String get accountErrorConfirmNotPending;
+
+  /// No description provided for @accountErrorTargetNotAuthorized.
+  ///
+  /// In zh, this message translates to:
+  /// **'目标设备尚未与本机配对授权，且对方未开启同账号快捷 L1'**
+  String get accountErrorTargetNotAuthorized;
+
   /// No description provided for @accountErrorGeneric.
   ///
   /// In zh, this message translates to:

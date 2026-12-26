@@ -7488,6 +7488,104 @@ class AppLocalizationsZh extends AppLocalizations {
   String get accountErrorEncryption => '站点未配置加密密钥，暂不支持二步验证';
 
   @override
+  String get accountBindSameAccountL1 => '同账号快捷 L1';
+
+  @override
+  String get accountBindSameAccountL1Desc =>
+      '开启后，同账号的其他设备无需逐项配对授权即可发起只读状态类 L1 指令（L2/L3 永远不行）。';
+
+  @override
+  String get accountBindArchiveEnabled => '网页只读收信';
+
+  @override
+  String get accountBindArchiveEnabledDesc =>
+      '开启后，本机通知会签名并加密上传到当前站点官网，登录并完成验证码/TOTP 验证后可在个人中心只读查看。默认保留 7 天。';
+
+  @override
+  String get accountArchiveQueueIdle => '网页归档已开启，通知入库后会自动同步。';
+
+  @override
+  String accountArchiveQueuePending(int count) {
+    return '有 $count 条归档等待上传。';
+  }
+
+  @override
+  String accountArchiveQueuePendingError(int count, String code) {
+    return '有 $count 条归档等待重试（$code）。';
+  }
+
+  @override
+  String get accountTrustedSwitchTitle => '设为本账号的可信设备';
+
+  @override
+  String get accountTrustedSwitchDesc =>
+      '开启后，可在本机批准或拒绝官网上的敏感操作（修改密码、换邮箱、关闭 TOTP、导出数据、注销账号）。';
+
+  @override
+  String get accountTrustedHint => '请只把你自己的主力设备设为可信设备。';
+
+  @override
+  String get accountTrustedEnable => '设为可信';
+
+  @override
+  String get accountTrustedDisable => '取消可信';
+
+  @override
+  String get accountTrustedConfirmTitle => '设为可信设备？';
+
+  @override
+  String get accountTrustedConfirmBody =>
+      '可信设备可以签批官网上的改密、换邮箱、关闭 TOTP、数据导出与注销账号操作。';
+
+  @override
+  String get accountTrustedDisableConfirmTitle => '取消可信设备？';
+
+  @override
+  String get accountTrustedDisableConfirmBody => '取消后本机不再收到官网敏感操作确认，也不能再签批。';
+
+  @override
+  String get accountTrustedEnabledInfo => '已设为本账号可信设备';
+
+  @override
+  String get accountTrustedDisabledInfo => '已取消可信设备';
+
+  @override
+  String get accountConfirmRefresh => '刷新待确认操作';
+
+  @override
+  String get accountConfirmEmpty => '当前没有等待确认的敏感操作。';
+
+  @override
+  String get accountConfirmApproveTitle => '批准该操作？';
+
+  @override
+  String get accountConfirmRejectTitle => '拒绝该操作？';
+
+  @override
+  String get accountConfirmApprove => '批准';
+
+  @override
+  String get accountConfirmReject => '拒绝';
+
+  @override
+  String get accountConfirmApprovedInfo => '已批准，官网操作可继续';
+
+  @override
+  String get accountConfirmRejectedInfo => '已拒绝该操作';
+
+  @override
+  String get accountErrorRelayConsent => '本机尚未同意幻念通知中转而无法发送';
+
+  @override
+  String get accountErrorTrustedRequired => '仅可信设备可以处理该确认';
+
+  @override
+  String get accountErrorConfirmNotPending => '该确认已处理或已过期';
+
+  @override
+  String get accountErrorTargetNotAuthorized => '目标设备尚未与本机配对授权，且对方未开启同账号快捷 L1';
+
+  @override
   String accountErrorGeneric(String code) {
     return '操作失败（$code）';
   }

@@ -5,6 +5,7 @@ import 'package:get_it/get_it.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
+import '../services/fnthink_account_phase3.dart';
 import '../services/fnthink_account_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_glass.dart';
@@ -67,6 +68,9 @@ class _AccountPageState extends State<AccountPage> {
   String? _pendingChallenge;
   String? _pendingEmail;
   bool _bindStatusVisible = true;
+  bool _bindSameAccountL1 = false;
+  bool _bindArchiveEnabled = false;
+  bool _showConfirmations = false;
   String? _localAddressLabel;
   String? _loadedBindingAddress;
 
@@ -82,6 +86,8 @@ class _AccountPageState extends State<AccountPage> {
     _aliasController = TextEditingController();
     _service.addListener(_onServiceChanged);
     _bindStatusVisible = _service.binding?.statusVisible ?? true;
+    _bindSameAccountL1 = _service.binding?.sameAccountL1 ?? false;
+    _bindArchiveEnabled = _service.binding?.archiveEnabled ?? false;
     _aliasController.text = _service.binding?.alias ?? '';
     _loadedBindingAddress = _service.binding?.addressCode;
     unawaited(_bootstrap());
@@ -106,10 +112,15 @@ class _AccountPageState extends State<AccountPage> {
       _loadedBindingAddress = current.addressCode;
       _aliasController.text = current.alias;
       _bindStatusVisible = current.statusVisible;
+      _bindSameAccountL1 = current.sameAccountL1;
+      _bindArchiveEnabled = current.archiveEnabled;
       unawaited(_loadLocalAddress());
     } else if (current == null && _loadedBindingAddress != null) {
       _loadedBindingAddress = null;
       _bindStatusVisible = true;
+      _bindSameAccountL1 = false;
+      _bindArchiveEnabled = false;
+      _showConfirmations = false;
     }
     setState(() {});
   }
@@ -129,6 +140,8 @@ class _AccountPageState extends State<AccountPage> {
           _loadedBindingAddress = b.addressCode;
           _aliasController.text = b.alias;
           _bindStatusVisible = b.statusVisible;
+          _bindSameAccountL1 = b.sameAccountL1;
+          _bindArchiveEnabled = b.archiveEnabled;
         }
       });
     } catch (e) {
@@ -506,6 +519,8 @@ class _AccountPageState extends State<AccountPage> {
         addressCodeInput: input,
         alias: _aliasController.text,
         statusVisible: _bindStatusVisible,
+        sameAccountL1: _bindSameAccountL1,
+        archiveEnabled: _bindArchiveEnabled,
       );
       await _loadLocalAddress();
       if (!mounted) return;
@@ -514,6 +529,8 @@ class _AccountPageState extends State<AccountPage> {
         _loadedBindingAddress = binding.addressCode;
         _aliasController.text = binding.alias;
         _bindStatusVisible = binding.statusVisible;
+        _bindSameAccountL1 = binding.sameAccountL1;
+        _bindArchiveEnabled = binding.archiveEnabled;
         _bindInfo = l10n.accountBindSuccess;
       });
     } catch (e) {
@@ -550,7 +567,113 @@ class _AccountPageState extends State<AccountPage> {
         _bindAddressController.clear();
         _aliasController.clear();
         _bindStatusVisible = true;
+        _bindSameAccountL1 = false;
+        _bindArchiveEnabled = false;
+        _showConfirmations = false;
         _bindInfo = l10n.accountUnbindSuccess;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _bindError = _errorText(l10n, e);
+      });
+    }
+  }
+
+  Future<void> _toggleTrusted(bool trusted) async {
+    if (_busy) return;
+    final l10n = AppLocalizations.of(context);
+    final ok = await IosDialogActions.askConfirm(
+      context,
+      title: trusted
+          ? l10n.accountTrustedConfirmTitle
+          : l10n.accountTrustedDisableConfirmTitle,
+      message: trusted
+          ? l10n.accountTrustedConfirmBody
+          : l10n.accountTrustedDisableConfirmBody,
+      confirmText: trusted
+          ? l10n.accountTrustedEnable
+          : l10n.accountTrustedDisable,
+      cancelText: l10n.cancel,
+    );
+    if (!ok || !mounted) return;
+    setState(() {
+      _busy = true;
+      _bindError = null;
+      _bindInfo = null;
+    });
+    try {
+      final binding = await _service.setTrustedDevice(trusted);
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _showConfirmations = binding.trusted;
+        _bindInfo = binding.trusted
+            ? l10n.accountTrustedEnabledInfo
+            : l10n.accountTrustedDisabledInfo;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _bindError = _errorText(l10n, e);
+      });
+    }
+  }
+
+  Future<void> _refreshConfirmations() async {
+    if (_busy) return;
+    final l10n = AppLocalizations.of(context);
+    setState(() {
+      _busy = true;
+      _bindError = null;
+      _showConfirmations = true;
+    });
+    try {
+      await _service.refreshConfirmations();
+      if (!mounted) return;
+      setState(() => _busy = false);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _bindError = _errorText(l10n, e);
+      });
+    }
+  }
+
+  Future<void> _decideConfirmation(
+    FnthinkTrustedConfirmation confirmation, {
+    required bool approve,
+  }) async {
+    if (_busy) return;
+    final l10n = AppLocalizations.of(context);
+    final ok = await IosDialogActions.askConfirm(
+      context,
+      title: approve
+          ? l10n.accountConfirmApproveTitle
+          : l10n.accountConfirmRejectTitle,
+      message: confirmation.summary,
+      confirmText: approve
+          ? l10n.accountConfirmApprove
+          : l10n.accountConfirmReject,
+      cancelText: l10n.cancel,
+    );
+    if (!ok || !mounted) return;
+    setState(() {
+      _busy = true;
+      _bindError = null;
+      _bindInfo = null;
+    });
+    try {
+      await _service.decideConfirmation(confirmation.id, approve: approve);
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _bindInfo = approve
+            ? l10n.accountConfirmApprovedInfo
+            : l10n.accountConfirmRejectedInfo;
       });
     } catch (e) {
       if (!mounted) return;
@@ -592,6 +715,11 @@ class _AccountPageState extends State<AccountPage> {
       'nonce_reused' => l10n.accountErrorNonceReused,
       'unauthorized' => l10n.accountErrorUnauthorized,
       'encryption_key_missing' => l10n.accountErrorEncryption,
+      'relay_consent_required' => l10n.accountErrorRelayConsent,
+      'trusted_device_required' => l10n.accountErrorTrustedRequired,
+      'confirmation_not_pending' => l10n.accountErrorConfirmNotPending,
+      'trusted_confirmation_expired' => l10n.accountErrorConfirmNotPending,
+      'target_not_authorized' => l10n.accountErrorTargetNotAuthorized,
       _ => l10n.accountErrorGeneric(code),
     };
   }
@@ -1150,6 +1278,41 @@ class _AccountPageState extends State<AccountPage> {
             ? null
             : (value) => setState(() => _bindStatusVisible = value),
       ),
+      _switchRow(
+        keyName: 'account-bind-same-account-l1',
+        title: l10n.accountBindSameAccountL1,
+        desc: l10n.accountBindSameAccountL1Desc,
+        value: _bindSameAccountL1,
+        onChanged: _busy
+            ? null
+            : (value) => setState(() => _bindSameAccountL1 = value),
+      ),
+      _switchRow(
+        keyName: 'account-bind-archive-enabled',
+        title: l10n.accountBindArchiveEnabled,
+        desc: l10n.accountBindArchiveEnabledDesc,
+        value: _bindArchiveEnabled,
+        onChanged: _busy
+            ? null
+            : (value) => setState(() => _bindArchiveEnabled = value),
+      ),
+      if (binding.archiveEnabled)
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: FnthinkNote(
+            keyName: 'account-archive-queue-status',
+            text: _service.archiveQueueLength > 0
+                ? (_service.lastArchiveError == null
+                      ? l10n.accountArchiveQueuePending(
+                          _service.archiveQueueLength,
+                        )
+                      : l10n.accountArchiveQueuePendingError(
+                          _service.archiveQueueLength,
+                          _service.lastArchiveError!,
+                        ))
+                : l10n.accountArchiveQueueIdle,
+          ),
+        ),
       const SizedBox(height: 10),
       Row(
         children: [
@@ -1167,6 +1330,81 @@ class _AccountPageState extends State<AccountPage> {
           ),
         ],
       ),
+      const SizedBox(height: 10),
+      _switchRow(
+        keyName: 'account-trusted-switch',
+        title: l10n.accountTrustedSwitchTitle,
+        desc: l10n.accountTrustedSwitchDesc,
+        value: binding.trusted,
+        onChanged: _busy ? null : (value) => unawaited(_toggleTrusted(value)),
+      ),
+      if (binding.trusted)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              FnthinkNote(
+                keyName: 'account-trusted-hint',
+                text: l10n.accountTrustedHint,
+              ),
+              const SizedBox(height: 8),
+              FnthinkInlineAction(
+                key: const ValueKey('account-confirmations-refresh'),
+                label: l10n.accountConfirmRefresh,
+                onPressed: _busy
+                    ? null
+                    : () => unawaited(_refreshConfirmations()),
+              ),
+              if (_showConfirmations && _service.pendingConfirmations.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: FnthinkNote(
+                    keyName: 'account-confirmations-empty',
+                    text: l10n.accountConfirmEmpty,
+                  ),
+                ),
+              for (final c in _service.pendingConfirmations)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FnthinkNote(
+                        keyName: 'account-confirmation-${c.id}',
+                        text: '${c.action}: ${c.summary}',
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          FnthinkInlineAction(
+                            key: ValueKey('account-confirm-approve-${c.id}'),
+                            label: l10n.accountConfirmApprove,
+                            onPressed: _busy
+                                ? null
+                                : () => unawaited(
+                                    _decideConfirmation(c, approve: true),
+                                  ),
+                          ),
+                          const SizedBox(width: 8),
+                          FnthinkInlineAction(
+                            key: ValueKey('account-confirm-reject-${c.id}'),
+                            label: l10n.accountConfirmReject,
+                            tone: FnthinkActionTone.destructive,
+                            onPressed: _busy
+                                ? null
+                                : () => unawaited(
+                                    _decideConfirmation(c, approve: false),
+                                  ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
     ];
   }
 
@@ -1218,6 +1456,24 @@ class _AccountPageState extends State<AccountPage> {
         onChanged: _busy
             ? null
             : (value) => setState(() => _bindStatusVisible = value),
+      ),
+      _switchRow(
+        keyName: 'account-bind-same-account-l1',
+        title: l10n.accountBindSameAccountL1,
+        desc: l10n.accountBindSameAccountL1Desc,
+        value: _bindSameAccountL1,
+        onChanged: _busy
+            ? null
+            : (value) => setState(() => _bindSameAccountL1 = value),
+      ),
+      _switchRow(
+        keyName: 'account-bind-archive-enabled',
+        title: l10n.accountBindArchiveEnabled,
+        desc: l10n.accountBindArchiveEnabledDesc,
+        value: _bindArchiveEnabled,
+        onChanged: _busy
+            ? null
+            : (value) => setState(() => _bindArchiveEnabled = value),
       ),
       const SizedBox(height: 10),
       Align(

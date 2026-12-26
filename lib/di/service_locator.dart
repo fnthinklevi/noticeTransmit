@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' show Locale;
 
@@ -20,6 +21,7 @@ import '../services/filter_service.dart';
 import '../services/fnthink_channel_service.dart';
 import '../services/fnthink_contract_loader.dart';
 import '../services/fnthink_account_service.dart';
+import '../services/fnthink_account_phase3.dart';
 import '../services/fnthink_credential_store.dart';
 import '../services/fnthink_identity_service.dart';
 import '../services/fnthink_inbox_display.dart';
@@ -36,6 +38,7 @@ import '../services/fnthink_l3_local_state.dart';
 import '../services/fnthink_remote_command_handler.dart';
 import '../services/fnthink_remote_execution.dart';
 import '../services/fnthink_remote_executors.dart';
+import '../services/fnthink_remote_out_record.dart';
 import '../services/fnthink_remote_runner.dart';
 import '../services/fnthink_remote_settings.dart';
 import '../services/fnthink_remote_wiring.dart';
@@ -131,8 +134,96 @@ void setupLocator() {
         contract: await getIt<FnthinkContractLoader>().load(),
       ),
       snapshotReader: () => getIt<DeviceInfoService>().getDeviceSnapshot(),
+      requestExecutor: (request) async {
+        final contract = await getIt<FnthinkContractLoader>().load();
+        final settings = FnthinkSettings(contract: contract);
+        if (!await settings.hasRelayConsent()) {
+          throw const FnthinkAccountException('relay_consent_required');
+        }
+        if (request.targetAddressCode.isEmpty) {
+          throw const FnthinkAccountException('invalid_address_code');
+        }
+        final coordinator = getIt<FnthinkReceiveCoordinator>();
+        if (request.kind == 'message') {
+          final text = (request.text ?? '').trim();
+          if (text.isEmpty) {
+            throw const FnthinkAccountException('invalid_request_payload');
+          }
+          final result = await coordinator.sendNotice(
+            peer: request.targetAddressCode,
+            title: '',
+            text: text,
+          );
+          if (result.status != FnthinkSendStatus.accepted) {
+            throw FnthinkAccountException(result.reason ?? result.status.name);
+          }
+          return <String, Object?>{
+            if (result.messageId != null && result.messageId!.isNotEmpty)
+              'messageId': result.messageId!,
+          };
+        }
+        if (request.kind == 'l1') {
+          final item = (request.item ?? '').trim();
+          if (item.isEmpty) {
+            throw const FnthinkAccountException('invalid_request_payload');
+          }
+          final openedAt = DateTime.now();
+          final execId = newRemoteExecutionId(
+            'out|${request.targetAddressCode}|L1|$item|'
+            '${openedAt.millisecondsSinceEpoch}|${request.id}',
+          );
+          final outRow = remoteOutRow(
+            execId: execId,
+            peer: request.targetAddressCode,
+            level: 'L1',
+            item: item,
+            argument: '',
+            at: openedAt,
+          );
+          await saveRemoteExecutionRow(outRow);
+          final wire = fnthinkSameAccountL1Wire(item, execId);
+          final result = await coordinator.sendNotice(
+            peer: request.targetAddressCode,
+            title: '',
+            text: wire,
+          );
+          if (result.status != FnthinkSendStatus.accepted) {
+            final reason = result.reason ?? result.status.name;
+            await saveRemoteExecutionRow(
+              remoteOutRowAfterSend(outRow, accepted: false, reason: reason),
+            );
+            throw FnthinkAccountException(reason);
+          }
+          await saveRemoteExecutionRow(outRow);
+          // 等对端回执把这一行推进终态；最多 30 秒，超时按失败回传（不阻断网页继续用）。
+          for (var i = 0; i < 15; i++) {
+            await Future<void>.delayed(const Duration(seconds: 2));
+            final row = await DatabaseHelper().remoteExecutionRecord(execId);
+            if (row == null) continue;
+            if (row.state == RemoteExecutionStates.done) {
+              return <String, Object?>{
+                'state': row.state,
+                'result': row.result,
+                'item': item,
+              };
+            }
+            if (row.state == RemoteExecutionStates.failed ||
+                row.state == RemoteExecutionStates.cancelled) {
+              throw FnthinkAccountException(
+                row.reason.isNotEmpty ? row.reason : row.state,
+              );
+            }
+          }
+          throw const FnthinkAccountException('l1_result_timeout');
+        }
+        throw const FnthinkAccountException('invalid_request_type');
+      },
     ),
   );
+  // 第三期：通知首次成功落库后，按当前绑定设置决定是否排队归档到网页只读收信。
+  getIt<NotificationService>().onRecordInserted = (record) {
+    unawaited(getIt<FnthinkAccountService>().archiveNotification(record));
+  };
   // 「被杀之后还有人去问一次货」的那半（T33 第二片 / §4-9）。注册在协调者**之前**：
   // 协调者 factory 里那行 `getIt<FnthinkPresenceScheduler>()` 在第一次取协调者时才展开，
   // 顺序写反不会崩，但读代码的人会按这里的样子抄——装配点守卫钉的是"这一行在不在"。

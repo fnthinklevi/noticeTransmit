@@ -4476,6 +4476,53 @@
   "accountErrorNonceReused": "请求重复，请重试",
   "accountErrorUnauthorized": "登录已失效，请重新登录",
   "accountErrorEncryption": "站点未配置加密密钥，暂不支持二步验证",
+  "accountBindSameAccountL1": "同账号快捷 L1",
+  "accountBindSameAccountL1Desc": "开启后，同账号的其他设备无需逐项配对授权即可发起只读状态类 L1 指令（L2/L3 永远不行）。",
+  "accountBindArchiveEnabled": "网页只读收信",
+  "accountBindArchiveEnabledDesc": "开启后，本机通知会签名并加密上传到当前站点官网，登录并完成验证码/TOTP 验证后可在个人中心只读查看。默认保留 7 天。",
+  "accountArchiveQueueIdle": "网页归档已开启，通知入库后会自动同步。",
+  "accountArchiveQueuePending": "有 {count} 条归档等待上传。",
+  "@accountArchiveQueuePending": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "accountArchiveQueuePendingError": "有 {count} 条归档等待重试（{code}）。",
+  "@accountArchiveQueuePendingError": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "accountTrustedSwitchTitle": "设为本账号的可信设备",
+  "accountTrustedSwitchDesc": "开启后，可在本机批准或拒绝官网上的敏感操作（修改密码、换邮箱、关闭 TOTP、导出数据、注销账号）。",
+  "accountTrustedHint": "请只把你自己的主力设备设为可信设备。",
+  "accountTrustedEnable": "设为可信",
+  "accountTrustedDisable": "取消可信",
+  "accountTrustedConfirmTitle": "设为可信设备？",
+  "accountTrustedConfirmBody": "可信设备可以签批官网上的改密、换邮箱、关闭 TOTP、数据导出与注销账号操作。",
+  "accountTrustedDisableConfirmTitle": "取消可信设备？",
+  "accountTrustedDisableConfirmBody": "取消后本机不再收到官网敏感操作确认，也不能再签批。",
+  "accountTrustedEnabledInfo": "已设为本账号可信设备",
+  "accountTrustedDisabledInfo": "已取消可信设备",
+  "accountConfirmRefresh": "刷新待确认操作",
+  "accountConfirmEmpty": "当前没有等待确认的敏感操作。",
+  "accountConfirmApproveTitle": "批准该操作？",
+  "accountConfirmRejectTitle": "拒绝该操作？",
+  "accountConfirmApprove": "批准",
+  "accountConfirmReject": "拒绝",
+  "accountConfirmApprovedInfo": "已批准，官网操作可继续",
+  "accountConfirmRejectedInfo": "已拒绝该操作",
+  "accountErrorRelayConsent": "本机尚未同意幻念通知中转而无法发送",
+  "accountErrorTrustedRequired": "仅可信设备可以处理该确认",
+  "accountErrorConfirmNotPending": "该确认已处理或已过期",
+  "accountErrorTargetNotAuthorized": "目标设备尚未与本机配对授权，且对方未开启同账号快捷 L1",
   "accountErrorGeneric": "操作失败（{code}）",
   "@accountErrorGeneric": {
     "placeholders": {

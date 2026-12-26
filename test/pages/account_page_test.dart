@@ -317,8 +317,8 @@ void main() {
                       'role': 'owner',
                       'presence': 'online',
                       'statusVisible': bindBodies.last['statusVisible'],
-                      'sameAccountL1': false,
-                      'archiveEnabled': false,
+                      'sameAccountL1': bindBodies.last['sameAccountL1'],
+                      'archiveEnabled': bindBodies.last['archiveEnabled'],
                       'boundAt': 1766731000000,
                       'status': null,
                     },
@@ -336,8 +336,8 @@ void main() {
               'alias': body['alias'],
               'displayName': body['alias'],
               'statusVisible': body['statusVisible'],
-              'sameAccountL1': false,
-              'archiveEnabled': false,
+              'sameAccountL1': body['sameAccountL1'],
+              'archiveEnabled': body['archiveEnabled'],
               'boundAt': 1766731000000,
             },
           });
@@ -386,12 +386,38 @@ void main() {
       find.byKey(const ValueKey('account-bind-alias')),
       '主力机',
     );
+    expect(
+      find.byKey(const ValueKey('account-bind-same-account-l1')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('account-bind-archive-enabled')),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('account-bind-same-account-l1')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('account-bind-archive-enabled')),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('account-bind-button')));
     await tester.pumpAndSettle();
     expect(bindBodies, hasLength(1));
     expect(bindBodies.single['addressCode'], code);
     expect(bindBodies.single['alias'], '主力机');
     expect(bindBodies.single['statusVisible'], isTrue);
+    expect(bindBodies.single['sameAccountL1'], isTrue);
+    expect(bindBodies.single['archiveEnabled'], isTrue);
+    expect(
+      find.byKey(const ValueKey('account-trusted-switch')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('account-archive-queue-status')),
+      findsOneWidget,
+    );
     expect(find.byKey(const ValueKey('account-bound-status')), findsOneWidget);
     expect(find.byKey(const ValueKey('account-bound-alias')), findsOneWidget);
 
