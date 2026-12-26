@@ -21,15 +21,15 @@ This project adheres to the [Contributor Covenant Code of Conduct](CODE_OF_CONDU
 
 ## 2. Development Environment
 
-This project uses **AGP 9.4.1 + Gradle 9.8.2**, which imposes explicit toolchain versions:
+This project uses **AGP 9.5.3 + Gradle 9.9.4**, which imposes explicit toolchain versions:
 
 | Tool | Version | Notes |
 |------|---------|-------|
 | Flutter SDK | 3.50.4 | `analyze.yml` / `build-apk.yml` / `integration_test.yml` and local dev all pin `3.50.4` (stable channel), which bundles Dart 3.14.4 |
 | Dart SDK | ^3.14.0 | `environment.sdk` in `pubspec.yaml` |
-| Android Gradle Plugin | 9.4.1 | See `android/settings.gradle.kts`; AGP 8.x and below are unsupported |
-| Gradle | 9.8.2 | See `android/gradle/wrapper/gradle-wrapper.properties`; always use `./gradlew`, never a system Gradle |
-| Kotlin | 2.4.21 | Compiled by AGP built-in Kotlin; the KGP declaration in `settings.gradle.kts` carries `apply false` and only pins the compiler version |
+| Android Gradle Plugin | 9.5.3 | See `android/settings.gradle.kts`; AGP 8.x and below are unsupported |
+| Gradle | 9.9.4 | See `android/gradle/wrapper/gradle-wrapper.properties`; always use `./gradlew`, never a system Gradle |
+| Kotlin | 2.5.0 | Compiled by AGP built-in Kotlin; the KGP declaration in `settings.gradle.kts` carries `apply false` and only pins the compiler version |
 | JDK | 21 | Required by AGP 9.x; `compileOptions` and `jvmTarget` are both 21 |
 | Android SDK | compileSdk 37 / targetSdk 37 / minSdk 24 | `minSdk = flutter.minSdkVersion` (24 on Flutter 3.47) |
 | Node.js | **24 LTS** | `server/package.json` declares `engines.node = ">=24"`; CI and production (pm2) both run 24. **Older "Node 18+ / 20" instructions are obsolete** |
@@ -256,8 +256,8 @@ Do not copy numbers by hand, and do not keep a second readings list anywhere els
 | Database schema version | 31 <!--k:db_version--> |
 | Flutter (CI pin) | 3.50.4 <!--k:flutter_version--> |
 | Dart SDK floor (pubspec) | 3.14.0 <!--k:dart_sdk--> |
-| Android Gradle Plugin | 9.4.1 <!--k:agp--> |
-| Gradle (wrapper) | 9.8.2 <!--k:gradle--> |
+| Android Gradle Plugin | 9.5.3 <!--k:agp--> |
+| Gradle (wrapper) | 9.9.4 <!--k:gradle--> |
 | Node.js (server engines) | >=24 <!--k:node_engine--> |
 <!-- /readings -->
 

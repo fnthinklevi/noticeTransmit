@@ -13,8 +13,8 @@ A privacy-first Android notification forwarding and device collaboration tool. T
 - **Remote Control** — issued from another paired device across three levels: L1 read-only basic status queries (granted by pairing), L2 app actions, and L3 system settings; item-by-item authorization, cancellable, with receipts
 
 [![Flutter](https://badgen.net/badge/Flutter/3.50.4/02569B?icon=flutter)](https://flutter.dev/)
-[![AGP](https://badgen.net/badge/AGP/9.4.1/3DDC84?icon=android)](https://developer.android.com/build/releases/gradle-plugin)
-[![Gradle](https://badgen.net/badge/Gradle/9.8.2/02303A?icon=gradle)](https://gradle.org/)
+[![AGP](https://badgen.net/badge/AGP/9.5.3/3DDC84?icon=android)](https://developer.android.com/build/releases/gradle-plugin)
+[![Gradle](https://badgen.net/badge/Gradle/9.9.4/02303A?icon=gradle)](https://gradle.org/)
 [![Platform](https://badgen.net/badge/Platform/Android/3DDC84?icon=android)](#)
 [![Version](https://badgen.net/badge/Version/1.6.13/007AFF?icon=android)](https://github.com/fnthinklevi/noticeTransmit/releases)
 [![License](https://badgen.net/badge/License/Apache--2.0/green)](#license)
@@ -269,7 +269,7 @@ What comes back is an ordinary message (with receipts, stored in both sides’ m
 | State Management / DI | get_it (^9.3.0) + Service classes |
 | Local Database | sqflite_sqlcipher (^3.4.1) · SQLCipher AES-256 · schema v31 / 12 tables |
 | Key-Value Storage | shared_preferences (^2.5.6) · flutter_secure_storage (^10.3.1, ships a vendored crypto implementation) · native SecurePrefs uses androidx.security 1.1.0 |
-| Native Service | Kotlin 2.4.21 (Android), 121 Kotlin files in the main sourceset |
+| Native Service | Kotlin 2.5.0 (Android), 121 Kotlin files in the main sourceset |
 | HTTP Client | http (Dart) / OkHttp 5.5.0 (Kotlin) |
 | Email Sending | com.sun.mail:android-mail 1.6.7 (SMTP) |
 | Notification Listening | NotificationListenerService |
@@ -286,7 +286,7 @@ What comes back is an ordinary message (with receipts, stored in both sides’ m
 | Server Dependencies | bcryptjs · cors · dotenv · express · otplib · qrcode |
 | TOTP / Password Hashing | otplib (^13.0.1) / bcryptjs (^3.0.3) |
 | Data Encryption | Node.js crypto (AES-256-GCM) / AndroidKeyStore + flutter_secure_storage |
-| Build Tools | Gradle 9.8.2 + AGP 9.4.1 + JDK 21 · minSdk 24 / compileSdk 37 / targetSdk 37 · Kotlin compiled by AGP built-in Kotlin (2.4.21 pinned on the classpath) |
+| Build Tools | Gradle 9.9.4 + AGP 9.5.3 + JDK 21 · minSdk 24 / compileSdk 37 / targetSdk 37 · Kotlin compiled by AGP built-in Kotlin (2.5.0 pinned on the classpath) |
 | Code Quality | flutter_lints ^6.0.0 · dart format · ktlint 1.8.0 · prettier 3.9.8 · Android lint (with baseline) |
 | Testing | flutter test (Dart unit tests) · JUnit (Kotlin JVM unit tests) · jest + supertest (server contract tests) · integration_test (counts in the readings table under "Quality & CI") |
 | CI/CD | GitHub Actions (analyze / build-apk / integration_test / deploy-pages) |
@@ -400,15 +400,15 @@ noticeTransmit/
 
 ### Environment Requirements
 
-> **Important**: This project uses **AGP 9.4.1** + **Gradle 9.8.2**, which has minimum version requirements for Flutter / Dart / Android Studio.
+> **Important**: This project uses **AGP 9.5.3** + **Gradle 9.9.4**, which has minimum version requirements for Flutter / Dart / Android Studio.
 
 | Tool | Minimum Version | Recommended Version | Description |
 |------|----------------|--------------------|-------------|
 | **Flutter SDK** | 3.50.4 | 3.47.x stable | All three CI workflows and local dev pin 3.50.4 |
 | **Dart SDK** | 3.14.0 | 3.14.4 | `pubspec.yaml` declares `sdk: ^3.14.0`, bundled with Flutter 3.50.4 |
-| **Android Gradle Plugin (AGP)** | 9.4.1 | 9.4.1 | Already configured in project |
-| **Gradle** | 9.8.2 | 9.8.2 | Already configured (see gradle-wrapper.properties) |
-| **Kotlin** | 2.4.21 | 2.4.21 | Kotlin is compiled by AGP built-in Kotlin; the KGP declaration in `settings.gradle.kts` carries `apply false` and only pins the compiler version |
+| **Android Gradle Plugin (AGP)** | 9.5.3 | 9.5.3 | Already configured in project |
+| **Gradle** | 9.9.4 | 9.9.4 | Already configured (see gradle-wrapper.properties) |
+| **Kotlin** | 2.5.0 | 2.5.0 | Kotlin is compiled by AGP built-in Kotlin; the KGP declaration in `settings.gradle.kts` carries `apply false` and only pins the compiler version |
 | **Android Studio** | Koala (2024.1.1) | Latest stable | Need IDE version that supports AGP 9.x |
 | **JDK** | 21 | 21+ | AGP 9.x requires JDK 21+ (`compileOptions` / `jvmTarget` are both 21) |
 | **Android SDK** | 24 (minSdk) | 37 (compileSdk / targetSdk) | minSdk 24 (`flutter.minSdkVersion`), compileSdk and targetSdk are both 37 |
@@ -418,8 +418,8 @@ noticeTransmit/
 
 - **Flutter below 3.47**: `sdk: ^3.14.0` in `pubspec.yaml` rejects the SDK at `pub get`. Please run `flutter upgrade`.
 - **AGP 8.x and below**: This project has migrated to AGP 9.x, cannot be downgraded.
-- **Kotlin**: compilation is handled by **AGP 9 built-in Kotlin**; the project does not apply KGP. `settings.gradle.kts` still declares `org.jetbrains.kotlin.android` 2.4.21 with `apply false`, purely as a classpath version pin (AGP 9.4.1 bundles 2.2.10).
-- **`android.newDsl=false` is still kept for now**: the project has not switched to the new AGP DSL yet. `android.builtInKotlin=true` must be written explicitly — Flutter's migrator only checks whether the key exists and writes `false` back otherwise.
+- **Kotlin**: compilation is handled by **AGP 9 built-in Kotlin**; the project does not apply KGP. `settings.gradle.kts` still declares `org.jetbrains.kotlin.android` 2.5.0 with `apply false`, purely as a classpath version pin (AGP 9.5.3 bundles 2.2.10).
+- **`android.newDsl=false` is still kept for now**: Flutter 3.50 already uses the Variant API, but `android_file_picker 2.1.1` pulled in by `file_picker 13.1.0` still uses the legacy `LibraryExtension`. `android.builtInKotlin=true` must be written explicitly — Flutter's migrator only checks whether the key exists and writes `false` back otherwise.
 
 ### Build APK
 
@@ -507,8 +507,8 @@ committed back (`--fix`), while PR / fork runs fail the build and ask for a loca
 | Database schema version | 31 <!--k:db_version--> |
 | Flutter (CI pin) | 3.50.4 <!--k:flutter_version--> |
 | Dart SDK floor (pubspec) | 3.14.0 <!--k:dart_sdk--> |
-| Android Gradle Plugin | 9.4.1 <!--k:agp--> |
-| Gradle (wrapper) | 9.8.2 <!--k:gradle--> |
+| Android Gradle Plugin | 9.5.3 <!--k:agp--> |
+| Gradle (wrapper) | 9.9.4 <!--k:gradle--> |
 | Node.js (server engines) | >=24 <!--k:node_engine--> |
 <!-- /readings -->
 

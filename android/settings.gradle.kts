@@ -50,15 +50,16 @@ pluginManagement {
 
 plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
-    // AGP 9.4.1（2026-10 最新稳定）：⚠ 它内置的 Kotlin 仍是 kotlin-gradle-plugin 2.2.10，
-    // 与 9.3.0 相同 ⇒ 升 AGP 不会抬高 Kotlin 版本，版本只由下面那行 classpath 钉决定。
-    id("com.android.application") version "9.4.1" apply false
-    // Kotlin 2.4.21（2026-10 最新稳定）：Flutter 3.47 的 warn 线是 2.3.20、error 线 2.2.20，
-    // 官方模板给新项目的是 2.4.0。⚠ 这里 **只做 classpath 版本钉，不 apply**（`apply false`）：
-    // 编译已交给 AGP 9 的内置 Kotlin，而 AGP 9.4.1 自带 KGP 仍是 2.2.10 —— 把 2.4.21 留在
-    // classpath 上，Gradle 的版本冲突解析会把内置 Kotlin 用的那份抬到 2.4.21（AGP 对内置
+    // AGP 9.5.3（2026-12 当前稳定）：支持 API 37、默认 NDK 28.2.13676358；9.6.0-rc01 /
+    // 9.7.0-alpha01 仍是预发布，不采用。它内置的 Kotlin 基线仍是 KGP 2.2.10 ⇒ 升 AGP 不会
+    // 自动抬高 Kotlin 版本，版本只由下面那行 classpath 钉决定。
+    id("com.android.application") version "9.5.3" apply false
+    // Kotlin 2.5.0（2026-12 当前稳定；2.5.20-Beta1 是预发布）：
+    // ⚠ 这里 **只做 classpath 版本钉，不 apply**（`apply false`）：
+    // 编译已交给 AGP 9 的内置 Kotlin，而 AGP 9.5.3 自带 KGP 基线仍是 2.2.10 —— 把 2.5.0 留在
+    // classpath 上，Gradle 的版本冲突解析会把内置 Kotlin 用的那份抬到 2.5.0（AGP 对内置
     // Kotlin 只设下限 2.1.0，不设上限）。apply 的话就会重新触发 KGP 的弃用警告。
-    id("org.jetbrains.kotlin.android") version "2.4.21" apply false
+    id("org.jetbrains.kotlin.android") version "2.5.0" apply false
 }
 
 include(":app")
