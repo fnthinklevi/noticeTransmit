@@ -419,7 +419,7 @@ noticeTransmit/
 - **Flutter below 3.47**: `sdk: ^3.14.0` in `pubspec.yaml` rejects the SDK at `pub get`. Please run `flutter upgrade`.
 - **AGP 8.x and below**: This project has migrated to AGP 9.x, cannot be downgraded.
 - **Kotlin**: compilation is handled by **AGP 9 built-in Kotlin**; the project does not apply KGP. `settings.gradle.kts` still declares `org.jetbrains.kotlin.android` 2.5.0 with `apply false`, purely as a classpath version pin (AGP 9.5.3 bundles 2.2.10).
-- **`android.newDsl=false` is still kept for now**: Flutter 3.50 already uses the Variant API, but `android_file_picker 2.1.1` pulled in by `file_picker 13.1.0` still uses the legacy `LibraryExtension`. `android.builtInKotlin=true` must be written explicitly — Flutter's migrator only checks whether the key exists and writes `false` back otherwise.
+- **`android.newDsl=false` compatibility switch has been removed**: Flutter 3.50's Gradle plugin already uses the Variant API, and `android_file_picker 2.4.1` pulled in by `file_picker 13.6.3` also uses the new `LibraryExtension`, so the project now uses the new AGP DSL. `android.builtInKotlin=true` must still be written explicitly — Flutter's migrator only checks whether the key exists and writes `false` back otherwise.
 
 ### Build APK
 

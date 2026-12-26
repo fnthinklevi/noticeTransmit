@@ -423,7 +423,7 @@ noticeTransmit/
 - **Flutter 3.47 以下版本**：`pubspec.yaml` 的 `sdk: ^3.14.0` 会在 `pub get` 阶段直接拒绝。请先执行 `flutter upgrade`。
 - **AGP 8.x 及以下**：本项目已迁移到 AGP 9.x，无法降级使用。
 - **Kotlin**：编译由 **AGP 9 的内置 Kotlin** 承担，项目侧不 apply KGP。`settings.gradle.kts` 仍声明 `org.jetbrains.kotlin.android` 2.5.0 但带 `apply false`，只做 classpath 版本钉（AGP 9.5.3 自带的是 2.2.10）。
-- **`android.newDsl=false` 当前仍保留**：Flutter 3.50 已走 Variant API，但 `file_picker 13.1.0` 带入的 `android_file_picker 2.1.1` 仍使用旧 `LibraryExtension`；`android.builtInKotlin=true` 必须显式写 —— Flutter migrator 只看这个 key 在不在，缺了就回写 `false`。
+- **`android.newDsl=false` 兼容开关已移除**：Flutter 3.50 的 Gradle 插件已改用 Variant API，`file_picker 13.6.3` 带入的 `android_file_picker 2.4.1` 也已改用新 `LibraryExtension`，因此项目改用 AGP 新 DSL。`android.builtInKotlin=true` 仍必须显式写 —— Flutter migrator 只看这个 key 在不在，缺了就回写 `false`。
 
 ### 构建 APK
 
