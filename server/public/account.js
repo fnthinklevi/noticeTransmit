@@ -154,6 +154,49 @@
       accountDeletedDone: '账号已注销，全部会话已退出。',
       sessionExpired: '登录状态已失效，请重新登录。',
       captchaRequired: '请输入人机验证后重试。',
+      archiveTitle: '网页只读收信（托管归档）',
+      archivePrivacyHint: '归档由服务端加密存储并可解密读取（不是设备端到端加密），仅保留 {days} 天；网页只读，不能回复或远程控制。',
+      archiveEmpty: '暂无归档记录。',
+      archiveLockedHint: '完成邮箱验证码或二步验证后，15 分钟内可只读查看归档。',
+      archiveUnlock: '解锁查看',
+      archiveSendCode: '发送邮箱验证码',
+      archiveCode: '邮箱验证码',
+      archiveCodeSent: '验证码已发送，请查收邮箱（10 分钟内有效）。',
+      archiveUnlocked: '已解锁，15 分钟内有效。',
+      archiveLock: '重新锁定',
+      archiveDelete: '删除',
+      archiveDeleteConfirm: '确定删除这条归档吗？删除后不可恢复。',
+      archiveDeleted: '归档已删除。',
+      archiveNoMail: '邮件服务未配置，请使用二步验证解锁。',
+      archiveTotpUnlock: '使用二步验证解锁',
+      archiveDeviceOff: '尚未有设备开启归档上报；请在 Android 账号页开启后重新绑定。',
+      archiveDeviceMeta: '{app} · {device} · {time}',
+      archiveBodyEmpty: '（无正文）',
+      trustedBadge: '可信设备',
+      trustedWaiting: '等待可信设备确认：{summary}。请在已开启可信设备的手机上批准（每 2 秒自动检查）。',
+      trustedRejected: '可信设备已拒绝该操作。',
+      trustedExpired: '可信设备确认已过期，请重试。',
+      trustedTimeout: '等待可信设备确认超时，请重试。',
+      quickTitle: '同账号快捷发信 / 快捷 L1',
+      quickHint: '账号只选择发送端与目标端；真正发消息由发送端设备签名走幻念通道。目标需与发送端已配对授权；L1 还可由目标开启同账号快捷 L1 放行。仅支持纯文本与只读 L1，L2/L3 不在网页提供。',
+      quickNeedDevices: '至少需要绑定两台设备才能发起。',
+      quickSender: '发送端设备',
+      quickTarget: '目标端设备',
+      quickKind: '类型',
+      quickKindMessage: '纯文本通知',
+      quickKindL1: '只读 L1 状态查询',
+      quickText: '消息内容',
+      quickItem: 'L1 查询项',
+      quickSubmit: '发起请求',
+      quickSent: '请求已创建，发送端设备将轮询执行。',
+      quickRefresh: '刷新列表',
+      quickNoRequests: '暂无快捷请求。',
+      quickResult: '结果',
+      quickErrorCode: '错误码',
+      quickStatusPending: '等待发送端',
+      quickStatusDispatched: '已派发',
+      quickStatusCompleted: '已完成',
+      quickStatusFailed: '失败',
     },
     en: {
       brand: 'NoticeTransmit',
@@ -306,6 +349,49 @@
       accountDeletedDone: 'Account deleted. All sessions have been signed out.',
       sessionExpired: 'Your session has expired. Please sign in again.',
       captchaRequired: 'Complete human verification and try again.',
+      archiveTitle: 'Read-only web inbox (hosted archive)',
+      archivePrivacyHint: 'Archives are encrypted at rest but decryptable by the server (not end-to-end encrypted) and kept for {days} days. The website is read-only: no replies or remote control.',
+      archiveEmpty: 'No archived notifications yet.',
+      archiveLockedHint: 'Unlock with an email code or two-factor code to view archives read-only for 15 minutes.',
+      archiveUnlock: 'Unlock',
+      archiveSendCode: 'Send email code',
+      archiveCode: 'Email code',
+      archiveCodeSent: 'Code sent. Check your email (valid for 10 minutes).',
+      archiveUnlocked: 'Unlocked for 15 minutes.',
+      archiveLock: 'Lock again',
+      archiveDelete: 'Delete',
+      archiveDeleteConfirm: 'Delete this archive item? This cannot be undone.',
+      archiveDeleted: 'Archive item deleted.',
+      archiveNoMail: 'Email service is not configured. Use two-factor unlock.',
+      archiveTotpUnlock: 'Unlock with two-factor code',
+      archiveDeviceOff: 'No device has archive upload enabled. Enable it on the Android account page and rebind.',
+      archiveDeviceMeta: '{app} · {device} · {time}',
+      archiveBodyEmpty: '(no body)',
+      trustedBadge: 'Trusted device',
+      trustedWaiting: 'Waiting for trusted-device approval: {summary}. Approve on the phone marked as trusted (checking every 2s).',
+      trustedRejected: 'The trusted device rejected this action.',
+      trustedExpired: 'The trusted-device confirmation expired. Please try again.',
+      trustedTimeout: 'Timed out waiting for trusted-device confirmation. Please try again.',
+      quickTitle: 'Same-account quick message / quick L1',
+      quickHint: 'The account only selects sender and target; the sender device signs and sends through the Fnthink channel. The target must already be paired and grant the sender; for L1 the target may also enable same-account quick L1. Plain text and read-only L1 only; L2/L3 are not available on the website.',
+      quickNeedDevices: 'Bind at least two devices to use quick requests.',
+      quickSender: 'Sender device',
+      quickTarget: 'Target device',
+      quickKind: 'Type',
+      quickKindMessage: 'Plain-text notification',
+      quickKindL1: 'Read-only L1 status query',
+      quickText: 'Message text',
+      quickItem: 'L1 query',
+      quickSubmit: 'Send request',
+      quickSent: 'Request created. The sender device will pick it up.',
+      quickRefresh: 'Refresh',
+      quickNoRequests: 'No quick requests yet.',
+      quickResult: 'Result',
+      quickErrorCode: 'Error code',
+      quickStatusPending: 'Waiting for sender',
+      quickStatusDispatched: 'Dispatched',
+      quickStatusCompleted: 'Completed',
+      quickStatusFailed: 'Failed',
     },
   };
 
@@ -352,6 +438,24 @@
       totp_not_setup: '请先开始设置二步验证',
       totp_not_enabled: '二步验证尚未启用',
       fnthink_unavailable: '设备服务暂时不可用',
+      archive_locked: '请先完成验证解锁网页收信',
+      archive_not_enabled: '该设备未开启通知归档上报',
+      archive_not_found: '归档记录不存在或已过期删除',
+      invalid_archive_code: '邮箱验证码不正确或已过期',
+      invalid_request_type: '请求类型不支持',
+      invalid_request_payload: '请求内容格式不正确',
+      request_not_found: '请求不存在或已过期',
+      request_already_finished: '请求已经结束，不能重复回传结果',
+      target_not_authorized: '目标设备与发送端尚未授权，且目标未开启同账号快捷 L1',
+      trusted_device_required: '仅可信设备可以处理该确认请求',
+      trusted_confirmation_required: '该操作需要可信设备确认',
+      trusted_confirmation_pending: '等待可信设备确认',
+      trusted_confirmation_rejected: '可信设备已拒绝该操作',
+      trusted_confirmation_expired: '可信设备确认已过期，请重试',
+      trusted_confirmation_invalid: '可信设备确认无效或已被使用',
+      confirmation_not_found: '确认请求不存在',
+      confirmation_not_pending: '确认请求已处理',
+      invalid_decision: '确认结果不合法',
     },
     en: {
       invalid_request: 'The request is incomplete or malformed',
@@ -395,6 +499,24 @@
       totp_not_setup: 'Start two-factor setup first',
       totp_not_enabled: 'Two-factor authentication is not enabled',
       fnthink_unavailable: 'Device service is temporarily unavailable',
+      archive_locked: 'Unlock web inbox first',
+      archive_not_enabled: 'Archive upload is not enabled on this device',
+      archive_not_found: 'Archive item was not found or has expired',
+      invalid_archive_code: 'Incorrect or expired email code',
+      invalid_request_type: 'Unsupported request type',
+      invalid_request_payload: 'Invalid request payload',
+      request_not_found: 'Request was not found or has expired',
+      request_already_finished: 'Request already finished; cannot report result again',
+      target_not_authorized: 'Target has not granted the sender and same-account quick L1 is off',
+      trusted_device_required: 'Only trusted devices can handle this confirmation',
+      trusted_confirmation_required: 'This action requires trusted-device confirmation',
+      trusted_confirmation_pending: 'Waiting for trusted-device confirmation',
+      trusted_confirmation_rejected: 'The trusted device rejected this action',
+      trusted_confirmation_expired: 'The trusted-device confirmation expired. Please try again',
+      trusted_confirmation_invalid: 'The trusted-device confirmation is invalid or already used',
+      confirmation_not_found: 'Confirmation request not found',
+      confirmation_not_pending: 'Confirmation request already handled',
+      invalid_decision: 'Invalid decision',
     },
   };
 
@@ -432,7 +554,18 @@
     recoveryCodes: null,
     dashboardNotice: null,
     fatalError: null,
+    archiveStatus: null,
+    archiveItems: null,
+    archiveLoadError: null,
+    archiveCooldownUntil: 0,
+    requests: [],
+    requestsError: null,
   };
+  let requestsTimer = null;
+
+  function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
 
   let uidCounter = 0;
   function uid(prefix) {
@@ -555,13 +688,78 @@
   }
 
   function showError(el, err) {
+    el.className = 'form-error notice error';
     el.textContent = errorText(err);
     el.hidden = false;
   }
 
   function clearError(el) {
+    el.className = 'form-error notice error';
     el.textContent = '';
     el.hidden = true;
+  }
+
+  /// 可信设备确认：敏感操作收到 428 后轮询确认状态，批准后带 confirmationId 重试一次。
+  /// 等待期间在 errorBox 里显示等待说明；拒绝/过期/超时给出提示并抛已处理的错误。
+  async function waitForTrustedConfirmation(confirmationId, info, errorBox) {
+    errorBox.className = 'form-error notice info';
+    errorBox.textContent = t('trustedWaiting', { summary: (info && info.summary) || info.action || '' });
+    errorBox.hidden = false;
+    const deadline = Math.min(
+      Date.now() + 5 * 60 * 1000 + 5000,
+      Number(info && info.expiresAt) > 0 ? Number(info.expiresAt) + 5000 : Number.MAX_SAFE_INTEGER,
+    );
+    while (Date.now() < deadline) {
+      await sleep(2000);
+      try {
+        const data = await api('/confirmations/' + encodeURIComponent(confirmationId));
+        const c = data.confirmation || {};
+        if (c.status === 'approved') {
+          clearError(errorBox);
+          return true;
+        }
+        if (c.status === 'rejected') {
+          errorBox.className = 'form-error notice error';
+          errorBox.textContent = t('trustedRejected');
+          return false;
+        }
+        if (c.status === 'expired' || c.status === 'consumed') {
+          errorBox.className = 'form-error notice error';
+          errorBox.textContent = t('trustedExpired');
+          return false;
+        }
+      } catch (err) {
+        if (err && err.status === 401) {
+          handleAuthFailure(err);
+          return false;
+        }
+        if (err && err.status === 404) {
+          errorBox.className = 'form-error notice error';
+          errorBox.textContent = errorText(err);
+          return false;
+        }
+      }
+    }
+    errorBox.className = 'form-error notice error';
+    errorBox.textContent = t('trustedTimeout');
+    return false;
+  }
+
+  async function runWithTrustedConfirmation(requestFn, errorBox) {
+    try {
+      return await requestFn(null);
+    } catch (err) {
+      if (!err || err.code !== 'trusted_confirmation_required' || !err.data || !err.data.confirmationId) {
+        throw err;
+      }
+      const confirmationId = err.data.confirmationId;
+      const approved = await waitForTrustedConfirmation(confirmationId, err.data, errorBox);
+      if (!approved) {
+        err.handled = true;
+        throw err;
+      }
+      return await requestFn(confirmationId);
+    }
   }
 
   function setBusy(btn, busy, normalText, busyText) {
@@ -577,6 +775,11 @@
     state.challengeToken = null;
     state.totpSetup = null;
     state.recoveryCodes = null;
+    state.archiveStatus = null;
+    state.archiveItems = null;
+    state.archiveLoadError = null;
+    state.requests = [];
+    state.requestsError = null;
     state.loginNotice = noticeText || null;
     state.loginNoticeKind = kind || 'ok';
     state.view = 'login';
@@ -1227,6 +1430,66 @@
     state.me = data.account;
   }
 
+  async function loadArchiveItems() {
+    if (!state.archiveStatus || !state.archiveStatus.unlocked) {
+      state.archiveItems = null;
+      return;
+    }
+    try {
+      const data = await api('/archive?limit=50');
+      state.archiveItems = Array.isArray(data.items) ? data.items : [];
+      if (state.archiveStatus) state.archiveStatus.expiresAt = data.accessExpiresAt || state.archiveStatus.expiresAt;
+    } catch (err) {
+      if (handleAuthFailure(err)) return;
+      state.archiveItems = [];
+      if (err && err.code === 'archive_locked') {
+        state.archiveStatus.unlocked = false;
+        state.archiveStatus.expiresAt = null;
+      }
+    }
+  }
+
+  async function loadArchiveStatus() {
+    try {
+      const data = await api('/archive/status');
+      state.archiveStatus = data;
+      state.archiveLoadError = null;
+      if (data.unlocked) await loadArchiveItems();
+      else state.archiveItems = null;
+    } catch (err) {
+      if (handleAuthFailure(err)) return;
+      state.archiveLoadError = err;
+      state.archiveStatus = null;
+    }
+  }
+
+  async function loadRequests() {
+    try {
+      const data = await api('/requests?limit=20');
+      state.requests = Array.isArray(data.requests) ? data.requests : [];
+      state.requestsError = null;
+    } catch (err) {
+      if (handleAuthFailure(err)) return;
+      state.requests = [];
+      state.requestsError = err;
+    }
+  }
+
+  function scheduleRequestsRefresh() {
+    if (requestsTimer) {
+      clearTimeout(requestsTimer);
+      requestsTimer = null;
+    }
+    const open = state.requests.some((r) => r && (r.status === 'pending' || r.status === 'dispatched'));
+    if (!open) return;
+    requestsTimer = setTimeout(async () => {
+      requestsTimer = null;
+      if (state.view !== 'dashboard') return;
+      await loadRequests();
+      if (state.view === 'dashboard') render();
+    }, 3000);
+  }
+
   function handleAuthFailure(err) {
     if (err && err.status === 401) {
       goLogin(t('sessionExpired'), 'error');
@@ -1243,6 +1506,7 @@
     const name = device.displayName || device.registeredName || device.addressCode;
     const topRight = h('div', { class: 'device-top-right' },
       h('span', { class: 'badge ' + badgeClass, text: presenceLabel }),
+      device.role === 'trusted' ? h('span', { class: 'badge ok', text: t('trustedBadge') }) : null,
       device.statusVisible === false ? h('span', { class: 'badge off', text: t('statusVisible') + ': —' }) : null,
     );
     item.append(
@@ -1331,6 +1595,298 @@
     });
     item.append(h('div', { class: 'actions' }, unbindBtn));
     return item;
+  }
+
+  function buildArchiveCard() {
+    const card = h('section', { class: 'card' },
+      h('h2', { class: 'section-title', text: t('archiveTitle') }),
+    );
+    if (state.archiveLoadError) {
+      card.append(
+        notice(errorText(state.archiveLoadError), 'error'),
+        h('div', { class: 'actions' },
+          h('button', {
+            class: 'btn small', type: 'button', text: t('retry'),
+            on: { click: async () => { await loadArchiveStatus(); render(); } },
+          }),
+        ),
+      );
+      return card;
+    }
+    const st = state.archiveStatus;
+    if (!st) {
+      card.append(h('p', { class: 'section-sub', text: t('loading') }));
+      return card;
+    }
+    card.append(h('p', { class: 'section-sub', text: t('archivePrivacyHint', { days: st.retentionDays }) }));
+    if (!st.unlocked) {
+      card.append(h('p', { class: 'muted', text: t('archiveLockedHint') }));
+      if (!st.total) card.append(notice(t('archiveDeviceOff'), 'warn'));
+      const errBox = h('div', { class: 'form-error notice error', hidden: true });
+
+      // 邮箱验证码方式
+      if (st.mailConfigured) {
+        const codeInput = textInput('archiveEmailCode', 'text', 'one-time-code', '6 位验证码');
+        codeInput.maxLength = 6;
+        const sendBtn = h('button', { class: 'btn small', type: 'button', text: t('archiveSendCode') });
+        sendBtn.addEventListener('click', async () => {
+          clearError(errBox);
+          setBusy(sendBtn, true, t('archiveSendCode'), t('submitting'));
+          try {
+            await api('/archive/unlock', { method: 'POST', body: { method: 'email' } });
+            state.archiveCooldownUntil = Date.now() + 60000;
+            state.dashboardNotice = t('archiveCodeSent');
+            render();
+          } catch (err) {
+            if (handleAuthFailure(err)) return;
+            showError(errBox, err);
+            if (sendBtn.isConnected) setBusy(sendBtn, false, t('archiveSendCode'), t('submitting'));
+          }
+        });
+        const unlockBtn = h('button', { class: 'btn small primary', type: 'submit', text: t('archiveUnlock') });
+        const emailForm = h('form', { novalidate: true },
+          h('div', { class: 'actions' }, sendBtn),
+          field(t('archiveCode'), codeInput),
+          h('div', { class: 'actions end' }, unlockBtn),
+        );
+        emailForm.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          clearError(errBox);
+          setBusy(unlockBtn, true, t('archiveUnlock'), t('submitting'));
+          try {
+            await api('/archive/unlock', {
+              method: 'POST',
+              body: { method: 'email', code: codeInput.value.trim() },
+            });
+            await loadArchiveStatus();
+            state.dashboardNotice = t('archiveUnlocked');
+            render();
+          } catch (err) {
+            if (handleAuthFailure(err)) return;
+            showError(errBox, err);
+          } finally {
+            if (unlockBtn.isConnected) setBusy(unlockBtn, false, t('archiveUnlock'), t('submitting'));
+          }
+        });
+        card.append(emailForm);
+      } else {
+        card.append(notice(t('archiveNoMail'), 'warn'));
+      }
+
+      // TOTP 方式
+      if (st.totpEnabled) {
+        const totpInput = textInput('archiveTotpCode', 'text', 'one-time-code', '动态码或恢复码');
+        const totpBtn = h('button', { class: 'btn small primary', type: 'submit', text: t('archiveTotpUnlock') });
+        const totpForm = h('form', { novalidate: true },
+          field(t('twofaCode'), totpInput),
+          h('div', { class: 'actions end' }, totpBtn),
+        );
+        totpForm.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          clearError(errBox);
+          setBusy(totpBtn, true, t('archiveTotpUnlock'), t('submitting'));
+          try {
+            await api('/archive/unlock', {
+              method: 'POST',
+              body: { method: 'totp', code: totpInput.value.trim() },
+            });
+            await loadArchiveStatus();
+            state.dashboardNotice = t('archiveUnlocked');
+            render();
+          } catch (err) {
+            if (handleAuthFailure(err)) return;
+            showError(errBox, err);
+          } finally {
+            if (totpBtn.isConnected) setBusy(totpBtn, false, t('archiveTotpUnlock'), t('submitting'));
+          }
+        });
+        card.append(totpForm);
+      }
+      card.append(errBox);
+      return card;
+    }
+
+    const lockBtn = h('button', { class: 'btn small', type: 'button', text: t('archiveLock') });
+    lockBtn.addEventListener('click', async () => {
+      lockBtn.disabled = true;
+      try {
+        await api('/archive/lock', { method: 'POST', body: {} });
+      } catch (err) {
+        if (handleAuthFailure(err)) return;
+      }
+      state.archiveItems = null;
+      await loadArchiveStatus();
+      render();
+    });
+    card.append(
+      h('div', { class: 'actions' },
+        h('span', { class: 'badge ok', text: t('archiveUnlocked') }),
+        lockBtn,
+      ),
+    );
+    const items = state.archiveItems;
+    if (!items || items.length === 0) {
+      card.append(h('div', { class: 'empty', text: st.total ? t('loading') : t('archiveEmpty') }));
+      return card;
+    }
+    const deleteError = h('div', { class: 'form-error notice error', hidden: true });
+    const list = h('div', { class: 'archive-list' });
+    for (const it of items) {
+      const delBtn = h('button', { class: 'btn danger small', type: 'button', text: t('archiveDelete') });
+      delBtn.addEventListener('click', async () => {
+        if (!window.confirm(t('archiveDeleteConfirm'))) return;
+        delBtn.disabled = true;
+        clearError(deleteError);
+        try {
+          await api('/archive/' + encodeURIComponent(String(it.id)), { method: 'DELETE' });
+          await loadArchiveStatus();
+          state.dashboardNotice = t('archiveDeleted');
+          render();
+        } catch (err) {
+          if (handleAuthFailure(err)) return;
+          showError(deleteError, err);
+          if (delBtn.isConnected) delBtn.disabled = false;
+        }
+      });
+      list.append(h('article', { class: 'archive-item' },
+        h('div', { class: 'device-top' },
+          h('div', {},
+            h('h3', { class: 'device-name', text: it.title || it.appName || t('archiveBodyEmpty') }),
+            h('p', { class: 'device-meta', text: t('archiveDeviceMeta', {
+              app: it.appName || it.packageName || '—',
+              device: it.deviceName || it.addressCode,
+              time: fmtDate(it.postedAt || it.receivedAt),
+            }) }),
+          ),
+          delBtn,
+        ),
+        h('div', { class: 'archive-body', text: it.body || t('archiveBodyEmpty') }),
+      ));
+    }
+    card.append(deleteError, list);
+    return card;
+  }
+
+  function buildQuickRequestsCard() {
+    const card = h('section', { class: 'card' },
+      h('h2', { class: 'section-title', text: t('quickTitle') }),
+      h('p', { class: 'section-sub', text: t('quickHint') }),
+    );
+    if (state.requestsError) card.append(notice(errorText(state.requestsError), 'error'));
+    const devices = state.devices || [];
+    if (devices.length < 2) {
+      card.append(notice(t('quickNeedDevices'), 'warn'));
+    } else {
+      const senderSel = h('select', { id: uid('qs'), name: 'senderAddressCode' });
+      const targetSel = h('select', { id: uid('qt'), name: 'targetAddressCode' });
+      for (const device of devices) {
+        const label = (device.displayName || device.addressCode) + ' · ' + device.addressCode;
+        senderSel.append(h('option', { value: device.addressCode, text: label }));
+        targetSel.append(h('option', { value: device.addressCode, text: label }));
+      }
+      senderSel.value = devices[0].addressCode;
+      targetSel.value = devices[1].addressCode;
+
+      const kindSel = h('select', { id: uid('qk'), name: 'kind' },
+        h('option', { value: 'message', text: t('quickKindMessage') }),
+        h('option', { value: 'l1', text: t('quickKindL1') }),
+      );
+      const textEl = h('textarea', {
+        id: uid('qx'), name: 'text', rows: '3', maxlength: '2000', required: true,
+        placeholder: t('quickText'),
+      });
+      const itemSel = h('select', { id: uid('qi'), name: 'item' });
+      for (const item of ['battery:get', 'temperature:get', 'signal:get', 'network:get', 'device:info', 'storage:get']) {
+        itemSel.append(h('option', { value: item, text: item }));
+      }
+      const textWrap = field(t('quickText'), textEl);
+      const itemWrap = field(t('quickItem'), itemSel);
+      itemWrap.hidden = true;
+      kindSel.addEventListener('change', () => {
+        const isL1 = kindSel.value === 'l1';
+        textWrap.hidden = isL1;
+        itemWrap.hidden = !isL1;
+        textEl.required = !isL1;
+      });
+      const errorBox = h('div', { class: 'form-error notice error', hidden: true });
+      const submit = h('button', { class: 'btn small primary', type: 'submit', text: t('quickSubmit') });
+      const form = h('form', { novalidate: true },
+        h('div', { class: 'quick-grid' },
+          field(t('quickSender'), senderSel),
+          field(t('quickTarget'), targetSel),
+          field(t('quickKind'), kindSel),
+        ),
+        textWrap,
+        itemWrap,
+        errorBox,
+        h('div', { class: 'actions end' }, submit),
+      );
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        clearError(errorBox);
+        const kind = kindSel.value;
+        const body = {
+          senderAddressCode: senderSel.value,
+          targetAddressCode: targetSel.value,
+          kind,
+        };
+        if (kind === 'message') body.text = textEl.value;
+        else body.item = itemSel.value;
+        setBusy(submit, true, t('quickSubmit'), t('submitting'));
+        try {
+          await api('/requests', { method: 'POST', body });
+          if (kind === 'message') textEl.value = '';
+          state.dashboardNotice = t('quickSent');
+          await loadRequests();
+          render();
+        } catch (err) {
+          if (handleAuthFailure(err)) return;
+          showError(errorBox, err);
+        } finally {
+          if (submit.isConnected) setBusy(submit, false, t('quickSubmit'), t('submitting'));
+        }
+      });
+      card.append(form);
+    }
+
+    const refreshBtn = h('button', { class: 'btn small', type: 'button', text: t('quickRefresh') });
+    refreshBtn.addEventListener('click', async () => {
+      await loadRequests();
+      render();
+    });
+    card.append(h('div', { class: 'actions' }, refreshBtn));
+    const requests = state.requests || [];
+    if (requests.length === 0) {
+      card.append(h('div', { class: 'empty', text: t('quickNoRequests') }));
+      return card;
+    }
+    const statusLabels = {
+      pending: t('quickStatusPending'),
+      dispatched: t('quickStatusDispatched'),
+      completed: t('quickStatusCompleted'),
+      failed: t('quickStatusFailed'),
+    };
+    const list = h('div', { class: 'archive-list' });
+    for (const req of requests) {
+      const status = req.status || 'pending';
+      const badgeClass = status === 'completed' ? 'ok' : status === 'failed' ? 'off' : 'warn';
+      const payload = req.payload || {};
+      const headText = req.kind === 'l1' ? (payload.item || '') : (payload.text || '');
+      const resultText = req.result ? JSON.stringify(req.result) : '';
+      list.append(h('article', { class: 'archive-item' },
+        h('div', { class: 'device-top' },
+          h('div', {},
+            h('h3', { class: 'device-name', text: headText }),
+            h('p', { class: 'device-meta', text: `${req.senderAddressCode || ''} → ${req.targetAddressCode || ''} · ${fmtDate(req.updatedAt || req.createdAt)}` }),
+          ),
+          h('span', { class: 'badge ' + badgeClass, text: statusLabels[status] || status }),
+        ),
+        resultText ? h('div', { class: 'archive-body', text: t('quickResult') + ': ' + resultText }) : null,
+        req.errorCode ? h('div', { class: 'archive-body', text: t('quickErrorCode') + ': ' + req.errorCode }) : null,
+      ));
+    }
+    card.append(list);
+    return card;
   }
 
   function renderDashboard() {
@@ -1429,10 +1985,17 @@
       }
       setBusy(pwSubmit, true, t('savePassword'), t('submitting'));
       try {
-        await api('/password/change', {
-          method: 'POST',
-          body: { currentPassword: pwCurrent.value, newPassword: pwNew.value },
-        });
+        await runWithTrustedConfirmation(
+          (confirmationId) => api('/password/change', {
+            method: 'POST',
+            body: {
+              currentPassword: pwCurrent.value,
+              newPassword: pwNew.value,
+              ...(confirmationId ? { confirmationId } : {}),
+            },
+          }),
+          pwError,
+        );
         pwCurrent.value = '';
         pwNew.value = '';
         pwConfirm.value = '';
@@ -1440,6 +2003,7 @@
         pwSuccess.hidden = false;
       } catch (err) {
         if (handleAuthFailure(err)) return;
+        if (err && err.handled) return;
         showError(pwError, err);
       } finally {
         if (pwSubmit.isConnected) setBusy(pwSubmit, false, t('savePassword'), t('submitting'));
@@ -1537,7 +2101,13 @@
         clearError(disableError);
         setBusy(disableBtn, true, t('confirmDisable'), t('submitting'));
         try {
-          await api('/totp/disable', { method: 'POST', body: { password: disablePass.value } });
+          await runWithTrustedConfirmation(
+            (confirmationId) => api('/totp/disable', {
+              method: 'POST',
+              body: { password: disablePass.value, ...(confirmationId ? { confirmationId } : {}) },
+            }),
+            disableError,
+          );
           state.recoveryCodes = null;
           state.totpSetup = null;
           state.dashboardNotice = t('totpDisabledDone');
@@ -1545,6 +2115,7 @@
           render();
         } catch (err) {
           if (handleAuthFailure(err)) return;
+          if (err && err.handled) return;
           showError(disableError, err);
           if (disableBtn.isConnected) setBusy(disableBtn, false, t('confirmDisable'), t('submitting'));
         }
@@ -1577,21 +2148,26 @@
       emailSuccess.hidden = true;
       setBusy(emailSubmit, true, t('requestChange'), t('submitting'));
       try {
-        const data = await api('/email/change/request', {
-          method: 'POST',
-          body: {
-            newEmail: newEmail.value,
-            password: emailPassword.value,
-            code: emailCode ? emailCode.value : undefined,
-          },
-        });
+        const data = await runWithTrustedConfirmation(
+          (confirmationId) => api('/email/change/request', {
+            method: 'POST',
+            body: {
+              newEmail: newEmail.value,
+              password: emailPassword.value,
+              code: emailCode ? emailCode.value : undefined,
+              ...(confirmationId ? { confirmationId } : {}),
+            },
+          }),
+          emailError,
+        );
         newEmail.value = '';
         emailPassword.value = '';
         if (emailCode) emailCode.value = '';
-        emailSuccess.textContent = t('changeRequested');
+        emailSuccess.textContent = data.message || t('changeRequested');
         emailSuccess.hidden = false;
       } catch (err) {
         if (handleAuthFailure(err)) return;
+        if (err && err.handled) return;
         showError(emailError, err);
       } finally {
         if (emailSubmit.isConnected) setBusy(emailSubmit, false, t('requestChange'), t('submitting'));
@@ -1616,8 +2192,7 @@
       event.preventDefault();
       clearError(exportError);
       exportSuccess.hidden = true;
-      setBusy(exportSubmit, true, t('exportButton'), t('exporting'));
-      try {
+      const doExport = async (confirmationId) => {
         const res = await fetch('/api/account/export', {
           method: 'POST',
           credentials: 'same-origin',
@@ -1625,6 +2200,7 @@
           body: JSON.stringify({
             password: exportPassword.value,
             code: exportCode ? exportCode.value : undefined,
+            ...(confirmationId ? { confirmationId } : {}),
           }),
         });
         if (!res.ok) {
@@ -1643,7 +2219,11 @@
         const blob = await res.blob();
         const disposition = res.headers.get('Content-Disposition') || '';
         const match = /filename="([^"]+)"/.exec(disposition);
-        const filename = match ? match[1] : 'fnthink-account-export.json';
+        return { blob, filename: match ? match[1] : 'fnthink-account-export.json' };
+      };
+      setBusy(exportSubmit, true, t('exportButton'), t('exporting'));
+      try {
+        const { blob, filename } = await runWithTrustedConfirmation(doExport, exportError);
         const url = URL.createObjectURL(blob);
         const anchor = document.createElement('a');
         anchor.href = url;
@@ -1658,6 +2238,7 @@
         exportSuccess.hidden = false;
       } catch (err) {
         if (handleAuthFailure(err)) return;
+        if (err && err.handled) return;
         showError(exportError, err);
       } finally {
         if (exportSubmit.isConnected) setBusy(exportSubmit, false, t('exportButton'), t('exporting'));
@@ -1684,17 +2265,22 @@
       if (!window.confirm(t('deleteDialog'))) return;
       setBusy(deleteSubmit, true, t('deleteButton'), t('deleting'));
       try {
-        await api('/delete', {
-          method: 'POST',
-          body: {
-            password: deletePassword.value,
-            code: deleteCode ? deleteCode.value : undefined,
-            confirm: deleteConfirm.value,
-          },
-        });
+        await runWithTrustedConfirmation(
+          (confirmationId) => api('/delete', {
+            method: 'POST',
+            body: {
+              password: deletePassword.value,
+              code: deleteCode ? deleteCode.value : undefined,
+              confirm: deleteConfirm.value,
+              ...(confirmationId ? { confirmationId } : {}),
+            },
+          }),
+          deleteError,
+        );
         goLogin(t('accountDeletedDone'), 'ok');
       } catch (err) {
         if (handleAuthFailure(err)) return;
+        if (err && err.handled) return;
         showError(deleteError, err);
         if (deleteSubmit.isConnected) setBusy(deleteSubmit, false, t('deleteButton'), t('deleting'));
       }
@@ -1723,7 +2309,10 @@
       devicesCard.append(list);
     }
     root.append(devicesCard);
+    root.append(buildArchiveCard());
+    root.append(buildQuickRequestsCard());
     app.append(root);
+    scheduleRequestsRefresh();
   }
 
   function renderFatal() {
@@ -1737,6 +2326,10 @@
   }
 
   function render() {
+    if (requestsTimer) {
+      clearTimeout(requestsTimer);
+      requestsTimer = null;
+    }
     renderStatic();
     state.captchaToken = null;
     state.captchaReset = null;
@@ -1806,6 +2399,7 @@
       const data = await api('/me');
       state.me = data.account;
       await loadDevices();
+      await Promise.all([loadArchiveStatus(), loadRequests()]);
       state.view = 'dashboard';
       render();
     } catch (err) {

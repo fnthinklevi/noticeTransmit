@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/account/security.js
- * @fileVersion 2
+ * @fileVersion 3
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -300,6 +300,55 @@ function decryptTotpSecret(encrypted, masterKey) {
   }
 }
 
+/// 归档正文静态加密：与 TOTP 子钥域分隔，AES-256-GCM + 固定 AAD。
+/// 服务端运行时持有 ENCRYPTION_KEY 可解密（这是托管归档，不是端到端加密）。
+function deriveArchiveKey(masterKey) {
+  return Buffer.from(
+    crypto.hkdfSync(
+      'sha256',
+      masterKey,
+      Buffer.from('fnthink-account', 'utf8'),
+      Buffer.from('archive-payload-enc-v1', 'utf8'),
+      32,
+    ),
+  );
+}
+
+function encryptArchivePayload(plain, masterKey) {
+  if (!masterKey) return null;
+  const key = deriveArchiveKey(masterKey);
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  cipher.setAAD(Buffer.from('fnthink-account-archive-v1', 'utf8'));
+  const ciphertext = Buffer.concat([cipher.update(String(plain), 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return [
+    'v1',
+    iv.toString('base64url'),
+    tag.toString('base64url'),
+    ciphertext.toString('base64url'),
+  ].join(':');
+}
+
+function decryptArchivePayload(encrypted, masterKey) {
+  if (!masterKey || typeof encrypted !== 'string') return null;
+  const parts = encrypted.split(':');
+  if (parts.length !== 4 || parts[0] !== 'v1') return null;
+  try {
+    const key = deriveArchiveKey(masterKey);
+    const iv = Buffer.from(parts[1], 'base64url');
+    const tag = Buffer.from(parts[2], 'base64url');
+    const ciphertext = Buffer.from(parts[3], 'base64url');
+    if (iv.length !== 12 || tag.length !== 16) return null;
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+    decipher.setAAD(Buffer.from('fnthink-account-archive-v1', 'utf8'));
+    decipher.setAuthTag(tag);
+    return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
+  } catch (_) {
+    return null;
+  }
+}
+
 function publicAccount(row) {
   if (!row) return null;
   return {
@@ -357,6 +406,8 @@ module.exports = {
   isValidNonce,
   encryptTotpSecret,
   decryptTotpSecret,
+  encryptArchivePayload,
+  decryptArchivePayload,
   publicAccount,
   audit,
 };

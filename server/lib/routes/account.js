@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/routes/account.js
- * @fileVersion 2
+ * @fileVersion 4
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -73,6 +73,26 @@ const MESSAGES = {
   device_bound_elsewhere: '该设备已被其他账号绑定',
   device_not_bound: '设备未绑定或已解绑',
   invalid_status: '设备状态快照格式不正确',
+  invalid_archive: '通知归档载荷格式不正确',
+  archive_locked: '请先完成验证解锁网页收信',
+  archive_not_enabled: '该设备未开启通知归档上报',
+  archive_not_found: '归档记录不存在或已过期删除',
+  invalid_archive_code: '邮箱验证码不正确或已过期',
+  invalid_request_type: '请求类型不支持',
+  invalid_request_payload: '请求内容格式不正确',
+  request_not_found: '请求不存在或已过期',
+  request_already_finished: '请求已经结束，不能重复回传结果',
+  target_not_authorized: '目标设备与发送端尚未授权，且目标未开启同账号快捷 L1',
+  trusted_device_required: '仅可信设备可以处理该确认请求',
+  trusted_confirmation_required: '该操作需要可信设备确认',
+  trusted_confirmation_pending: '等待可信设备确认',
+  trusted_confirmation_rejected: '可信设备已拒绝该操作',
+  trusted_confirmation_expired: '可信设备确认已过期，请重试',
+  trusted_confirmation_invalid: '可信设备确认无效或已被使用',
+  confirmation_not_found: '确认请求不存在',
+  confirmation_not_pending: '确认请求已处理',
+  invalid_decision: '确认结果不合法',
+  trusted_not_allowed_in_production: '当前环境未启用可信设备确认',
   invalid_confirm: '确认信息不匹配，请输入当前用户名以确认注销',
   totp_already_enabled: '二步验证已启用',
   totp_not_setup: '请先开始设置二步验证',
@@ -527,6 +547,247 @@ function buildDeviceView(row, { now = Date.now(), snapshot = undefined } = {}) {
     boundAt: row.bound_at,
     status,
   };
+}
+
+// ---------- 第三期：归档 / 同账号请求 / 可信设备确认辅助 ----------
+
+function clipPlainText(value, maxChars) {
+  if (typeof value !== 'string') return null;
+  const normalized = value.replace(/\r\n?/g, '\n').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '');
+  return Array.from(normalized).slice(0, maxChars).join('');
+}
+
+function canonicalizeArchivePayload(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false };
+  const allowed = new Set(['title', 'body', 'appName', 'packageName', 'postedAt']);
+  for (const key of Object.keys(raw)) {
+    if (!allowed.has(key)) return { ok: false };
+  }
+  const title = clipPlainText(raw.title === undefined ? '' : raw.title, 200);
+  const body = clipPlainText(raw.body === undefined ? '' : raw.body, 2000);
+  const appName = clipPlainText(raw.appName === undefined ? '' : raw.appName, 80);
+  const packageName = clipPlainText(raw.packageName === undefined ? '' : raw.packageName, 128);
+  const postedAt = raw.postedAt;
+  if (title === null || body === null || appName === null || packageName === null) {
+    return { ok: false };
+  }
+  if (
+    typeof postedAt !== 'number' ||
+    !Number.isInteger(postedAt) ||
+    postedAt < 0 ||
+    postedAt > 9007199254740991
+  ) {
+    return { ok: false };
+  }
+  const sorted = { appName, body, packageName, postedAt, title };
+  const json = JSON.stringify(sorted);
+  if (Buffer.byteLength(json, 'utf8') > 8192) return { ok: false };
+  return { ok: true, json, hash: security.sha256Hex(json), payload: sorted };
+}
+
+function canonicalizeResultValue(raw) {
+  if (raw === undefined || raw === null) {
+    const json = '{}';
+    return { ok: true, json, hash: security.sha256Hex(json), value: {} };
+  }
+  if (typeof raw !== 'object' || Array.isArray(raw)) return { ok: false };
+  const keys = Object.keys(raw);
+  if (keys.length > 32) return { ok: false };
+  const sorted = {};
+  for (const key of keys.sort()) {
+    if (!/^[A-Za-z][A-Za-z0-9_]{0,31}$/.test(key)) return { ok: false };
+    const value = raw[key];
+    if (value === null || typeof value === 'boolean') {
+      sorted[key] = value;
+    } else if (typeof value === 'number') {
+      if (!Number.isFinite(value)) return { ok: false };
+      sorted[key] = value;
+    } else if (typeof value === 'string') {
+      const clipped = clipPlainText(value, 500);
+      if (clipped === null) return { ok: false };
+      sorted[key] = clipped;
+    } else {
+      return { ok: false };
+    }
+  }
+  const json = JSON.stringify(sorted);
+  if (Buffer.byteLength(json, 'utf8') > 4096) return { ok: false };
+  return { ok: true, json, hash: security.sha256Hex(json), value: sorted };
+}
+
+function pruneAccountArchives(db, accountId, now) {
+  db.prepare('DELETE FROM device_archives WHERE account_id = ? AND expires_at <= ?').run(
+    accountId,
+    now,
+  );
+  const max = config.archiveMaxRecords();
+  const overflow = db
+    .prepare(
+      'SELECT id FROM device_archives WHERE account_id = ? ORDER BY id DESC LIMIT -1 OFFSET ?',
+    )
+    .all(accountId, max);
+  if (overflow.length > 0) {
+    const del = db.prepare('DELETE FROM device_archives WHERE id = ?');
+    for (const row of overflow) del.run(row.id);
+  }
+}
+
+function decryptArchiveRow(row, masterKey) {
+  const plain = security.decryptArchivePayload(row.payload_enc, masterKey);
+  if (!plain) return null;
+  try {
+    return JSON.parse(plain);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// 归档解锁校验：当前会话的 archive_access 仍在 15 分钟窗口内。
+function requireArchiveUnlocked(req, res, next) {
+  const db = getDb();
+  const now = Date.now();
+  const row = db
+    .prepare(
+      'SELECT expires_at FROM archive_access WHERE session_id = ? AND account_id = ? AND expires_at > ?',
+    )
+    .get(req.account.session_id, req.account.id, now);
+  if (!row) return fail(res, 403, 'archive_locked');
+  req.archiveAccessExpiresAt = row.expires_at;
+  return next();
+}
+
+function hasTrustedDevice(db, accountId) {
+  return Boolean(
+    db
+      .prepare(
+        "SELECT 1 FROM account_devices WHERE account_id = ? AND revoked_at IS NULL AND role = 'trusted' LIMIT 1",
+      )
+      .get(accountId),
+  );
+}
+
+/// 敏感操作的可信设备确认闸门。返回 true 表示响应已发送（创建确认或校验失败），
+/// 返回 false 表示可以继续执行原操作（账号无 trusted 设备，或刚消费掉一个已批准的确认）。
+function trustedConfirmationGate(req, res, db, account, { action, summary, body }) {
+  if (!hasTrustedDevice(db, account.id)) return false;
+  const now = Date.now();
+  const suppliedId =
+    typeof body.confirmationId === 'string' ? body.confirmationId.trim().slice(0, 128) : '';
+  if (!suppliedId) {
+    const confirmationId = crypto.randomUUID();
+    const expiresAt = now + config.TRUSTED_CONFIRMATION_TTL_MS;
+    db.prepare(
+      `INSERT INTO trusted_confirmations
+         (id, account_id, action, summary, status, created_at, expires_at)
+       VALUES (?, ?, ?, ?, 'pending', ?, ?)`,
+    ).run(confirmationId, account.id, action, String(summary).slice(0, 200), now, expiresAt);
+    security.audit(db, {
+      accountId: account.id,
+      event: 'trusted_confirmation_requested',
+      ip: security.clientIp(req),
+      userAgent: req.headers['user-agent'],
+      detail: { action, confirmationId },
+    });
+    fail(res, 428, 'trusted_confirmation_required', {
+      confirmationId,
+      action,
+      summary,
+      expiresAt,
+    });
+    return true;
+  }
+  const row = db
+    .prepare('SELECT * FROM trusted_confirmations WHERE id = ? AND account_id = ?')
+    .get(suppliedId, account.id);
+  if (!row || row.action !== action) {
+    fail(res, 400, 'trusted_confirmation_invalid');
+    return true;
+  }
+  if (row.status === 'rejected') {
+    fail(res, 403, 'trusted_confirmation_rejected', { confirmationId: row.id });
+    return true;
+  }
+  if (row.status === 'consumed' || row.consumed_at) {
+    fail(res, 400, 'trusted_confirmation_invalid');
+    return true;
+  }
+  if (row.status === 'expired' || row.expires_at <= now) {
+    if (row.status === 'pending') {
+      db.prepare("UPDATE trusted_confirmations SET status = 'expired' WHERE id = ?").run(row.id);
+    }
+    fail(res, 400, 'trusted_confirmation_expired', { confirmationId: row.id });
+    return true;
+  }
+  if (row.status !== 'approved') {
+    fail(res, 428, 'trusted_confirmation_required', {
+      confirmationId: row.id,
+      action: row.action,
+      summary: row.summary,
+      expiresAt: row.expires_at,
+      pending: true,
+    });
+    return true;
+  }
+  const claimed = db
+    .prepare(
+      "UPDATE trusted_confirmations SET status = 'consumed', consumed_at = ? WHERE id = ? AND account_id = ? AND status = 'approved' AND consumed_at IS NULL",
+    )
+    .run(now, row.id, account.id);
+  if (claimed.changes !== 1) {
+    fail(res, 400, 'trusted_confirmation_invalid');
+    return true;
+  }
+  security.audit(db, {
+    accountId: account.id,
+    event: 'trusted_confirmation_consumed',
+    ip: security.clientIp(req),
+    userAgent: req.headers['user-agent'],
+    detail: { action, confirmationId: row.id, decidedBy: row.decided_by },
+  });
+  return false;
+}
+
+function maskEmail(email) {
+  const raw = String(email || '');
+  const at = raw.indexOf('@');
+  if (at <= 0) return '***';
+  const local = raw.slice(0, at);
+  const domain = raw.slice(at + 1);
+  const head = Array.from(local).slice(0, 1).join('');
+  return `${head}***@${domain}`;
+}
+
+function peerGrantFor(contract, targetCode, senderCode) {
+  try {
+    const { record } = loadDeviceRecord(targetCode);
+    if (!record) return null;
+    const field = String((contract.pairing || {}).relationshipField || '');
+    if (!field) return null;
+    const map = record[field];
+    if (!map || typeof map !== 'object' || Array.isArray(map)) return null;
+    const direct = map[senderCode];
+    if (direct && typeof direct === 'object') return direct;
+    const key = Object.keys(map).find((k) => k.toUpperCase() === senderCode);
+    return key && typeof map[key] === 'object' ? map[key] : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function l1ActionSet() {
+  try {
+    const contract = getContract();
+    const actions = (((contract.capabilities || {}).l1 || {}).actions || []).filter(
+      (a) => typeof a === 'string',
+    );
+    return new Set(actions);
+  } catch (_) {
+    return new Set();
+  }
+}
+
+function requestStatusIsOpen(status) {
+  return status === 'pending' || status === 'dispatched';
 }
 
 // ---------- 配置 / 验证码 ----------
@@ -1097,6 +1358,15 @@ router.post(
       return fail(res, 400, 'invalid_credentials');
     }
     if (!security.isStrongPassword(body.newPassword)) return fail(res, 400, 'weak_password');
+    if (
+      trustedConfirmationGate(req, res, db, fresh, {
+        action: 'password_change',
+        summary: '修改账号密码',
+        body,
+      })
+    ) {
+      return;
+    }
     const passwordHash = await security.hashPassword(body.newPassword);
     const now = Date.now();
     db.prepare('UPDATE accounts SET password_hash = ?, updated_at = ? WHERE id = ?').run(
@@ -1153,6 +1423,16 @@ router.post(
         }
         return fail(res, 400, 'invalid_2fa_code');
       }
+    }
+
+    if (
+      trustedConfirmationGate(req, res, db, account, {
+        action: 'email_change_request',
+        summary: `更换邮箱为 ${maskEmail(newEmail)}`,
+        body,
+      })
+    ) {
+      return;
     }
 
     if (!mailer.isConfigured()) return fail(res, 503, 'mail_not_configured');
@@ -1387,6 +1667,15 @@ router.post(
     if (!account.totp_enabled_at && !account.totp_secret_enc && !account.totp_pending_enc) {
       return fail(res, 400, 'totp_not_enabled');
     }
+    if (
+      trustedConfirmationGate(req, res, db, account, {
+        action: 'totp_disable',
+        summary: '关闭二步验证',
+        body: req.body || {},
+      })
+    ) {
+      return;
+    }
     const now = Date.now();
     db.prepare(
       'UPDATE accounts SET totp_secret_enc = NULL, totp_pending_enc = NULL, totp_enabled_at = NULL, updated_at = ? WHERE id = ?',
@@ -1465,6 +1754,10 @@ router.delete(
     db.prepare('DELETE FROM device_status_latest WHERE address_code = ? AND account_id = ?').run(
       addressCode,
       req.account.id,
+    );
+    db.prepare('DELETE FROM device_archives WHERE account_id = ? AND address_code = ?').run(
+      req.account.id,
+      addressCode,
     );
     security.audit(db, {
       accountId: req.account.id,
@@ -1585,6 +1878,17 @@ router.post(
           'DELETE FROM device_status_latest WHERE address_code = ? AND account_id = ?',
         ).run(addressCode, req.account.id);
       }
+      // 关闭归档上报时清掉该设备旧归档；同一地址码换绑到别的账号时清掉旧账号残留。
+      if (!archiveEnabled) {
+        db.prepare('DELETE FROM device_archives WHERE account_id = ? AND address_code = ?').run(
+          req.account.id,
+          addressCode,
+        );
+      }
+      db.prepare('DELETE FROM device_archives WHERE address_code = ? AND account_id <> ?').run(
+        addressCode,
+        req.account.id,
+      );
       db.exec('COMMIT');
     } catch (e) {
       try {
@@ -1614,7 +1918,7 @@ router.post(
 
 /// 敏感操作再验证：当前密码 + 已启用 TOTP 时的动态码/恢复码。
 /// 恢复码校验成功即消费（一次性）；调用方在验证通过后继续执行导出或注销。
-async function verifySensitiveAction(account, body) {
+async function verifySensitiveAction(account, body, { consumeRecovery = false } = {}) {
   if (typeof body.password !== 'string' || !body.password) {
     return { ok: false, status: 400, error: 'invalid_credentials' };
   }
@@ -1624,16 +1928,26 @@ async function verifySensitiveAction(account, body) {
   }
   if (account.totp_enabled_at && account.totp_secret_enc) {
     const code = body.code !== undefined ? body.code : body.totpCode;
-    const secondFactor = await verifySecondFactor(account, code, { consumeRecovery: true });
+    const secondFactor = await verifySecondFactor(account, code, { consumeRecovery });
     if (!secondFactor.ok) {
       if (secondFactor.reason === 'encryption_key_missing') {
         return { ok: false, status: 503, error: 'encryption_key_missing' };
       }
       return { ok: false, status: 400, error: 'invalid_2fa_code' };
     }
-    return { ok: true };
+    return {
+      ok: true,
+      usedRecovery: Boolean(secondFactor.usedRecovery),
+      recoveryCodeId: secondFactor.recoveryCodeId || null,
+    };
   }
   return { ok: true };
+}
+
+/// 可信设备确认通过后，如果刚才校验的是恢复码，此刻才真正消费它。
+function consumeVerifiedRecoveryIfNeeded(db, verification) {
+  if (!verification || !verification.usedRecovery || !verification.recoveryCodeId) return true;
+  return consumeRecoveryCodeById(db, verification.recoveryCodeId);
 }
 
 function parseAuditDetail(raw) {
@@ -1665,6 +1979,18 @@ router.post(
         userAgent: req.headers['user-agent'],
       });
       return fail(res, verification.status, verification.error);
+    }
+    if (
+      trustedConfirmationGate(req, res, db, account, {
+        action: 'account_export',
+        summary: '导出账号数据',
+        body,
+      })
+    ) {
+      return;
+    }
+    if (!consumeVerifiedRecoveryIfNeeded(db, verification)) {
+      return fail(res, 400, 'invalid_2fa_code');
     }
 
     const now = Date.now();
@@ -1700,6 +2026,29 @@ router.post(
       detail: parseAuditDetail(row.detail),
       createdAt: row.created_at,
     }));
+    const archiveRows = db
+      .prepare(
+        'SELECT id, address_code, archive_uid, payload_enc, occurred_at, received_at, expires_at FROM device_archives WHERE account_id = ? AND expires_at > ? ORDER BY id DESC',
+      )
+      .all(account.id, now);
+    const masterKey = config.encryptionKey();
+    const archives = [];
+    for (const row of archiveRows) {
+      const payload = masterKey ? decryptArchiveRow(row, masterKey) : null;
+      if (!payload) continue;
+      archives.push({
+        id: row.id,
+        archiveId: row.archive_uid,
+        addressCode: row.address_code,
+        title: payload.title,
+        body: payload.body,
+        appName: payload.appName,
+        packageName: payload.packageName,
+        postedAt: payload.postedAt,
+        receivedAt: row.received_at,
+        expiresAt: row.expires_at,
+      });
+    }
 
     const stamp = new Date(now).toISOString().slice(0, 10).replace(/-/g, '');
     res.setHeader(
@@ -1718,6 +2067,7 @@ router.post(
         updatedAt: account.updated_at,
       },
       devices,
+      archives,
       auditEvents,
     });
   }),
@@ -1746,6 +2096,18 @@ router.post(
       });
       return fail(res, verification.status, verification.error);
     }
+    if (
+      trustedConfirmationGate(req, res, db, account, {
+        action: 'account_delete',
+        summary: `注销账号 ${account.username}`,
+        body,
+      })
+    ) {
+      return;
+    }
+    if (!consumeVerifiedRecoveryIfNeeded(db, verification)) {
+      return fail(res, 400, 'invalid_2fa_code');
+    }
 
     const now = Date.now();
     const deviceRows = db
@@ -1770,8 +2132,14 @@ router.post(
         for (const code of deviceCodes) deleteNonce.run(code);
       }
       db.prepare('DELETE FROM device_status_latest WHERE account_id = ?').run(account.id);
-      // 外键 ON DELETE CASCADE 级联清理：sessions、email_tokens、login_challenges、
-      // recovery_codes、account_devices；device_status_latest 无外键，已在上面显式删除。
+      // 第三期新表显式清理；外键 ON DELETE CASCADE 同时兜底 sessions、email_tokens、
+      // login_challenges、recovery_codes、account_devices、archive_access、device_archives、
+      // archive_code_guards、same_account_requests、trusted_confirmations。
+      db.prepare('DELETE FROM device_archives WHERE account_id = ?').run(account.id);
+      db.prepare('DELETE FROM archive_access WHERE account_id = ?').run(account.id);
+      db.prepare('DELETE FROM archive_code_guards WHERE account_id = ?').run(account.id);
+      db.prepare('DELETE FROM same_account_requests WHERE account_id = ?').run(account.id);
+      db.prepare('DELETE FROM trusted_confirmations WHERE account_id = ?').run(account.id);
       db.prepare('DELETE FROM accounts WHERE id = ?').run(account.id);
       // 验证码防重放表：清掉已消费与过期记录（未过期未消费的全局 token 不动）。
       db.prepare('DELETE FROM captcha_tokens WHERE consumed_at IS NOT NULL OR expires_at < ?').run(
@@ -1864,6 +2232,947 @@ router.post(
       detail: { addressCode, stored },
     });
     return ok(res, 200, { stored });
+  }),
+);
+
+// ---------- 第三期：网页只读收信（归档上报 / MFA 解锁 / 只读查询） ----------
+
+function archiveItemJson(row, payload, deviceNames) {
+  return {
+    id: row.id,
+    archiveId: row.archive_uid,
+    addressCode: row.address_code,
+    deviceName: deviceNames.get(row.address_code) || row.address_code,
+    title: payload.title,
+    body: payload.body,
+    appName: payload.appName,
+    packageName: payload.packageName,
+    postedAt: payload.postedAt,
+    receivedAt: row.received_at,
+    expiresAt: row.expires_at,
+  };
+}
+
+router.post(
+  '/devices/archive',
+  deviceLimiter,
+  asyncHandler(async (req, res) => {
+    const body = req.body || {};
+    const addressCode = security.normalizeAddressCode(body.addressCode);
+    if (!addressCode) return fail(res, 400, 'invalid_address_code');
+    const archiveId = typeof body.archiveId === 'string' ? body.archiveId.trim() : '';
+    if (!/^[A-Za-z0-9_.:-]{1,64}$/.test(archiveId)) return fail(res, 400, 'invalid_archive');
+    const canonical = canonicalizeArchivePayload(body.payload);
+    if (!canonical.ok) return fail(res, 400, 'invalid_archive');
+    const ts = parseTimestamp(body.ts);
+    if (!timestampFresh(ts, Date.now())) return fail(res, 400, 'signature_expired');
+    if (!security.isValidNonce(body.nonce)) return fail(res, 400, 'invalid_nonce');
+    if (typeof body.signature !== 'string' || !body.signature.trim()) {
+      return fail(res, 401, 'invalid_signature');
+    }
+    const signedText = [
+      'fnthink-account-archive-v1',
+      addressCode,
+      archiveId,
+      canonical.hash,
+      body.nonce,
+      String(ts),
+    ].join('\n');
+    if (!verifyDeviceSignature(addressCode, signedText, body.signature)) {
+      return fail(res, 401, 'invalid_signature');
+    }
+    const db = getDb();
+    const now = Date.now();
+    if (!claimDeviceNonce('archive', addressCode, body.nonce, now)) {
+      return fail(res, 409, 'nonce_reused');
+    }
+    const binding = db
+      .prepare(
+        'SELECT * FROM account_devices WHERE address_code = ? AND revoked_at IS NULL LIMIT 1',
+      )
+      .get(addressCode);
+    if (!binding) return fail(res, 404, 'device_not_bound');
+    if (!binding.archive_enabled) return fail(res, 403, 'archive_not_enabled');
+    const masterKey = config.encryptionKey();
+    if (!masterKey) return fail(res, 503, 'encryption_key_missing');
+    const payloadEnc = security.encryptArchivePayload(canonical.json, masterKey);
+    if (!payloadEnc) return fail(res, 503, 'encryption_key_missing');
+
+    const retentionDays = config.archiveRetentionDays();
+    const receivedAt = now;
+    const expiresAt = now + retentionDays * 24 * 60 * 60 * 1000;
+    const occurredAt = canonical.payload.postedAt > 0 ? canonical.payload.postedAt : now;
+    const inserted = db
+      .prepare(
+        `INSERT OR IGNORE INTO device_archives
+           (account_id, address_code, archive_uid, payload_enc, occurred_at, received_at, expires_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        binding.account_id,
+        addressCode,
+        archiveId,
+        payloadEnc,
+        occurredAt,
+        receivedAt,
+        expiresAt,
+      );
+    const duplicate = inserted.changes === 0;
+    const existing = duplicate
+      ? db
+          .prepare(
+            'SELECT expires_at FROM device_archives WHERE account_id = ? AND address_code = ? AND archive_uid = ?',
+          )
+          .get(binding.account_id, addressCode, archiveId)
+      : null;
+    pruneAccountArchives(db, binding.account_id, now);
+    security.audit(db, {
+      accountId: binding.account_id,
+      event: 'archive_uploaded',
+      ip: security.clientIp(req),
+      userAgent: req.headers['user-agent'],
+      detail: { addressCode, archiveId, duplicate },
+    });
+    return ok(res, 200, {
+      stored: true,
+      duplicate,
+      expiresAt: existing ? existing.expires_at : expiresAt,
+      retentionDays,
+    });
+  }),
+);
+
+router.get(
+  '/archive/status',
+  authLimiter,
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const db = getDb();
+    const now = Date.now();
+    pruneAccountArchives(db, req.account.id, now);
+    const access = db
+      .prepare(
+        'SELECT expires_at FROM archive_access WHERE session_id = ? AND account_id = ? AND expires_at > ?',
+      )
+      .get(req.account.session_id, req.account.id, now);
+    const total = db
+      .prepare('SELECT COUNT(*) AS n FROM device_archives WHERE account_id = ?')
+      .get(req.account.id).n;
+    const deviceRows = db
+      .prepare(
+        'SELECT address_code, display_name FROM account_devices WHERE account_id = ? AND revoked_at IS NULL AND archive_enabled = 1 ORDER BY bound_at DESC',
+      )
+      .all(req.account.id);
+    const account = getAccountById(req.account.id);
+    return ok(res, 200, {
+      unlocked: Boolean(access),
+      expiresAt: access ? access.expires_at : null,
+      totpEnabled: Boolean(account && account.totp_enabled_at && account.totp_secret_enc),
+      mailConfigured: mailer.isConfigured(),
+      retentionDays: config.archiveRetentionDays(),
+      maxRecords: config.archiveMaxRecords(),
+      total,
+      devicesWithArchive: deviceRows.map((row) => ({
+        addressCode: row.address_code,
+        displayName: row.display_name || row.address_code,
+      })),
+    });
+  }),
+);
+
+router.post(
+  '/archive/unlock',
+  authLimiter,
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const body = req.body || {};
+    const method = body.method === undefined ? 'email' : String(body.method);
+    const db = getDb();
+    const account = getAccountById(req.account.id);
+    if (!account) return fail(res, 401, 'unauthorized');
+    const now = Date.now();
+    const grantAccess = () => {
+      const expiresAt = now + config.ARCHIVE_ACCESS_TTL_MS;
+      db.prepare(
+        `INSERT INTO archive_access (session_id, account_id, expires_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(session_id) DO UPDATE SET account_id = excluded.account_id, expires_at = excluded.expires_at`,
+      ).run(req.account.session_id, account.id, expiresAt);
+      return expiresAt;
+    };
+
+    if (method === 'totp') {
+      if (!account.totp_enabled_at || !account.totp_secret_enc) {
+        return fail(res, 400, 'totp_not_enabled');
+      }
+      const rawCode =
+        body.code !== undefined
+          ? body.code
+          : body.totpCode !== undefined
+            ? body.totpCode
+            : body.recoveryCode;
+      const secondFactor = await verifySecondFactor(account, rawCode, { consumeRecovery: true });
+      if (!secondFactor.ok) {
+        if (secondFactor.reason === 'encryption_key_missing') {
+          return fail(res, 503, 'encryption_key_missing');
+        }
+        security.audit(db, {
+          accountId: account.id,
+          event: 'archive_unlock_failed',
+          ip: security.clientIp(req),
+          userAgent: req.headers['user-agent'],
+          detail: { method: 'totp' },
+        });
+        return fail(res, 400, 'invalid_2fa_code');
+      }
+      if (secondFactor.usedRecovery && secondFactor.recoveryCodeId) {
+        if (!consumeRecoveryCodeById(db, secondFactor.recoveryCodeId)) {
+          return fail(res, 400, 'invalid_2fa_code');
+        }
+      }
+      const expiresAt = grantAccess();
+      security.audit(db, {
+        accountId: account.id,
+        event: 'archive_unlocked',
+        ip: security.clientIp(req),
+        userAgent: req.headers['user-agent'],
+        detail: { method: 'totp' },
+      });
+      return ok(res, 200, { unlocked: true, expiresAt });
+    }
+
+    if (method !== 'email') return fail(res, 400, 'invalid_request');
+
+    const codeRaw = typeof body.code === 'string' ? body.code.replace(/\s+/g, '') : '';
+    if (!codeRaw) {
+      if (!mailer.isConfigured()) return fail(res, 503, 'mail_not_configured');
+      const last = latestTokenCreatedAt(db, account.id, 'archive_code');
+      if (last !== null && now - last < config.ARCHIVE_CODE_COOLDOWN_MS) {
+        const retryAfterSeconds = Math.max(
+          1,
+          Math.ceil((config.ARCHIVE_CODE_COOLDOWN_MS - (now - last)) / 1000),
+        );
+        res.setHeader('Retry-After', String(retryAfterSeconds));
+        return fail(res, 429, 'cooldown', { retryAfterSeconds });
+      }
+      const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+      const codeHash = security.hashToken(`${account.id}:${code}`);
+      const expiresAtToken = now + config.ARCHIVE_CODE_TTL_MS;
+      db.prepare(
+        `INSERT INTO email_tokens (account_id, purpose, token_hash, email, new_email, expires_at, created_at)
+         VALUES (?, 'archive_code', ?, ?, NULL, ?, ?)`,
+      ).run(account.id, codeHash, account.email, expiresAtToken, now);
+      try {
+        await mailer.sendArchiveAccessCode({
+          to: account.email,
+          username: account.username,
+          code,
+          minutes: Math.floor(config.ARCHIVE_CODE_TTL_MS / 60000),
+        });
+      } catch (e) {
+        console.error('[account] 网页收信验证码邮件发送失败:', e.message);
+        db.prepare(
+          "UPDATE email_tokens SET consumed_at = ? WHERE account_id = ? AND purpose = 'archive_code' AND token_hash = ?",
+        ).run(Date.now(), account.id, codeHash);
+        return fail(res, 502, 'mail_send_failed');
+      }
+      security.audit(db, {
+        accountId: account.id,
+        event: 'archive_code_sent',
+        ip: security.clientIp(req),
+        userAgent: req.headers['user-agent'],
+      });
+      return ok(res, 200, {
+        sent: true,
+        cooldownSeconds: Math.floor(config.ARCHIVE_CODE_COOLDOWN_MS / 1000),
+        expiresInSeconds: Math.floor(config.ARCHIVE_CODE_TTL_MS / 1000),
+      });
+    }
+
+    const guard = db
+      .prepare('SELECT * FROM archive_code_guards WHERE account_id = ?')
+      .get(account.id);
+    if (guard && guard.locked_until && guard.locked_until > now) {
+      const retryAfterSeconds = Math.max(1, Math.ceil((guard.locked_until - now) / 1000));
+      res.setHeader('Retry-After', String(retryAfterSeconds));
+      return fail(res, 429, 'too_many_attempts', { retryAfterSeconds });
+    }
+    const tokenRow = /^\d{6}$/.test(codeRaw)
+      ? db
+          .prepare(
+            `SELECT id, token_hash, expires_at FROM email_tokens
+              WHERE account_id = ? AND purpose = 'archive_code' AND consumed_at IS NULL AND expires_at > ?
+              ORDER BY id DESC LIMIT 1`,
+          )
+          .get(account.id, now)
+      : null;
+    const expectedHash = security.hashToken(`${account.id}:${codeRaw}`);
+    const matches = Boolean(
+      tokenRow &&
+      tokenRow.expires_at > now &&
+      security.constantTimeEqual(tokenRow.token_hash, expectedHash),
+    );
+    if (!matches) {
+      const failures = (guard ? Number(guard.failures) || 0 : 0) + 1;
+      const lockedUntil =
+        failures >= config.ARCHIVE_CODE_MAX_FAILURES ? now + config.ARCHIVE_CODE_LOCK_MS : null;
+      db.prepare(
+        `INSERT INTO archive_code_guards (account_id, failures, locked_until, updated_at)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(account_id) DO UPDATE SET
+           failures = excluded.failures,
+           locked_until = excluded.locked_until,
+           updated_at = excluded.updated_at`,
+      ).run(account.id, failures, lockedUntil, now);
+      security.audit(db, {
+        accountId: account.id,
+        event: 'archive_unlock_failed',
+        ip: security.clientIp(req),
+        userAgent: req.headers['user-agent'],
+        detail: { method: 'email', failures },
+      });
+      if (lockedUntil) {
+        const retryAfterSeconds = Math.max(1, Math.ceil((lockedUntil - now) / 1000));
+        res.setHeader('Retry-After', String(retryAfterSeconds));
+        return fail(res, 429, 'too_many_attempts', { retryAfterSeconds });
+      }
+      return fail(res, 400, 'invalid_archive_code');
+    }
+    const consumed = db
+      .prepare('UPDATE email_tokens SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL')
+      .run(now, tokenRow.id);
+    if (consumed.changes !== 1) return fail(res, 400, 'invalid_archive_code');
+    db.prepare('DELETE FROM archive_code_guards WHERE account_id = ?').run(account.id);
+    const expiresAt = grantAccess();
+    security.audit(db, {
+      accountId: account.id,
+      event: 'archive_unlocked',
+      ip: security.clientIp(req),
+      userAgent: req.headers['user-agent'],
+      detail: { method: 'email' },
+    });
+    return ok(res, 200, { unlocked: true, expiresAt });
+  }),
+);
+
+router.post(
+  '/archive/lock',
+  authLimiter,
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const db = getDb();
+    db.prepare('DELETE FROM archive_access WHERE session_id = ? AND account_id = ?').run(
+      req.account.session_id,
+      req.account.id,
+    );
+    security.audit(db, {
+      accountId: req.account.id,
+      event: 'archive_locked',
+      ip: security.clientIp(req),
+      userAgent: req.headers['user-agent'],
+    });
+    return ok(res, 200);
+  }),
+);
+
+router.get(
+  '/archive',
+  authLimiter,
+  requireAuth,
+  requireArchiveUnlocked,
+  asyncHandler(async (req, res) => {
+    const db = getDb();
+    const now = Date.now();
+    pruneAccountArchives(db, req.account.id, now);
+    const masterKey = config.encryptionKey();
+    if (!masterKey) return fail(res, 503, 'encryption_key_missing');
+    let limit = Number(req.query.limit);
+    if (!Number.isInteger(limit) || limit < 1) limit = 50;
+    if (limit > 100) limit = 100;
+    let before = Number(req.query.before);
+    if (!Number.isInteger(before) || before <= 0) before = null;
+    const rows = before
+      ? db
+          .prepare(
+            'SELECT * FROM device_archives WHERE account_id = ? AND id < ? ORDER BY id DESC LIMIT ?',
+          )
+          .all(req.account.id, before, limit)
+      : db
+          .prepare('SELECT * FROM device_archives WHERE account_id = ? ORDER BY id DESC LIMIT ?')
+          .all(req.account.id, limit);
+    const deviceRows = db
+      .prepare('SELECT address_code, display_name FROM account_devices WHERE account_id = ?')
+      .all(req.account.id);
+    const names = new Map(deviceRows.map((r) => [r.address_code, r.display_name || '']));
+    const items = [];
+    for (const row of rows) {
+      const payload = decryptArchiveRow(row, masterKey);
+      if (!payload) continue;
+      items.push(archiveItemJson(row, payload, names));
+    }
+    return ok(res, 200, {
+      items,
+      hasMore: rows.length === limit,
+      accessExpiresAt: req.archiveAccessExpiresAt,
+    });
+  }),
+);
+
+router.get(
+  '/archive/:id',
+  authLimiter,
+  requireAuth,
+  requireArchiveUnlocked,
+  asyncHandler(async (req, res) => {
+    const db = getDb();
+    const now = Date.now();
+    pruneAccountArchives(db, req.account.id, now);
+    const masterKey = config.encryptionKey();
+    if (!masterKey) return fail(res, 503, 'encryption_key_missing');
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return fail(res, 404, 'archive_not_found');
+    const row = db
+      .prepare('SELECT * FROM device_archives WHERE id = ? AND account_id = ?')
+      .get(id, req.account.id);
+    if (!row) return fail(res, 404, 'archive_not_found');
+    const payload = decryptArchiveRow(row, masterKey);
+    if (!payload) return fail(res, 404, 'archive_not_found');
+    const device = db
+      .prepare('SELECT display_name FROM account_devices WHERE account_id = ? AND address_code = ?')
+      .get(req.account.id, row.address_code);
+    const names = new Map([[row.address_code, device ? device.display_name || '' : '']]);
+    security.audit(db, {
+      accountId: req.account.id,
+      event: 'archive_viewed',
+      ip: security.clientIp(req),
+      userAgent: req.headers['user-agent'],
+      detail: { id: row.id, addressCode: row.address_code },
+    });
+    return ok(res, 200, { item: archiveItemJson(row, payload, names) });
+  }),
+);
+
+router.delete(
+  '/archive/:id',
+  authLimiter,
+  requireAuth,
+  requireArchiveUnlocked,
+  asyncHandler(async (req, res) => {
+    const db = getDb();
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return fail(res, 404, 'archive_not_found');
+    const row = db
+      .prepare('SELECT id, address_code FROM device_archives WHERE id = ? AND account_id = ?')
+      .get(id, req.account.id);
+    if (!row) return fail(res, 404, 'archive_not_found');
+    db.prepare('DELETE FROM device_archives WHERE id = ? AND account_id = ?').run(
+      row.id,
+      req.account.id,
+    );
+    security.audit(db, {
+      accountId: req.account.id,
+      event: 'archive_deleted',
+      ip: security.clientIp(req),
+      userAgent: req.headers['user-agent'],
+      detail: { id: row.id, addressCode: row.address_code },
+    });
+    return ok(res, 200, { deleted: true });
+  }),
+);
+
+// ---------- 第三期：同账号快捷发信 / 快捷 L1 ----------
+
+function sameAccountRequestView(row) {
+  let payload = {};
+  let result = null;
+  try {
+    payload = JSON.parse(row.payload_json || '{}');
+  } catch (_) {
+    payload = {};
+  }
+  try {
+    result = row.result_json ? JSON.parse(row.result_json) : null;
+  } catch (_) {
+    result = null;
+  }
+  return {
+    id: row.id,
+    kind: row.kind,
+    senderAddressCode: row.sender_address_code,
+    targetAddressCode: row.target_address_code,
+    payload,
+    status: row.status,
+    result,
+    errorCode: row.error_code || null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    expiresAt: row.expires_at,
+  };
+}
+
+router.post(
+  '/requests',
+  authLimiter,
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const body = req.body || {};
+    const senderCode = security.normalizeAddressCode(body.senderAddressCode);
+    const targetCode = security.normalizeAddressCode(body.targetAddressCode);
+    if (!senderCode || !targetCode) return fail(res, 400, 'invalid_address_code');
+    if (senderCode === targetCode) return fail(res, 400, 'invalid_request_payload');
+    const kind = body.kind === undefined ? '' : String(body.kind);
+    if (kind !== 'message' && kind !== 'l1') return fail(res, 400, 'invalid_request_type');
+    let payloadObj;
+    if (kind === 'message') {
+      const text = clipPlainText(body.text, 2000);
+      if (!text || !text.trim()) return fail(res, 400, 'invalid_request_payload');
+      payloadObj = { text };
+    } else {
+      const item = typeof body.item === 'string' ? body.item.trim() : '';
+      if (!item || !l1ActionSet().has(item)) {
+        return fail(res, 400, 'invalid_request_payload');
+      }
+      payloadObj = { item };
+    }
+    const db = getDb();
+    const now = Date.now();
+    const sender = db
+      .prepare(
+        'SELECT * FROM account_devices WHERE account_id = ? AND address_code = ? AND revoked_at IS NULL',
+      )
+      .get(req.account.id, senderCode);
+    const target = db
+      .prepare(
+        'SELECT * FROM account_devices WHERE account_id = ? AND address_code = ? AND revoked_at IS NULL',
+      )
+      .get(req.account.id, targetCode);
+    if (!sender || !target) return fail(res, 404, 'device_not_bound');
+
+    let contract;
+    try {
+      contract = getContract();
+    } catch (_) {
+      return fail(res, 503, 'invalid_request');
+    }
+    const grant = peerGrantFor(contract, targetCode, senderCode);
+    if (kind === 'message') {
+      if (!grant) return fail(res, 403, 'target_not_authorized');
+    } else if (!target.same_account_l1 && !grant) {
+      return fail(res, 403, 'target_not_authorized');
+    }
+
+    const id = crypto.randomUUID();
+    const expiresAt = now + config.SAME_ACCOUNT_REQUEST_TTL_MS;
+    db.prepare(
+      `INSERT INTO same_account_requests
+         (id, account_id, sender_address_code, target_address_code, kind, payload_json, status, created_at, updated_at, expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`,
+    ).run(
+      id,
+      req.account.id,
+      senderCode,
+      targetCode,
+      kind,
+      JSON.stringify(payloadObj),
+      now,
+      now,
+      expiresAt,
+    );
+    security.audit(db, {
+      accountId: req.account.id,
+      event: 'same_account_request_created',
+      ip: security.clientIp(req),
+      userAgent: req.headers['user-agent'],
+      detail: { requestId: id, kind, senderAddressCode: senderCode, targetAddressCode: targetCode },
+    });
+    const row = db.prepare('SELECT * FROM same_account_requests WHERE id = ?').get(id);
+    return ok(res, 200, { request: sameAccountRequestView(row) });
+  }),
+);
+
+router.get(
+  '/requests',
+  authLimiter,
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const db = getDb();
+    const now = Date.now();
+    db.prepare(
+      "UPDATE same_account_requests SET status = 'failed', error_code = 'expired', updated_at = ? WHERE account_id = ? AND status IN ('pending', 'dispatched') AND expires_at <= ?",
+    ).run(now, req.account.id, now);
+    let limit = Number(req.query.limit);
+    if (!Number.isInteger(limit) || limit < 1) limit = 20;
+    if (limit > 50) limit = 50;
+    const rows = db
+      .prepare(
+        'SELECT * FROM same_account_requests WHERE account_id = ? ORDER BY created_at DESC, id DESC LIMIT ?',
+      )
+      .all(req.account.id, limit);
+    return ok(res, 200, { requests: rows.map(sameAccountRequestView), serverTime: now });
+  }),
+);
+
+router.post(
+  '/devices/requests/poll',
+  deviceLimiter,
+  asyncHandler(async (req, res) => {
+    const body = req.body || {};
+    const addressCode = security.normalizeAddressCode(body.addressCode);
+    if (!addressCode) return fail(res, 400, 'invalid_address_code');
+    const ts = parseTimestamp(body.ts);
+    if (!timestampFresh(ts, Date.now())) return fail(res, 400, 'signature_expired');
+    if (!security.isValidNonce(body.nonce)) return fail(res, 400, 'invalid_nonce');
+    if (typeof body.signature !== 'string' || !body.signature.trim()) {
+      return fail(res, 401, 'invalid_signature');
+    }
+    const signedText = [
+      'fnthink-account-requests-poll-v1',
+      addressCode,
+      body.nonce,
+      String(ts),
+    ].join('\n');
+    if (!verifyDeviceSignature(addressCode, signedText, body.signature)) {
+      return fail(res, 401, 'invalid_signature');
+    }
+    const db = getDb();
+    const now = Date.now();
+    if (!claimDeviceNonce('requests_poll', addressCode, body.nonce, now)) {
+      return fail(res, 409, 'nonce_reused');
+    }
+    const binding = db
+      .prepare(
+        'SELECT * FROM account_devices WHERE address_code = ? AND revoked_at IS NULL LIMIT 1',
+      )
+      .get(addressCode);
+    if (!binding) return fail(res, 404, 'device_not_bound');
+    db.prepare(
+      "UPDATE same_account_requests SET status = 'failed', error_code = 'expired', updated_at = ? WHERE account_id = ? AND status IN ('pending', 'dispatched') AND expires_at <= ?",
+    ).run(now, binding.account_id, now);
+    const rows = db
+      .prepare(
+        `SELECT * FROM same_account_requests
+          WHERE account_id = ? AND sender_address_code = ? AND status IN ('pending', 'dispatched') AND expires_at > ?
+          ORDER BY created_at ASC, id ASC LIMIT 10`,
+      )
+      .all(binding.account_id, addressCode, now);
+    if (rows.length > 0) {
+      const mark = db.prepare(
+        "UPDATE same_account_requests SET status = 'dispatched', updated_at = ? WHERE id = ? AND status = 'pending'",
+      );
+      for (const row of rows) mark.run(now, row.id);
+    }
+    return ok(res, 200, {
+      requests: rows.map((row) => {
+        let payload = {};
+        try {
+          payload = JSON.parse(row.payload_json || '{}');
+        } catch (_) {
+          payload = {};
+        }
+        return {
+          id: row.id,
+          kind: row.kind,
+          targetAddressCode: row.target_address_code,
+          payload,
+          status: 'dispatched',
+          createdAt: row.created_at,
+          expiresAt: row.expires_at,
+        };
+      }),
+      serverTime: now,
+    });
+  }),
+);
+
+router.post(
+  '/devices/requests/:id/result',
+  deviceLimiter,
+  asyncHandler(async (req, res) => {
+    const body = req.body || {};
+    const addressCode = security.normalizeAddressCode(body.addressCode);
+    if (!addressCode) return fail(res, 400, 'invalid_address_code');
+    const requestId = typeof req.params.id === 'string' ? req.params.id.trim() : '';
+    if (!requestId) return fail(res, 404, 'request_not_found');
+    const status =
+      body.status === 'completed' ? 'completed' : body.status === 'failed' ? 'failed' : '';
+    if (!status) return fail(res, 400, 'invalid_request_payload');
+    const canonical = canonicalizeResultValue(body.result);
+    if (!canonical.ok) return fail(res, 400, 'invalid_request_payload');
+    const ts = parseTimestamp(body.ts);
+    if (!timestampFresh(ts, Date.now())) return fail(res, 400, 'signature_expired');
+    if (!security.isValidNonce(body.nonce)) return fail(res, 400, 'invalid_nonce');
+    if (typeof body.signature !== 'string' || !body.signature.trim()) {
+      return fail(res, 401, 'invalid_signature');
+    }
+    const signedText = [
+      'fnthink-account-request-result-v1',
+      addressCode,
+      requestId,
+      status,
+      canonical.hash,
+      body.nonce,
+      String(ts),
+    ].join('\n');
+    if (!verifyDeviceSignature(addressCode, signedText, body.signature)) {
+      return fail(res, 401, 'invalid_signature');
+    }
+    const db = getDb();
+    const now = Date.now();
+    if (!claimDeviceNonce('request_result', addressCode, body.nonce, now)) {
+      return fail(res, 409, 'nonce_reused');
+    }
+    const binding = db
+      .prepare(
+        'SELECT * FROM account_devices WHERE address_code = ? AND revoked_at IS NULL LIMIT 1',
+      )
+      .get(addressCode);
+    if (!binding) return fail(res, 404, 'device_not_bound');
+    const row = db
+      .prepare(
+        'SELECT * FROM same_account_requests WHERE id = ? AND account_id = ? AND sender_address_code = ?',
+      )
+      .get(requestId, binding.account_id, addressCode);
+    if (!row) return fail(res, 404, 'request_not_found');
+    if (!requestStatusIsOpen(row.status)) return fail(res, 409, 'request_already_finished');
+    if (row.expires_at <= now) {
+      db.prepare(
+        "UPDATE same_account_requests SET status = 'failed', error_code = 'expired', updated_at = ? WHERE id = ?",
+      ).run(now, row.id);
+      return fail(res, 400, 'request_expired');
+    }
+    const errorCode =
+      status === 'failed'
+        ? clipPlainText(body.errorCode === undefined ? '' : String(body.errorCode), 64) || null
+        : null;
+    db.prepare(
+      'UPDATE same_account_requests SET status = ?, result_json = ?, error_code = ?, updated_at = ? WHERE id = ?',
+    ).run(status, canonical.json, errorCode, now, row.id);
+    security.audit(db, {
+      accountId: binding.account_id,
+      event: `same_account_request_${status}`,
+      ip: security.clientIp(req),
+      userAgent: req.headers['user-agent'],
+      detail: { requestId: row.id, kind: row.kind, addressCode, errorCode },
+    });
+    const updated = db.prepare('SELECT * FROM same_account_requests WHERE id = ?').get(row.id);
+    return ok(res, 200, { request: sameAccountRequestView(updated) });
+  }),
+);
+
+// ---------- 第三期：可信设备登记 / 确认流程 ----------
+
+router.post(
+  '/devices/trust',
+  deviceLimiter,
+  asyncHandler(async (req, res) => {
+    const body = req.body || {};
+    const addressCode = security.normalizeAddressCode(body.addressCode);
+    if (!addressCode) return fail(res, 400, 'invalid_address_code');
+    let trusted;
+    if (typeof body.trusted === 'boolean') trusted = body.trusted;
+    else if (body.trusted === 0 || body.trusted === 1) trusted = Boolean(body.trusted);
+    else return fail(res, 400, 'invalid_request');
+    const ts = parseTimestamp(body.ts);
+    if (!timestampFresh(ts, Date.now())) return fail(res, 400, 'signature_expired');
+    if (!security.isValidNonce(body.nonce)) return fail(res, 400, 'invalid_nonce');
+    if (typeof body.signature !== 'string' || !body.signature.trim()) {
+      return fail(res, 401, 'invalid_signature');
+    }
+    const signedText = [
+      'fnthink-account-trust-v1',
+      addressCode,
+      trusted ? '1' : '0',
+      body.nonce,
+      String(ts),
+    ].join('\n');
+    if (!verifyDeviceSignature(addressCode, signedText, body.signature)) {
+      return fail(res, 401, 'invalid_signature');
+    }
+    const db = getDb();
+    const now = Date.now();
+    if (!claimDeviceNonce('trust', addressCode, body.nonce, now)) {
+      return fail(res, 409, 'nonce_reused');
+    }
+    const binding = db
+      .prepare(
+        'SELECT * FROM account_devices WHERE address_code = ? AND revoked_at IS NULL LIMIT 1',
+      )
+      .get(addressCode);
+    if (!binding) return fail(res, 404, 'device_not_bound');
+    const role = trusted ? 'trusted' : 'owner';
+    db.prepare(
+      'UPDATE account_devices SET role = ? WHERE account_id = ? AND address_code = ? AND revoked_at IS NULL',
+    ).run(role, binding.account_id, addressCode);
+    security.audit(db, {
+      accountId: binding.account_id,
+      event: 'device_trust_changed',
+      ip: security.clientIp(req),
+      userAgent: req.headers['user-agent'],
+      detail: { addressCode, trusted },
+    });
+    return ok(res, 200, { addressCode, trusted, role });
+  }),
+);
+
+router.post(
+  '/devices/confirmations/poll',
+  deviceLimiter,
+  asyncHandler(async (req, res) => {
+    const body = req.body || {};
+    const addressCode = security.normalizeAddressCode(body.addressCode);
+    if (!addressCode) return fail(res, 400, 'invalid_address_code');
+    const ts = parseTimestamp(body.ts);
+    if (!timestampFresh(ts, Date.now())) return fail(res, 400, 'signature_expired');
+    if (!security.isValidNonce(body.nonce)) return fail(res, 400, 'invalid_nonce');
+    if (typeof body.signature !== 'string' || !body.signature.trim()) {
+      return fail(res, 401, 'invalid_signature');
+    }
+    const signedText = [
+      'fnthink-account-confirm-poll-v1',
+      addressCode,
+      body.nonce,
+      String(ts),
+    ].join('\n');
+    if (!verifyDeviceSignature(addressCode, signedText, body.signature)) {
+      return fail(res, 401, 'invalid_signature');
+    }
+    const db = getDb();
+    const now = Date.now();
+    if (!claimDeviceNonce('confirm_poll', addressCode, body.nonce, now)) {
+      return fail(res, 409, 'nonce_reused');
+    }
+    const binding = db
+      .prepare(
+        'SELECT * FROM account_devices WHERE address_code = ? AND revoked_at IS NULL LIMIT 1',
+      )
+      .get(addressCode);
+    if (!binding) return fail(res, 404, 'device_not_bound');
+    if (binding.role !== 'trusted') return fail(res, 403, 'trusted_device_required');
+    db.prepare(
+      "UPDATE trusted_confirmations SET status = 'expired' WHERE account_id = ? AND status = 'pending' AND expires_at <= ?",
+    ).run(binding.account_id, now);
+    const rows = db
+      .prepare(
+        "SELECT * FROM trusted_confirmations WHERE account_id = ? AND status = 'pending' AND expires_at > ? ORDER BY created_at DESC LIMIT 20",
+      )
+      .all(binding.account_id, now);
+    return ok(res, 200, {
+      confirmations: rows.map((row) => ({
+        id: row.id,
+        action: row.action,
+        summary: row.summary,
+        createdAt: row.created_at,
+        expiresAt: row.expires_at,
+      })),
+      serverTime: now,
+    });
+  }),
+);
+
+router.post(
+  '/devices/confirmations/:id/decide',
+  deviceLimiter,
+  asyncHandler(async (req, res) => {
+    const body = req.body || {};
+    const addressCode = security.normalizeAddressCode(body.addressCode);
+    if (!addressCode) return fail(res, 400, 'invalid_address_code');
+    const decision =
+      body.decision === 'approve' ? 'approve' : body.decision === 'reject' ? 'reject' : '';
+    if (!decision) return fail(res, 400, 'invalid_decision');
+    const confirmationId = typeof req.params.id === 'string' ? req.params.id.trim() : '';
+    if (!confirmationId) return fail(res, 404, 'confirmation_not_found');
+    const ts = parseTimestamp(body.ts);
+    if (!timestampFresh(ts, Date.now())) return fail(res, 400, 'signature_expired');
+    if (!security.isValidNonce(body.nonce)) return fail(res, 400, 'invalid_nonce');
+    if (typeof body.signature !== 'string' || !body.signature.trim()) {
+      return fail(res, 401, 'invalid_signature');
+    }
+    const signedText = [
+      'fnthink-account-confirm-decide-v1',
+      addressCode,
+      confirmationId,
+      decision,
+      body.nonce,
+      String(ts),
+    ].join('\n');
+    if (!verifyDeviceSignature(addressCode, signedText, body.signature)) {
+      return fail(res, 401, 'invalid_signature');
+    }
+    const db = getDb();
+    const now = Date.now();
+    if (!claimDeviceNonce('confirm_decide', addressCode, body.nonce, now)) {
+      return fail(res, 409, 'nonce_reused');
+    }
+    const binding = db
+      .prepare(
+        'SELECT * FROM account_devices WHERE address_code = ? AND revoked_at IS NULL LIMIT 1',
+      )
+      .get(addressCode);
+    if (!binding) return fail(res, 404, 'device_not_bound');
+    if (binding.role !== 'trusted') return fail(res, 403, 'trusted_device_required');
+    const row = db
+      .prepare('SELECT * FROM trusted_confirmations WHERE id = ? AND account_id = ?')
+      .get(confirmationId, binding.account_id);
+    if (!row) return fail(res, 404, 'confirmation_not_found');
+    if (row.status !== 'pending') return fail(res, 409, 'confirmation_not_pending');
+    if (row.expires_at <= now) {
+      db.prepare("UPDATE trusted_confirmations SET status = 'expired' WHERE id = ?").run(row.id);
+      return fail(res, 400, 'trusted_confirmation_expired');
+    }
+    const status = decision === 'approve' ? 'approved' : 'rejected';
+    const updated = db
+      .prepare(
+        "UPDATE trusted_confirmations SET status = ?, decided_at = ?, decided_by = ? WHERE id = ? AND account_id = ? AND status = 'pending'",
+      )
+      .run(status, now, addressCode, row.id, binding.account_id);
+    if (updated.changes !== 1) return fail(res, 409, 'confirmation_not_pending');
+    security.audit(db, {
+      accountId: binding.account_id,
+      event:
+        decision === 'approve' ? 'trusted_confirmation_approved' : 'trusted_confirmation_rejected',
+      ip: security.clientIp(req),
+      userAgent: req.headers['user-agent'],
+      detail: { confirmationId: row.id, action: row.action, addressCode },
+    });
+    return ok(res, 200, {
+      confirmation: {
+        id: row.id,
+        status,
+        decidedAt: now,
+      },
+    });
+  }),
+);
+
+router.get(
+  '/confirmations/:id',
+  authLimiter,
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const db = getDb();
+    const now = Date.now();
+    const id = typeof req.params.id === 'string' ? req.params.id.trim() : '';
+    if (!id) return fail(res, 404, 'confirmation_not_found');
+    const row = db
+      .prepare('SELECT * FROM trusted_confirmations WHERE id = ? AND account_id = ?')
+      .get(id, req.account.id);
+    if (!row) return fail(res, 404, 'confirmation_not_found');
+    let status = row.status;
+    if (status === 'pending' && row.expires_at <= now) {
+      db.prepare("UPDATE trusted_confirmations SET status = 'expired' WHERE id = ?").run(row.id);
+      status = 'expired';
+    }
+    return ok(res, 200, {
+      confirmation: {
+        id: row.id,
+        action: row.action,
+        summary: row.summary,
+        status,
+        createdAt: row.created_at,
+        expiresAt: row.expires_at,
+        decidedAt: row.decided_at || null,
+      },
+    });
   }),
 );
 

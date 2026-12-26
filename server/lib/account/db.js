@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/account/db.js
- * @fileVersion 1
+ * @fileVersion 2
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -150,6 +150,76 @@ CREATE TABLE IF NOT EXISTS audit_log (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_audit_log_account ON audit_log(account_id, created_at);
+
+-- 第三期：网页只读收信归档（服务端托管，AES-256-GCM 静态加密）
+CREATE TABLE IF NOT EXISTS device_archives (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  account_id TEXT NOT NULL,
+  address_code TEXT NOT NULL,
+  archive_uid TEXT NOT NULL,
+  payload_enc TEXT NOT NULL,
+  occurred_at INTEGER NOT NULL,
+  received_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  UNIQUE (account_id, address_code, archive_uid),
+  FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_device_archives_account ON device_archives(account_id, id DESC);
+CREATE INDEX IF NOT EXISTS idx_device_archives_expires ON device_archives(expires_at);
+
+-- 归档只读解锁（按会话 15 分钟有效）
+CREATE TABLE IF NOT EXISTS archive_access (
+  session_id INTEGER PRIMARY KEY,
+  account_id TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE,
+  FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_archive_access_expires ON archive_access(expires_at);
+
+-- 归档邮箱验证码失败保护（连续失败 5 次锁 15 分钟）
+CREATE TABLE IF NOT EXISTS archive_code_guards (
+  account_id TEXT PRIMARY KEY,
+  failures INTEGER NOT NULL DEFAULT 0,
+  locked_until INTEGER,
+  updated_at INTEGER NOT NULL,
+  FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
+);
+
+-- 第三期：同账号快捷发信 / 快捷 L1 待执行请求（真正发消息仍由发送端设备签名走 /api/fnthink/*）
+CREATE TABLE IF NOT EXISTS same_account_requests (
+  id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL,
+  sender_address_code TEXT NOT NULL,
+  target_address_code TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('message', 'l1')),
+  payload_json TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'dispatched', 'completed', 'failed')),
+  result_json TEXT,
+  error_code TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_same_account_requests_account ON same_account_requests(account_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_same_account_requests_sender ON same_account_requests(sender_address_code, status, created_at);
+
+-- 第三期：可信设备确认（敏感操作额外设备确认）
+CREATE TABLE IF NOT EXISTS trusted_confirmations (
+  id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL,
+  action TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected', 'consumed', 'expired')),
+  created_at INTEGER NOT NULL,
+  decided_at INTEGER,
+  decided_by TEXT,
+  expires_at INTEGER NOT NULL,
+  consumed_at INTEGER,
+  FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_trusted_confirmations_account ON trusted_confirmations(account_id, status, created_at);
 `;
 
 function getDb() {
@@ -183,6 +253,25 @@ function pruneExpired(now) {
   d.prepare('DELETE FROM bind_nonces WHERE expires_at < ?').run(now);
   d.prepare('DELETE FROM login_challenges WHERE expires_at < ?').run(cutoff);
   d.prepare('DELETE FROM sessions WHERE expires_at < ?').run(now - 30 * 24 * 60 * 60 * 1000);
+  d.prepare('DELETE FROM device_archives WHERE expires_at < ?').run(now);
+  d.prepare('DELETE FROM archive_access WHERE expires_at < ?').run(now);
+  d.prepare(
+    "DELETE FROM email_tokens WHERE purpose = 'archive_code' AND (expires_at < ? OR consumed_at IS NOT NULL)",
+  ).run(now);
+  // 同账号快捷请求：过期仍未完成的标 failed(expired)，超过 24 小时的终态记录清理掉。
+  d.prepare(
+    "UPDATE same_account_requests SET status = 'failed', error_code = 'expired', updated_at = ? WHERE status IN ('pending', 'dispatched') AND expires_at < ?",
+  ).run(now, now);
+  d.prepare('DELETE FROM same_account_requests WHERE created_at < ?').run(
+    now - 24 * 60 * 60 * 1000,
+  );
+  d.prepare(
+    "UPDATE trusted_confirmations SET status = 'expired' WHERE status = 'pending' AND expires_at < ?",
+  ).run(now);
+  d.prepare('DELETE FROM trusted_confirmations WHERE created_at < ?').run(
+    now - 24 * 60 * 60 * 1000,
+  );
+  d.prepare('DELETE FROM archive_code_guards WHERE updated_at < ?').run(now - 24 * 60 * 60 * 1000);
 }
 
 module.exports = { getDb, closeDb, pruneExpired };

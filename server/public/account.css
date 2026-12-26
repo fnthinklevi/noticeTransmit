@@ -202,6 +202,13 @@ button, input { font: inherit; }
 .snapshot-row dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 .empty { text-align: center; padding: 24px 12px; color: var(--ink-dim); border: 1px dashed var(--line); border-radius: 12px; }
 .empty strong { display: block; color: var(--ink); margin-bottom: 4px; }
+.archive-list { display: grid; gap: 12px; margin-top: 14px; }
+.archive-item { border: 1px solid var(--line); border-radius: 13px; padding: 14px; background: rgba(4, 8, 18, 0.32); }
+.archive-body { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line-soft); font-size: 13.5px; line-height: 1.6; color: var(--ink-dim); white-space: pre-wrap; overflow-wrap: anywhere; }
+.quick-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.quick-grid select, textarea { width: 100%; padding: 9px 11px; color: var(--ink); background: rgba(4, 8, 18, 0.55); border: 1px solid var(--line); border-radius: 9px; outline: none; font-size: 13.5px; font-family: inherit; }
+textarea { resize: vertical; min-height: 78px; }
+@media (max-width: 720px) { .quick-grid { grid-template-columns: 1fr; } }
 
 .foot { padding-top: 8px; padding-bottom: 32px; color: var(--ink-faint); font-size: 12.5px; text-align: center; }
 

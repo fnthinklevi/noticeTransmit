@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/account/mailer.js
- * @fileVersion 2
+ * @fileVersion 3
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -162,6 +162,23 @@ async function sendAccountDeletedNotice({ to, username }) {
   return sendMail({ to, subject, text, html });
 }
 
+async function sendArchiveAccessCode({ to, username, code, minutes = 10 }) {
+  const subject = '通知推送助手网页收信验证码';
+  const text = `你好 ${username}：\n\n你正在解锁网页只读收信，验证码是：${code}\n\n${minutes} 分钟内有效，仅可使用一次。如果这不是你本人的操作，请忽略本邮件，并考虑修改账号密码。`;
+  const html = htmlLayout(
+    '网页只读收信验证码',
+    [
+      `你好 ${username}：`,
+      `你正在解锁网页只读收信，请在 ${minutes} 分钟内输入下面的验证码（仅可使用一次）：`,
+      `验证码：${code}`,
+    ],
+    '',
+    '',
+    '如果这不是你本人的操作，请忽略本邮件，并考虑修改账号密码。',
+  );
+  return sendMail({ to, subject, text, html });
+}
+
 module.exports = {
   buildTransportOptions,
   isConfigured,
@@ -171,6 +188,7 @@ module.exports = {
   sendEmailChangeConfirm,
   sendEmailChangedNotice,
   sendAccountDeletedNotice,
+  sendArchiveAccessCode,
   _setTransportFactoryForTests,
   _resetTransportFactoryForTests,
 };

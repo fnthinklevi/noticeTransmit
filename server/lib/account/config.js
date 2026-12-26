@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/account/config.js
- * @fileVersion 2
+ * @fileVersion 3
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -31,6 +31,13 @@ const LOGIN_LOCK_MS = 15 * 60 * 1000;
 const LOGIN_ID_MAX_FAILURES = 5;
 const LOGIN_IP_MAX_FAILURES = 30;
 const CAPTCHA_TOKEN_TTL_MS = 10 * 60 * 1000;
+const ARCHIVE_CODE_TTL_MS = 10 * 60 * 1000;
+const ARCHIVE_CODE_COOLDOWN_MS = 60 * 1000;
+const ARCHIVE_CODE_MAX_FAILURES = 5;
+const ARCHIVE_CODE_LOCK_MS = 15 * 60 * 1000;
+const ARCHIVE_ACCESS_TTL_MS = 15 * 60 * 1000;
+const SAME_ACCOUNT_REQUEST_TTL_MS = 10 * 60 * 1000;
+const TRUSTED_CONFIRMATION_TTL_MS = 5 * 60 * 1000;
 const SESSION_COOKIE = 'fn_account_sid';
 
 function envTrim(name) {
@@ -124,6 +131,20 @@ function encryptionKey() {
   return Buffer.from(raw, 'hex');
 }
 
+/// 网页只读收信归档：保留天数（1–90，默认 7）与每账号最大条数（1–1000，默认 200）。
+/// 非法值回落默认，不因为部署漏配把归档留成永久或把上限变成 0（0 会让每次上传立刻删光）。
+function archiveRetentionDays() {
+  const raw = Number(envTrim('ACCOUNT_ARCHIVE_RETENTION_DAYS'));
+  if (!Number.isFinite(raw) || raw < 1 || raw > 90) return 7;
+  return Math.floor(raw);
+}
+
+function archiveMaxRecords() {
+  const raw = Number(envTrim('ACCOUNT_ARCHIVE_MAX_RECORDS'));
+  if (!Number.isFinite(raw) || raw < 1 || raw > 1000) return 200;
+  return Math.floor(raw);
+}
+
 /// 站点外部地址：优先 ACCOUNT_SITE_URL（用于邮件里的链接），未配置时退回当前请求来源。
 function siteUrl(req) {
   const env = envTrim('ACCOUNT_SITE_URL').replace(/\/+$/, '');
@@ -149,10 +170,19 @@ module.exports = {
   LOGIN_ID_MAX_FAILURES,
   LOGIN_IP_MAX_FAILURES,
   CAPTCHA_TOKEN_TTL_MS,
+  ARCHIVE_CODE_TTL_MS,
+  ARCHIVE_CODE_COOLDOWN_MS,
+  ARCHIVE_CODE_MAX_FAILURES,
+  ARCHIVE_CODE_LOCK_MS,
+  ARCHIVE_ACCESS_TTL_MS,
+  SAME_ACCOUNT_REQUEST_TTL_MS,
+  TRUSTED_CONFIRMATION_TTL_MS,
   SESSION_COOKIE,
   dataDir,
   accountDataDir,
   accountDbPath,
+  archiveRetentionDays,
+  archiveMaxRecords,
   smtpConfig,
   registrationMode,
   inviteCode,

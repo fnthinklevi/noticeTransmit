@@ -1623,15 +1623,15 @@ expiresAt receipt receiptSentAt hasBody targetLastSeenAt trail trailDropped`。
 
 ---
 
-## 10. 账号体系第一期 + 第二期部署（2026-12-26）
+## 10. 账号体系第一、二、三期部署（2026-12-26）
 
-> 适用范围：`server/` 新增的可选账号模块 + 官网账号入口/个人中心（`account.html`）+ 第二期账号注销/数据导出、Android 登录/绑定/状态上报与原生 WebView 验证码页（`captcha.html`）。
+> 适用范围：`server/` 新增的可选账号模块 + 官网账号入口/个人中心（`account.html`）+ 第二期账号注销/数据导出、Android 登录/绑定/状态上报与原生 WebView 验证码页（`captcha.html`）+ 第三期网页只读收信归档、同账号快捷发信/快捷 L1、可信设备确认（敏感操作 428 审批）与 Android 绑定开关/可信设备/归档队列。
 > 两站各自独立部署一套：`.com`（成都）与 `.top`（洛杉矶）各自独立的 `.env`、SQLite、密钥与会话，**不共享、不跨站复制**。
-> 第二期 Android 端代码已在仓库实现；上线仍需维护者按本文上传服务端并让 Android 安装新构建包（本批未构建 APK、未改版本号）。
+> 第二、三期 Android 端代码已在仓库实现；上线仍需维护者按本文上传服务端并让 Android 安装新构建包（本批未构建 APK、未改版本号）。
 
 ### 10.0 本期部署物
 
-- 服务端新增：`server/lib/account/{config,db,security,mailer,captcha}.js`、`server/lib/routes/account.js`；`server/lib/app.js` 挂载 `/api/account/*`；`server/lib/middleware.js` 为 `account.html` / `captcha.html` 下发分站 CSP、`/api/account/*` 统一 `Cache-Control: no-store`。第二期在此之上新增 `POST /api/account/export`（导出账号数据 JSON）与 `POST /api/account/delete`（密码 + 已启用时的 TOTP/恢复码 + 用户名确认后注销；级联清理账号/会话/设备绑定/快照/风控/验证码 token，保留审计）及注销通知邮件。
+- 服务端新增：`server/lib/account/{config,db,security,mailer,captcha}.js`、`server/lib/routes/account.js`；`server/lib/app.js` 挂载 `/api/account/*`；`server/lib/middleware.js` 为 `account.html` / `captcha.html` 下发分站 CSP、`/api/account/*` 统一 `Cache-Control: no-store`。第二期在此之上新增 `POST /api/account/export`（导出账号数据 JSON）与 `POST /api/account/delete`（密码 + 已启用时的 TOTP/恢复码 + 用户名确认后注销；级联清理账号/会话/设备绑定/快照/风控/验证码 token，保留审计）及注销通知邮件。第三期新增 5 张表（`device_archives` / `archive_access` / `archive_code_guards` / `same_account_requests` / `trusted_confirmations`）、归档 AES-256-GCM 加密与邮箱验证码邮件 `sendArchiveAccessCode`，新增路由：`POST /api/account/devices/archive`、`/api/account/archive/{status,unlock,lock}`、`GET/DELETE /api/account/archive[/:id]`、`POST /api/account/requests`、`GET /api/account/requests`、`POST /api/account/devices/requests/poll`、`POST /api/account/devices/requests/:id/result`、`POST /api/account/devices/trust`、`POST /api/account/devices/confirmations/poll`、`POST /api/account/devices/confirmations/:id/decide`、`GET /api/account/confirmations/:id`；敏感操作（改密/换邮箱申请/关闭 TOTP/导出/注销）在账号存在有效可信设备时返回 `428 trusted_confirmation_required`，等待可信设备签批后带 `confirmationId` 重试并原子消费。
 - 新增静态验证码页：`server/public/captcha.html`、`server/public/captcha.js`（Android WebView 打开 `$baseUrl/captcha.html`，按站点 `CAPTCHA_PROVIDER` 挂载 Cap 内嵌 / Turnstile / HCaptcha，拿到 token 经 `window.AccountCaptcha.postMessage` 回传），需随 `account.html` 一起上传。
 - 新增依赖：`nodemailer`（标准 SMTP 发信）、`capjs-core`（`.com` 内嵌 Cap 校验）；账号库用 Node 内置 `node:sqlite`，**不需要**原生编译 SQLite 依赖。生产 Node 必须 **24 LTS**（`server/package.json` `engines.node >= 24`）。
 - 官网静态资源：`server/public/account.html`、`account.css`、`account.js`、`account-entry.js`，以及随仓库自带的 `cap-widget.js` / `cap-pako.js` / `cap-wasm/cap_wasm_bg.wasm` / `cap-wasm/hashwx.wasm`；`index.html` 顶栏、移动菜单、页脚三处入口与 `i18n.js` 词条。
@@ -1641,7 +1641,7 @@ expiresAt receipt receiptSentAt hasBody targetLastSeenAt trail trailDropped`。
 ```bash
 cd server
 npm run server:verify     # 应为：48 个文件头块最新 + 清单一致（v1.6.13）
-npm test                  # 应为：57 套 / 1110 例全绿（账号认证 32 + 设备协议 11 + 二期生命周期 6 例含在内）
+npm test                  # 应为：58 套 / 1117 例全绿（账号认证 32 + 设备协议 11 + 二期生命周期 6 + 三期归档/快捷请求/可信确认 7 例含在内）
 ```
 
 上传 `server/` 时照旧排除 `.env`、`data/`、`node_modules/`（现有上传清单已排除，**不要覆盖线上 `data/`**）；`server/protocol/fnthink-v1.json` 一起上传。上传后在服务器上安装依赖：
@@ -1672,6 +1672,10 @@ SMTP_USER=<登录用户名/完整邮箱>
 SMTP_PASSWORD=<授权码/应用专用密码/SMTP API Key>
 SMTP_FROM=<已验证发件地址>
 SMTP_FROM_NAME=通知推送助手
+
+# 第三期可选变量（不填用默认值）
+ACCOUNT_ARCHIVE_RETENTION_DAYS=7                 # 通知归档保留天数，1–90，默认 7
+ACCOUNT_ARCHIVE_MAX_RECORDS=200                  # 每账号最多归档条数，1–1000，默认 200
 ```
 
 `.com`（成都，Cap 内嵌）追加：
@@ -1694,10 +1698,10 @@ CAPTCHA_SECRET=<Cloudflare Turnstile secret>
 要点：
 
 - **`CAPTCHA_PROVIDER=off` 只允许本地开发/测试**：`NODE_ENV=production` 下 `off` 或缺省一律按「未配置」fail closed，注册/登录风控需要验证码时返回 `503 captcha_misconfigured`。两站上线必须分别设为 `cap` / `turnstile`。
-- **`ENCRYPTION_KEY` 必须沿用该站已有的 64 位十六进制值并做好离线备份**：账号模块用 HKDF 域分隔派生 TOTP 子钥（不与管理员 OTP 共用）；丢失/更换后已启用的 TOTP 无法解密，需要重新绑定。`.com` 与 `.top` 各自独立，不能共用。
+- **`ENCRYPTION_KEY` 必须沿用该站已有的 64 位十六进制值并做好离线备份**：账号模块用 HKDF 域分隔派生 TOTP 子钥（不与管理员 OTP 共用）与归档加密子钥（第三期网页收信归档 AES-256-GCM）；丢失/更换后已启用的 TOTP 无法解密、已归档通知正文无法解锁，需要重新绑定/设备重新上报。`.com` 与 `.top` 各自独立，不能共用。
 - **邀请码**：`invite` 模式必须填写 `ACCOUNT_INVITE_CODE`（未填 fail closed：`invite_not_configured`）；换邀请码只需改 `.env` 重启，不影响已注册账号。以后公开注册只改 `ACCOUNT_REGISTRATION_MODE=open`。
 - **SMTP**：不绑定服务商；465 通常 `SMTP_SECURE=true`，587 通常 `false`（nodemailer 自动 STARTTLS 升级，不关闭证书校验）。发件域需在服务商后台配好 SPF/DKIM/DMARC；QQ/企业邮箱等需用授权码/客户端专用密码。`ACCOUNT_SITE_URL` 必须与用户实际访问的 HTTPS 域名一致，否则邮件里的验证/重置链接打不开。
-- **可选变量**：`ACCOUNT_DATA_DIR` / `ACCOUNT_DB_FILE` 可覆盖账号库位置；默认 `<DATA_DIR>/account/account.sqlite`（`DATA_DIR` 默认 `server/data`）。建议目录权限 `700`、库文件 `600`。
+- **可选变量**：`ACCOUNT_DATA_DIR` / `ACCOUNT_DB_FILE` 可覆盖账号库位置；默认 `<DATA_DIR>/account/account.sqlite`（`DATA_DIR` 默认 `server/data`）。第三期归档保留天数 `ACCOUNT_ARCHIVE_RETENTION_DAYS`（1–90，默认 7）与每账号上限 `ACCOUNT_ARCHIVE_MAX_RECORDS`（1–1000，默认 200）不填即默认；归档正文服务端可解密读取（非 E2EE），网页需解锁（邮箱验证码/TOTP）后才能查看，解锁 15 分钟、邮箱验证码连续失败 5 次锁 15 分钟。建议目录权限 `700`、库文件 `600`。
 - **Turnstile 后台**：在 Cloudflare Turnstile 为该站点添加 `notice.fnthink.top` 域名，填入上方 Site Key / Secret Key；Cap 不需要外部账号或公网服务。
 
 ### 10.3 反向代理与 CDN 放行
@@ -1735,8 +1739,11 @@ CAPTCHA_SECRET=<Cloudflare Turnstile secret>
 6. 可选：连续输错密码一次后页面出现人机验证；开启 TOTP 后用动态码/恢复码登录；如实际发信失败，先看服务端日志中 `[account]` 前缀与 SMTP 连通性/授权码，再核对 `mailConfigured`。
 7. 第二期接口与页面：个人中心「导出数据」输入密码（启用 TOTP 时再填动态码/恢复码）应下载 `fnthink-account-export-YYYYMMDD.json`；「注销账号」需密码 + TOTP（如启用）+ 输入用户名确认，成功后回登录页并拒绝旧会话/旧密码，绑定设备从他人账号释放；`curl -sI https://notice.fnthink.com/captcha.html | grep -i content-security-policy` 应返回对应站点 CSP。
 8. Android 端（安装含二期代码的新包后）：更多 →「账号与设备」选对站点登录，密码错误一次后应弹出人机验证 WebView 并能回传 token；登录后「绑定本机」扫码/输入本机地址码（需本机已在幻念设备表登记密钥），绑定成功后官网个人中心应显示该设备与最新状态快照；关闭「在官网展示状态」后不再上报新快照。
+9. 第三期接口与页面：官网个人中心归档卡默认锁定，点击「发送邮箱验证码」后用邮件 6 位验证码或已启用 TOTP/恢复码解锁，能看到该账号下已开启「网页只读收信」设备上报的通知（`GET /api/account/archive/status` 可确认解锁与条数）；「快捷请求」选择本账号两台已配对/已开启同账号 L1 的设备，`message` 应由发送端设备签名转发，`l1` 应仅在目标设备开启 `same_account_l1` 后执行并回传结果；可信设备确认：在 Android 已绑定设备页打开「可信设备」后，网页执行改密/导出/注销等敏感操作应出现待可信确认（428 `trusted_confirmation_required`），在可信设备上批准后带 `confirmationId` 重试成功、拒绝则失败；Android 绑定区开启「网页只读收信」后新通知应进入归档队列并在状态行显示待上传/最近上传，断网失败可重试。
+10. Android 端第三期（安装含三期代码的新包后）：更多 →「账号与设备」绑定区可见「同账号快捷 L1」「网页只读收信」开关与归档队列状态；绑定后出现「可信设备」开关、待确认操作刷新/批准/拒绝控件；两台设备登录同一账号并配对后，用另一台设备在官网发起快捷消息/L1 请求，设备轮询应执行并回传结果。
 
 ### 10.6 变更记录
 
 - 2026-12-26（第一期账号体系）：新增账号模块、官网账号页/个人中心与入口、测试 43 例（服务端全量 56 套 / 1104 例）；新增变量见 §10.2；生产 `CAPTCHA_PROVIDER=off` 改为 fail closed。
 - 2026-12-26（第二期账号体系）：服务端新增 `POST /api/account/export`、`POST /api/account/delete`、注销通知邮件与 `server/public/captcha.html` / `captcha.js`（WebView 人机验证）；生命周期测试 +6 例（服务端全量 57 套 / 1110 例）；Android 新增 `FnthinkAccountService`、`AccountPage`、验证码/扫码页、更多页入口与冷启动恢复自动上报；上传时额外放行 `/captcha.html` 与 `/captcha.js`，`.env` 无需新增变量。
+- 2026-12-26（第三期账号体系）：服务端新增归档/快捷请求/可信确认 5 表与路由、归档加密与解锁验证码邮件；新增可选变量 `ACCOUNT_ARCHIVE_RETENTION_DAYS`、`ACCOUNT_ARCHIVE_MAX_RECORDS`；账号三期测试 +7 例（服务端全量 58 套 / 1117 例）；官网个人中心新增归档/快捷请求/可信确认等待界面；Android 绑定新开关、可信设备确认、归档上传队列与快捷请求执行器；上传 `/account.js` / `account.css` 随本次一起更新；无需新增 HTML 页面或反向代理路径。
