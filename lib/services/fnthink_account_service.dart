@@ -1003,8 +1003,9 @@ class FnthinkAccountService extends ChangeNotifier {
       throw const FnthinkAccountException('invalid_address_code');
     }
     final trimmedAlias = alias.trim();
-    if (trimmedAlias.length > 40 ||
-        RegExp(r'[\x00-\x1f\x7f]').hasMatch(trimmedAlias)) {
+    // 与服务端 normalizeAlias 完全一致：先对原文查控制字符，再按 Unicode 码点（非 UTF-16 code units）计长。
+    if (trimmedAlias.runes.length > 40 ||
+        RegExp(r'[\x00-\x1f\x7f]').hasMatch(alias)) {
       throw const FnthinkAccountException('invalid_alias');
     }
     final local = await (await _credentialsBuilder()).ensureAddressCode();

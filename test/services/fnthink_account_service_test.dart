@@ -543,6 +543,83 @@ void main() {
     expect(service.binding, isNull);
   });
 
+  test('备注名口径对齐服务端 normalizeAlias：25 个 emoji 放行、41 码点与首尾控制符拒绝', () async {
+    final store = _MemoryStore();
+    final creds = _FakeCredentials(
+      contract,
+      code: FnthinkAddressCode.generate(contract, random: Random(7)),
+    );
+    final bindBodies = <Map<String, Object?>>[];
+    final service = buildService(
+      store: store,
+      creds: creds,
+      snapshotReader: () async => _snapshot(),
+      signer: (_) async => 'sig',
+      handler: (req) async {
+        if (req.url.path == '/api/account/login') {
+          return _json(
+            {'ok': true, 'account': _accountJson()},
+            headers: {'set-cookie': 'fn_account_sid=c; Path=/'},
+          );
+        }
+        if (req.url.path == '/api/account/devices/bind') {
+          final body = (jsonDecode(req.body) as Map).cast<String, Object?>();
+          bindBodies.add(body);
+          return _json({
+            'ok': true,
+            'device': {
+              'addressCode': creds.code!.value,
+              'alias': body['alias'],
+              'displayName': body['alias'],
+              'statusVisible': true,
+              'sameAccountL1': false,
+              'archiveEnabled': false,
+              'boundAt': 1766731000000,
+            },
+          });
+        }
+        if (req.url.path == '/api/account/devices/status') {
+          return _json({'ok': true, 'stored': true});
+        }
+        return _json({'ok': true, 'devices': []});
+      },
+    );
+    addTearDown(service.dispose);
+    await service.init();
+    await service.login(identifier: 'alice', password: 'pw');
+
+    // 25 个 emoji = 25 个 Unicode 码点，但在 UTF-16 下是 50 个 code unit。
+    final emoji25 = List<String>.filled(25, '📱').join();
+    expect(emoji25.length, 50);
+    expect(emoji25.runes.length, 25);
+    final bindings = await service.bindDevice(
+      addressCodeInput: creds.code!.value,
+      alias: '  $emoji25  ',
+      statusVisible: true,
+    );
+    expect(bindings.alias, emoji25);
+    expect(bindBodies.last['alias'], emoji25);
+
+    final emoji41 = List<String>.filled(41, '📱').join();
+    for (final bad in [emoji41, '\t手机', '手机\n']) {
+      await expectLater(
+        service.bindDevice(
+          addressCodeInput: creds.code!.value,
+          alias: bad,
+          statusVisible: true,
+        ),
+        throwsA(
+          isA<FnthinkAccountException>().having(
+            (e) => e.code,
+            'code',
+            'invalid_alias',
+          ),
+        ),
+      );
+    }
+    expect(bindBodies, hasLength(1));
+  });
+
   test('绑定冲突与签名能力缺失的错误码原样上抛，不落本地绑定', () async {
     final store = _MemoryStore();
     final creds = _FakeCredentials(
