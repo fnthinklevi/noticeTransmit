@@ -409,7 +409,7 @@ noticeTransmit/
 ├── docs/                                # server_deploy_and_update_guide.md · cert_rotation_runbook.md · release_regression_matrix.md（路线图等内部流水不入库）
 ├── .github/                             # workflows/（CI）与 scripts/（格式、版本一致性、本地发版）
 ├── assets/                              # 图标资源
-├── pubspec.yaml                         # version: 1.6.13+231
+├── pubspec.yaml                         # version: 1.6.13+232
 └── README.md
 ```
 
