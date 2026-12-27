@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/account/security.js
- * @fileVersion 4
+ * @fileVersion 5
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -361,6 +361,10 @@ function publicAccount(row) {
     emailVerifiedAt: row.email_verified_at || null,
     totpEnabledAt: row.totp_enabled_at || null,
     avatarVersion: Number(row.avatar_version || 0),
+    hasAvatar:
+      row.has_avatar !== undefined
+        ? Boolean(Number(row.has_avatar))
+        : Number(row.avatar_version || 0) > 0,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

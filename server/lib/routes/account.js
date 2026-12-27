@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/routes/account.js
- * @fileVersion 11
+ * @fileVersion 12
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -210,7 +210,8 @@ function currentSession(req) {
       `SELECT s.id AS session_id, s.token_hash AS session_hash,
               a.id, a.username, a.email, a.password_hash, a.status,
               a.email_verified_at, a.totp_secret_enc, a.totp_pending_enc,
-              a.totp_enabled_at, a.avatar_version, a.created_at, a.updated_at
+              a.totp_enabled_at, a.avatar_version, a.created_at, a.updated_at,
+              EXISTS(SELECT 1 FROM account_avatars WHERE account_id = a.id) AS has_avatar
          FROM sessions s
          JOIN accounts a ON a.id = s.account_id
         WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ? AND a.status = 'active'`,
@@ -244,7 +245,15 @@ function revokeAllSessions(accountId, exceptSessionId = null) {
 }
 
 function getAccountById(id) {
-  return getDb().prepare('SELECT * FROM accounts WHERE id = ?').get(id) || null;
+  return (
+    getDb()
+      .prepare(
+        `SELECT accounts.*,
+                EXISTS(SELECT 1 FROM account_avatars WHERE account_id = accounts.id) AS has_avatar
+         FROM accounts WHERE id = ?`,
+      )
+      .get(id) || null
+  );
 }
 
 function createEmailToken(
@@ -1103,7 +1112,11 @@ router.post(
     }
 
     const account = db
-      .prepare('SELECT * FROM accounts WHERE email = ? OR username = ? LIMIT 1')
+      .prepare(
+        `SELECT accounts.*,
+                EXISTS(SELECT 1 FROM account_avatars WHERE account_id = accounts.id) AS has_avatar
+         FROM accounts WHERE email = ? OR username = ? LIMIT 1`,
+      )
       .get(identifier, identifier);
 
     if (!account) {

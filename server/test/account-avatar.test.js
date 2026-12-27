@@ -116,9 +116,11 @@ describe('账号头像 API', () => {
   test('新账号 /me 的 avatarVersion 为 0，未设置头像时 GET 返回 404 avatar_not_set', async () => {
     const user = await registerAccount('av0');
     expect(user.account.avatarVersion).toBe(0);
+    expect(user.account.hasAvatar).toBe(false);
     const me = await authGet(user.agent, '/api/account/me');
     expect(me.status).toBe(200);
     expect(me.body.account.avatarVersion).toBe(0);
+    expect(me.body.account.hasAvatar).toBe(false);
     const get = await authGet(user.agent, '/api/account/me/avatar');
     expect(get.status).toBe(404);
     expect(get.body.error).toBe('avatar_not_set');
@@ -139,6 +141,14 @@ describe('账号头像 API', () => {
 
     const me = await authGet(user.agent, '/api/account/me');
     expect(me.body.account.avatarVersion).toBe(1);
+    expect(me.body.account.hasAvatar).toBe(true);
+
+    const login = await post('/api/account/login', {
+      identifier: user.username,
+      password: STRONG_PASSWORD,
+    });
+    expect(login.status).toBe(200);
+    expect(login.body.account).toMatchObject({ avatarVersion: 1, hasAvatar: true });
 
     const getPng = await authGet(user.agent, '/api/account/me/avatar');
     expect(getPng.status).toBe(200);
@@ -262,6 +272,7 @@ describe('账号头像 API', () => {
 
     const me = await authGet(user.agent, '/api/account/me');
     expect(me.body.account.avatarVersion).toBe(3);
+    expect(me.body.account.hasAvatar).toBe(false);
 
     const auditCount = getDb()
       .prepare(
