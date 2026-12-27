@@ -12839,20 +12839,104 @@ abstract class AppLocalizations {
   /// No description provided for @accountSiteCn.
   ///
   /// In zh, this message translates to:
-  /// **'中国站 notice.fnthink.com'**
+  /// **'中国站'**
   String get accountSiteCn;
 
   /// No description provided for @accountSiteGlobal.
   ///
   /// In zh, this message translates to:
-  /// **'全球站 notice.fnthink.top'**
+  /// **'全球站'**
   String get accountSiteGlobal;
+
+  /// No description provided for @accountSiteCustom.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义站'**
+  String get accountSiteCustom;
+
+  /// No description provided for @accountSiteCustomCompact.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义'**
+  String get accountSiteCustomCompact;
 
   /// No description provided for @accountSiteHint.
   ///
   /// In zh, this message translates to:
-  /// **'两站账号与绑定互不通用；不登录也能继续使用推送、配对与远程控制。'**
+  /// **'各站账号与绑定互不通用；不登录也能继续使用推送、配对与远程控制。'**
   String get accountSiteHint;
+
+  /// No description provided for @accountCustomSiteManage.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义站点设置'**
+  String get accountCustomSiteManage;
+
+  /// No description provided for @accountCustomSiteTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义站点'**
+  String get accountCustomSiteTitle;
+
+  /// No description provided for @accountCustomSiteDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'接入同一套通知推送助手服务端的其他部署。启用后会作为独立站点显示在账号站点首位，账号、绑定与登录会话均与其他站点互不通用。'**
+  String get accountCustomSiteDesc;
+
+  /// No description provided for @accountCustomSiteUrlLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'站点地址'**
+  String get accountCustomSiteUrlLabel;
+
+  /// No description provided for @accountCustomSiteUrlHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'例如 account.example.com 或 https://account.example.com'**
+  String get accountCustomSiteUrlHint;
+
+  /// No description provided for @accountCustomSiteUrlNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅支持 HTTPS，只需填写站点域名，不要带路径或参数。修改地址或停用会清除该站登录会话与本机绑定。'**
+  String get accountCustomSiteUrlNote;
+
+  /// No description provided for @accountCustomSiteEnable.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存并启用'**
+  String get accountCustomSiteEnable;
+
+  /// No description provided for @accountCustomSiteUpdate.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存修改'**
+  String get accountCustomSiteUpdate;
+
+  /// No description provided for @accountCustomSiteDisable.
+  ///
+  /// In zh, this message translates to:
+  /// **'停用自定义站点'**
+  String get accountCustomSiteDisable;
+
+  /// No description provided for @accountCustomSiteDisableConfirmTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'停用自定义站点？'**
+  String get accountCustomSiteDisableConfirmTitle;
+
+  /// No description provided for @accountCustomSiteDisableConfirmBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'停用后会退出该站登录并清除本机绑定，保留已填写的站点地址；中国站与全球站不受影响。'**
+  String get accountCustomSiteDisableConfirmBody;
+
+  /// No description provided for @accountCustomSiteErrorInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入有效的 HTTPS 站点地址，例如 account.example.com（不要带路径、参数或账号信息）'**
+  String get accountCustomSiteErrorInvalid;
 
   /// No description provided for @accountNotLoggedIn.
   ///

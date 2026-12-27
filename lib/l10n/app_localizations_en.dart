@@ -7692,14 +7692,61 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountSiteTitle => 'Account site';
 
   @override
-  String get accountSiteCn => 'China site notice.fnthink.com';
+  String get accountSiteCn => 'China site';
 
   @override
-  String get accountSiteGlobal => 'Global site notice.fnthink.top';
+  String get accountSiteGlobal => 'Global site';
+
+  @override
+  String get accountSiteCustom => 'Custom site';
+
+  @override
+  String get accountSiteCustomCompact => 'Custom';
 
   @override
   String get accountSiteHint =>
       'Accounts and bindings are separate per site. Push, pairing and remote control keep working without signing in.';
+
+  @override
+  String get accountCustomSiteManage => 'Custom site settings';
+
+  @override
+  String get accountCustomSiteTitle => 'Custom site';
+
+  @override
+  String get accountCustomSiteDesc =>
+      'Connect another deployment of the same NoticeTransmit account server. Once enabled, it appears first as a separate site; accounts, bindings and sessions are isolated from all other sites.';
+
+  @override
+  String get accountCustomSiteUrlLabel => 'Site address';
+
+  @override
+  String get accountCustomSiteUrlHint =>
+      'e.g. account.example.com or https://account.example.com';
+
+  @override
+  String get accountCustomSiteUrlNote =>
+      'HTTPS only; enter the site domain without a path or query. Changing the address or disabling the site clears its sign-in session and local binding.';
+
+  @override
+  String get accountCustomSiteEnable => 'Save and enable';
+
+  @override
+  String get accountCustomSiteUpdate => 'Save changes';
+
+  @override
+  String get accountCustomSiteDisable => 'Disable custom site';
+
+  @override
+  String get accountCustomSiteDisableConfirmTitle => 'Disable custom site?';
+
+  @override
+  String get accountCustomSiteDisableConfirmBody =>
+      'Disabling signs out this site and clears its local binding while keeping the saved address. China and Global sites are unaffected.';
+
+  @override
+  String get accountCustomSiteErrorInvalid =>
+      'Enter a valid HTTPS site address such as account.example.com (no path, query or credentials)';
 
   @override
   String get accountNotLoggedIn => 'Not signed in';

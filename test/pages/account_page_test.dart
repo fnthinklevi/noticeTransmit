@@ -164,6 +164,20 @@ void main() {
     expect(find.text('账号与设备'), findsOneWidget);
     expect(find.byKey(const ValueKey('account-site-cn')), findsOneWidget);
     expect(find.byKey(const ValueKey('account-site-global')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('account-site-custom-add')),
+      findsOneWidget,
+    );
+    final cnTitle = tester.widget<Text>(
+      find.byKey(const ValueKey('account-site-cn-title')),
+    );
+    expect(cnTitle.data, '中国站');
+    expect(cnTitle.textAlign, TextAlign.center);
+    final globalTitle = tester.widget<Text>(
+      find.byKey(const ValueKey('account-site-global-title')),
+    );
+    expect(globalTitle.data, '全球站');
+    expect(globalTitle.textAlign, TextAlign.center);
     expect(find.byKey(const ValueKey('account-identifier')), findsOneWidget);
     expect(find.byKey(const ValueKey('account-password')), findsOneWidget);
     expect(find.byKey(const ValueKey('account-login-button')), findsOneWidget);
@@ -855,5 +869,163 @@ void main() {
 
     expect(avatarGetCount, greaterThanOrEqualTo(2));
     expect(service.cachedAvatarFile, isNotNull);
+  });
+
+  testWidgets('自定义站点：未启用入口露半在右，启用后自定义→中国→全球且全局卡露约43%', (tester) async {
+    final service = FnthinkAccountService(
+      client: MockClient((_) async => _json({'ok': true})),
+      store: _MemoryStore(),
+      contracts: loader,
+      credentialsBuilder: () async => _FakeCredentials(contract),
+    );
+    addTearDown(service.dispose);
+    await pumpAccount(tester, service);
+
+    final scrollFinder = find.byKey(const ValueKey('account-site-scroll'));
+    final viewport = tester.getRect(scrollFinder);
+    final cnRect = tester.getRect(
+      find.byKey(const ValueKey('account-site-cn')),
+    );
+    final globalRect = tester.getRect(
+      find.byKey(const ValueKey('account-site-global')),
+    );
+    final addRect = tester.getRect(
+      find.byKey(const ValueKey('account-site-custom-add')),
+    );
+    expect(cnRect.right, lessThanOrEqualTo(globalRect.left));
+    expect(globalRect.right, lessThanOrEqualTo(addRect.left));
+    expect(addRect.left, greaterThan(viewport.left));
+    expect(addRect.right, greaterThan(viewport.right));
+    final addVisible = (viewport.right - addRect.left).clamp(
+      0.0,
+      addRect.width,
+    );
+    expect(addVisible / addRect.width, closeTo(0.5, 0.03));
+
+    // 滑出窄入口并点击，进入自定义站点设置页。
+    await tester.drag(scrollFinder, const Offset(-70, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('account-site-custom-add')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('account-custom-site-url')),
+      findsOneWidget,
+    );
+
+    // 非 HTTPS 地址被拒绝并给出错误提示。
+    await tester.enterText(
+      find.byKey(const ValueKey('account-custom-site-url')),
+      'http://bad.example.test',
+    );
+    final saveBtn = find.byKey(const ValueKey('account-custom-site-save'));
+    await tester.ensureVisible(saveBtn);
+    await tester.tap(saveBtn);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('account-custom-site-error')),
+      findsOneWidget,
+    );
+    expect(service.customSiteEnabled, isFalse);
+
+    // 省略 scheme 的合法 HTTPS 地址保存后启用并返回账号页。
+    await tester.enterText(
+      find.byKey(const ValueKey('account-custom-site-url')),
+      'account.example.test',
+    );
+    await tester.tap(saveBtn);
+    await tester.pumpAndSettle();
+    expect(service.customSiteEnabled, isTrue);
+    expect(service.site, FnthinkAccountSite.custom);
+    expect(service.customSiteUrl, 'https://account.example.test');
+    expect(find.byKey(const ValueKey('account-site-custom')), findsOneWidget);
+    expect(find.byKey(const ValueKey('account-site-custom-add')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('account-site-custom-manage')),
+      findsOneWidget,
+    );
+    expect(find.text('account.example.test'), findsOneWidget);
+
+    final customRect = tester.getRect(
+      find.byKey(const ValueKey('account-site-custom')),
+    );
+    final cnRect2 = tester.getRect(
+      find.byKey(const ValueKey('account-site-cn')),
+    );
+    final globalRect2 = tester.getRect(
+      find.byKey(const ValueKey('account-site-global')),
+    );
+    final viewport2 = tester.getRect(
+      find.byKey(const ValueKey('account-site-scroll')),
+    );
+    expect(customRect.right, lessThanOrEqualTo(cnRect2.left));
+    expect(cnRect2.right, lessThanOrEqualTo(globalRect2.left));
+    expect(globalRect2.left, lessThan(viewport2.right));
+    expect(globalRect2.right, greaterThan(viewport2.right));
+    final globalVisible = (viewport2.right - globalRect2.left).clamp(
+      0.0,
+      globalRect2.width,
+    );
+    expect(globalVisible / globalRect2.width, closeTo(0.43, 0.03));
+    for (final key in const [
+      'account-site-custom-title',
+      'account-site-cn-title',
+      'account-site-global-title',
+    ]) {
+      final title = tester.widget<Text>(find.byKey(ValueKey(key)));
+      expect(title.textAlign, TextAlign.center, reason: key);
+    }
+  });
+
+  testWidgets('自定义站点：管理入口可修改并二次确认停用，停用后回退中国站', (tester) async {
+    final store = _MemoryStore();
+    store.data[FnthinkAccountService.siteStoreKey] = 'custom';
+    store.data[FnthinkAccountService.customSiteStoreKey] = jsonEncode({
+      'baseUrl': 'https://account.example.test',
+      'enabled': true,
+    });
+    final service = FnthinkAccountService(
+      client: MockClient((_) async => _json({'ok': true})),
+      store: store,
+      contracts: loader,
+      credentialsBuilder: () async => _FakeCredentials(contract),
+    );
+    addTearDown(service.dispose);
+    await pumpAccount(tester, service);
+    expect(service.site, FnthinkAccountSite.custom);
+    expect(find.byKey(const ValueKey('account-site-custom')), findsOneWidget);
+
+    final manage = find.byKey(const ValueKey('account-site-custom-manage'));
+    await tester.ensureVisible(manage);
+    await tester.tap(manage);
+    await tester.pumpAndSettle();
+    final urlField = tester.widget<TextField>(
+      find.byKey(const ValueKey('account-custom-site-url')),
+    );
+    expect(urlField.controller?.text, 'https://account.example.test');
+
+    final disable = find.byKey(const ValueKey('account-custom-site-disable'));
+    await tester.ensureVisible(disable);
+    await tester.tap(disable);
+    await tester.pumpAndSettle();
+    expect(find.byType(CupertinoAlertDialog), findsOneWidget);
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(CupertinoAlertDialog)),
+    );
+    await tester.tap(
+      find.descendant(
+        of: find.byType(CupertinoAlertDialog),
+        matching: find.text(l10n.accountCustomSiteDisable),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(service.customSiteEnabled, isFalse);
+    expect(service.site, FnthinkAccountSite.cn);
+    expect(service.customSiteUrl, 'https://account.example.test');
+    expect(find.byKey(const ValueKey('account-site-custom')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('account-site-custom-add')),
+      findsOneWidget,
+    );
   });
 }

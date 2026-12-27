@@ -17,6 +17,7 @@ import '../widgets/app_info_note_box.dart';
 import '../widgets/app_page_route.dart';
 import '../widgets/fnthink_card.dart';
 import '../widgets/ios_dialog_actions.dart';
+import 'account_custom_site_page.dart';
 import 'fnthink_account_captcha_page.dart';
 import 'fnthink_account_scan_page.dart';
 
@@ -548,6 +549,33 @@ class _AccountPageState extends State<AccountPage> {
     });
   }
 
+  void _resetSessionViewForSiteChange() {
+    _pendingChallenge = null;
+    _pendingEmail = null;
+    _captchaToken = null;
+    _captchaRequired = false;
+    _passwordController.clear();
+    _twoFactorController.clear();
+    _view = _AccountView.login;
+    _loadedBindingAddress = null;
+    final b = _service.binding;
+    if (b != null) {
+      _loadedBindingAddress = b.addressCode;
+      _aliasController.text = b.alias;
+      _bindStatusVisible = b.statusVisible;
+      _bindSameAccountL1 = b.sameAccountL1;
+      _bindArchiveEnabled = b.archiveEnabled;
+      _setReportIntervalField(b.reportIntervalSec);
+    } else {
+      _aliasController.clear();
+      _bindAddressController.clear();
+      _bindStatusVisible = true;
+      _bindSameAccountL1 = false;
+      _bindArchiveEnabled = false;
+      _setReportIntervalField(defaultStatusReportIntervalSec);
+    }
+  }
+
   Future<void> _switchSite(FnthinkAccountSite site) async {
     if (_busy || _service.site == site) return;
     final l10n = AppLocalizations.of(context);
@@ -562,24 +590,7 @@ class _AccountPageState extends State<AccountPage> {
     try {
       await _service.switchSite(site);
       if (!mounted) return;
-      _pendingChallenge = null;
-      _pendingEmail = null;
-      _captchaToken = null;
-      _captchaRequired = false;
-      _passwordController.clear();
-      _twoFactorController.clear();
-      _view = _AccountView.login;
-      _loadedBindingAddress = null;
-      final b = _service.binding;
-      if (b != null) {
-        _loadedBindingAddress = b.addressCode;
-        _aliasController.text = b.alias;
-        _bindStatusVisible = b.statusVisible;
-      } else {
-        _aliasController.clear();
-        _bindAddressController.clear();
-        _bindStatusVisible = true;
-      }
+      setState(_resetSessionViewForSiteChange);
       if (_service.isLoggedIn) {
         await _refreshAccountAndDevices();
       }
@@ -589,6 +600,35 @@ class _AccountPageState extends State<AccountPage> {
       setState(() => _error = _errorText(l10n, e));
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _openCustomSiteSettings() async {
+    if (_busy) return;
+    final changed = await Navigator.of(context).push<bool>(
+      AppPageRoute<bool>(
+        builder: (_) => AccountCustomSitePage(service: _service),
+      ),
+    );
+    if (!mounted || changed != true) return;
+    final l10n = AppLocalizations.of(context);
+    setState(() {
+      _error = null;
+      _info = null;
+      _accountError = null;
+      _bindError = null;
+      _bindInfo = null;
+      _resetSessionViewForSiteChange();
+    });
+    try {
+      if (_service.isLoggedIn) {
+        await _refreshAccountAndDevices();
+      }
+      await _loadLocalAddress();
+      if (mounted) setState(() {});
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = _errorText(l10n, e));
     }
   }
 
@@ -875,6 +915,19 @@ class _AccountPageState extends State<AccountPage> {
     };
   }
 
+  String _siteName(AppLocalizations l10n, FnthinkAccountSite site) =>
+      switch (site) {
+        FnthinkAccountSite.cn => l10n.accountSiteCn,
+        FnthinkAccountSite.global => l10n.accountSiteGlobal,
+        FnthinkAccountSite.custom => l10n.accountSiteCustom,
+      };
+
+  String _siteFullLabel(AppLocalizations l10n, FnthinkAccountSite site) {
+    final host = _service.siteDisplayHost(site);
+    final name = _siteName(l10n, site);
+    return host.isEmpty ? name : '$name $host';
+  }
+
   String _formatAddressCode(String value) {
     final out = StringBuffer();
     for (var i = 0; i < value.length; i += 6) {
@@ -921,37 +974,41 @@ class _AccountPageState extends State<AccountPage> {
   }
 
   Widget _buildSiteCard(AppLocalizations l10n) {
-    final site = _service.site;
+    final customEnabled = _service.customSiteEnabled;
     return FnthinkCard(
       title: l10n.accountSiteTitle,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: FnthinkChoiceChip(
-                keyName: 'account-site-cn',
-                label: l10n.accountSiteCn,
-                selected: site == FnthinkAccountSite.cn,
-                onTap: _busy
-                    ? null
-                    : () => unawaited(_switchSite(FnthinkAccountSite.cn)),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: FnthinkChoiceChip(
-                keyName: 'account-site-global',
-                label: l10n.accountSiteGlobal,
-                selected: site == FnthinkAccountSite.global,
-                onTap: _busy
-                    ? null
-                    : () => unawaited(_switchSite(FnthinkAccountSite.global)),
-              ),
-            ),
-          ],
+        _AccountSiteSelector(
+          selectedSite: _service.site,
+          customEnabled: customEnabled,
+          customHost: _service.customSiteHost,
+          l10n: l10n,
+          enableActions: !_busy,
+          onSelect: (site) => unawaited(_switchSite(site)),
+          onOpenCustomSettings: () => unawaited(_openCustomSiteSettings()),
         ),
         const SizedBox(height: 8),
-        FnthinkNote(keyName: 'account-site-hint', text: l10n.accountSiteHint),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: FnthinkNote(
+                keyName: 'account-site-hint',
+                text: l10n.accountSiteHint,
+              ),
+            ),
+            if (customEnabled) ...[
+              const SizedBox(width: 6),
+              FnthinkInlineAction(
+                key: const ValueKey('account-site-custom-manage'),
+                label: l10n.accountCustomSiteManage,
+                onPressed: _busy
+                    ? null
+                    : () => unawaited(_openCustomSiteSettings()),
+              ),
+            ],
+          ],
+        ),
         const SizedBox(height: 4),
         FnthinkNote(
           keyName: 'account-login-state',
@@ -1616,9 +1673,7 @@ class _AccountPageState extends State<AccountPage> {
     AppLocalizations l10n,
     FnthinkAccountBinding binding,
   ) {
-    final siteLabel = binding.site == FnthinkAccountSite.cn
-        ? l10n.accountSiteCn
-        : l10n.accountSiteGlobal;
+    final siteLabel = _siteFullLabel(l10n, binding.site);
     final lastReport = _service.lastStatusReportAt;
     final reportText = lastReport == null
         ? l10n.accountStatusNotReported
@@ -1898,4 +1953,360 @@ class _AccountPageState extends State<AccountPage> {
       ),
     ];
   }
+}
+
+/// 顶部账号站点卡片行：未启用自定义站时右侧探出半个窄入口；启用后按
+/// 「自定义站 → 中国站 → 全球站」横排，第三张只露出约 43%，整行可横向滑动。
+class _AccountSiteSelector extends StatefulWidget {
+  const _AccountSiteSelector({
+    required this.selectedSite,
+    required this.customEnabled,
+    required this.customHost,
+    required this.l10n,
+    required this.enableActions,
+    required this.onSelect,
+    required this.onOpenCustomSettings,
+  });
+
+  final FnthinkAccountSite selectedSite;
+  final bool customEnabled;
+  final String customHost;
+  final AppLocalizations l10n;
+  final bool enableActions;
+  final ValueChanged<FnthinkAccountSite> onSelect;
+  final VoidCallback onOpenCustomSettings;
+
+  @override
+  State<_AccountSiteSelector> createState() => _AccountSiteSelectorState();
+}
+
+class _AccountSiteSelectorState extends State<_AccountSiteSelector> {
+  static const double _gap = 8;
+  static const double _height = 64;
+  static const double _compactWidth = 76;
+  static const double _thirdPeekFactor = 0.43;
+
+  final ScrollController _scrollController = ScrollController();
+  final GlobalKey _customKey = GlobalKey();
+  final GlobalKey _cnKey = GlobalKey();
+  final GlobalKey _globalKey = GlobalKey();
+
+  @override
+  void didUpdateWidget(covariant _AccountSiteSelector oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selectedSite != widget.selectedSite ||
+        oldWidget.customEnabled != widget.customEnabled) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _ensureSelectedVisible(),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _ensureSelectedVisible() {
+    if (!mounted) return;
+    final key = switch (widget.selectedSite) {
+      FnthinkAccountSite.cn => _cnKey,
+      FnthinkAccountSite.global => _globalKey,
+      FnthinkAccountSite.custom => _customKey,
+    };
+    final ctx = key.currentContext;
+    if (ctx == null) return;
+    Scrollable.ensureVisible(
+      ctx,
+      alignment: 0.5,
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = widget.l10n;
+    final cnHost = FnthinkAccountSite.cn.domain;
+    final globalHost = FnthinkAccountSite.global.domain;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final total = constraints.maxWidth;
+        final enabledWidth = ((total - _gap * 2) / (2 + _thirdPeekFactor))
+            .clamp(104.0, 210.0)
+            .toDouble();
+        final disabledWidth = ((total - _gap * 2 - _compactWidth * 0.5) / 2)
+            .clamp(104.0, 320.0)
+            .toDouble();
+        final children = <Widget>[];
+        if (widget.customEnabled) {
+          children.addAll([
+            SizedBox(
+              key: _customKey,
+              width: enabledWidth,
+              height: _height,
+              child: _AccountSiteCard(
+                cardKeyName: 'account-site-custom',
+                titleKeyName: 'account-site-custom-title',
+                title: l10n.accountSiteCustom,
+                domain: widget.customHost,
+                selected: widget.selectedSite == FnthinkAccountSite.custom,
+                onTap: widget.enableActions
+                    ? () => widget.onSelect(FnthinkAccountSite.custom)
+                    : null,
+              ),
+            ),
+            const SizedBox(width: _gap),
+            SizedBox(
+              key: _cnKey,
+              width: enabledWidth,
+              height: _height,
+              child: _AccountSiteCard(
+                cardKeyName: 'account-site-cn',
+                titleKeyName: 'account-site-cn-title',
+                title: l10n.accountSiteCn,
+                domain: cnHost,
+                selected: widget.selectedSite == FnthinkAccountSite.cn,
+                onTap: widget.enableActions
+                    ? () => widget.onSelect(FnthinkAccountSite.cn)
+                    : null,
+              ),
+            ),
+            const SizedBox(width: _gap),
+            SizedBox(
+              key: _globalKey,
+              width: enabledWidth,
+              height: _height,
+              child: _AccountSiteCard(
+                cardKeyName: 'account-site-global',
+                titleKeyName: 'account-site-global-title',
+                title: l10n.accountSiteGlobal,
+                domain: globalHost,
+                selected: widget.selectedSite == FnthinkAccountSite.global,
+                onTap: widget.enableActions
+                    ? () => widget.onSelect(FnthinkAccountSite.global)
+                    : null,
+              ),
+            ),
+          ]);
+        } else {
+          children.addAll([
+            SizedBox(
+              key: _cnKey,
+              width: disabledWidth,
+              height: _height,
+              child: _AccountSiteCard(
+                cardKeyName: 'account-site-cn',
+                titleKeyName: 'account-site-cn-title',
+                title: l10n.accountSiteCn,
+                domain: cnHost,
+                selected: widget.selectedSite == FnthinkAccountSite.cn,
+                onTap: widget.enableActions
+                    ? () => widget.onSelect(FnthinkAccountSite.cn)
+                    : null,
+              ),
+            ),
+            const SizedBox(width: _gap),
+            SizedBox(
+              key: _globalKey,
+              width: disabledWidth,
+              height: _height,
+              child: _AccountSiteCard(
+                cardKeyName: 'account-site-global',
+                titleKeyName: 'account-site-global-title',
+                title: l10n.accountSiteGlobal,
+                domain: globalHost,
+                selected: widget.selectedSite == FnthinkAccountSite.global,
+                onTap: widget.enableActions
+                    ? () => widget.onSelect(FnthinkAccountSite.global)
+                    : null,
+              ),
+            ),
+            const SizedBox(width: _gap),
+            SizedBox(
+              width: _compactWidth,
+              height: _height,
+              child: _CustomSiteEntryCard(
+                label: l10n.accountSiteCustomCompact,
+                onTap: widget.enableActions
+                    ? widget.onOpenCustomSettings
+                    : null,
+              ),
+            ),
+          ]);
+        }
+        return SizedBox(
+          height: _height,
+          child: SingleChildScrollView(
+            key: const ValueKey('account-site-scroll'),
+            controller: _scrollController,
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.hardEdge,
+            child: Row(children: children),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _AccountSiteCard extends StatelessWidget {
+  const _AccountSiteCard({
+    required this.cardKeyName,
+    required this.titleKeyName,
+    required this.title,
+    required this.domain,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String cardKeyName;
+  final String titleKeyName;
+  final String title;
+  final String domain;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final blue = AppColors.systemBlue(context);
+    final dim = onTap == null;
+    final titleColor = dim
+        ? AppColors.tertiaryLabel(context)
+        : selected
+        ? blue
+        : AppColors.primaryLabel(context);
+    final domainColor = dim
+        ? AppColors.tertiaryLabel(context)
+        : selected
+        ? blue
+        : AppColors.secondaryLabel(context);
+    return CupertinoButton(
+      key: ValueKey(cardKeyName),
+      padding: EdgeInsets.zero,
+      minimumSize: Size.zero,
+      onPressed: onTap,
+      child: Container(
+        height: 64,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? blue.withValues(alpha: 0.10) : null,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected ? blue : AppColors.separator(context),
+          ),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              title,
+              key: ValueKey(titleKeyName),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+                color: titleColor,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              domain,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11, color: domainColor),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CustomSiteEntryCard extends StatelessWidget {
+  const _CustomSiteEntryCard({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final dim = onTap == null;
+    final color = dim
+        ? AppColors.tertiaryLabel(context)
+        : AppColors.secondaryLabel(context);
+    return CupertinoButton(
+      key: const ValueKey('account-site-custom-add'),
+      padding: EdgeInsets.zero,
+      minimumSize: Size.zero,
+      onPressed: onTap,
+      child: CustomPaint(
+        painter: _DashedRoundedRectPainter(
+          color: AppColors.secondaryLabel(context).withValues(alpha: 0.55),
+          radius: 10,
+        ),
+        child: Container(
+          height: 64,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          alignment: Alignment.centerLeft,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.add, size: 18, color: color),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedRoundedRectPainter extends CustomPainter {
+  const _DashedRoundedRectPainter({required this.color, required this.radius});
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)),
+      );
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = color;
+    const dash = 5.0;
+    const gap = 4.0;
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        final next = (distance + dash).clamp(0.0, metric.length);
+        canvas.drawPath(metric.extractPath(distance, next), paint);
+        distance += dash + gap;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedRoundedRectPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.radius != radius;
 }

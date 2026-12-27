@@ -189,10 +189,11 @@ void main() {
     // 2026-12-27 账号头像与更多页账号主卡：+15（头像操作/提示/错误、更多页已绑定胶囊与未登录副标题）
     //   并删 3 个随旧设备组账号行/未用头像标签退场的死词条（moreAccountTitle / moreAccountSubtitle /
     //   accountAvatarLabel）⇒ 2257；账号设备状态上报频率自定义与立即上报：+10（标题/说明/秒/分钟/保存/
-    //   已保存/立即上报/完成/跳过/越界错误）⇒ 2267。
+    //   已保存/立即上报/完成/跳过/越界错误）⇒ 2267；R445 自定义站点入口：改值 3 条 + 新增 14 条
+    //   （自定义站卡/窄入口/管理/设置页标题说明/地址提示与说明/保存启用/保存修改/停用/停用确认标题正文/地址非法）⇒ 2281。
     // 这条守的仍是「T221 自己只改值、不偷偷加 key」：跨任务加词条时在这里同步基线。
-    expect(keys(zh).length, 2267, reason: '本任务只改值，不新增/删除词条');
-    expect(keys(en).length, 2267);
+    expect(keys(zh).length, 2281, reason: '本任务只改值，不新增/删除词条');
+    expect(keys(en).length, 2281);
     expect(keys(zh).difference(keys(en)), isEmpty);
     expect(keys(en).difference(keys(zh)), isEmpty);
   });

@@ -18,21 +18,36 @@ import 'fnthink_identity_service.dart';
 import 'pinned_http_client.dart';
 import 'secure_storage_service.dart';
 
-/// 账号站点：`.com` 中国站与 `.top` 全球站物理隔离，两站账号与 Cookie 互不通用。
-enum FnthinkAccountSite { cn, global }
+/// 账号站点：`.com` 中国站与 `.top` 全球站物理隔离，另有一个用户自行配置的
+/// 自定义站点（同一套账号服务端的其他 HTTPS 部署）；各站账号与 Cookie 互不通用。
+enum FnthinkAccountSite { cn, global, custom }
 
 extension FnthinkAccountSiteX on FnthinkAccountSite {
-  String get id => this == FnthinkAccountSite.cn ? 'cn' : 'global';
+  String get id => switch (this) {
+    FnthinkAccountSite.cn => 'cn',
+    FnthinkAccountSite.global => 'global',
+    FnthinkAccountSite.custom => 'custom',
+  };
 
-  String get baseUrl => this == FnthinkAccountSite.cn
-      ? 'https://notice.fnthink.com'
-      : 'https://notice.fnthink.top';
+  /// 内置站点的默认地址；自定义站点需通过 [FnthinkAccountService.baseUrlFor] 读取。
+  String get baseUrl => switch (this) {
+    FnthinkAccountSite.cn => 'https://notice.fnthink.com',
+    FnthinkAccountSite.global => 'https://notice.fnthink.top',
+    FnthinkAccountSite.custom => throw StateError(
+      '自定义站点地址需从 FnthinkAccountService 配置读取',
+    ),
+  };
 
-  String get domain => Uri.parse(baseUrl).host;
+  String get domain => switch (this) {
+    FnthinkAccountSite.cn => 'notice.fnthink.com',
+    FnthinkAccountSite.global => 'notice.fnthink.top',
+    FnthinkAccountSite.custom => '',
+  };
 
   static FnthinkAccountSite? fromId(String? raw) {
     if (raw == 'cn') return FnthinkAccountSite.cn;
     if (raw == 'global') return FnthinkAccountSite.global;
+    if (raw == 'custom') return FnthinkAccountSite.custom;
     return null;
   }
 }
@@ -575,12 +590,19 @@ class FnthinkAccountService extends ChangeNotifier {
        _avatarDirectoryBuilder =
            avatarDirectoryBuilder ?? getApplicationDocumentsDirectory {
     _baseUrls = {
-      for (final site in FnthinkAccountSite.values)
+      for (final site in const [
+        FnthinkAccountSite.cn,
+        FnthinkAccountSite.global,
+      ])
         site: _baseUrlOverrides[site] ?? site.baseUrl,
+      if (_baseUrlOverrides[FnthinkAccountSite.custom] != null)
+        FnthinkAccountSite.custom:
+            _baseUrlOverrides[FnthinkAccountSite.custom]!,
     };
   }
 
   static const siteStoreKey = 'fnthink.account.site';
+  static const customSiteStoreKey = 'fnthink.account.custom_site';
   static const bindingStoreKey = 'fnthink.account.binding';
   static const _sessionKeyPrefix = 'fnthink.account.session.';
   static const autoReportInterval = Duration(minutes: 1);
@@ -608,6 +630,8 @@ class FnthinkAccountService extends ChangeNotifier {
   Future<void>? _avatarFetchFuture;
   String? _avatarFetchKey;
   FnthinkAccountSite _site = FnthinkAccountSite.cn;
+  String? _customSiteUrl;
+  bool _customSiteEnabled = false;
   final Map<FnthinkAccountSite, FnthinkAccountSession> _sessions = {};
   FnthinkAccountBinding? _binding;
   Timer? _reportTimer;
@@ -638,6 +662,68 @@ class FnthinkAccountService extends ChangeNotifier {
   bool get isInitialized => _initialized;
   FnthinkAccountSite get site => _site;
   String baseUrlFor(FnthinkAccountSite site) => _baseUrls[site]!;
+
+  /// 已保存的自定义站点地址（即使当前未启用也保留，方便再次启用/编辑）。
+  String? get customSiteUrl => _customSiteUrl;
+
+  bool get customSiteEnabled => _customSiteEnabled && _customSiteUrl != null;
+
+  /// 自定义站点展示用主机名（含非默认端口；未配置时为空串）。
+  String get customSiteHost => _displayHost(_customSiteUrl);
+
+  String siteDisplayHost(FnthinkAccountSite site) =>
+      site == FnthinkAccountSite.custom ? customSiteHost : site.domain;
+
+  static String _displayHost(String? baseUrl) {
+    if (baseUrl == null || baseUrl.isEmpty) return '';
+    final uri = Uri.tryParse(baseUrl);
+    if (uri == null || uri.host.isEmpty) return '';
+    if (uri.hasPort && uri.port != 443) return '${uri.host}:${uri.port}';
+    return uri.host;
+  }
+
+  /// 归一化自定义站点地址：只接受 HTTPS 的纯 origin（可省略 `https://`，
+  /// 允许尾部 `/`，拒绝路径 / 查询 / 片段 / 用户信息 / 明文 HTTP）。
+  static String? normalizeCustomSiteUrl(String raw) {
+    var input = raw.trim();
+    if (input.isEmpty || RegExp(r'\s').hasMatch(input)) return null;
+    if (!input.contains('://')) input = 'https://$input';
+    final uri = Uri.tryParse(input);
+    if (uri == null) return null;
+    if (uri.scheme.toLowerCase() != 'https') return null;
+    if (uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment) {
+      return null;
+    }
+    if (uri.path.isNotEmpty && uri.path != '/') return null;
+    final host = uri.host.toLowerCase();
+    if (host.startsWith('.') || host.endsWith('.') || host.contains('..')) {
+      return null;
+    }
+    int? port;
+    if (uri.hasPort) {
+      try {
+        port = uri.port;
+      } catch (_) {
+        return null;
+      }
+      if (port < 1 || port > 65535) return null;
+    }
+    try {
+      final normalized = Uri(
+        scheme: 'https',
+        host: host,
+        port: port == 443 ? null : port,
+      ).toString();
+      return normalized.endsWith('/')
+          ? normalized.substring(0, normalized.length - 1)
+          : normalized;
+    } catch (_) {
+      return null;
+    }
+  }
 
   FnthinkAccountSession? get session => _sessions[_site];
   FnthinkAccountInfo? get account => session?.account;
@@ -972,9 +1058,16 @@ class FnthinkAccountService extends ChangeNotifier {
   }
 
   Future<void> _initOnce() async {
+    await _loadCustomSiteConfig();
     final siteId = await _store.read(siteStoreKey);
-    _site = FnthinkAccountSiteX.fromId(siteId) ?? FnthinkAccountSite.cn;
+    var restoredSite =
+        FnthinkAccountSiteX.fromId(siteId) ?? FnthinkAccountSite.cn;
+    if (restoredSite == FnthinkAccountSite.custom && !customSiteEnabled) {
+      restoredSite = FnthinkAccountSite.cn;
+    }
+    _site = restoredSite;
     for (final site in FnthinkAccountSite.values) {
+      if (site == FnthinkAccountSite.custom && !customSiteEnabled) continue;
       final raw = await _store.read(_sessionKey(site));
       if (raw == null || raw.isEmpty) continue;
       try {
@@ -1027,6 +1120,44 @@ class FnthinkAccountService extends ChangeNotifier {
 
   Future<void> _persistSite() => _store.write(siteStoreKey, _site.id);
 
+  Future<void> _loadCustomSiteConfig() async {
+    String? raw;
+    try {
+      raw = await _store.read(customSiteStoreKey);
+    } catch (_) {
+      raw = null;
+    }
+    if (raw == null || raw.trim().isEmpty) return;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return;
+      final url = normalizeCustomSiteUrl(decoded['baseUrl'] as String? ?? '');
+      if (url == null) return;
+      _customSiteUrl = url;
+      _customSiteEnabled = decoded['enabled'] == true;
+      if (_customSiteEnabled) {
+        _baseUrls[FnthinkAccountSite.custom] =
+            _baseUrlOverrides[FnthinkAccountSite.custom] ?? url;
+      }
+    } catch (_) {
+      // 坏配置按未配置处理，不阻塞启动。
+      _customSiteUrl = null;
+      _customSiteEnabled = false;
+    }
+  }
+
+  Future<void> _persistCustomSite() async {
+    final url = _customSiteUrl;
+    if (url == null) {
+      await _store.delete(customSiteStoreKey);
+      return;
+    }
+    await _store.write(
+      customSiteStoreKey,
+      jsonEncode({'baseUrl': url, 'enabled': _customSiteEnabled}),
+    );
+  }
+
   Future<void> _saveSession(FnthinkAccountSession session) async {
     _sessions[session.site] = session;
     await _store.write(_sessionKey(session.site), jsonEncode(session.toJson()));
@@ -1071,9 +1202,55 @@ class FnthinkAccountService extends ChangeNotifier {
 
   /// 切换当前账号站点：不注销另一站会话，也不把 A 站的 Cookie 带到 B 站。
   Future<void> switchSite(FnthinkAccountSite site) async {
+    if (site == FnthinkAccountSite.custom && !customSiteEnabled) return;
     if (_site == site) return;
     _site = site;
     await _persistSite();
+    _syncAutoReport();
+    notifyListeners();
+  }
+
+  /// 保存并启用自定义站点：校验并归一化地址，自动切到自定义站点。
+  /// 地址变化时会清掉旧地址的会话、绑定与归档队列，避免旧 Cookie 发往新主机。
+  Future<void> configureCustomSite(String rawUrl) async {
+    final normalized = normalizeCustomSiteUrl(rawUrl);
+    if (normalized == null) {
+      throw const FnthinkAccountException('invalid_custom_site_url');
+    }
+    final previousUrl = _customSiteUrl;
+    final endpointChanged = previousUrl != normalized;
+    if (endpointChanged) {
+      _customSiteEnabled = false;
+      _baseUrls.remove(FnthinkAccountSite.custom);
+      await _clearSession(FnthinkAccountSite.custom);
+      await _dropArchiveQueueForSite(FnthinkAccountSite.custom);
+    }
+    _customSiteUrl = normalized;
+    _customSiteEnabled = true;
+    _baseUrls[FnthinkAccountSite.custom] =
+        _baseUrlOverrides[FnthinkAccountSite.custom] ?? normalized;
+    await _persistCustomSite();
+    if (_site != FnthinkAccountSite.custom) {
+      _site = FnthinkAccountSite.custom;
+      await _persistSite();
+    }
+    _syncAutoReport();
+    notifyListeners();
+  }
+
+  /// 停用自定义站点：若是当前站点则先回退到中国站，并清除该站会话与本机绑定；
+  /// 已填写的地址保留（enabled=false），方便再次启用或修改。
+  Future<void> disableCustomSite() async {
+    if (!_customSiteEnabled) return;
+    if (_site == FnthinkAccountSite.custom) {
+      _site = FnthinkAccountSite.cn;
+      await _persistSite();
+    }
+    _customSiteEnabled = false;
+    _baseUrls.remove(FnthinkAccountSite.custom);
+    await _clearSession(FnthinkAccountSite.custom);
+    await _dropArchiveQueueForSite(FnthinkAccountSite.custom);
+    await _persistCustomSite();
     _syncAutoReport();
     notifyListeners();
   }

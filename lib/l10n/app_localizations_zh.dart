@@ -7211,13 +7211,60 @@ class AppLocalizationsZh extends AppLocalizations {
   String get accountSiteTitle => '账号站点';
 
   @override
-  String get accountSiteCn => '中国站 notice.fnthink.com';
+  String get accountSiteCn => '中国站';
 
   @override
-  String get accountSiteGlobal => '全球站 notice.fnthink.top';
+  String get accountSiteGlobal => '全球站';
 
   @override
-  String get accountSiteHint => '两站账号与绑定互不通用；不登录也能继续使用推送、配对与远程控制。';
+  String get accountSiteCustom => '自定义站';
+
+  @override
+  String get accountSiteCustomCompact => '自定义';
+
+  @override
+  String get accountSiteHint => '各站账号与绑定互不通用；不登录也能继续使用推送、配对与远程控制。';
+
+  @override
+  String get accountCustomSiteManage => '自定义站点设置';
+
+  @override
+  String get accountCustomSiteTitle => '自定义站点';
+
+  @override
+  String get accountCustomSiteDesc =>
+      '接入同一套通知推送助手服务端的其他部署。启用后会作为独立站点显示在账号站点首位，账号、绑定与登录会话均与其他站点互不通用。';
+
+  @override
+  String get accountCustomSiteUrlLabel => '站点地址';
+
+  @override
+  String get accountCustomSiteUrlHint =>
+      '例如 account.example.com 或 https://account.example.com';
+
+  @override
+  String get accountCustomSiteUrlNote =>
+      '仅支持 HTTPS，只需填写站点域名，不要带路径或参数。修改地址或停用会清除该站登录会话与本机绑定。';
+
+  @override
+  String get accountCustomSiteEnable => '保存并启用';
+
+  @override
+  String get accountCustomSiteUpdate => '保存修改';
+
+  @override
+  String get accountCustomSiteDisable => '停用自定义站点';
+
+  @override
+  String get accountCustomSiteDisableConfirmTitle => '停用自定义站点？';
+
+  @override
+  String get accountCustomSiteDisableConfirmBody =>
+      '停用后会退出该站登录并清除本机绑定，保留已填写的站点地址；中国站与全球站不受影响。';
+
+  @override
+  String get accountCustomSiteErrorInvalid =>
+      '请输入有效的 HTTPS 站点地址，例如 account.example.com（不要带路径、参数或账号信息）';
 
   @override
   String get accountNotLoggedIn => '未登录';

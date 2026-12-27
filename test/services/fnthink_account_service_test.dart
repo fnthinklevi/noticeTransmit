@@ -1144,6 +1144,263 @@ void main() {
     );
     expect(b.belongsTo(FnthinkAccountSite.cn, ''), isFalse);
   });
+
+  test('自定义站点地址归一化：只收 HTTPS 纯 origin', () {
+    expect(
+      FnthinkAccountService.normalizeCustomSiteUrl('account.example.com'),
+      'https://account.example.com',
+    );
+    expect(
+      FnthinkAccountService.normalizeCustomSiteUrl(
+        '  https://Account.Example.com/  ',
+      ),
+      'https://account.example.com',
+    );
+    expect(
+      FnthinkAccountService.normalizeCustomSiteUrl(
+        'https://account.example.com:8443',
+      ),
+      'https://account.example.com:8443',
+    );
+    expect(
+      FnthinkAccountService.normalizeCustomSiteUrl(
+        'https://account.example.com:443/',
+      ),
+      'https://account.example.com',
+    );
+    for (final bad in const [
+      '',
+      '   ',
+      'http://account.example.com',
+      'ftp://account.example.com',
+      'https://account.example.com/path',
+      'https://account.example.com?x=1',
+      'https://account.example.com#frag',
+      'https://user@account.example.com',
+      'https://exa mple.com',
+      'https://',
+      'https://a..example.com',
+    ]) {
+      expect(
+        FnthinkAccountService.normalizeCustomSiteUrl(bad),
+        isNull,
+        reason: '应拒绝：$bad',
+      );
+    }
+  });
+
+  test('启用自定义站点：排在独立站点会话中，请求走自定义 origin 并跨重启恢复', () async {
+    final store = _MemoryStore();
+    final requests = <_RecordedRequest>[];
+    final service = buildService(
+      store: store,
+      handler: (req) async {
+        final body = req.body.isEmpty
+            ? const <String, Object?>{}
+            : (jsonDecode(req.body) as Map).cast<String, Object?>();
+        requests.add(_RecordedRequest(req.method, req.url, req.headers, body));
+        if (req.url.path == '/api/account/login') {
+          return _json(
+            {'ok': true, 'account': _accountJson(id: 'uuid-custom')},
+            headers: {'set-cookie': 'fn_account_sid=custom-cookie; Path=/'},
+          );
+        }
+        if (req.url.path == '/api/account/devices') {
+          return _json({'ok': true, 'devices': []});
+        }
+        if (req.url.path == '/api/account/me') {
+          return _json({
+            'ok': true,
+            'account': _accountJson(id: 'uuid-custom'),
+          });
+        }
+        return _json({'ok': false, 'error': 'not_found'}, status: 404);
+      },
+    );
+    addTearDown(service.dispose);
+    await service.init();
+    expect(service.customSiteEnabled, isFalse);
+    await service.switchSite(FnthinkAccountSite.custom);
+    expect(service.site, FnthinkAccountSite.cn, reason: '未启用时不允许切到自定义站');
+
+    await service.configureCustomSite('account.example.test/');
+    expect(service.customSiteEnabled, isTrue);
+    expect(service.customSiteUrl, 'https://account.example.test');
+    expect(service.site, FnthinkAccountSite.custom);
+    expect(
+      service.baseUrlFor(FnthinkAccountSite.custom),
+      'https://account.example.test',
+    );
+    expect(
+      service.siteDisplayHost(FnthinkAccountSite.custom),
+      'account.example.test',
+    );
+
+    await service.login(identifier: 'alice', password: 'pw');
+    expect(service.isLoggedIn, isTrue);
+    final loginReq = requests.firstWhere(
+      (r) => r.url.path == '/api/account/login',
+    );
+    expect(loginReq.url.host, 'account.example.test');
+    expect(loginReq.headers['origin'], 'https://account.example.test');
+    expect(store.data['fnthink.account.site'], 'custom');
+    expect(
+      jsonDecode(store.data[FnthinkAccountService.customSiteStoreKey]!)
+          as Map<String, Object?>,
+      {'baseUrl': 'https://account.example.test', 'enabled': true},
+    );
+
+    // 切回中国站仍是已隔离的未登录态，自定义站 Cookie 不串过去。
+    await service.switchSite(FnthinkAccountSite.cn);
+    expect(service.isLoggedIn, isFalse);
+    await service.switchSite(FnthinkAccountSite.custom);
+    expect(service.account?.id, 'uuid-custom');
+    final me = await service.refreshAccount();
+    expect(me?.id, 'uuid-custom');
+    final meReq = requests.lastWhere((r) => r.url.path == '/api/account/me');
+    expect(meReq.url.host, 'account.example.test');
+    expect(meReq.headers['origin'], 'https://account.example.test');
+    expect(meReq.headers['cookie'], 'fn_account_sid=custom-cookie');
+
+    // 冷启动恢复站点、配置与会话。
+    final restored = buildService(
+      store: store,
+      handler: (req) async =>
+          _json({'ok': true, 'account': _accountJson(id: 'uuid-custom')}),
+    );
+    addTearDown(restored.dispose);
+    await restored.init();
+    expect(restored.customSiteEnabled, isTrue);
+    expect(restored.customSiteUrl, 'https://account.example.test');
+    expect(restored.site, FnthinkAccountSite.custom);
+    expect(restored.isLoggedIn, isTrue);
+    expect(restored.account?.id, 'uuid-custom');
+  });
+
+  test('停用自定义站点：回退中国站、清会话与绑定并保留地址', () async {
+    final store = _MemoryStore();
+    store.data[FnthinkAccountService.siteStoreKey] = 'custom';
+    store.data[FnthinkAccountService.customSiteStoreKey] = jsonEncode({
+      'baseUrl': 'https://account.example.test',
+      'enabled': true,
+    });
+    store.data['fnthink.account.session.custom'] = jsonEncode({
+      'site': 'custom',
+      'cookie': 'fn_account_sid=custom-cookie',
+      'account': _accountJson(id: 'uuid-custom'),
+    });
+    store.data[FnthinkAccountService.bindingStoreKey] = jsonEncode({
+      'site': 'custom',
+      'accountId': 'uuid-custom',
+      'accountUsername': 'alice',
+      'addressCode': 'ABCDEFGHJKMNPQRSTVW',
+      'alias': 'my phone',
+      'statusVisible': true,
+      'sameAccountL1': false,
+      'archiveEnabled': false,
+      'boundAtMs': 1000,
+    });
+    final service = buildService(
+      store: store,
+      handler: (req) async => _json({'ok': true}),
+    );
+    addTearDown(service.dispose);
+    await service.init();
+    expect(service.site, FnthinkAccountSite.custom);
+    expect(service.isLoggedIn, isTrue);
+    expect(service.binding, isNotNull);
+
+    await service.disableCustomSite();
+    expect(service.customSiteEnabled, isFalse);
+    expect(service.customSiteUrl, 'https://account.example.test');
+    expect(service.site, FnthinkAccountSite.cn);
+    expect(service.isLoggedIn, isFalse);
+    expect(service.binding, isNull);
+    expect(store.data.containsKey('fnthink.account.session.custom'), isFalse);
+    expect(
+      store.data.containsKey(FnthinkAccountService.bindingStoreKey),
+      isFalse,
+    );
+    expect(
+      jsonDecode(store.data[FnthinkAccountService.customSiteStoreKey]!)
+          as Map<String, Object?>,
+      {'baseUrl': 'https://account.example.test', 'enabled': false},
+    );
+
+    // 再次启用同一地址：会话不会复活，需要重新登录。
+    await service.configureCustomSite('https://account.example.test');
+    expect(service.customSiteEnabled, isTrue);
+    expect(service.site, FnthinkAccountSite.custom);
+    expect(service.isLoggedIn, isFalse);
+  });
+
+  test('修改自定义站点地址：清掉旧地址会话与绑定，不复用旧 Cookie', () async {
+    final store = _MemoryStore();
+    store.data[FnthinkAccountService.siteStoreKey] = 'custom';
+    store.data[FnthinkAccountService.customSiteStoreKey] = jsonEncode({
+      'baseUrl': 'https://old.example.test',
+      'enabled': true,
+    });
+    store.data['fnthink.account.session.custom'] = jsonEncode({
+      'site': 'custom',
+      'cookie': 'fn_account_sid=old-cookie',
+      'account': _accountJson(id: 'uuid-old'),
+    });
+    store.data[FnthinkAccountService.bindingStoreKey] = jsonEncode({
+      'site': 'custom',
+      'accountId': 'uuid-old',
+      'accountUsername': 'alice',
+      'addressCode': 'ABCDEFGHJKMNPQRSTVW',
+      'alias': '',
+      'statusVisible': true,
+      'sameAccountL1': false,
+      'archiveEnabled': false,
+      'boundAtMs': 1000,
+    });
+    final requests = <_RecordedRequest>[];
+    final service = buildService(
+      store: store,
+      handler: (req) async {
+        final body = req.body.isEmpty
+            ? const <String, Object?>{}
+            : (jsonDecode(req.body) as Map).cast<String, Object?>();
+        requests.add(_RecordedRequest(req.method, req.url, req.headers, body));
+        if (req.url.path == '/api/account/login') {
+          return _json(
+            {'ok': true, 'account': _accountJson(id: 'uuid-new')},
+            headers: {'set-cookie': 'fn_account_sid=new-cookie; Path=/'},
+          );
+        }
+        if (req.url.path == '/api/account/devices') {
+          return _json({'ok': true, 'devices': []});
+        }
+        return _json({'ok': false, 'error': 'not_found'}, status: 404);
+      },
+    );
+    addTearDown(service.dispose);
+    await service.init();
+    expect(service.isLoggedIn, isTrue);
+    expect(service.binding, isNotNull);
+
+    await service.configureCustomSite('https://new.example.test');
+    expect(service.customSiteEnabled, isTrue);
+    expect(service.site, FnthinkAccountSite.custom);
+    expect(service.isLoggedIn, isFalse);
+    expect(service.binding, isNull);
+    expect(store.data.containsKey('fnthink.account.session.custom'), isFalse);
+    expect(
+      store.data.containsKey(FnthinkAccountService.bindingStoreKey),
+      isFalse,
+    );
+
+    await service.login(identifier: 'alice', password: 'pw');
+    final loginReq = requests.firstWhere(
+      (r) => r.url.path == '/api/account/login',
+    );
+    expect(loginReq.url.host, 'new.example.test');
+    expect(loginReq.headers['origin'], 'https://new.example.test');
+    expect(loginReq.headers.containsKey('cookie'), isFalse);
+  });
 }
 
 String _sha256Hex(String text) {
