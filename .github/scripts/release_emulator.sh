@@ -144,6 +144,22 @@ trap cleanup_emulator EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+# API24 模拟器上 flutter test 的 adb install 在「应用完全未安装」态偶发卡死（本机 2026-12-27
+# 复现：安装进程空闲挂住、系统无安装日志；手动 adb install 同包 5–7s 成功）。同签名 debug 包
+# 已安装时覆盖安装稳定，故在每次调用前缺失就预装一份现有 app-debug.apk（随后 flutter test 会
+# 重建并覆盖安装），只是规避模拟器安装通道挂起，不改变测试内容与判据。
+ensure_debug_installed() {
+    "$ADB" -s "$SERIAL" shell pm list packages com.fnthink.notice < /dev/null 2>&1 \
+        | tr -d '\r' | grep -q com.fnthink.notice && return 0
+    local apk="$ROOT/build/app/outputs/flutter-apk/app-debug.apk"
+    [ -f "$apk" ] || return 0
+    if timeout 120 "$ADB" -s "$SERIAL" install -t -r "$apk" < /dev/null > /dev/null 2>&1; then
+        ok "已预装同签名 debug 包（避免未安装态 adb install 挂起）"
+    else
+        warn "预装 debug 包失败（继续由测试工具自行安装）"
+    fi
+}
+
 restart_offline_emulator() {
     warn "模拟器 $AVD（$SERIAL）已离线/退出 ⇒ 重启模拟器并重跑当前用例一次"
     # 复用唯一收尾口（不为重试另写第二处关闭逻辑；离线进程可能已自己退出）
@@ -167,12 +183,15 @@ case "$SERIAL" in
     emulator-*)
         if "$ADB" -s "$SERIAL" shell pm list packages com.fnthink.notice \
                 2>/dev/null | tr -d '\r' | grep -q com.fnthink.notice; then
-            "$ADB" -s "$SERIAL" shell pm clear com.fnthink.notice > /dev/null 2>&1 \
-                && ok "已清空被测应用数据（com.fnthink.notice）" \
+            "$ADB" -s "$SERIAL" shell pm clear com.fnthink.notice < /dev/null > /dev/null 2>&1 \
                 || { fail "pm clear 失败：残留会让本轮结论失真（可能是上一轮建的通道帮它点过去的）"; exit 1; }
+            ok "已清空被测应用数据（com.fnthink.notice）"
+            # 再卸载残留应用：避免上一轮不同签名（release/测试包）导致后续装机失败；随后预装同签名 debug 包
+            "$ADB" -s "$SERIAL" uninstall com.fnthink.notice > /dev/null 2>&1 || true
         else
             ok "被测应用尚未安装：无残留可清"
         fi
+        ensure_debug_installed
         ;;
     *) fail "目标设备不是模拟器（$SERIAL）—— 清数据这一步禁止对真机执行"; exit 1 ;;
 esac
@@ -259,6 +278,7 @@ clear_app_data() {
         ok "已清空被测应用数据（本次独立调用之前）"
     else
         ok "被测应用尚未安装：无残留可清"
+        ensure_debug_installed
     fi
 }
 

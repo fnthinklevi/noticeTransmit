@@ -403,8 +403,17 @@ if (cd packages/fnthink_push && dart test > /tmp/fnthink_push_test.log 2>&1); th
 else
     fail "fnthink_push 契约测试（见 /tmp/fnthink_push_test.log）"
 fi
-NT=$(cd server && npm test 2>&1 | grep "Tests:")
-[[ "$NT" == *"passed"* ]] && ok "npm test: $NT" || fail "npm test: $NT"
+if (cd server && npm test > /tmp/rel_server_test.log 2>&1); then
+    NT=$(grep "Tests:" /tmp/rel_server_test.log | tail -1)
+    if [[ "$NT" == *"passed"* && "$NT" != *"failed"* ]]; then
+        ok "npm test: $NT"
+    else
+        fail "npm test: $NT（见 /tmp/rel_server_test.log）"
+    fi
+else
+    NT=$(grep "Tests:" /tmp/rel_server_test.log | tail -1)
+    fail "npm test: ${NT:-无 Tests 汇总}（见 /tmp/rel_server_test.log）"
+fi
 # 服务端版本清单闸门（analyze.yml 的「Server version manifest」步骤，2026-12-13 接进本地脚本）
 # 为什么独立于 npm test：它是唯一会因「改了 server/ 却没跑 stamp / manifest」而红的闸门。
 # 生成动作已前移到阶段 0.5（每次发版按 pubspec 版本统一 stamp/manifest）；这里复核并判红。
