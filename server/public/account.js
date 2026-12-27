@@ -6,7 +6,7 @@
     zh: {
       brand: '通知推送助手',
       home: '返回首页',
-      footer: '账号体系为默认不启用的可选功能，用于管理已绑定设备与查看状态。你当前站点的账号数据仅保存在本站独立账号库，与其他站点 / 实例相互独立、不互通；事务邮件经本站配置的 SMTP 发送。可在个人中心导出数据或自助注销账号。',
+      footer: '账号体系为默认不启用的可选功能，用于管理已绑定设备与查看状态。你当前站点的账号数据仅保存在本站独立账号库，与其他站点 / 实例相互独立、不互通；事务邮件经本站配置的 SMTP 发送。若你主动设置头像，本站账号库还会保存经你设备压缩后的头像图片，用于本人多端展示。可在个人中心导出数据或自助注销账号。',
       loading: '加载中…',
       loadFailed: '加载失败，请检查网络后重试',
       retry: '重试',
@@ -32,7 +32,7 @@
       capSolved: '验证通过',
       capError: '验证失败，请重试',
       registerTitle: '注册账号',
-      registerSub: '注册后需要完成邮箱验证才能登录。注册即表示你的用户名、邮箱与密码哈希保存在本站账号库；可随时在个人中心导出或注销。',
+      registerSub: '注册后需要完成邮箱验证才能登录。注册即表示你的用户名、邮箱与密码哈希保存在本站账号库；注册默认不带头像，可后续在个人中心设置、更换或删除头像（可选头像图片经设备本地压缩后保存）。可随时在个人中心导出或注销。',
       username: '用户名',
       usernameHint: '2–24 位字母、数字、下划线或连字符',
       email: '邮箱',
@@ -83,6 +83,18 @@
       logout: '退出登录',
       loggingOut: '退出中…',
       accountInfo: '账号信息',
+      avatar: '头像',
+      avatarHint: '支持 JPG、PNG、WebP，图片会在本机自动居中裁剪并压缩为 256×256，不超过 64KB。',
+      avatarChange: '更换头像',
+      avatarReset: '恢复默认',
+      avatarResetConfirm: '确定恢复默认头像吗？自定义头像会被删除。',
+      avatarUploading: '处理中…',
+      avatarUpdated: '头像已更新。',
+      avatarResetDone: '已恢复默认头像。',
+      avatarInputTooLarge: '所选图片超过 10MB，请换一张更小的图片。',
+      avatarInputType: '仅支持 JPG、PNG 或 WebP 图片。',
+      avatarReadFailed: '无法读取这张图片，请换一张后重试。',
+      avatarJumpHint: '查看头像设置',
       usernameLabel: '用户名',
       emailLabel: '邮箱',
       createdAt: '注册时间',
@@ -259,7 +271,7 @@
     en: {
       brand: 'NoticeTransmit',
       home: 'Back to home',
-      footer: 'Accounts are an optional, off-by-default feature for managing bound devices and viewing status. Account data stays in the independent account database of this site and is not shared with other sites or instances; transactional emails go through the SMTP service configured for this site. You can export your data or delete your account in the personal center.',
+      footer: 'Accounts are an optional, off-by-default feature for managing bound devices and viewing status. Account data stays in the independent account database of this site and is not shared with other sites or instances; transactional emails go through the SMTP service configured for this site. If you choose to set an avatar, this site\'s account database also stores the image after compression on your device so you can display it across your own devices. You can export your data or delete your account in the personal center.',
       loading: 'Loading…',
       loadFailed: 'Failed to load. Check your connection and try again.',
       retry: 'Retry',
@@ -285,7 +297,7 @@
       capSolved: 'Verified',
       capError: 'Verification failed, please retry',
       registerTitle: 'Create an account',
-      registerSub: 'You need to verify your email before signing in. Registering stores your username, email and password hash in the account database of this site; you can export or delete them in the personal center at any time.',
+      registerSub: 'You need to verify your email before signing in. Registering stores your username, email and password hash in the account database of this site. No avatar is set by default; you can set, change or remove an optional avatar later in the personal center (the image is compressed on your device before upload). You can export or delete your data in the personal center at any time.',
       username: 'Username',
       usernameHint: '2–24 letters, digits, underscores or hyphens',
       email: 'Email',
@@ -336,6 +348,18 @@
       logout: 'Sign out',
       loggingOut: 'Signing out…',
       accountInfo: 'Account',
+      avatar: 'Avatar',
+      avatarHint: 'JPG, PNG or WebP. Images are center-cropped and compressed on this device to 256×256, at most 64KB.',
+      avatarChange: 'Change avatar',
+      avatarReset: 'Reset to default',
+      avatarResetConfirm: 'Reset to the default avatar? Your custom avatar will be deleted.',
+      avatarUploading: 'Processing…',
+      avatarUpdated: 'Avatar updated.',
+      avatarResetDone: 'Default avatar restored.',
+      avatarInputTooLarge: 'The selected image is larger than 10MB. Choose a smaller image.',
+      avatarInputType: 'Only JPG, PNG or WebP images are supported.',
+      avatarReadFailed: 'Could not read this image. Try another one.',
+      avatarJumpHint: 'Go to avatar settings',
       usernameLabel: 'Username',
       emailLabel: 'Email',
       createdAt: 'Joined',
@@ -693,6 +717,7 @@
   };
   let requestsTimer = null;
   let quickRequestsListEl = null;
+  let topAvatarBtn = null;
 
   function sleep(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
@@ -898,6 +923,292 @@
     btn.textContent = busy ? busyText : normalText;
   }
 
+  // ================= 头像（本机裁剪与压缩） =================
+  const AVATAR_MAX_INPUT_BYTES = 10 * 1024 * 1024;
+  const AVATAR_MAX_BYTES = 65536;
+  const AVATAR_OUTPUT_SIZE = 256;
+  const AVATAR_INPUT_MIMES = ['image/jpeg', 'image/png', 'image/webp'];
+  const AVATAR_TONE_COUNT = 8;
+
+  function avatarHasImage(me) {
+    if (!me) return false;
+    if (me.hasAvatar !== undefined) return Boolean(me.hasAvatar);
+    return Number(me.avatarVersion || 0) > 0;
+  }
+
+  function avatarInitial(username) {
+    const text = String(username || '').trim();
+    return (text ? text.slice(0, 1) : '?').toUpperCase();
+  }
+
+  function avatarToneIndex(username) {
+    let sum = 0;
+    for (const ch of String(username || '')) {
+      sum = (sum * 31 + (ch.codePointAt(0) || 0)) >>> 0;
+    }
+    return sum % AVATAR_TONE_COUNT;
+  }
+
+  function computeSquareCrop(srcWidth, srcHeight) {
+    const w = Number(srcWidth) || 0;
+    const h = Number(srcHeight) || 0;
+    const side = Math.max(0, Math.min(w, h));
+    return {
+      sx: Math.floor((w - side) / 2),
+      sy: Math.floor((h - side) / 2),
+      side,
+      targetSize: AVATAR_OUTPUT_SIZE,
+    };
+  }
+
+  function extractBase64FromDataUrl(dataUrl) {
+    const raw = String(dataUrl || '');
+    const comma = raw.indexOf(',');
+    if (comma < 0) return '';
+    return raw.slice(comma + 1).trim();
+  }
+
+  function base64DecodedBytes(value) {
+    const clean = String(value || '').replace(/\s+/g, '');
+    if (!clean) return 0;
+    const padding = clean.endsWith('==') ? 2 : clean.endsWith('=') ? 1 : 0;
+    return Math.max(0, Math.floor((clean.length * 3) / 4) - padding);
+  }
+
+  function avatarQualitySteps() {
+    return [0.85, 0.75, 0.65];
+  }
+
+  function selectAvatarJpeg(canvas, maxBytes) {
+    const limit = Number(maxBytes) > 0 ? Number(maxBytes) : AVATAR_MAX_BYTES;
+    let last = null;
+    for (const quality of avatarQualitySteps()) {
+      const dataUrl = String(canvas.toDataURL('image/jpeg', quality) || '');
+      const base64 = extractBase64FromDataUrl(dataUrl);
+      const bytes = base64DecodedBytes(base64);
+      last = { dataUrl, base64, bytes, quality };
+      if (base64 && bytes > 0 && bytes <= limit) return last;
+    }
+    return last;
+  }
+
+  function avatarClientError(key) {
+    return new Error(t(key));
+  }
+
+  async function decodeAvatarSource(file) {
+    if (typeof createImageBitmap === 'function') {
+      try {
+        const bitmap = await createImageBitmap(file);
+        if (bitmap) {
+          return {
+            source: bitmap,
+            width: Number(bitmap.width) || 0,
+            height: Number(bitmap.height) || 0,
+            cleanup: () => {
+              if (typeof bitmap.close === 'function') bitmap.close();
+            },
+          };
+        }
+      } catch (_) {
+        /* createImageBitmap 不可用或解码失败时回退到 FileReader + Image */
+      }
+    }
+    if (typeof FileReader !== 'function' || typeof Image !== 'function') {
+      throw avatarClientError('avatarReadFailed');
+    }
+    return await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          resolve({
+            source: img,
+            width: Number(img.naturalWidth || img.width) || 0,
+            height: Number(img.naturalHeight || img.height) || 0,
+            cleanup: () => {},
+          });
+        };
+        img.onerror = () => reject(avatarClientError('avatarReadFailed'));
+        img.src = String(reader.result || '');
+      };
+      reader.onerror = () => reject(avatarClientError('avatarReadFailed'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function compressAvatarFile(file) {
+    const type = String((file && file.type) || '').toLowerCase();
+    if (!AVATAR_INPUT_MIMES.includes(type)) throw avatarClientError('avatarInputType');
+    if (Number((file && file.size) || 0) > AVATAR_MAX_INPUT_BYTES) {
+      throw avatarClientError('avatarInputTooLarge');
+    }
+    const decoded = await decodeAvatarSource(file);
+    try {
+      const crop = computeSquareCrop(decoded.width, decoded.height);
+      if (!(crop.side > 0)) throw avatarClientError('avatarReadFailed');
+      const canvas = document.createElement('canvas');
+      canvas.width = AVATAR_OUTPUT_SIZE;
+      canvas.height = AVATAR_OUTPUT_SIZE;
+      const ctx = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
+      if (!ctx) throw avatarClientError('avatarReadFailed');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, AVATAR_OUTPUT_SIZE, AVATAR_OUTPUT_SIZE);
+      ctx.drawImage(
+        decoded.source,
+        crop.sx,
+        crop.sy,
+        crop.side,
+        crop.side,
+        0,
+        0,
+        crop.targetSize,
+        crop.targetSize,
+      );
+      const picked = selectAvatarJpeg(canvas, AVATAR_MAX_BYTES);
+      if (!picked || !picked.base64 || picked.bytes <= 0) {
+        throw avatarClientError('avatarReadFailed');
+      }
+      if (picked.bytes > AVATAR_MAX_BYTES) {
+        const err = new Error(t('avatar_too_large'));
+        err.code = 'avatar_too_large';
+        throw err;
+      }
+      return {
+        imageBase64: picked.base64,
+        mime: 'image/jpeg',
+        quality: picked.quality,
+        bytes: picked.bytes,
+      };
+    } finally {
+      if (decoded.cleanup) {
+        try {
+          decoded.cleanup();
+        } catch (_) {
+          /* 忽略关闭失败 */
+        }
+      }
+    }
+  }
+
+  function buildAvatar(size, onMissing) {
+    const me = state.me || {};
+    const wrap = h('span', { class: 'avatar avatar-' + size });
+    const fallback = () => {
+      wrap.textContent = '';
+      wrap.append(
+        h('span', {
+          class: 'avatar-fallback avatar-tone-' + avatarToneIndex(me.username),
+          text: avatarInitial(me.username),
+        }),
+      );
+      if (typeof onMissing === 'function') onMissing();
+    };
+    if (avatarHasImage(me)) {
+      const version = Number(me.avatarVersion || 0);
+      const img = h('img', {
+        class: 'avatar-img',
+        src: '/api/account/me/avatar?v=' + encodeURIComponent(String(version)),
+        alt: '',
+      });
+      img.addEventListener('error', fallback);
+      wrap.append(img);
+    } else {
+      fallback();
+    }
+    return wrap;
+  }
+
+  function scrollToAvatarRow() {
+    const row = document.getElementById('accountAvatarRow');
+    if (row && typeof row.scrollIntoView === 'function') {
+      row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+
+  function ensureTopAvatar() {
+    if (topAvatarBtn && topAvatarBtn.parentNode) return topAvatarBtn;
+    if (!langToggle || !langToggle.parentNode) return null;
+    const btn = document.createElement('button');
+    btn.id = 'topAvatar';
+    btn.type = 'button';
+    btn.className = 'top-avatar-btn';
+    btn.hidden = true;
+    btn.addEventListener('click', scrollToAvatarRow);
+    langToggle.parentNode.insertBefore(btn, langToggle);
+    topAvatarBtn = btn;
+    return btn;
+  }
+
+  function renderTopAvatar() {
+    const btn = ensureTopAvatar();
+    if (!btn) return;
+    btn.textContent = '';
+    if (!state.me) {
+      btn.hidden = true;
+      return;
+    }
+    btn.hidden = false;
+    btn.setAttribute('aria-label', t('avatarJumpHint'));
+    btn.title = t('avatarJumpHint');
+    btn.append(buildAvatar('xs'));
+  }
+
+  async function uploadAvatarFile(file, changeBtn, resetBtn, fileInput, errorBox) {
+    clearError(errorBox);
+    setBusy(changeBtn, true, t('avatarChange'), t('avatarUploading'));
+    if (resetBtn) resetBtn.disabled = true;
+    if (fileInput) fileInput.disabled = true;
+    try {
+      const payload = await compressAvatarFile(file);
+      const data = await api('/me/avatar', {
+        method: 'POST',
+        body: { imageBase64: payload.imageBase64, mime: payload.mime },
+      });
+      state.me = Object.assign({}, state.me, {
+        avatarVersion: Number(data && data.avatarVersion ? data.avatarVersion : 0),
+        hasAvatar: true,
+      });
+      state.dashboardNotice = t('avatarUpdated');
+      render();
+    } catch (err) {
+      if (handleAuthFailure(err)) return;
+      showError(errorBox, err);
+    } finally {
+      if (changeBtn.isConnected) {
+        setBusy(changeBtn, false, t('avatarChange'), t('avatarUploading'));
+        if (resetBtn) resetBtn.disabled = false;
+        if (fileInput) fileInput.disabled = false;
+      }
+    }
+  }
+
+  async function resetAvatar(resetBtn, changeBtn, fileInput, errorBox) {
+    if (!window.confirm(t('avatarResetConfirm'))) return;
+    clearError(errorBox);
+    setBusy(resetBtn, true, t('avatarReset'), t('avatarUploading'));
+    if (changeBtn) changeBtn.disabled = true;
+    if (fileInput) fileInput.disabled = true;
+    try {
+      const data = await api('/me/avatar', { method: 'DELETE' });
+      state.me = Object.assign({}, state.me, {
+        avatarVersion: Number(data && data.avatarVersion ? data.avatarVersion : 0),
+        hasAvatar: false,
+      });
+      state.dashboardNotice = t('avatarResetDone');
+      render();
+    } catch (err) {
+      if (handleAuthFailure(err)) return;
+      showError(errorBox, err);
+    } finally {
+      if (resetBtn.isConnected) {
+        setBusy(resetBtn, false, t('avatarReset'), t('avatarUploading'));
+        if (changeBtn) changeBtn.disabled = false;
+        if (fileInput) fileInput.disabled = false;
+      }
+    }
+  }
+
   function goLogin(noticeText, kind) {
     state.me = null;
     state.devices = [];
@@ -924,6 +1235,7 @@
     footerText.textContent = t('footer');
     document.documentElement.lang = state.lang === 'zh' ? 'zh-CN' : 'en';
     document.title = t('brand') + ' · ' + (state.lang === 'zh' ? '账号中心' : 'Account');
+    renderTopAvatar();
   }
 
   // ================= 人机验证组件 =================
@@ -2306,9 +2618,14 @@
     });
     root.append(
       h('div', { class: 'dash-head' },
-        h('div', {},
-          h('h1', { text: t('greeting', { username: state.me.username }) }),
-          h('p', { text: t('greetingSub') }),
+        h('div', { class: 'dash-head-main' },
+          buildAvatar('md', () => {
+            if (state.me) state.me = Object.assign({}, state.me, { hasAvatar: false });
+          }),
+          h('div', {},
+            h('h1', { text: t('greeting', { username: state.me.username }) }),
+            h('p', { text: t('greetingSub') }),
+          ),
         ),
         logoutBtn,
       ),
@@ -2319,8 +2636,55 @@
     }
 
     // 账号信息
+    let avatarResetBtn = null;
+    const markAvatarMissing = () => {
+      if (state.me) state.me = Object.assign({}, state.me, { hasAvatar: false });
+      if (avatarResetBtn) avatarResetBtn.hidden = true;
+    };
+    const avatarError = h('div', { class: 'form-error notice error', hidden: true });
+    const avatarFileInput = h('input', {
+      type: 'file',
+      accept: 'image/jpeg,image/png,image/webp',
+      hidden: true,
+      class: 'avatar-file-input',
+    });
+    const avatarChangeBtn = h('button', {
+      class: 'btn small primary',
+      type: 'button',
+      text: t('avatarChange'),
+    });
+    avatarResetBtn = h('button', {
+      class: 'btn ghost small avatar-reset-btn',
+      type: 'button',
+      text: t('avatarReset'),
+      hidden: !avatarHasImage(state.me),
+    });
+    const avatarRow = h('div', { id: 'accountAvatarRow', class: 'avatar-row' },
+      buildAvatar('lg', markAvatarMissing),
+      h('div', { class: 'avatar-copy' },
+        h('strong', { class: 'avatar-label', text: t('avatar') }),
+        h('p', { class: 'avatar-hint', text: t('avatarHint') }),
+      ),
+      h('div', { class: 'avatar-actions' }, avatarChangeBtn, avatarResetBtn),
+      avatarFileInput,
+    );
+    avatarChangeBtn.addEventListener('click', () => {
+      if (!avatarChangeBtn.disabled) avatarFileInput.click();
+    });
+    avatarFileInput.addEventListener('change', () => {
+      const file = avatarFileInput.files && avatarFileInput.files[0];
+      avatarFileInput.value = '';
+      if (!file) return;
+      void uploadAvatarFile(file, avatarChangeBtn, avatarResetBtn, avatarFileInput, avatarError);
+    });
+    avatarResetBtn.addEventListener('click', () => {
+      void resetAvatar(avatarResetBtn, avatarChangeBtn, avatarFileInput, avatarError);
+    });
+
     const infoCard = h('section', { class: 'card account-info-card' },
       h('h2', { class: 'section-title', text: t('accountInfo') }),
+      avatarRow,
+      avatarError,
       h('dl', { class: 'kv' },
         h('dt', { text: t('usernameLabel') }), h('dd', { text: state.me.username }),
         h('dt', { text: t('emailLabel') }), h('dd', { text: state.me.email }),

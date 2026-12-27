@@ -67,6 +67,9 @@ class FakeElement extends FakeNode {
     this.id = '';
     this.name = '';
     this.type = '';
+    this.files = [];
+    this.scrollCalls = [];
+    this.clickCount = 0;
   }
 
   get textContent() {
@@ -99,6 +102,27 @@ class FakeElement extends FakeNode {
       if (Array.isArray(n)) this.append(...n);
       else this.appendChild(n instanceof FakeNode ? n : new FakeText(String(n)));
     }
+  }
+
+  insertBefore(child, ref) {
+    if (child.parentNode) {
+      const oldIdx = child.parentNode.children.indexOf(child);
+      if (oldIdx >= 0) child.parentNode.children.splice(oldIdx, 1);
+    }
+    child.parentNode = this;
+    const idx = ref ? this.children.indexOf(ref) : -1;
+    if (idx >= 0) this.children.splice(idx, 0, child);
+    else this.children.push(child);
+    return child;
+  }
+
+  click() {
+    this.clickCount += 1;
+    for (const handler of this.listeners.click || []) handler({ preventDefault: () => {} });
+  }
+
+  scrollIntoView(options) {
+    this.scrollCalls.push(options || {});
   }
 
   setAttribute(name, val) {
@@ -147,9 +171,16 @@ async function bootDashboard({
   initialRequests,
   initialDevices,
   totpEnabled = false,
+  initialAvatarVersion = 0,
+  initialHasAvatar = false,
   onTrust,
   onConfirmationPoll,
   onTotpSetup,
+  onAvatarUpload,
+  onAvatarReset,
+  avatarEncode,
+  onConfirm,
+  extraGlobals,
 } = {}) {
   const app = new FakeElement('div');
   app.id = 'app';
@@ -172,7 +203,28 @@ async function bootDashboard({
     body,
     head: new FakeElement('head'),
     title: '',
-    createElement: (tag) => new FakeElement(tag),
+    createElement: (tag) => {
+      const el = new FakeElement(tag);
+      if (String(tag).toLowerCase() === 'canvas') {
+        el.width = 0;
+        el.height = 0;
+        el.fillRects = [];
+        el.drawCalls = [];
+        el.toDataUrlCalls = [];
+        el.ctx = {
+          fillStyle: '',
+          fillRect: (...args) => el.fillRects.push({ args, fillStyle: el.ctx.fillStyle }),
+          drawImage: (...args) => el.drawCalls.push(args),
+        };
+        el.getContext = () => el.ctx;
+        el.toDataURL = (mime, quality) => {
+          el.toDataUrlCalls.push({ mime, quality });
+          if (avatarEncode) return avatarEncode(el, mime, quality);
+          return 'data:image/jpeg;base64,' + Buffer.from('avatar-jpeg').toString('base64');
+        };
+      }
+      return el;
+    },
     createTextNode: (text) => new FakeText(text),
     getElementById: (id) => {
       if (byId[id]) return byId[id];
@@ -207,13 +259,62 @@ async function bootDashboard({
         role: 'owner',
       },
     ],
+    avatarVersion: Number(initialAvatarVersion) || 0,
+    avatarPresent: Boolean(initialHasAvatar),
   };
   const fetchCalls = [];
   const fakeFetch = async (url, opts = {}) => {
     fetchCalls.push({ url, method: opts.method || 'GET', body: opts.body });
     let body = { ok: true };
+    const method = opts.method || 'GET';
     if (url.startsWith('/api/account/config')) {
       body = { ok: true, captcha: { provider: 'off', configured: false } };
+    } else if (url.startsWith('/api/account/me/avatar')) {
+      if (method === 'POST') {
+        const parsed = opts.body ? JSON.parse(opts.body) : {};
+        const res = onAvatarUpload
+          ? await onAvatarUpload({ url, method, body: parsed })
+          : {
+              status: 200,
+              body: {
+                ok: true,
+                avatarVersion: serverState.avatarVersion + 1,
+                mime: parsed.mime,
+                size: parsed.imageBase64 ? Math.floor(parsed.imageBase64.length * 0.75) : 0,
+              },
+            };
+        if (res.status >= 200 && res.status < 300 && res.body && res.body.ok) {
+          serverState.avatarVersion = Number(res.body.avatarVersion);
+          serverState.avatarPresent = true;
+        }
+        return {
+          ok: res.status >= 200 && res.status < 300,
+          status: res.status,
+          json: async () => res.body,
+        };
+      }
+      if (method === 'DELETE') {
+        const res = onAvatarReset
+          ? await onAvatarReset({ url, method })
+          : {
+              status: 200,
+              body: { ok: true, avatarVersion: serverState.avatarVersion + 1 },
+            };
+        if (res.status >= 200 && res.status < 300 && res.body && res.body.ok) {
+          serverState.avatarVersion = Number(res.body.avatarVersion);
+          serverState.avatarPresent = false;
+        }
+        return {
+          ok: res.status >= 200 && res.status < 300,
+          status: res.status,
+          json: async () => res.body,
+        };
+      }
+      return {
+        ok: false,
+        status: 404,
+        json: async () => ({ ok: false, error: 'avatar_not_set' }),
+      };
     } else if (url.startsWith('/api/account/me')) {
       body = {
         ok: true,
@@ -223,6 +324,8 @@ async function bootDashboard({
           email: 'alice@example.test',
           emailVerifiedAt: 1700000000000,
           totpEnabled,
+          avatarVersion: serverState.avatarVersion,
+          hasAvatar: serverState.avatarPresent,
         },
       };
     } else if (
@@ -310,7 +413,8 @@ async function bootDashboard({
     console: { log: () => {}, warn: () => {}, error: () => {} },
   };
   sandbox.window = sandbox;
-  sandbox.confirm = () => true;
+  sandbox.confirm = () => (onConfirm ? onConfirm() : true);
+  if (extraGlobals) Object.assign(sandbox, extraGlobals);
 
   const context = vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(ACCOUNT_JS, 'utf8'), context, {
@@ -874,5 +978,535 @@ describe('个人中心宽屏网格排版结构', () => {
     );
     expect(body.textContent).toContain('Scan the QR code or enter the secret');
     expect(body.textContent.split('Scan the QR code or enter the secret').length - 1).toBe(1);
+  });
+});
+
+function extractBalancedLiteral(src, marker) {
+  const start = src.indexOf(marker);
+  expect(start).toBeGreaterThanOrEqual(0);
+  const openBrace = src.indexOf('{', start);
+  let depth = 0;
+  let quote = null;
+  let escaped = false;
+  for (let i = openBrace; i < src.length; i += 1) {
+    const ch = src[i];
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch;
+      continue;
+    }
+    if (ch === '{') depth += 1;
+    else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) return src.slice(openBrace, i + 1);
+    }
+  }
+  throw new Error('unclosed literal for ' + marker);
+}
+
+function extractFunctionSource(src, name) {
+  const marker = 'function ' + name + '(';
+  const start = src.indexOf(marker);
+  expect(start).toBeGreaterThanOrEqual(0);
+  const open = src.indexOf('{', start);
+  let depth = 0;
+  let quote = null;
+  let escaped = false;
+  let lineComment = false;
+  let blockComment = false;
+  for (let i = open; i < src.length; i += 1) {
+    const ch = src[i];
+    const next = src[i + 1];
+    if (lineComment) {
+      if (ch === '\n') lineComment = false;
+      continue;
+    }
+    if (blockComment) {
+      if (ch === '*' && next === '/') {
+        blockComment = false;
+        i += 1;
+      }
+      continue;
+    }
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '/' && next === '/') {
+      lineComment = true;
+      i += 1;
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      blockComment = true;
+      i += 1;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch;
+      continue;
+    }
+    if (ch === '{') depth += 1;
+    else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) return src.slice(start, i + 1);
+    }
+  }
+  throw new Error('unclosed function ' + name);
+}
+
+function avatarHelpersContext() {
+  const src = fs.readFileSync(ACCOUNT_JS, 'utf8');
+  const parts = [
+    'const AVATAR_MAX_BYTES = 65536;',
+    'const AVATAR_OUTPUT_SIZE = 256;',
+    extractFunctionSource(src, 'computeSquareCrop'),
+    extractFunctionSource(src, 'extractBase64FromDataUrl'),
+    extractFunctionSource(src, 'base64DecodedBytes'),
+    extractFunctionSource(src, 'avatarQualitySteps'),
+    extractFunctionSource(src, 'selectAvatarJpeg'),
+    '({ computeSquareCrop, extractBase64FromDataUrl, base64DecodedBytes, avatarQualitySteps, selectAvatarJpeg })',
+  ];
+  return vm.runInNewContext(parts.join('\n'));
+}
+
+describe('官网个人中心头像展示、压缩与上传/恢复默认', () => {
+  test('I18N 中英键集合一致，footer / registerSub 补齐头像说明与确认文案', () => {
+    const src = fs.readFileSync(ACCOUNT_JS, 'utf8');
+    const i18n = vm.runInNewContext('(' + extractBalancedLiteral(src, 'const I18N =') + ')');
+    expect(Object.keys(i18n.en).sort()).toEqual(Object.keys(i18n.zh).sort());
+    for (const key of [
+      'avatar',
+      'avatarHint',
+      'avatarChange',
+      'avatarReset',
+      'avatarResetConfirm',
+      'avatarUploading',
+      'avatarUpdated',
+      'avatarResetDone',
+      'avatarInputTooLarge',
+      'avatarInputType',
+      'avatarReadFailed',
+      'avatarJumpHint',
+    ]) {
+      expect(i18n.zh[key]).toBeTruthy();
+      expect(i18n.en[key]).toBeTruthy();
+    }
+    expect(i18n.zh.footer).toContain('头像');
+    expect(i18n.en.footer.toLowerCase()).toContain('avatar');
+    expect(i18n.zh.registerSub).toContain('头像');
+    expect(i18n.en.registerSub.toLowerCase()).toContain('avatar');
+  });
+
+  test('头像纯函数：居中裁剪、data URL 提取与质量阶梯降级', () => {
+    const {
+      computeSquareCrop,
+      extractBase64FromDataUrl,
+      base64DecodedBytes,
+      avatarQualitySteps,
+      selectAvatarJpeg,
+    } = avatarHelpersContext();
+
+    expect(computeSquareCrop(600, 400)).toEqual({
+      sx: 100,
+      sy: 0,
+      side: 400,
+      targetSize: 256,
+    });
+    expect(computeSquareCrop(300, 800)).toEqual({
+      sx: 0,
+      sy: 250,
+      side: 300,
+      targetSize: 256,
+    });
+    expect(computeSquareCrop(256, 256)).toEqual({
+      sx: 0,
+      sy: 0,
+      side: 256,
+      targetSize: 256,
+    });
+    expect(extractBase64FromDataUrl('data:image/jpeg;base64,QUJD')).toBe('QUJD');
+    expect(extractBase64FromDataUrl('no-comma')).toBe('');
+    expect(base64DecodedBytes('QUJD')).toBe(3);
+    expect(base64DecodedBytes('')).toBe(0);
+    expect(avatarQualitySteps()).toEqual([0.85, 0.75, 0.65]);
+
+    const b64 = (bytes) => Buffer.alloc(bytes).toString('base64');
+    const calls = [];
+    const canvas = {
+      toDataURL: (mime, quality) => {
+        calls.push({ mime, quality });
+        const bytes = quality === 0.85 ? 70000 : quality === 0.75 ? 67000 : 64000;
+        return 'data:image/jpeg;base64,' + b64(bytes);
+      },
+    };
+    const picked = selectAvatarJpeg(canvas, 65536);
+    expect(calls.map((c) => c.quality)).toEqual([0.85, 0.75, 0.65]);
+    expect(calls.every((c) => c.mime === 'image/jpeg')).toBe(true);
+    expect(picked.quality).toBe(0.65);
+    expect(picked.bytes).toBe(64000);
+
+    const firstFitsCalls = [];
+    const canvasFits = {
+      toDataURL: (mime, quality) => {
+        firstFitsCalls.push(quality);
+        return 'data:image/jpeg;base64,' + b64(30000);
+      },
+    };
+    expect(selectAvatarJpeg(canvasFits, 65536).quality).toBe(0.85);
+    expect(firstFitsCalls).toEqual([0.85]);
+
+    const allTooBigCanvas = {
+      toDataURL: () => 'data:image/jpeg;base64,' + b64(90000),
+    };
+    expect(selectAvatarJpeg(allTooBigCanvas, 65536).quality).toBe(0.65);
+  });
+
+  test('初始无头像：三处显示首字母圆块，不请求 /me/avatar，恢复默认隐藏，顶栏头像可滚动定位', async () => {
+    const page = await bootDashboard({ initialRequests: [] });
+    const { app, body, fetchCalls } = page;
+    const topAvatar = findAll(body, (el) => el.id === 'topAvatar')[0];
+    expect(topAvatar).toBeTruthy();
+    expect(topAvatar.hidden).toBe(false);
+    const topIdx = body.children.indexOf(topAvatar);
+    const langIdx = body.children.indexOf(page.langToggle);
+    expect(topIdx).toBeGreaterThanOrEqual(0);
+    expect(topIdx).toBeLessThan(langIdx);
+
+    const fallbacks = findAll(body, (el) => el.className.includes('avatar-fallback'));
+    expect(fallbacks).toHaveLength(3); // 顶栏 + 问候区 + 账号卡
+    expect(fallbacks.every((el) => el.textContent === 'A')).toBe(true);
+    const toneClasses = fallbacks.map((el) =>
+      el.className.split(' ').find((c) => c.startsWith('avatar-tone-')),
+    );
+    expect(toneClasses.every((c) => Boolean(c))).toBe(true);
+    expect(new Set(toneClasses).size).toBe(1);
+    expect(findAll(body, (el) => el.className.includes('avatar-img'))).toHaveLength(0);
+    expect(fetchCalls.some((c) => c.url.includes('/me/avatar'))).toBe(false);
+
+    const resetBtn = findAll(app, (el) => el.className.includes('avatar-reset-btn'))[0];
+    expect(resetBtn).toBeTruthy();
+    expect(resetBtn.hidden).toBe(true);
+    const changeBtn = findAll(
+      app,
+      (el) => el.localName === 'button' && el.textContent === '更换头像',
+    )[0];
+    expect(changeBtn).toBeTruthy();
+    const fileInput = findAll(app, (el) => el.localName === 'input' && el.type === 'file')[0];
+    expect(fileInput).toBeTruthy();
+    expect(fileInput.getAttribute('accept')).toBe('image/jpeg,image/png,image/webp');
+    expect(fileInput.hidden).toBe(true);
+
+    const row = findAll(app, (el) => el.id === 'accountAvatarRow')[0];
+    expect(row).toBeTruthy();
+    await topAvatar.listeners.click[0]();
+    expect(row.scrollCalls).toEqual([{ behavior: 'smooth', block: 'center' }]);
+  });
+
+  test('有头像：按 avatarVersion 加载图片，失败回退首字母并隐藏恢复默认', async () => {
+    const page = await bootDashboard({
+      initialRequests: [],
+      initialAvatarVersion: 2,
+      initialHasAvatar: true,
+    });
+    const { app, body } = page;
+    const imgs = findAll(body, (el) => el.className === 'avatar-img');
+    expect(imgs).toHaveLength(3);
+    for (const img of imgs) {
+      expect(img.getAttribute('src')).toBe('/api/account/me/avatar?v=2');
+      expect(img.listeners.error).toHaveLength(1);
+    }
+    const resetBtn = findAll(app, (el) => el.className.includes('avatar-reset-btn'))[0];
+    expect(resetBtn.hidden).toBe(false);
+
+    // 顶栏小头像加载失败：局部回退首字母圆块
+    imgs[2].listeners.error[0]();
+    expect(findAll(body, (el) => el.className === 'avatar-img')).toHaveLength(2);
+    const topWrap = findAll(body, (el) => el.className === 'avatar avatar-xs')[0];
+    expect(topWrap).toBeTruthy();
+    expect(findAll(topWrap, (el) => el.className.includes('avatar-fallback'))[0].textContent).toBe(
+      'A',
+    );
+
+    // 账号卡大图报错同样回退，并隐藏「恢复默认」
+    const largeImg = findAll(app, (el) => el.className === 'avatar-img')[1];
+    largeImg.listeners.error[0]();
+    expect(findAll(body, (el) => el.className.includes('avatar-fallback'))).toHaveLength(2);
+    expect(resetBtn.hidden).toBe(true);
+  });
+
+  test('选择文件上传：createImageBitmap 解码、居中裁剪白底压缩、更新版本号并刷新三处头像', async () => {
+    const uploadCalls = [];
+    let closed = false;
+    let seenFile = null;
+    let bitmap = null;
+    const canvases = [];
+    const page = await bootDashboard({
+      initialRequests: [],
+      onAvatarUpload: async (call) => {
+        uploadCalls.push(call);
+        return {
+          status: 200,
+          body: {
+            ok: true,
+            avatarVersion: 7,
+            mime: call.body.mime,
+            size: 123,
+          },
+        };
+      },
+      avatarEncode: (canvas, mime, quality) => {
+        canvases.push({ canvas, mime, quality });
+        return 'data:image/jpeg;base64,' + Buffer.from('avatar-jpeg').toString('base64');
+      },
+      extraGlobals: {
+        createImageBitmap: async (file) => {
+          seenFile = file;
+          bitmap = {
+            width: 600,
+            height: 400,
+            close: () => {
+              closed = true;
+            },
+          };
+          return bitmap;
+        },
+      },
+    });
+    const { app, body, serverState } = page;
+    const changeBtn = findAll(
+      app,
+      (el) => el.localName === 'button' && el.textContent === '更换头像',
+    )[0];
+    const fileInput = findAll(app, (el) => el.localName === 'input' && el.type === 'file')[0];
+    changeBtn.listeners.click[0]();
+    expect(fileInput.clickCount).toBe(1);
+
+    const file = { type: 'image/jpeg', size: 200000, name: 'photo.jpg' };
+    fileInput.value = 'C:\\fakepath\\photo.jpg';
+    fileInput.files = [file];
+    fileInput.listeners.change[0]();
+
+    await waitFor(() => uploadCalls.length === 1, 'avatar upload request');
+    await waitFor(
+      () =>
+        findAll(
+          body,
+          (el) =>
+            el.className === 'avatar-img' &&
+            el.getAttribute('src') === '/api/account/me/avatar?v=7',
+        ).length === 3,
+      'avatar refreshed with version 7',
+    );
+
+    expect(seenFile).toBe(file);
+    expect(closed).toBe(true);
+    expect(uploadCalls[0].url).toBe('/api/account/me/avatar');
+    expect(uploadCalls[0].method).toBe('POST');
+    expect(uploadCalls[0].body).toEqual({
+      imageBase64: Buffer.from('avatar-jpeg').toString('base64'),
+      mime: 'image/jpeg',
+    });
+    expect(canvases).toHaveLength(1);
+    expect(canvases[0].mime).toBe('image/jpeg');
+    expect(canvases[0].quality).toBe(0.85);
+    const canvas = canvases[0].canvas;
+    expect(canvas.width).toBe(256);
+    expect(canvas.height).toBe(256);
+    expect(canvas.ctx.fillStyle).toBe('#ffffff');
+    expect(canvas.fillRects).toEqual([{ args: [0, 0, 256, 256], fillStyle: '#ffffff' }]);
+    expect(canvas.drawCalls).toEqual([[bitmap, 100, 0, 400, 400, 0, 0, 256, 256]]);
+    expect(fileInput.value).toBe('');
+    expect(serverState.avatarVersion).toBe(7);
+    expect(serverState.avatarPresent).toBe(true);
+    expect(findAll(app, (el) => el.className === 'notice ok')[0].textContent).toBe('头像已更新。');
+    const newReset = findAll(app, (el) => el.className.includes('avatar-reset-btn'))[0];
+    expect(newReset.hidden).toBe(false);
+  });
+
+  test('上传失败：显示错误码文案、保留原头像与按钮可用状态', async () => {
+    let uploads = 0;
+    const page = await bootDashboard({
+      initialRequests: [],
+      initialAvatarVersion: 2,
+      initialHasAvatar: true,
+      onAvatarUpload: async () => {
+        uploads += 1;
+        return {
+          status: 400,
+          body: { ok: false, error: 'invalid_avatar', message: 'bad avatar' },
+        };
+      },
+      extraGlobals: {
+        createImageBitmap: async () => ({ width: 64, height: 64 }),
+      },
+    });
+    const { app, body } = page;
+    const changeBtn = findAll(
+      app,
+      (el) => el.localName === 'button' && el.textContent === '更换头像',
+    )[0];
+    const fileInput = findAll(app, (el) => el.localName === 'input' && el.type === 'file')[0];
+    fileInput.files = [{ type: 'image/png', size: 1000 }];
+    fileInput.listeners.change[0]();
+    await waitFor(() => uploads === 1, 'avatar upload error response');
+    await waitFor(() => {
+      const infoCard = findAll(app, (el) => el.className === 'card account-info-card')[0];
+      const errBox = findAll(infoCard, (el) => el.className.includes('form-error'))[0];
+      return errBox && !errBox.hidden && errBox.textContent.includes('头像图片格式无效或已损坏');
+    }, 'avatar upload error rendered');
+
+    expect(findAll(body, (el) => el.className === 'avatar-img')).toHaveLength(3);
+    expect(
+      findAll(body, (el) => el.className === 'avatar-img').every(
+        (img) => img.getAttribute('src') === '/api/account/me/avatar?v=2',
+      ),
+    ).toBe(true);
+    expect(changeBtn.disabled).toBe(false);
+    expect(findAll(app, (el) => el.className.includes('avatar-reset-btn'))[0].hidden).toBe(false);
+  });
+
+  test('恢复默认：确认后 DELETE、隐藏恢复默认并回到首字母圆块；取消不请求', async () => {
+    const confirms = [];
+    const deletes = [];
+    const page = await bootDashboard({
+      initialRequests: [],
+      initialAvatarVersion: 3,
+      initialHasAvatar: true,
+      onConfirm: () => {
+        confirms.push('confirm');
+        return true;
+      },
+      onAvatarReset: async (call) => {
+        deletes.push(call);
+        return { status: 200, body: { ok: true, avatarVersion: 4 } };
+      },
+    });
+    const { app, body, serverState } = page;
+    const resetBtn = findAll(app, (el) => el.className.includes('avatar-reset-btn'))[0];
+    resetBtn.listeners.click[0]();
+    await waitFor(() => deletes.length === 1, 'avatar delete request');
+    await waitFor(
+      () => findAll(body, (el) => el.className.includes('avatar-fallback')).length === 3,
+      'avatar fallback after reset',
+    );
+    expect(confirms).toHaveLength(1);
+    expect(deletes[0]).toEqual({ url: '/api/account/me/avatar', method: 'DELETE' });
+    expect(serverState.avatarVersion).toBe(4);
+    expect(serverState.avatarPresent).toBe(false);
+    expect(findAll(body, (el) => el.className === 'avatar-img')).toHaveLength(0);
+    expect(findAll(app, (el) => el.className === 'notice ok')[0].textContent).toBe(
+      '已恢复默认头像。',
+    );
+    expect(findAll(app, (el) => el.className.includes('avatar-reset-btn'))[0].hidden).toBe(true);
+
+    // 取消确认不发 DELETE
+    const cancels = [];
+    const page2 = await bootDashboard({
+      initialRequests: [],
+      initialAvatarVersion: 3,
+      initialHasAvatar: true,
+      onConfirm: () => {
+        cancels.push('cancel');
+        return false;
+      },
+      onAvatarReset: async (call) => {
+        deletes.push(call);
+        return { status: 200, body: { ok: true, avatarVersion: 4 } };
+      },
+    });
+    const reset2 = findAll(page2.app, (el) => el.className.includes('avatar-reset-btn'))[0];
+    reset2.listeners.click[0]();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(cancels).toHaveLength(1);
+    expect(deletes).toHaveLength(1);
+    expect(findAll(page2.body, (el) => el.className === 'avatar-img')).toHaveLength(3);
+
+    // 恢复默认后重新加载：版本号仍递增，但 hasAvatar=false 时不应请求头像图片
+    const page3 = await bootDashboard({
+      initialRequests: [],
+      initialAvatarVersion: 4,
+      initialHasAvatar: false,
+    });
+    expect(findAll(page3.body, (el) => el.className === 'avatar-img')).toHaveLength(0);
+    expect(findAll(page3.body, (el) => el.className.includes('avatar-fallback'))).toHaveLength(3);
+    expect(findAll(page3.app, (el) => el.className.includes('avatar-reset-btn'))[0].hidden).toBe(
+      true,
+    );
+    expect(page3.fetchCalls.some((c) => c.url.includes('/me/avatar'))).toBe(false);
+  });
+
+  test('无 createImageBitmap 时回退 FileReader + Image；非法类型与超大文件直接拒绝', async () => {
+    const uploads = [];
+    const canvases = [];
+    let imageSrc = '';
+    class FakeFileReader {
+      readAsDataURL() {
+        this.result = 'data:image/png;base64,' + Buffer.from('png-bytes').toString('base64');
+        if (this.onload) this.onload();
+      }
+    }
+    class FakeImage {
+      constructor() {
+        this.naturalWidth = 300;
+        this.naturalHeight = 500;
+      }
+      set src(value) {
+        imageSrc = String(value);
+        if (typeof this.onload === 'function') this.onload();
+      }
+      get src() {
+        return imageSrc;
+      }
+    }
+    const page = await bootDashboard({
+      initialRequests: [],
+      onAvatarUpload: async (call) => {
+        uploads.push(call);
+        return { status: 200, body: { ok: true, avatarVersion: 1, mime: call.body.mime, size: 9 } };
+      },
+      avatarEncode: (canvas, mime, quality) => {
+        canvases.push({ canvas, mime, quality });
+        return 'data:image/jpeg;base64,' + Buffer.from('fallback-jpeg').toString('base64');
+      },
+      extraGlobals: { FileReader: FakeFileReader, Image: FakeImage },
+    });
+    const { app } = page;
+    const fileInput = findAll(app, (el) => el.localName === 'input' && el.type === 'file')[0];
+
+    fileInput.files = [{ type: 'image/webp', size: 1000 }];
+    fileInput.listeners.change[0]();
+    await waitFor(() => uploads.length === 1, 'FileReader fallback upload');
+    expect(imageSrc.startsWith('data:image/png;base64,')).toBe(true);
+    expect(canvases).toHaveLength(1);
+    const drawArgs = canvases[0].canvas.drawCalls[0];
+    expect(drawArgs.slice(1)).toEqual([0, 100, 300, 300, 0, 0, 256, 256]);
+
+    // 非白名单类型直接拒绝，不发起上传
+    await waitFor(
+      () => findAll(page.body, (el) => el.className === 'avatar-img').length === 3,
+      're-render after upload',
+    );
+    const fileInput2 = findAll(app, (el) => el.localName === 'input' && el.type === 'file')[0];
+    fileInput2.files = [{ type: 'image/gif', size: 100 }];
+    fileInput2.listeners.change[0]();
+    await waitFor(
+      () => app.textContent.includes('仅支持 JPG、PNG 或 WebP 图片。'),
+      'invalid avatar type',
+    );
+    expect(uploads).toHaveLength(1);
+
+    const fileInput3 = findAll(app, (el) => el.localName === 'input' && el.type === 'file')[0];
+    fileInput3.files = [{ type: 'image/jpeg', size: 10 * 1024 * 1024 + 1 }];
+    fileInput3.listeners.change[0]();
+    await waitFor(() => app.textContent.includes('所选图片超过 10MB'), 'avatar file too large');
+    expect(uploads).toHaveLength(1);
   });
 });
