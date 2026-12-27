@@ -1,11 +1,11 @@
 {
   "_file": {
     "file": "server/package.json",
-    "fileVersion": 3,
+    "fileVersion": 4,
     "version": "v1.6.13",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-12-26",
+    "date": "2026-12-27",
     "note": "属于服务端版本清单（server/tools/server_file_set.json）；由 npm run server:stamp 维护"
   },
   "name": "notification-update-server",
@@ -40,7 +40,8 @@
     "express": "^5.3.0",
     "nodemailer": "^11.3.0",
     "otplib": "^13.6.0",
-    "qrcode": "^1.5.3"
+    "qrcode": "^1.5.3",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@babel/core": "^8.1.9",

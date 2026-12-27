@@ -1,8 +1,8 @@
 {
   "_why": "服务端版本清单（构建产物）。由 npm run server:manifest 生成；运行时由 lib/serverVersion.js 逐文件 sha256 自检，/health 报 match/drift/unknown。不要手改：改文件请重跑 stamp + manifest。",
   "version": "v1.6.13",
-  "commit": "2a254ce7",
-  "generatedAt": "2026-12-27T05:45:22.252Z",
+  "commit": "1d559906",
+  "generatedAt": "2026-12-27T05:52:37.207Z",
   "algorithm": "sha256",
   "fileCount": 48,
   "files": {
@@ -40,7 +40,7 @@
     "lib/metrics.js": "81d1e7c45a1eaefbc83fbf76f3afe6035bba99c2572d201696dd09d2f911dd8a",
     "lib/middleware.js": "11a16863d232f4717d6aaafc7d09e43d8930825f3d77ae4a61db84c4dab4f3fb",
     "lib/otp.js": "c9a5dc786a40a9c5fa93d36aa222dd6f0706675d6173e4e3244e9a97bb4f70dc",
-    "lib/routes/account.js": "5a3523dd9788f4bab08d804242882d09b0debc0c0503fd2bff2aa133d307f279",
+    "lib/routes/account.js": "b3538ce8daa55d400253d6325c2fce25ac147f545c19c1cd4bef88f3dafdc1e6",
     "lib/routes/alerts.js": "4f399881b4f481486e89a405d4dadd8e2efd1bd835e51883c91c156bc721d88a",
     "lib/routes/auth.js": "87078673c7b065bcc4d856c35e3f92aea8d239943edc0249e0daadf0e31e6e2b",
     "lib/routes/echo.js": "71b1a4ad13082c71b903cbeee284a0d1e105c857da2947f14dda3f883e50a260",
@@ -50,8 +50,8 @@
     "lib/singleInstance.js": "da247d1c244d73dac3c2bf4e6e3af1afeddad1bd4446f6670e01182fc4b848db",
     "lib/store.js": "d5a5d715ef333da0422c323ad5b9e2b143af6e4f0b3656009226fe77bb6d3a30",
     "lib/token_compare.js": "1aab152e9c93717f9e131f04d6e25680221c2c896296d2b1d4541dc94eaefd60",
-    "package-lock.json": "aa4855a6fb320853cb5fda3ce1391284455945bcd82c4ba4c6b747948cd59f78",
-    "package.json": "aba5120e7eb875ff17c9e4a5082e618890dddff764fe86e533e81ac5f689382d",
+    "package-lock.json": "bad05be1f46fdc90e31c50365f9e577a81b57c1472a8ac8fa2af5b2a041d437b",
+    "package.json": "3627417dc0a91251a5dc9a637ebc29530c942c14f9f4cd3ecfa3a0e2d1d61396",
     "protocol/fnthink-v1.json": "8e909b7b7ed4bfacced8310711110bb003bf96433f4367983709398b7adfdd27",
     "server.js": "564b8ed47a4bdc03fcb339d60091cf3ecf00087ec392b062b039d51cf3140c4c"
   }

@@ -72,8 +72,8 @@
     "date": "2026-10-31"
   },
   "lib/routes/account.js": {
-    "fileVersion": 17,
-    "hash": "8e3483cf72574674f166eb54767ce5b8d819ca2c3b2895baa2f72244d668576e",
+    "fileVersion": 18,
+    "hash": "5343a8c47239bc76fb96913d8ae0902f7d3ec351597dc06822f2588a37e07810",
     "version": "v1.6.13",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
@@ -360,20 +360,20 @@
     "date": "2026-11-28"
   },
   "package.json": {
-    "fileVersion": 3,
-    "hash": "3ec796f3e3abd1e005d29660858c8c6881541469e54292c984ca3eb12b84974e",
+    "fileVersion": 4,
+    "hash": "329c749e2cabd52223eada662f3581195b72d7ec82179ef6b3cf1058d0c92656",
     "version": "v1.6.13",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-12-26"
+    "date": "2026-12-27"
   },
   "package-lock.json": {
-    "fileVersion": 5,
-    "hash": "da2c65b0d60af6898cfe7375ab235530beddca1441a84846de7345b35330ea24",
+    "fileVersion": 6,
+    "hash": "dae20e82f29369a7bd86fd6cf48c00968d0c06b829c7ebaf3b023d725c287204",
     "version": "v1.6.13",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-12-26"
+    "date": "2026-12-27"
   },
   "protocol/fnthink-v1.json": {
     "fileVersion": 9,

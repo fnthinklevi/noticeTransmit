@@ -8,6 +8,7 @@ const os = require('os');
 const path = require('path');
 const bcrypt = require('bcryptjs');
 const { DatabaseSync } = require('node:sqlite');
+const sharp = require('sharp');
 
 process.env.NODE_ENV = 'test';
 process.env.PORT = '0';
@@ -35,14 +36,25 @@ const mailer = require('../lib/account/mailer');
 const { getDb, closeDb } = require('../lib/account/db');
 
 const STRONG_PASSWORD = 'Str0ng!Passw0rd';
-const PNG_BASE64 =
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
-const PNG_BYTES = Buffer.from(PNG_BASE64, 'base64');
-const JPEG_BYTES = Buffer.from([
-  0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01,
-  0x00, 0x01, 0x00, 0x00, 0xff, 0xd9,
-]);
-const JPEG_BASE64 = JPEG_BYTES.toString('base64');
+let PNG_BYTES;
+let PNG_BASE64;
+let JPEG_BYTES;
+let JPEG_BASE64;
+
+beforeAll(async () => {
+  PNG_BYTES = await sharp({
+    create: { width: 64, height: 64, channels: 4, background: { r: 32, g: 122, b: 218, alpha: 1 } },
+  })
+    .png()
+    .toBuffer();
+  JPEG_BYTES = await sharp({
+    create: { width: 64, height: 64, channels: 3, background: { r: 32, g: 122, b: 218 } },
+  })
+    .jpeg({ quality: 90 })
+    .toBuffer();
+  PNG_BASE64 = PNG_BYTES.toString('base64');
+  JPEG_BASE64 = JPEG_BYTES.toString('base64');
+});
 
 let outbox = [];
 mailer._setTransportFactoryForTests(() => ({
@@ -127,7 +139,7 @@ describe('账号头像 API', () => {
     expect(get.headers['cache-control']).toMatch(/no-store/);
   });
 
-  test('上传 PNG/JPEG 后版本递增，GET 原样返回图片字节与响应头', async () => {
+  test('上传 PNG/JPEG 后版本递增，服务端统一重编码为 256×256 JPEG 并用响应头返回', async () => {
     const user = await registerAccount('avup');
 
     const first = await upload(user.agent, PNG_BASE64, 'image/png');
@@ -135,9 +147,10 @@ describe('账号头像 API', () => {
     expect(first.body).toMatchObject({
       ok: true,
       avatarVersion: 1,
-      mime: 'image/png',
-      size: PNG_BYTES.length,
+      mime: 'image/jpeg',
     });
+    expect(first.body.size).toBeGreaterThan(0);
+    expect(first.body.size).toBeLessThanOrEqual(65536);
 
     const me = await authGet(user.agent, '/api/account/me');
     expect(me.body.account.avatarVersion).toBe(1);
@@ -152,12 +165,17 @@ describe('账号头像 API', () => {
 
     const getPng = await authGet(user.agent, '/api/account/me/avatar');
     expect(getPng.status).toBe(200);
-    expect(getPng.headers['content-type']).toContain('image/png');
-    expect(getPng.headers['content-length']).toBe(String(PNG_BYTES.length));
+    expect(getPng.headers['content-type']).toContain('image/jpeg');
+    expect(getPng.headers['content-length']).toBe(String(getPng.body.length));
     expect(getPng.headers.etag).toBe('"1"');
     expect(getPng.headers['x-content-type-options']).toBe('nosniff');
     expect(getPng.headers['cache-control']).toMatch(/no-store/);
-    expect(Buffer.compare(getPng.body, PNG_BYTES)).toBe(0);
+    expect(getPng.body.length).toBeLessThanOrEqual(65536);
+    expect(Buffer.compare(getPng.body, PNG_BYTES)).not.toBe(0);
+    const firstMeta = await sharp(getPng.body).metadata();
+    expect(firstMeta.format).toBe('jpeg');
+    expect(firstMeta.width).toBe(256);
+    expect(firstMeta.height).toBe(256);
 
     const second = await upload(user.agent, JPEG_BASE64, 'image/jpeg');
     expect(second.status).toBe(200);
@@ -165,14 +183,19 @@ describe('账号头像 API', () => {
       ok: true,
       avatarVersion: 2,
       mime: 'image/jpeg',
-      size: JPEG_BYTES.length,
     });
+    expect(second.body.size).toBeLessThanOrEqual(65536);
 
     const getJpeg = await authGet(user.agent, '/api/account/me/avatar');
     expect(getJpeg.status).toBe(200);
     expect(getJpeg.headers['content-type']).toContain('image/jpeg');
     expect(getJpeg.headers.etag).toBe('"2"');
-    expect(Buffer.compare(getJpeg.body, JPEG_BYTES)).toBe(0);
+    expect(getJpeg.body.length).toBeLessThanOrEqual(65536);
+    expect(Buffer.compare(getJpeg.body, JPEG_BYTES)).not.toBe(0);
+    const secondMeta = await sharp(getJpeg.body).metadata();
+    expect(secondMeta.format).toBe('jpeg');
+    expect(secondMeta.width).toBe(256);
+    expect(secondMeta.height).toBe(256);
   });
 
   test('非法输入、格式/MIME 不符与超限均被拒绝', async () => {
@@ -226,8 +249,77 @@ describe('账号头像 API', () => {
     expect(hugeBase64.status).toBe(400);
     expect(hugeBase64.body.error).toBe('avatar_too_large');
 
+    const truncatedPng = await upload(
+      user.agent,
+      PNG_BYTES.subarray(0, PNG_BYTES.length - 8).toString('base64'),
+      'image/png',
+    );
+    expect(truncatedPng.status).toBe(400);
+    expect(truncatedPng.body.error).toBe('invalid_avatar');
+
+    const truncatedJpeg = await upload(
+      user.agent,
+      JPEG_BYTES.subarray(0, Math.floor(JPEG_BYTES.length / 2)).toString('base64'),
+      'image/jpeg',
+    );
+    expect(truncatedJpeg.status).toBe(400);
+    expect(truncatedJpeg.body.error).toBe('invalid_avatar');
+
+    const tooWidePng = await sharp({
+      create: { width: 1025, height: 1, channels: 3, background: { r: 0, g: 0, b: 0 } },
+    })
+      .png()
+      .toBuffer();
+    const tooWide = await upload(user.agent, tooWidePng.toString('base64'), 'image/png');
+    expect(tooWide.status).toBe(400);
+    expect(tooWide.body.error).toBe('invalid_avatar');
+
     const me = await authGet(user.agent, '/api/account/me');
     expect(me.body.account.avatarVersion).toBe(0);
+  });
+
+  test('重编码丢弃 EXIF 与尾随拼接内容，非正方形图片统一居中裁剪为 256×256', async () => {
+    const user = await registerAccount('avsan');
+    const source = await sharp({
+      create: { width: 80, height: 40, channels: 3, background: { r: 220, g: 80, b: 40 } },
+    })
+      .jpeg()
+      .withMetadata({ orientation: 6, exif: { IFD0: { Copyright: 'avatar-secret-marker' } } })
+      .toBuffer();
+    expect(source.includes(Buffer.from('Exif'))).toBe(true);
+    expect(source.includes(Buffer.from('avatar-secret-marker'))).toBe(true);
+    const withTrailingPayload = Buffer.concat([source, Buffer.from('<script>alert(1)</script>')]);
+
+    const uploaded = await upload(user.agent, withTrailingPayload.toString('base64'), 'image/jpeg');
+    expect(uploaded.status).toBe(200);
+    expect(uploaded.body).toMatchObject({ ok: true, avatarVersion: 1, mime: 'image/jpeg' });
+
+    const fetched = await authGet(user.agent, '/api/account/me/avatar');
+    expect(fetched.status).toBe(200);
+    expect(fetched.body.includes(Buffer.from('avatar-secret-marker'))).toBe(false);
+    expect(fetched.body.includes(Buffer.from('<script>'))).toBe(false);
+    const meta = await sharp(fetched.body).metadata();
+    expect(meta.format).toBe('jpeg');
+    expect(meta.width).toBe(256);
+    expect(meta.height).toBe(256);
+    expect(meta.exif).toBeUndefined();
+    expect(meta.orientation).toBeUndefined();
+  });
+
+  test('历史原样保存的 PNG 头像仍按原 MIME 与原始字节读取（兼容旧数据）', async () => {
+    const user = await registerAccount('avleg');
+    getDb()
+      .prepare(
+        'INSERT INTO account_avatars (account_id, mime, data, version, updated_at) VALUES (?, ?, ?, ?, ?)',
+      )
+      .run(user.account.id, 'image/png', PNG_BYTES, 1, Date.now());
+    getDb().prepare('UPDATE accounts SET avatar_version = ? WHERE id = ?').run(1, user.account.id);
+
+    const fetched = await authGet(user.agent, '/api/account/me/avatar');
+    expect(fetched.status).toBe(200);
+    expect(fetched.headers['content-type']).toContain('image/png');
+    expect(fetched.headers.etag).toBe('"1"');
+    expect(Buffer.compare(fetched.body, PNG_BYTES)).toBe(0);
   });
 
   test('未登录 401、非同源 403，且账号之间头像隔离', async () => {
@@ -308,7 +400,10 @@ describe('账号头像 API', () => {
 
   test('导出包含头像与版本；注销后头像行被清理', async () => {
     const user = await registerAccount('avexp');
-    expect((await upload(user.agent, PNG_BASE64, 'image/png')).status).toBe(200);
+    const uploaded = await upload(user.agent, PNG_BASE64, 'image/png');
+    expect(uploaded.status).toBe(200);
+    const fetched = await authGet(user.agent, '/api/account/me/avatar');
+    expect(fetched.status).toBe(200);
 
     const exported = await user.agent
       .post('/api/account/export')
@@ -317,8 +412,8 @@ describe('账号头像 API', () => {
     expect(exported.status).toBe(200);
     expect(exported.body.account.avatarVersion).toBe(1);
     expect(exported.body.account.avatar).toEqual({
-      mime: 'image/png',
-      dataBase64: PNG_BASE64,
+      mime: 'image/jpeg',
+      dataBase64: fetched.body.toString('base64'),
     });
     expect(exported.body.auditEvents.some((e) => e.event === 'avatar_updated')).toBe(true);
     expect(JSON.stringify(exported.body)).not.toMatch(

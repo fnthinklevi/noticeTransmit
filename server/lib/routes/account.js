@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/routes/account.js
- * @fileVersion 17
+ * @fileVersion 18
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -21,7 +21,9 @@
 
 const express = require('express');
 const crypto = require('crypto');
+const zlib = require('node:zlib');
 const QRCode = require('qrcode');
+const sharp = require('sharp');
 
 const config = require('../account/config');
 const { getDb, pruneExpired } = require('../account/db');
@@ -1334,6 +1336,11 @@ router.get(
 const AVATAR_MAX_BYTES = 65536;
 const AVATAR_MAX_BASE64_LENGTH = 98304;
 const AVATAR_MIMES = new Set(['image/png', 'image/jpeg']);
+const AVATAR_MAX_SIDE = 1024;
+const AVATAR_MAX_PIXELS = 1024 * 1024;
+const AVATAR_OUTPUT_SIZES = [256, 192, 128];
+const AVATAR_OUTPUT_QUALITIES = [82, 70, 55, 40];
+const AVATAR_OUTPUT_MIME = 'image/jpeg';
 
 function sniffAvatarMime(buf) {
   if (
@@ -1355,6 +1362,98 @@ function sniffAvatarMime(buf) {
   return null;
 }
 
+/// 容器完整性：sharp 对缺 IEND / 缺 EOI 的截断图可能照常解码，这里先自己确认结构完整。
+/// PNG 逐块核对长度与 CRC 到 IEND（IEND 之后的尾随字节允许，重编码时会丢弃）；
+/// JPEG 至少要有 SOI 与 EOI 标记。
+function isCompleteAvatarContainer(buf, mime) {
+  if (mime === 'image/png') {
+    if (buf.length < 8 + 12 + 13) return false;
+    let off = 8;
+    let seenIhdr = false;
+    let seenIend = false;
+    while (off + 12 <= buf.length) {
+      const len = buf.readUInt32BE(off);
+      if (len > buf.length - off - 12) return false;
+      const type = buf.toString('latin1', off + 4, off + 8);
+      const dataEnd = off + 8 + len;
+      const expectedCrc = buf.readUInt32BE(dataEnd);
+      const actualCrc = zlib.crc32(buf.subarray(off + 4, dataEnd)) >>> 0;
+      if (actualCrc !== expectedCrc) return false;
+      if (off === 8 && (type !== 'IHDR' || len !== 13)) return false;
+      if (off === 8) seenIhdr = true;
+      off = dataEnd + 4;
+      if (type === 'IEND') {
+        if (len !== 0) return false;
+        seenIend = true;
+        break;
+      }
+    }
+    return seenIhdr && seenIend;
+  }
+  if (mime === 'image/jpeg') {
+    if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return false;
+    for (let i = 2; i + 1 < buf.length; i += 1) {
+      if (buf[i] === 0xff && buf[i + 1] === 0xd9) return true;
+    }
+    return false;
+  }
+  return false;
+}
+
+/// 完整解码 + 尺寸闸门 + 规范化重编码。返回 {data,mime,size} 或 {error}。
+async function normalizeAvatarImage(data, declaredMime) {
+  if (!isCompleteAvatarContainer(data, declaredMime)) return { error: 'invalid_avatar' };
+  const inputOptions = {
+    limitInputPixels: AVATAR_MAX_PIXELS,
+    failOn: 'error',
+    sequentialRead: true,
+    animated: false,
+  };
+  let meta;
+  try {
+    meta = await sharp(data, inputOptions).metadata();
+  } catch (_) {
+    return { error: 'invalid_avatar' };
+  }
+  const width = Number(meta && meta.width) || 0;
+  const height = Number(meta && meta.height) || 0;
+  const formatMime =
+    meta && meta.format === 'png'
+      ? 'image/png'
+      : meta && meta.format === 'jpeg'
+        ? 'image/jpeg'
+        : null;
+  if (
+    formatMime !== declaredMime ||
+    width <= 0 ||
+    height <= 0 ||
+    width > AVATAR_MAX_SIDE ||
+    height > AVATAR_MAX_SIDE ||
+    width * height > AVATAR_MAX_PIXELS
+  ) {
+    return { error: 'invalid_avatar' };
+  }
+  for (const size of AVATAR_OUTPUT_SIZES) {
+    for (const quality of AVATAR_OUTPUT_QUALITIES) {
+      try {
+        const out = await sharp(data, inputOptions)
+          .rotate()
+          .resize(size, size, { fit: 'cover', position: 'centre' })
+          .flatten({ background: '#ffffff' })
+          .jpeg({ quality, mozjpeg: true })
+          .toBuffer();
+        if (out.length > 0 && out.length <= AVATAR_MAX_BYTES) {
+          return { data: out, mime: AVATAR_OUTPUT_MIME, size: out.length };
+        }
+      } catch (_) {
+        // 解码失败与声明的格式一致无关：一律按坏图拒绝，不保留半成品。
+        return { error: 'invalid_avatar' };
+      }
+    }
+  }
+  return { error: 'avatar_too_large' };
+}
+
 router.post(
   '/me/avatar',
   avatarLimiter,
@@ -1373,10 +1472,14 @@ router.post(
     if (imageBase64.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(imageBase64)) {
       return fail(res, 400, 'invalid_avatar');
     }
-    const data = Buffer.from(imageBase64, 'base64');
-    if (data.length === 0) return fail(res, 400, 'invalid_avatar');
-    if (data.length > AVATAR_MAX_BYTES) return fail(res, 400, 'avatar_too_large');
-    if (sniffAvatarMime(data) !== mime) return fail(res, 400, 'invalid_avatar');
+    const raw = Buffer.from(imageBase64, 'base64');
+    if (raw.length === 0) return fail(res, 400, 'invalid_avatar');
+    if (raw.length > AVATAR_MAX_BYTES) return fail(res, 400, 'avatar_too_large');
+    if (sniffAvatarMime(raw) !== mime) return fail(res, 400, 'invalid_avatar');
+    const normalized = await normalizeAvatarImage(raw, mime);
+    if (normalized.error) return fail(res, 400, normalized.error);
+    const data = normalized.data;
+    const storedMime = normalized.mime;
 
     const db = getDb();
     const account = getAccountById(req.account.id);
@@ -1394,7 +1497,7 @@ router.post(
            data = excluded.data,
            version = excluded.version,
            updated_at = excluded.updated_at`,
-      ).run(account.id, mime, data, nextVersion, now);
+      ).run(account.id, storedMime, data, nextVersion, now);
       db.prepare('UPDATE accounts SET avatar_version = ?, updated_at = ? WHERE id = ?').run(
         nextVersion,
         now,
@@ -1405,7 +1508,7 @@ router.post(
         event: 'avatar_updated',
         ip: security.clientIp(req),
         userAgent: req.headers['user-agent'],
-        detail: { mime, size: data.length },
+        detail: { mime: storedMime, size: data.length },
       });
       db.exec('COMMIT');
     } catch (e) {
@@ -1416,7 +1519,7 @@ router.post(
       }
       throw e;
     }
-    return ok(res, 200, { avatarVersion: nextVersion, mime, size: data.length });
+    return ok(res, 200, { avatarVersion: nextVersion, mime: storedMime, size: data.length });
   }),
 );
 
