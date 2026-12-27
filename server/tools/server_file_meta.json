@@ -72,8 +72,8 @@
     "date": "2026-10-31"
   },
   "lib/routes/account.js": {
-    "fileVersion": 12,
-    "hash": "b514f8a04d446b0563a23de48a605b51b21bac96c41a6dc2c3425421b7f9bf11",
+    "fileVersion": 13,
+    "hash": "96d5a841f7283b2b4e6d16a317c9f8956388e6b12f724b73b37567d3b4c0fbee",
     "version": "v1.6.13",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
@@ -136,8 +136,8 @@
     "date": "2026-12-26"
   },
   "lib/account/db.js": {
-    "fileVersion": 4,
-    "hash": "4532b2ed1cd5c7b79bbee36e1b7761b90aeae32a9b31df7248550eb84f65c4c2",
+    "fileVersion": 6,
+    "hash": "ac4e5f7d21fc8e083137689aa9cb33f4a7619a31355522e56833f94bb343ae97",
     "version": "v1.6.13",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",

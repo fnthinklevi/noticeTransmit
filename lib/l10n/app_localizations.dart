@@ -13657,6 +13657,66 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'读取图片失败，请重试'**
   String get accountAvatarReadFailed;
+
+  /// No description provided for @accountReportIntervalTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'上报频率'**
+  String get accountReportIntervalTitle;
+
+  /// No description provided for @accountReportIntervalDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'App 存活且开启状态可见时按此间隔上报，可调 30 秒至 60 分钟'**
+  String get accountReportIntervalDesc;
+
+  /// No description provided for @accountReportIntervalUnitSecond.
+  ///
+  /// In zh, this message translates to:
+  /// **'秒'**
+  String get accountReportIntervalUnitSecond;
+
+  /// No description provided for @accountReportIntervalUnitMinute.
+  ///
+  /// In zh, this message translates to:
+  /// **'分钟'**
+  String get accountReportIntervalUnitMinute;
+
+  /// No description provided for @accountReportIntervalSave.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存频率'**
+  String get accountReportIntervalSave;
+
+  /// No description provided for @accountReportIntervalSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'上报频率已保存并生效'**
+  String get accountReportIntervalSaved;
+
+  /// No description provided for @accountReportNowButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'立即上报'**
+  String get accountReportNowButton;
+
+  /// No description provided for @accountReportNowDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'已立即上报一次设备状态'**
+  String get accountReportNowDone;
+
+  /// No description provided for @accountReportNowSkipped.
+  ///
+  /// In zh, this message translates to:
+  /// **'本次未上报：请开启「允许查看设备状态」或检查本机地址码'**
+  String get accountReportNowSkipped;
+
+  /// No description provided for @accountErrorInvalidReportInterval.
+  ///
+  /// In zh, this message translates to:
+  /// **'上报间隔需为 30 到 3600 秒之间的整数'**
+  String get accountErrorInvalidReportInterval;
 }
 
 class _AppLocalizationsDelegate

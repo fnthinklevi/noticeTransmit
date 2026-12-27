@@ -489,7 +489,7 @@ describe('设备状态上报与快照', () => {
     };
     let res = await post('/api/account/devices/status', signStatus(device, status1));
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ ok: true, stored: true });
+    expect(res.body).toEqual({ ok: true, stored: true, reportIntervalSec: 60 });
 
     let list = await user.agent.get('/api/account/devices').set('X-Forwarded-For', newIp());
     expect(list.body.devices[0].status).toBeTruthy();

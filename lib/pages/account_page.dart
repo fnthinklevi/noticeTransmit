@@ -80,6 +80,11 @@ class _AccountPageState extends State<AccountPage> {
   bool _bindStatusVisible = true;
   bool _bindSameAccountL1 = false;
   bool _bindArchiveEnabled = false;
+  final TextEditingController _reportIntervalController =
+      TextEditingController();
+  final FocusNode _reportIntervalFocusNode = FocusNode();
+  bool _reportIntervalInMinutes = true;
+  bool _intervalBusy = false;
   bool _showConfirmations = false;
   String? _localAddressLabel;
   String? _loadedBindingAddress;
@@ -100,7 +105,18 @@ class _AccountPageState extends State<AccountPage> {
     _bindArchiveEnabled = _service.binding?.archiveEnabled ?? false;
     _aliasController.text = _service.binding?.alias ?? '';
     _loadedBindingAddress = _service.binding?.addressCode;
+    _setReportIntervalField(
+      _service.binding?.reportIntervalSec ?? defaultStatusReportIntervalSec,
+    );
     unawaited(_bootstrap());
+  }
+
+  void _setReportIntervalField(int seconds) {
+    final inMinutes = seconds % 60 == 0;
+    _reportIntervalInMinutes = inMinutes;
+    _reportIntervalController.text = inMinutes
+        ? '${seconds ~/ 60}'
+        : '$seconds';
   }
 
   @override
@@ -112,6 +128,8 @@ class _AccountPageState extends State<AccountPage> {
     _forgotEmailController.dispose();
     _bindAddressController.dispose();
     _aliasController.dispose();
+    _reportIntervalFocusNode.dispose();
+    _reportIntervalController.dispose();
     super.dispose();
   }
 
@@ -124,6 +142,7 @@ class _AccountPageState extends State<AccountPage> {
       _bindStatusVisible = current.statusVisible;
       _bindSameAccountL1 = current.sameAccountL1;
       _bindArchiveEnabled = current.archiveEnabled;
+      _setReportIntervalField(current.reportIntervalSec);
       unawaited(_loadLocalAddress());
     } else if (current == null && _loadedBindingAddress != null) {
       _loadedBindingAddress = null;
@@ -131,6 +150,9 @@ class _AccountPageState extends State<AccountPage> {
       _bindSameAccountL1 = false;
       _bindArchiveEnabled = false;
       _showConfirmations = false;
+    }
+    if (current != null && !_reportIntervalFocusNode.hasFocus) {
+      _setReportIntervalField(current.reportIntervalSec);
     }
     setState(() {});
   }
@@ -827,6 +849,7 @@ class _AccountPageState extends State<AccountPage> {
       'invalid_address_code' => l10n.accountErrorInvalidAddress,
       'local_address_mismatch' => l10n.accountErrorLocalMismatch,
       'invalid_alias' => l10n.accountErrorInvalidAlias,
+      'invalid_report_interval' => l10n.accountErrorInvalidReportInterval,
       'signing_unavailable' => l10n.accountErrorSigning,
       'device_bound_elsewhere' => l10n.accountErrorBoundElsewhere,
       'device_not_bound' => l10n.accountErrorNotBound,
@@ -1004,6 +1027,188 @@ class _AccountPageState extends State<AccountPage> {
           borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: AppColors.blue),
         ),
+      ),
+    );
+  }
+
+  void _toggleReportUnit(bool inMinutes) {
+    final current = num.tryParse(_reportIntervalController.text.trim());
+    setState(() {
+      _reportIntervalInMinutes = inMinutes;
+      if (current != null && current.isFinite) {
+        if (inMinutes) {
+          final sec = current.round();
+          _reportIntervalController.text = sec % 60 == 0
+              ? '${sec ~/ 60}'
+              : (sec / 60).toStringAsFixed(2);
+        } else {
+          _reportIntervalController.text = (current * 60).round().toString();
+        }
+      }
+    });
+  }
+
+  Future<void> _saveReportInterval() async {
+    if (_intervalBusy) return;
+    final l10n = AppLocalizations.of(context);
+    final raw = _reportIntervalController.text.trim();
+    final numVal = num.tryParse(raw);
+    final secDouble = numVal == null
+        ? null
+        : numVal * (_reportIntervalInMinutes ? 60 : 1);
+    if (secDouble == null ||
+        !secDouble.isFinite ||
+        secDouble != secDouble.roundToDouble() ||
+        validStatusReportIntervalSec(secDouble.toInt()) == null) {
+      setState(() {
+        _bindError = l10n.accountErrorInvalidReportInterval;
+        _bindInfo = null;
+      });
+      return;
+    }
+    final sec = secDouble.toInt();
+    setState(() {
+      _intervalBusy = true;
+      _bindError = null;
+      _bindInfo = null;
+    });
+    try {
+      await _service.setStatusReportInterval(sec);
+      if (!mounted) return;
+      setState(() {
+        _intervalBusy = false;
+        _setReportIntervalField(sec);
+        _bindInfo = l10n.accountReportIntervalSaved;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _intervalBusy = false;
+        _bindError = _errorText(l10n, e);
+      });
+    }
+  }
+
+  Future<void> _reportStatusOnce() async {
+    if (_intervalBusy) return;
+    final l10n = AppLocalizations.of(context);
+    setState(() {
+      _intervalBusy = true;
+      _bindError = null;
+      _bindInfo = null;
+    });
+    try {
+      final result = await _service.reportStatusNow();
+      if (!mounted) return;
+      setState(() {
+        _intervalBusy = false;
+        if (result.sent) {
+          _bindInfo = l10n.accountReportNowDone;
+        } else {
+          _bindInfo = null;
+          _bindError = _service.lastStatusError != null
+              ? l10n.accountStatusError(_service.lastStatusError!)
+              : l10n.accountReportNowSkipped;
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _intervalBusy = false;
+        _bindError = _errorText(l10n, e);
+      });
+    }
+  }
+
+  Widget _buildReportIntervalSettings(AppLocalizations l10n) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l10n.accountReportIntervalTitle,
+            style: TextStyle(
+              fontSize: 14,
+              color: AppColors.primaryLabel(context),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            l10n.accountReportIntervalDesc,
+            style: TextStyle(
+              fontSize: 12,
+              height: 1.4,
+              color: AppColors.secondaryLabel(context),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: _textField(
+                  keyName: 'account-report-interval-input',
+                  controller: _reportIntervalController,
+                  hint: _reportIntervalInMinutes
+                      ? l10n.accountReportIntervalUnitMinute
+                      : l10n.accountReportIntervalUnitSecond,
+                  keyboardType: TextInputType.number,
+                  enabled: !_intervalBusy,
+                  onSubmitted: (_) => unawaited(_saveReportInterval()),
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 132,
+                child: CupertinoSegmentedControl<bool>(
+                  key: const ValueKey('account-report-interval-unit'),
+                  groupValue: _reportIntervalInMinutes,
+                  onValueChanged: _intervalBusy
+                      ? (_) {}
+                      : (bool v) => _toggleReportUnit(v),
+                  children: <bool, Widget>{
+                    false: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Text(
+                        l10n.accountReportIntervalUnitSecond,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                    true: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Text(
+                        l10n.accountReportIntervalUnitMinute,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  },
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              FnthinkFilledAction(
+                key: const ValueKey('account-report-interval-save'),
+                label: l10n.accountReportIntervalSave,
+                onPressed: _intervalBusy
+                    ? null
+                    : () => unawaited(_saveReportInterval()),
+              ),
+              FnthinkInlineAction(
+                key: const ValueKey('account-report-now-button'),
+                label: l10n.accountReportNowButton,
+                onPressed: _intervalBusy
+                    ? null
+                    : () => unawaited(_reportStatusOnce()),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -1471,6 +1676,7 @@ class _AccountPageState extends State<AccountPage> {
             ? null
             : (value) => setState(() => _bindSameAccountL1 = value),
       ),
+      _buildReportIntervalSettings(l10n),
       _switchRow(
         keyName: 'account-bind-archive-enabled',
         title: l10n.accountBindArchiveEnabled,

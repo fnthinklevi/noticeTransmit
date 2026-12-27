@@ -179,6 +179,25 @@ class FnthinkAccountSession {
 }
 
 /// 本机设备绑定到某账号的本地记录（只保留页面展示与状态上报需要的字段）。
+const int defaultStatusReportIntervalSec = 60;
+const int minStatusReportIntervalSec = 30;
+const int maxStatusReportIntervalSec = 3600;
+
+int? validStatusReportIntervalSec(Object? raw) {
+  final int n;
+  if (raw is int) {
+    n = raw;
+  } else if (raw is double && raw.isFinite && raw == raw.roundToDouble()) {
+    n = raw.toInt();
+  } else {
+    return null;
+  }
+  if (n < minStatusReportIntervalSec || n > maxStatusReportIntervalSec) {
+    return null;
+  }
+  return n;
+}
+
 class FnthinkAccountBinding {
   const FnthinkAccountBinding({
     required this.site,
@@ -191,6 +210,7 @@ class FnthinkAccountBinding {
     required this.archiveEnabled,
     required this.boundAtMs,
     this.trusted = false,
+    this.reportIntervalSec = defaultStatusReportIntervalSec,
   });
 
   final FnthinkAccountSite site;
@@ -206,6 +226,9 @@ class FnthinkAccountBinding {
   /// 第三期：本机是否为当前账号的「可信设备」（可签批网页敏感操作）。
   final bool trusted;
 
+  /// 本机状态上报间隔（秒，30–3600），由云端保存并在设备上报/轮询响应中下发。
+  final int reportIntervalSec;
+
   bool belongsTo(FnthinkAccountSite site, String accountId) =>
       accountId.isNotEmpty && this.site == site && this.accountId == accountId;
 
@@ -217,6 +240,7 @@ class FnthinkAccountBinding {
     int? boundAtMs,
     String? accountUsername,
     bool? trusted,
+    int? reportIntervalSec,
   }) => FnthinkAccountBinding(
     site: site,
     accountId: accountId,
@@ -228,6 +252,7 @@ class FnthinkAccountBinding {
     archiveEnabled: archiveEnabled ?? this.archiveEnabled,
     boundAtMs: boundAtMs ?? this.boundAtMs,
     trusted: trusted ?? this.trusted,
+    reportIntervalSec: reportIntervalSec ?? this.reportIntervalSec,
   );
 
   Map<String, Object?> toJson() => {
@@ -241,6 +266,7 @@ class FnthinkAccountBinding {
     'archiveEnabled': archiveEnabled,
     'boundAtMs': boundAtMs,
     'trusted': trusted,
+    'reportIntervalSec': reportIntervalSec,
   };
 
   static FnthinkAccountBinding? fromJson(Object? raw) {
@@ -260,6 +286,9 @@ class FnthinkAccountBinding {
       archiveEnabled: map['archiveEnabled'] == true,
       boundAtMs: (map['boundAtMs'] as num?)?.toInt() ?? 0,
       trusted: map['trusted'] == true,
+      reportIntervalSec:
+          validStatusReportIntervalSec(map['reportIntervalSec']) ??
+          defaultStatusReportIntervalSec,
     );
   }
 }
@@ -277,6 +306,7 @@ class FnthinkAccountDevice {
     required this.archiveEnabled,
     this.lastSeenAtMs,
     this.boundAtMs,
+    this.reportIntervalSec = defaultStatusReportIntervalSec,
   });
 
   final String addressCode;
@@ -289,6 +319,7 @@ class FnthinkAccountDevice {
   final bool archiveEnabled;
   final int? lastSeenAtMs;
   final int? boundAtMs;
+  final int reportIntervalSec;
 
   factory FnthinkAccountDevice.fromJson(Map<String, Object?> json) =>
       FnthinkAccountDevice(
@@ -300,6 +331,9 @@ class FnthinkAccountDevice {
         statusVisible: json['statusVisible'] != false,
         sameAccountL1: json['sameAccountL1'] == true,
         archiveEnabled: json['archiveEnabled'] == true,
+        reportIntervalSec:
+            validStatusReportIntervalSec(json['reportIntervalSec']) ??
+            defaultStatusReportIntervalSec,
         lastSeenAtMs: (json['lastSeenAt'] as num?)?.toInt(),
         boundAtMs: (json['boundAt'] as num?)?.toInt(),
       );
@@ -576,6 +610,7 @@ class FnthinkAccountService extends ChangeNotifier {
   final Map<FnthinkAccountSite, FnthinkAccountSession> _sessions = {};
   FnthinkAccountBinding? _binding;
   Timer? _reportTimer;
+  int? _runningReportIntervalSec;
   bool _reportInFlight = false;
   DateTime? _lastStatusReportAt;
   String? _lastStatusError;
@@ -619,6 +654,9 @@ class FnthinkAccountService extends ChangeNotifier {
   FnthinkAccountBinding? get storedBinding => _binding;
 
   DateTime? get lastStatusReportAt => _lastStatusReportAt;
+  int get currentAutoReportIntervalSec =>
+      validStatusReportIntervalSec(binding?.reportIntervalSec) ??
+      defaultStatusReportIntervalSec;
   String? get lastStatusError => _lastStatusError;
   bool get autoReportRunning => _reportTimer != null;
   List<FnthinkTrustedConfirmation> get pendingConfirmations =>
@@ -1313,6 +1351,7 @@ class FnthinkAccountService extends ChangeNotifier {
           statusVisible: matched.statusVisible,
           sameAccountL1: matched.sameAccountL1,
           archiveEnabled: matched.archiveEnabled,
+          reportIntervalSec: matched.reportIntervalSec,
           boundAtMs: matched.boundAtMs ?? existing?.boundAtMs ?? 0,
           trusted: matched.role == 'trusted',
         );
@@ -1335,6 +1374,7 @@ class FnthinkAccountService extends ChangeNotifier {
         a.statusVisible == b.statusVisible &&
         a.sameAccountL1 == b.sameAccountL1 &&
         a.archiveEnabled == b.archiveEnabled &&
+        a.reportIntervalSec == b.reportIntervalSec &&
         a.trusted == b.trusted &&
         a.boundAtMs == b.boundAtMs;
   }
@@ -1415,6 +1455,10 @@ class FnthinkAccountService extends ChangeNotifier {
       archiveEnabled: deviceMap['archiveEnabled'] is bool
           ? deviceMap['archiveEnabled'] as bool
           : archiveEnabled,
+      reportIntervalSec:
+          validStatusReportIntervalSec(deviceMap['reportIntervalSec']) ??
+          _binding?.reportIntervalSec ??
+          defaultStatusReportIntervalSec,
       boundAtMs: (deviceMap['boundAt'] as num?)?.toInt() ?? nowMs,
       trusted: deviceMap['role'] == 'trusted',
     );
@@ -1688,6 +1732,9 @@ class FnthinkAccountService extends ChangeNotifier {
           'ts': ts,
           'signature': signature,
         },
+      );
+      await _applyLocalReportIntervalSec(
+        validStatusReportIntervalSec(response.json['reportIntervalSec']),
       );
       _lastRequestPollError = null;
       final rawList = response.json['requests'];
@@ -2094,6 +2141,9 @@ class FnthinkAccountService extends ChangeNotifier {
           'signature': signature,
         },
       );
+      await _applyLocalReportIntervalSec(
+        validStatusReportIntervalSec(response.json['reportIntervalSec']),
+      );
       _lastStatusReportAt = _now();
       _lastStatusError = null;
       notifyListeners();
@@ -2114,16 +2164,59 @@ class FnthinkAccountService extends ChangeNotifier {
     }
   }
 
+  /// 设置本机状态上报间隔（秒，30–3600 整数）：先写云端设备记录，成功后更新本地定时器周期。
+  Future<void> setStatusReportInterval(int seconds) async {
+    if (validStatusReportIntervalSec(seconds) == null) {
+      throw const FnthinkAccountException('invalid_report_interval');
+    }
+    final current = session;
+    if (current == null) {
+      throw const FnthinkAccountException('unauthorized');
+    }
+    final currentBinding = binding;
+    if (currentBinding == null) {
+      throw const FnthinkAccountException('device_not_bound');
+    }
+    await _request(
+      current.site,
+      'PATCH',
+      '/devices/${currentBinding.addressCode}/report-interval',
+      body: {'reportIntervalSec': seconds},
+    );
+    final latest = _binding;
+    if (latest != null) {
+      await _saveBinding(latest.copyWith(reportIntervalSec: seconds));
+    }
+  }
+
+  Future<bool> _applyLocalReportIntervalSec(int? sec) async {
+    if (sec == null ||
+        sec < minStatusReportIntervalSec ||
+        sec > maxStatusReportIntervalSec) {
+      return false;
+    }
+    final current = _binding;
+    if (current == null || current.reportIntervalSec == sec) return false;
+    await _saveBinding(current.copyWith(reportIntervalSec: sec));
+    return true;
+  }
+
   void _syncAutoReport() {
     final shouldRun =
         _initialized && isLoggedIn && binding?.statusVisible == true;
     if (shouldRun) {
-      _reportTimer ??= Timer.periodic(autoReportInterval, (_) {
-        unawaited(_autoReportTick());
-      });
+      final int sec = currentAutoReportIntervalSec;
+      if (_reportTimer == null || _runningReportIntervalSec != sec) {
+        _reportTimer?.cancel();
+        _runningReportIntervalSec = sec;
+        _reportTimer = Timer.periodic(Duration(seconds: sec), (_) {
+          unawaited(_autoReportTick());
+        });
+      }
     } else {
       _reportTimer?.cancel();
       _reportTimer = null;
+      _runningReportIntervalSec = null;
     }
     _syncPhase3Timers();
   }
@@ -2206,6 +2299,7 @@ class FnthinkAccountService extends ChangeNotifier {
   void dispose() {
     _reportTimer?.cancel();
     _reportTimer = null;
+    _runningReportIntervalSec = null;
     _confirmationTimer?.cancel();
     _confirmationTimer = null;
     _requestPollTimer?.cancel();

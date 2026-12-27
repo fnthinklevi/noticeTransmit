@@ -4431,5 +4431,15 @@
   "accountAvatarInvalid": "Invalid or corrupted avatar image",
   "accountAvatarTooLarge": "Avatar image is too large to compress under 64 KB. Try a simpler image.",
   "accountAvatarNotSet": "No avatar has been set",
-  "accountAvatarReadFailed": "Could not read the image. Try again."
+  "accountAvatarReadFailed": "Could not read the image. Try again.",
+  "accountReportIntervalTitle": "Report interval",
+  "accountReportIntervalDesc": "Reported while the app is alive and status visibility is on; adjustable from 30 seconds to 60 minutes",
+  "accountReportIntervalUnitSecond": "sec",
+  "accountReportIntervalUnitMinute": "min",
+  "accountReportIntervalSave": "Save interval",
+  "accountReportIntervalSaved": "Report interval saved and applied",
+  "accountReportNowButton": "Report now",
+  "accountReportNowDone": "Device status reported now",
+  "accountReportNowSkipped": "Not reported: enable status visibility and check this device's address code",
+  "accountErrorInvalidReportInterval": "Report interval must be an integer between 30 and 3600 seconds"
 }

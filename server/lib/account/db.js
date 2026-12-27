@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/account/db.js
- * @fileVersion 4
+ * @fileVersion 6
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -114,6 +114,7 @@ CREATE TABLE IF NOT EXISTS account_devices (
   display_name TEXT NOT NULL DEFAULT '',
   role TEXT NOT NULL DEFAULT 'owner',
   status_visible INTEGER NOT NULL DEFAULT 1,
+  status_report_interval_sec INTEGER NOT NULL DEFAULT 60,
   same_account_l1 INTEGER NOT NULL DEFAULT 0,
   archive_enabled INTEGER NOT NULL DEFAULT 0,
   bound_at INTEGER NOT NULL,
@@ -246,6 +247,13 @@ function getDb() {
   const accountColumns = db.prepare('PRAGMA table_info(accounts)').all();
   if (!accountColumns.some((column) => column.name === 'avatar_version')) {
     db.exec('ALTER TABLE accounts ADD COLUMN avatar_version INTEGER NOT NULL DEFAULT 0');
+  }
+  // 老库增量补列（只向前兼容，不重建表、不动历史行）：状态上报间隔秒数，默认 60 秒保持原行为。
+  const deviceColumns = db.prepare('PRAGMA table_info(account_devices)').all();
+  if (!deviceColumns.some((column) => column.name === 'status_report_interval_sec')) {
+    db.exec(
+      'ALTER TABLE account_devices ADD COLUMN status_report_interval_sec INTEGER NOT NULL DEFAULT 60',
+    );
   }
   return db;
 }

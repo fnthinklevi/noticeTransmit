@@ -181,6 +181,8 @@ async function bootDashboard({
   avatarEncode,
   onConfirm,
   extraGlobals,
+  onUpdateInterval,
+  onRefreshDevices,
 } = {}) {
   const app = new FakeElement('div');
   app.id = 'app';
@@ -357,7 +359,26 @@ async function bootDashboard({
     } else if (url.startsWith('/api/account/totp/setup') && onTotpSetup) {
       const res = await onTotpSetup();
       body = { ok: true, ...(res || {}) };
-    } else if (url.startsWith('/api/account/devices')) {
+    } else if (
+      url.startsWith('/api/account/devices/') &&
+      url.endsWith('/report-interval') &&
+      (opts.method || 'GET') === 'PATCH'
+    ) {
+      const parsed = opts.body ? JSON.parse(opts.body) : {};
+      const custom = onUpdateInterval ? await onUpdateInterval(parsed) : null;
+      if (custom) {
+        return {
+          ok: custom.status >= 200 && custom.status < 300,
+          status: custom.status,
+          json: async () => custom.body,
+        };
+      }
+      const code = decodeURIComponent(url.split('/api/account/devices/')[1].split('/')[0]);
+      const dev = serverState.devices.find((d) => d.addressCode === code);
+      if (dev) dev.reportIntervalSec = parsed.reportIntervalSec;
+      body = { ok: true, addressCode: code, reportIntervalSec: parsed.reportIntervalSec };
+    } else if (url.startsWith('/api/account/devices') && (opts.method || 'GET') === 'GET') {
+      if (onRefreshDevices) await onRefreshDevices(serverState);
       body = { ok: true, devices: serverState.devices, serverTime: Date.now() };
     } else if (url.startsWith('/api/account/archive/status')) {
       body = {
@@ -1508,5 +1529,212 @@ describe('官网个人中心头像展示、压缩与上传/恢复默认', () => 
     fileInput3.listeners.change[0]();
     await waitFor(() => app.textContent.includes('所选图片超过 10MB'), 'avatar file too large');
     expect(uploads).toHaveLength(1);
+  });
+});
+
+describe('设备状态上报频率自定义与立即刷新（网页个人中心）', () => {
+  test('展示当前上报频率（默认 1 分钟），立即刷新原地更新快照且不清空改密与备注草稿', async () => {
+    const { app, body, fetchCalls } = await bootDashboard({
+      initialRequests: [],
+      initialDevices: [
+        {
+          addressCode: 'DEVADDRESSCODE0001',
+          displayName: '小米15',
+          boundAt: 1700000000000,
+          role: 'owner',
+          statusVisible: true,
+          reportIntervalSec: 60,
+          status: {
+            updatedAt: 1798305000000,
+            data: { batteryLevel: 80, capturedAtMs: 1798305000000 },
+          },
+        },
+      ],
+    });
+
+    const intervalInput = findAll(body, (el) => el.className === 'snapshot-report-input')[0];
+    const unitSelect = findAll(body, (el) => el.className === 'snapshot-report-unit')[0];
+    expect(intervalInput.value).toBe('1');
+    expect(unitSelect.value).toBe('min');
+
+    // 在改密框与备注框填草稿，验证刷新后不被整页 render 冲掉
+    const pwdFieldInputs = findAll(
+      body,
+      (el) => el.localName === 'input' && el.type === 'password',
+    );
+    const draftPw = pwdFieldInputs[1];
+    draftPw.value = 'DraftPass123';
+    const aliasInput = findAll(
+      body,
+      (el) => el.getAttribute && el.getAttribute('maxlength') === '40',
+    )[0];
+    aliasInput.value = '还没保存的备注';
+
+    const refreshBtn = findAll(
+      body,
+      (el) => el.dataset && el.dataset.action === 'refresh-snapshot',
+    )[0];
+    expect(refreshBtn).toBeTruthy();
+    expect(refreshBtn.textContent).toBe('立即刷新');
+    await refreshBtn.listeners.click[0]();
+    await waitFor(
+      () =>
+        refreshBtn.disabled === false &&
+        findAll(body, (el) => el.className === 'snapshot-feedback notice ok')[0].hidden === false,
+      'refresh done',
+    );
+
+    expect(draftPw.value).toBe('DraftPass123');
+    expect(aliasInput.value).toBe('还没保存的备注');
+    const getDeviceCalls = fetchCalls.filter(
+      (c) => c.url.startsWith('/api/account/devices') && c.method === 'GET',
+    );
+    expect(getDeviceCalls.length).toBeGreaterThanOrEqual(2);
+  });
+
+  test('点击立即刷新拉取新上报数据并更新电量与「更新于」行，英文界面同样生效', async () => {
+    let bump = false;
+    const { body, langToggle } = await bootDashboard({
+      initialRequests: [],
+      initialDevices: [
+        {
+          addressCode: 'DEVADDRESSCODE0001',
+          displayName: 'PhoneA',
+          boundAt: 1700000000000,
+          role: 'owner',
+          statusVisible: true,
+          reportIntervalSec: 300,
+          status: {
+            updatedAt: 1798305000000,
+            data: { batteryLevel: 50, capturedAtMs: 1798305000000 },
+          },
+        },
+      ],
+      onRefreshDevices: async (st) => {
+        if (bump) {
+          st.devices[0].status = {
+            updatedAt: Date.now(),
+            data: { batteryLevel: 93, capturedAtMs: Date.now() },
+          };
+          st.devices[0].reportIntervalSec = 600;
+        }
+      },
+    });
+    const initialSnap = findAll(body, (el) => el.className === 'snapshot')[0];
+    expect(initialSnap.textContent).toContain('50%');
+
+    bump = true;
+    const refreshBtn = findAll(
+      body,
+      (el) => el.dataset && el.dataset.action === 'refresh-snapshot',
+    )[0];
+    await refreshBtn.listeners.click[0]();
+    await waitFor(
+      () => findAll(body, (el) => el.className === 'snapshot')[0].textContent.includes('93%'),
+      'new battery',
+    );
+    const snapText = findAll(body, (el) => el.className === 'snapshot')[0].textContent;
+    expect(snapText).toContain('更新于');
+    // 用户输入了一半未保存的频率值时，后台刷新不覆盖正在输入的数字
+    const intervalInput = findAll(body, (el) => el.className === 'snapshot-report-input')[0];
+    intervalInput.value = '45';
+    await intervalInput.listeners.input[0]();
+    await refreshBtn.listeners.click[0]();
+    await waitFor(
+      () =>
+        findAll(body, (el) => el.className === 'snapshot-feedback notice ok')[0].hidden === false,
+      'second refresh',
+    );
+    expect(intervalInput.value).toBe('45');
+
+    // 切英文界面验证英文标签与提示
+    await langToggle.listeners.click[0]();
+    await waitFor(
+      () =>
+        findAll(body, (el) => el.dataset && el.dataset.action === 'refresh-snapshot').length > 0 &&
+        findAll(body, (el) => el.dataset.action === 'refresh-snapshot')[0].textContent ===
+          'Refresh now',
+      'en refresh btn',
+    );
+    expect(findAll(body, (el) => el.className === 'snapshot-report-label')[0].textContent).toBe(
+      'Report interval',
+    );
+  });
+
+  test('自定义上报频率：分钟/秒换算提交到服务端，越界值本地拦截不发请求并给中英错误提示', async () => {
+    const { body, langToggle, fetchCalls } = await bootDashboard({ initialRequests: [] });
+
+    const getForm = () => findAll(body, (el) => el.className === 'snapshot-report-bar')[0];
+    const getInput = () => findAll(body, (el) => el.className === 'snapshot-report-input')[0];
+    const getUnit = () => findAll(body, (el) => el.className === 'snapshot-report-unit')[0];
+
+    // 提交 30 秒
+    getInput().value = '30';
+    getUnit().value = 'sec';
+    await getForm().listeners.submit[0]({ preventDefault: () => {} });
+    await waitFor(
+      () =>
+        findAll(body, (el) => el.className === 'snapshot-feedback notice ok')[0].hidden === false,
+      'save 30s',
+    );
+    let patchCalls = fetchCalls.filter(
+      (c) => c.method === 'PATCH' && c.url.endsWith('/report-interval'),
+    );
+    expect(patchCalls).toHaveLength(1);
+    expect(JSON.parse(patchCalls[0].body)).toEqual({ reportIntervalSec: 30 });
+
+    // 输入 2.5 分钟 -> 150 秒（非整分钟显示成秒）
+    getInput().value = '2.5';
+    getUnit().value = 'min';
+    await getForm().listeners.submit[0]({ preventDefault: () => {} });
+    await waitFor(
+      () =>
+        fetchCalls.filter((c) => c.method === 'PATCH' && c.url.endsWith('/report-interval'))
+          .length === 2,
+      'save 2.5m',
+    );
+    patchCalls = fetchCalls.filter(
+      (c) => c.method === 'PATCH' && c.url.endsWith('/report-interval'),
+    );
+    expect(JSON.parse(patchCalls[1].body)).toEqual({ reportIntervalSec: 150 });
+
+    // 越界：10 秒拦截、不发 PATCH，界面显示中文错误
+    getInput().value = '10';
+    getUnit().value = 'sec';
+    await getForm().listeners.submit[0]({ preventDefault: () => {} });
+    expect(
+      fetchCalls.filter((c) => c.method === 'PATCH' && c.url.endsWith('/report-interval')),
+    ).toHaveLength(2);
+    const errBoxZh = findAll(
+      body,
+      (el) =>
+        el.className === 'form-error notice error' &&
+        !el.hidden &&
+        el.textContent.includes('30 到 3600'),
+    )[0];
+    expect(errBoxZh).toBeTruthy();
+
+    // 切英文再触发 500 分钟越界 -> 英文提示
+    await langToggle.listeners.click[0]();
+    await waitFor(
+      () => findAll(body, (el) => el.className === 'snapshot-report-bar').length > 0,
+      'en form',
+    );
+    findAll(body, (el) => el.className === 'snapshot-report-input')[0].value = '500';
+    findAll(body, (el) => el.className === 'snapshot-report-unit')[0].value = 'min';
+    await findAll(body, (el) => el.className === 'snapshot-report-bar')[0].listeners.submit[0]({
+      preventDefault: () => {},
+    });
+    const errBoxEn = findAll(
+      body,
+      (el) =>
+        el.className === 'form-error notice error' &&
+        !el.hidden &&
+        el.textContent.includes('between 30 and 3600'),
+    )[0];
+    expect(errBoxEn).toBeTruthy();
+    expect(
+      fetchCalls.filter((c) => c.method === 'PATCH' && c.url.endsWith('/report-interval')),
+    ).toHaveLength(2);
   });
 });

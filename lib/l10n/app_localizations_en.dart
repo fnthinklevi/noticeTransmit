@@ -8175,4 +8175,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountAvatarReadFailed => 'Could not read the image. Try again.';
+
+  @override
+  String get accountReportIntervalTitle => 'Report interval';
+
+  @override
+  String get accountReportIntervalDesc =>
+      'Reported while the app is alive and status visibility is on; adjustable from 30 seconds to 60 minutes';
+
+  @override
+  String get accountReportIntervalUnitSecond => 'sec';
+
+  @override
+  String get accountReportIntervalUnitMinute => 'min';
+
+  @override
+  String get accountReportIntervalSave => 'Save interval';
+
+  @override
+  String get accountReportIntervalSaved => 'Report interval saved and applied';
+
+  @override
+  String get accountReportNowButton => 'Report now';
+
+  @override
+  String get accountReportNowDone => 'Device status reported now';
+
+  @override
+  String get accountReportNowSkipped =>
+      'Not reported: enable status visibility and check this device\'s address code';
+
+  @override
+  String get accountErrorInvalidReportInterval =>
+      'Report interval must be an integer between 30 and 3600 seconds';
 }

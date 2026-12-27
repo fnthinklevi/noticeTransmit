@@ -146,6 +146,16 @@
       neverSeen: '暂无在线记录',
       snapshot: '最新状态',
       snapshotEmpty: '尚未收到状态上报。',
+      reportIntervalLabel: '上报频率',
+      reportIntervalUnitSec: '秒',
+      reportIntervalUnitMin: '分钟',
+      reportIntervalApply: '应用',
+      reportIntervalHint: '可设 30 秒至 60 分钟；改频后手机在下次上报或快捷轮询（约 30 秒内）同步新频率。',
+      reportIntervalHintHidden: '「允许查看设备状态」已关闭，手机暂停上报；开启后才按此间隔上报。',
+      reportIntervalSaved: '上报频率已保存，等待手机下次上报同步',
+      refreshNow: '立即刷新',
+      refreshing: '刷新中…',
+      snapshotRefreshedAt: '已于 {time} 拉取最新快照',
       updatedAt: '更新于 {time}',
       twofaDesc: '开启后，登录与敏感操作需额外输入验证器动态码。',
       snapModel: '型号',
@@ -411,6 +421,16 @@
       neverSeen: 'No presence record',
       snapshot: 'Latest status',
       snapshotEmpty: 'No status report received yet.',
+      reportIntervalLabel: 'Report interval',
+      reportIntervalUnitSec: 'sec',
+      reportIntervalUnitMin: 'min',
+      reportIntervalApply: 'Apply',
+      reportIntervalHint: '30 sec to 60 min. The phone picks up changes on its next report or poll (within ~30 sec).',
+      reportIntervalHintHidden: 'Status visibility is off. The phone resumes reporting at this interval once enabled.',
+      reportIntervalSaved: 'Interval saved; applies after the phone’s next report or poll',
+      refreshNow: 'Refresh now',
+      refreshing: 'Refreshing…',
+      snapshotRefreshedAt: 'Fetched at {time}',
       updatedAt: 'Updated {time}',
       twofaDesc: 'After enabling, sign-in and sensitive actions require an authenticator code.',
       snapModel: 'Model',
@@ -582,6 +602,7 @@
       archive_not_enabled: '该设备未开启通知归档上报',
       archive_not_found: '归档记录不存在或已过期删除',
       invalid_archive: '归档内容或标识格式不正确',
+      invalid_report_interval: '上报间隔需为 30 到 3600 秒之间的整数',
       invalid_archive_code: '邮箱验证码不正确或已过期',
       invalid_request_type: '请求类型不支持',
       invalid_request_payload: '请求内容格式不正确',
@@ -650,6 +671,7 @@
       archive_not_enabled: 'Archive upload is not enabled on this device',
       archive_not_found: 'Archive item was not found or has expired',
       invalid_archive: 'Invalid archive item identifier or payload',
+      invalid_report_interval: 'Report interval must be an integer between 30 and 3600 seconds',
       invalid_archive_code: 'Incorrect or expired email code',
       invalid_request_type: 'Unsupported request type',
       invalid_request_payload: 'Invalid request payload',
@@ -2169,20 +2191,149 @@
     });
     item.append(aliasForm, aliasError);
 
+    // 最新状态：支持原地局部刷新（不清空页面上其他改密/备注草稿）与自定义上报频率（秒/分钟）。
+    let currentDevice = device;
     const snapshot = h('div', { class: 'snapshot' });
+    const updatedSpan = h('span', { class: 'snapshot-updated-at' });
+    const refreshFeedback = h('div', { class: 'snapshot-feedback notice ok', hidden: true });
+    const refreshError = h('div', { class: 'form-error notice error', hidden: true });
+    const refreshBtn = h('button', {
+      class: 'btn small ghost snapshot-refresh-btn',
+      type: 'button',
+      text: t('refreshNow'),
+      dataset: { action: 'refresh-snapshot', addressCode: currentDevice.addressCode },
+    });
     snapshot.append(h('div', { class: 'snapshot-head' },
       h('span', { text: t('snapshot') }),
-      device.status && device.status.updatedAt ? h('span', { text: t('updatedAt', { time: fmtDate(device.status.updatedAt) }) }) : null,
+      h('div', { class: 'snapshot-head-right' }, updatedSpan, refreshBtn),
     ));
-    if (device.status && device.status.data && typeof device.status.data === 'object') {
-      const rows = snapshotDisplayRows(device.status.data).map((row) =>
-        h('div', { class: 'snapshot-row' }, h('dt', { text: row.label }), h('dd', { text: row.value })),
-      );
-      snapshot.append(h('dl', { class: 'snapshot-grid' }, rows));
-    } else {
-      snapshot.append(h('p', { class: 'muted', text: t('snapshotEmpty') }));
+
+    const intervalInput = h('input', {
+      type: 'number',
+      min: '1',
+      max: '3600',
+      step: 'any',
+      class: 'snapshot-report-input',
+      'aria-label': t('reportIntervalLabel'),
+      inputmode: 'decimal',
+    });
+    const unitSecOpt = h('option', { value: 'sec', text: t('reportIntervalUnitSec') });
+    const unitMinOpt = h('option', { value: 'min', text: t('reportIntervalUnitMin') });
+    const unitSelect = h('select', {
+      class: 'snapshot-report-unit',
+      'aria-label': t('reportIntervalLabel'),
+    }, unitSecOpt, unitMinOpt);
+    const intervalApply = h('button', {
+      class: 'btn small snapshot-interval-apply',
+      type: 'submit',
+      text: t('reportIntervalApply'),
+    });
+    const intervalHint = h('p', { class: 'snapshot-report-hint muted' });
+    const intervalError = h('div', { class: 'form-error notice error', hidden: true });
+    let intervalDirty = false;
+    intervalInput.addEventListener('input', () => { intervalDirty = true; });
+
+    function syncIntervalInputs() {
+      const raw = Number(currentDevice.reportIntervalSec);
+      const sec = Number.isInteger(raw) && raw >= 30 && raw <= 3600 ? raw : 60;
+      if (sec % 60 === 0) {
+        unitSelect.value = 'min';
+        intervalInput.value = String(sec / 60);
+      } else {
+        unitSelect.value = 'sec';
+        intervalInput.value = String(sec);
+      }
+      intervalDirty = false;
+      intervalHint.textContent = currentDevice.statusVisible === false
+        ? t('reportIntervalHintHidden')
+        : t('reportIntervalHint');
     }
+
+    function paintSnapshotContent() {
+      const st = currentDevice.status;
+      const hasUpdated = Boolean(st && st.updatedAt);
+      updatedSpan.textContent = hasUpdated ? t('updatedAt', { time: fmtDate(st.updatedAt) }) : '';
+      const target = snapshotBody;
+      target.textContent = '';
+      if (st && st.data && typeof st.data === 'object') {
+        const rows = snapshotDisplayRows(st.data).map((row) =>
+          h('div', { class: 'snapshot-row' }, h('dt', { text: row.label }), h('dd', { text: row.value })),
+        );
+        target.append(h('dl', { class: 'snapshot-grid' }, rows));
+      } else {
+        target.append(h('p', { class: 'muted', text: t('snapshotEmpty') }));
+      }
+      intervalHint.textContent = currentDevice.statusVisible === false
+        ? t('reportIntervalHintHidden')
+        : t('reportIntervalHint');
+    }
+
+    const snapshotBody = h('div', { class: 'snapshot-body' });
+    const intervalForm = h('form', { class: 'snapshot-report-bar', novalidate: true },
+      h('span', { class: 'snapshot-report-label', text: t('reportIntervalLabel') }),
+      intervalInput,
+      unitSelect,
+      intervalApply,
+    );
+    snapshot.append(intervalForm, intervalHint, intervalError, refreshFeedback, refreshError, snapshotBody);
+    syncIntervalInputs();
+    paintSnapshotContent();
     item.append(snapshot);
+
+    refreshBtn.addEventListener('click', async () => {
+      clearError(refreshError);
+      refreshFeedback.hidden = true;
+      setBusy(refreshBtn, true, t('refreshNow'), t('refreshing'));
+      try {
+        await loadDevices();
+        const fresh = (state.devices || []).find((d) => d.addressCode === currentDevice.addressCode);
+        if (fresh) currentDevice = fresh;
+        paintSnapshotContent();
+        if (!intervalDirty) syncIntervalInputs();
+        refreshFeedback.textContent = t('snapshotRefreshedAt', { time: fmtDate(Date.now()) });
+        refreshFeedback.hidden = false;
+      } catch (err) {
+        if (handleAuthFailure(err)) return;
+        showError(refreshError, err);
+      } finally {
+        if (refreshBtn.isConnected) setBusy(refreshBtn, false, t('refreshNow'), t('refreshing'));
+      }
+    });
+
+    intervalForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearError(intervalError);
+      refreshFeedback.hidden = true;
+      const rawText = String(intervalInput.value == null ? '' : intervalInput.value).trim();
+      const num = Number(rawText);
+      const factor = unitSelect.value === 'min' ? 60 : 1;
+      const sec = rawText !== '' && Number.isFinite(num) ? num * factor : NaN;
+      if (!Number.isInteger(sec) || sec < 30 || sec > 3600) {
+        const invalid = new Error('invalid_report_interval');
+        invalid.code = 'invalid_report_interval';
+        showError(intervalError, invalid);
+        return;
+      }
+      setBusy(intervalApply, true, t('reportIntervalApply'), t('submitting'));
+      try {
+        const res = await api('/devices/' + encodeURIComponent(currentDevice.addressCode) + '/report-interval', {
+          method: 'PATCH',
+          body: { reportIntervalSec: sec },
+        });
+        const saved = res && Number(res.reportIntervalSec);
+        currentDevice.reportIntervalSec = Number.isInteger(saved) ? saved : sec;
+        const inState = (state.devices || []).find((d) => d.addressCode === currentDevice.addressCode);
+        if (inState) inState.reportIntervalSec = currentDevice.reportIntervalSec;
+        syncIntervalInputs();
+        refreshFeedback.textContent = t('reportIntervalSaved');
+        refreshFeedback.hidden = false;
+      } catch (err) {
+        if (handleAuthFailure(err)) return;
+        showError(intervalError, err);
+      } finally {
+        if (intervalApply.isConnected) setBusy(intervalApply, false, t('reportIntervalApply'), t('submitting'));
+      }
+    });
 
     // 可信设备授予 / 取消（收紧后）：必须网页会话 + 当前密码（+已开启 TOTP），
     // 已有其他可信设备时还要经 428 由可信设备批准；成功后局部更新本卡片，不冲掉其他表单草稿。

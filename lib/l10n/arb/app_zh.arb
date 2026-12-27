@@ -4549,5 +4549,15 @@
   "accountAvatarInvalid": "头像图片格式无效或已损坏",
   "accountAvatarTooLarge": "头像图片过大，无法压缩到 64KB 以内，请换一张更简单的图片",
   "accountAvatarNotSet": "尚未设置头像",
-  "accountAvatarReadFailed": "读取图片失败，请重试"
+  "accountAvatarReadFailed": "读取图片失败，请重试",
+  "accountReportIntervalTitle": "上报频率",
+  "accountReportIntervalDesc": "App 存活且开启状态可见时按此间隔上报，可调 30 秒至 60 分钟",
+  "accountReportIntervalUnitSecond": "秒",
+  "accountReportIntervalUnitMinute": "分钟",
+  "accountReportIntervalSave": "保存频率",
+  "accountReportIntervalSaved": "上报频率已保存并生效",
+  "accountReportNowButton": "立即上报",
+  "accountReportNowDone": "已立即上报一次设备状态",
+  "accountReportNowSkipped": "本次未上报：请开启「允许查看设备状态」或检查本机地址码",
+  "accountErrorInvalidReportInterval": "上报间隔需为 30 到 3600 秒之间的整数"
 }

@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/routes/account.js
- * @fileVersion 12
+ * @fileVersion 13
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -73,6 +73,7 @@ const MESSAGES = {
   device_bound_elsewhere: '该设备已被其他账号绑定',
   device_not_bound: '设备未绑定或已解绑',
   invalid_status: '设备状态快照格式不正确',
+  invalid_report_interval: '上报间隔需为 30 到 3600 秒之间的整数',
   invalid_archive: '通知归档载荷格式不正确',
   archive_locked: '请先完成验证解锁网页收信',
   archive_not_enabled: '该设备未开启通知归档上报',
@@ -508,6 +509,22 @@ function canonicalizeStatus(raw) {
   return { ok: true, json, hash: security.sha256Hex(json) };
 }
 
+const DEFAULT_REPORT_INTERVAL_SEC = 60;
+const MIN_REPORT_INTERVAL_SEC = 30;
+const MAX_REPORT_INTERVAL_SEC = 3600;
+
+function normalizeReportIntervalSec(value) {
+  if (typeof value !== 'number' || !Number.isInteger(value)) return null;
+  if (value < MIN_REPORT_INTERVAL_SEC || value > MAX_REPORT_INTERVAL_SEC) return null;
+  return value;
+}
+
+function rowReportIntervalSec(row) {
+  return (
+    normalizeReportIntervalSec(row && row.status_report_interval_sec) || DEFAULT_REPORT_INTERVAL_SEC
+  );
+}
+
 function buildDeviceView(row, { now = Date.now(), snapshot = undefined } = {}) {
   const db = getDb();
   let deviceRecord = null;
@@ -559,6 +576,7 @@ function buildDeviceView(row, { now = Date.now(), snapshot = undefined } = {}) {
     lastSeenAt:
       deviceRecord && Number.isFinite(deviceRecord.lastSeenAt) ? deviceRecord.lastSeenAt : null,
     statusVisible: Boolean(row.status_visible),
+    reportIntervalSec: rowReportIntervalSec(row),
     sameAccountL1: Boolean(row.same_account_l1),
     archiveEnabled: Boolean(row.archive_enabled),
     boundAt: row.bound_at,
@@ -1917,6 +1935,34 @@ router.get(
   }),
 );
 
+// 状态上报间隔（秒）：网页会话或已登录 App 改云端的设备记录；设备下次上报 / 快捷轮询响应里下发给手机执行。
+router.patch(
+  '/devices/:addressCode/report-interval',
+  deviceLimiter,
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const addressCode = security.normalizeAddressCode(req.params.addressCode);
+    if (!addressCode) return fail(res, 400, 'invalid_address_code');
+    const reportIntervalSec = normalizeReportIntervalSec((req.body || {}).reportIntervalSec);
+    if (reportIntervalSec === null) return fail(res, 400, 'invalid_report_interval');
+    const db = getDb();
+    const result = db
+      .prepare(
+        'UPDATE account_devices SET status_report_interval_sec = ? WHERE account_id = ? AND address_code = ? AND revoked_at IS NULL',
+      )
+      .run(reportIntervalSec, req.account.id, addressCode);
+    if (result.changes !== 1) return fail(res, 404, 'device_not_bound');
+    security.audit(db, {
+      accountId: req.account.id,
+      event: 'device_report_interval_updated',
+      ip: security.clientIp(req),
+      userAgent: req.headers['user-agent'],
+      detail: { addressCode, reportIntervalSec },
+    });
+    return ok(res, 200, { addressCode, reportIntervalSec });
+  }),
+);
+
 router.patch(
   '/devices/:addressCode',
   deviceLimiter,
@@ -2448,7 +2494,7 @@ router.post(
     }
     // 周期心跳不写 audit_log：每次上报写一条会把登录/改密等安全事件挤出导出与审计窗口；
     // 设备最新上报时间与快照本来就有 device_status_latest.updated_at 可查。
-    return ok(res, 200, { stored });
+    return ok(res, 200, { stored, reportIntervalSec: rowReportIntervalSec(binding) });
   }),
 );
 
@@ -3118,6 +3164,7 @@ router.post(
           expiresAt: row.expires_at,
         };
       }),
+      reportIntervalSec: rowReportIntervalSec(binding),
       serverTime: now,
     });
   }),
@@ -3523,6 +3570,7 @@ router.post(
         createdAt: row.created_at,
         expiresAt: row.expires_at,
       })),
+      reportIntervalSec: rowReportIntervalSec(binding),
       serverTime: now,
     });
   }),

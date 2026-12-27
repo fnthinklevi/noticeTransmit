@@ -7654,4 +7654,34 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get accountAvatarReadFailed => '读取图片失败，请重试';
+
+  @override
+  String get accountReportIntervalTitle => '上报频率';
+
+  @override
+  String get accountReportIntervalDesc => 'App 存活且开启状态可见时按此间隔上报，可调 30 秒至 60 分钟';
+
+  @override
+  String get accountReportIntervalUnitSecond => '秒';
+
+  @override
+  String get accountReportIntervalUnitMinute => '分钟';
+
+  @override
+  String get accountReportIntervalSave => '保存频率';
+
+  @override
+  String get accountReportIntervalSaved => '上报频率已保存并生效';
+
+  @override
+  String get accountReportNowButton => '立即上报';
+
+  @override
+  String get accountReportNowDone => '已立即上报一次设备状态';
+
+  @override
+  String get accountReportNowSkipped => '本次未上报：请开启「允许查看设备状态」或检查本机地址码';
+
+  @override
+  String get accountErrorInvalidReportInterval => '上报间隔需为 30 到 3600 秒之间的整数';
 }
