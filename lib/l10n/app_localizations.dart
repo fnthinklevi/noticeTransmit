@@ -7123,13 +7123,13 @@ abstract class AppLocalizations {
   /// No description provided for @fnthinkHostRegionInternational.
   ///
   /// In zh, this message translates to:
-  /// **'海外（洛杉矶）'**
+  /// **'全球（洛杉矶）'**
   String get fnthinkHostRegionInternational;
 
   /// No description provided for @fnthinkHostRegionMainland.
   ///
   /// In zh, this message translates to:
-  /// **'大陆（成都）'**
+  /// **'中国（成都）'**
   String get fnthinkHostRegionMainland;
 
   /// No description provided for @fnthinkHostNoCandidates.
@@ -9407,7 +9407,7 @@ abstract class AppLocalizations {
   /// No description provided for @updateServerEntryDesc.
   ///
   /// In zh, this message translates to:
-  /// **'选择检查更新所使用的服务器（大陆或海外）'**
+  /// **'选择检查更新所使用的服务器（中国或全球）'**
   String get updateServerEntryDesc;
 
   /// No description provided for @updateServerShort.
@@ -9425,7 +9425,7 @@ abstract class AppLocalizations {
   /// No description provided for @updateServerHelpBody.
   ///
   /// In zh, this message translates to:
-  /// **'软件在两台服务器上发布更新：大陆服务器为 notice.fnthink.com，海外服务器为 notice.fnthink.top；除域名后缀与 CDN 主机名外，两台的链接逐字一致。首次进入时按网络实测时延选择一台；此后每次打开本页都会分别探测两台。也可切换为手动模式固定某一台，固定后不会自动更改。「自动」表示跟随最近一次实测结果：若不打开本页，仍沿用上次测得的那一台。安装包的实际下载地址由所选服务器自行下发；两台的版本信息分别维护，可能短暂不一致。此时本页会分别列出两台报告的最新版本，供用户判断应切换至哪一台。'**
+  /// **'软件在两台服务器上发布更新：中国服务器为 notice.fnthink.com，全球服务器为 notice.fnthink.top；除域名后缀与 CDN 主机名外，两台的链接逐字一致。首次进入时按网络实测时延选择一台；此后每次打开本页都会分别探测两台。也可切换为手动模式固定某一台，固定后不会自动更改。「自动」表示跟随最近一次实测结果：若不打开本页，仍沿用上次测得的那一台。安装包的实际下载地址由所选服务器自行下发；两台的版本信息分别维护，可能短暂不一致。此时本页会分别列出两台报告的最新版本，供用户判断应切换至哪一台。'**
   String get updateServerHelpBody;
 
   /// No description provided for @updateServerModeSection.
@@ -9455,13 +9455,13 @@ abstract class AppLocalizations {
   /// No description provided for @updateRegionMainland.
   ///
   /// In zh, this message translates to:
-  /// **'大陆'**
+  /// **'中国'**
   String get updateRegionMainland;
 
   /// No description provided for @updateRegionInternational.
   ///
   /// In zh, this message translates to:
-  /// **'海外'**
+  /// **'全球'**
   String get updateRegionInternational;
 
   /// No description provided for @updateServerInUse.
@@ -12839,13 +12839,13 @@ abstract class AppLocalizations {
   /// No description provided for @accountSiteCn.
   ///
   /// In zh, this message translates to:
-  /// **'国内站 notice.fnthink.com'**
+  /// **'中国站 notice.fnthink.com'**
   String get accountSiteCn;
 
   /// No description provided for @accountSiteGlobal.
   ///
   /// In zh, this message translates to:
-  /// **'国际站 notice.fnthink.top'**
+  /// **'全球站 notice.fnthink.top'**
   String get accountSiteGlobal;
 
   /// No description provided for @accountSiteHint.

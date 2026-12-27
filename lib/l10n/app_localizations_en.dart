@@ -4065,10 +4065,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fnthinkHostProbing => 'Measuring latency…';
 
   @override
-  String get fnthinkHostRegionInternational => 'Overseas (Los Angeles)';
+  String get fnthinkHostRegionInternational => 'Global (Los Angeles)';
 
   @override
-  String get fnthinkHostRegionMainland => 'Mainland China (Chengdu)';
+  String get fnthinkHostRegionMainland => 'China (Chengdu)';
 
   @override
   String get fnthinkHostNoCandidates =>
@@ -5535,7 +5535,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updateServerEntryDesc =>
-      'Choose which server update checks use (mainland or overseas)';
+      'Choose which server update checks use (China or Global)';
 
   @override
   String get updateServerShort =>
@@ -5547,7 +5547,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updateServerHelpBody =>
-      'Updates are published on two servers: notice.fnthink.com for mainland China and notice.fnthink.top for overseas users. Except for the domain suffix and CDN host name, the links are identical. On first entry, one server is selected based on measured network latency; afterwards, both are probed each time this page is opened. You may also switch to manual mode to pin one server, which then remains fixed. “Automatic” means following the most recent measurement: if this page is not opened, the previously measured server remains in use. The actual installer download address is issued by the selected server; version information is maintained separately on each server and may be briefly inconsistent. In that case this page lists the latest version reported by each server so you can decide which one to switch to.';
+      'Updates are published on two servers: notice.fnthink.com for China and notice.fnthink.top for global users. Except for the domain suffix and CDN host name, the links are identical. On first entry, one server is selected based on measured network latency; afterwards, both are probed each time this page is opened. You may also switch to manual mode to pin one server, which then remains fixed. “Automatic” means following the most recent measurement: if this page is not opened, the previously measured server remains in use. The actual installer download address is issued by the selected server; version information is maintained separately on each server and may be briefly inconsistent. In that case this page lists the latest version reported by each server so you can decide which one to switch to.';
 
   @override
   String get updateServerModeSection => 'Choice';
@@ -5562,10 +5562,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateServerListSection => 'Servers';
 
   @override
-  String get updateRegionMainland => 'Mainland';
+  String get updateRegionMainland => 'China';
 
   @override
-  String get updateRegionInternational => 'Overseas';
+  String get updateRegionInternational => 'Global';
 
   @override
   String get updateServerInUse => 'In use';

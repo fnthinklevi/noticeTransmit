@@ -4773,11 +4773,11 @@ class FnthinkContract {
       'transport.apiPaths 里出现了端点收单的路径：那张表是设备面（签名鉴权），'
       '混在一起下一个人会以为设备面也能携带口令',
     );
-    // 域名是**部署形态**而不是注释：客户端要拼成 `https://<host>/api/...`，而大陆那条
+    // 域名是**部署形态**而不是注释：客户端要拼成 `https://<host>/api/...`，而中国那条
     // 从 pushfnthink.com 改成 push.fnthink.com 时，契约里那行没有任何读者与校验，
     // 于是错的串一直"看起来是配置"。钉三件事：两个都非空、两个必须不同（同域就没有
     // 双域名部署这回事了）、默认值必须是两者之一（默认值指向一个不存在的域名，
-    // 表现是"装了 App 检查更新能通、推送全连不上"）。不钉"默认=国际那条"：那是
+    // 表现是"装了 App 检查更新能通、推送全连不上"）。不钉"默认=全球那条"：那是
     // 可以随产品改的选择，钉死了就变成每次换默认值都要动协议。
     final endpointHosts = <String, String>{
       for (final k in const ['international', 'mainland', 'default'])

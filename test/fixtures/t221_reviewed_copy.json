@@ -1973,8 +1973,8 @@
   },
   "lib/pages/more_page.dart": {
     "updateServerEntryDesc": {
-      "zh": "选择检查更新所使用的服务器（大陆或海外）",
-      "en": "Choose which server update checks use (mainland or overseas)"
+      "zh": "选择检查更新所使用的服务器（中国或全球）",
+      "en": "Choose which server update checks use (China or Global)"
     },
     "backupRestoreSubtitle": {
       "zh": "加密备份通道、规则与设置，并支持换机恢复",
@@ -2113,8 +2113,8 @@
       "en": "What the two options mean and how to choose"
     },
     "updateServerHelpBody": {
-      "zh": "软件在两台服务器上发布更新：大陆服务器为 notice.fnthink.com，海外服务器为 notice.fnthink.top；除域名后缀与 CDN 主机名外，两台的链接逐字一致。首次进入时按网络实测时延选择一台；此后每次打开本页都会分别探测两台。也可切换为手动模式固定某一台，固定后不会自动更改。「自动」表示跟随最近一次实测结果：若不打开本页，仍沿用上次测得的那一台。安装包的实际下载地址由所选服务器自行下发；两台的版本信息分别维护，可能短暂不一致。此时本页会分别列出两台报告的最新版本，供用户判断应切换至哪一台。",
-      "en": "Updates are published on two servers: notice.fnthink.com for mainland China and notice.fnthink.top for overseas users. Except for the domain suffix and CDN host name, the links are identical. On first entry, one server is selected based on measured network latency; afterwards, both are probed each time this page is opened. You may also switch to manual mode to pin one server, which then remains fixed. “Automatic” means following the most recent measurement: if this page is not opened, the previously measured server remains in use. The actual installer download address is issued by the selected server; version information is maintained separately on each server and may be briefly inconsistent. In that case this page lists the latest version reported by each server so you can decide which one to switch to."
+      "zh": "软件在两台服务器上发布更新：中国服务器为 notice.fnthink.com，全球服务器为 notice.fnthink.top；除域名后缀与 CDN 主机名外，两台的链接逐字一致。首次进入时按网络实测时延选择一台；此后每次打开本页都会分别探测两台。也可切换为手动模式固定某一台，固定后不会自动更改。「自动」表示跟随最近一次实测结果：若不打开本页，仍沿用上次测得的那一台。安装包的实际下载地址由所选服务器自行下发；两台的版本信息分别维护，可能短暂不一致。此时本页会分别列出两台报告的最新版本，供用户判断应切换至哪一台。",
+      "en": "Updates are published on two servers: notice.fnthink.com for China and notice.fnthink.top for global users. Except for the domain suffix and CDN host name, the links are identical. On first entry, one server is selected based on measured network latency; afterwards, both are probed each time this page is opened. You may also switch to manual mode to pin one server, which then remains fixed. “Automatic” means following the most recent measurement: if this page is not opened, the previously measured server remains in use. The actual installer download address is issued by the selected server; version information is maintained separately on each server and may be briefly inconsistent. In that case this page lists the latest version reported by each server so you can decide which one to switch to."
     },
     "updateServerModeAuto": {
       "zh": "自动（按实测时延选择）",

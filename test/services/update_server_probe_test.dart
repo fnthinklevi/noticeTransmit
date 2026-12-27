@@ -65,7 +65,7 @@ void main() {
       expect(r.hosts, ['notice.fnthink.top']);
     });
 
-    test('钉住大陆 ⇒ 那一发问的是 notice.fnthink.com（不是只改了徽标）', () async {
+    test('钉住中国 ⇒ 那一发问的是 notice.fnthink.com（不是只改了徽标）', () async {
       final s = await UpdateServerSettings.load();
       await s.setManual(UpdateServerRegion.mainland);
 
@@ -82,7 +82,7 @@ void main() {
       expect(r.hosts, ['notice.fnthink.com']);
     });
 
-    test('先钉大陆再切回自动（没测过）⇒ 回到默认那一台，不把钉过的档演成结论', () async {
+    test('先钉中国再切回自动（没测过）⇒ 回到默认那一台，不把钉过的档演成结论', () async {
       final s = await UpdateServerSettings.load();
       await s.setManual(UpdateServerRegion.mainland);
       await s.setAuto();

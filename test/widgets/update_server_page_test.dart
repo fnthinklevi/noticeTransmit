@@ -162,7 +162,7 @@ void main() {
     );
   });
 
-  testWidgets('手动钉住海外之后：大陆即使 1 毫秒也不自动改', (tester) async {
+  testWidgets('手动钉住全球之后：中国即使 1 毫秒也不自动改', (tester) async {
     await prefs(
       tester,
       mode: UpdateServerMode.manual,
@@ -341,7 +341,7 @@ void main() {
     expect(find.text(l10n.updateServerHelpTitle), findsOneWidget);
   });
 
-  testWidgets('T170 大陆站下发 .top 的 CDN ⇒ 那一行当场说主机不一致', (tester) async {
+  testWidgets('T170 中国站下发 .top 的 CDN ⇒ 那一行当场说主机不一致', (tester) async {
     final l10n = await open(
       tester,
       answers: {
@@ -374,7 +374,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    // 海外那一档本来就该是 cdn2，不许跟着报。
+    // 全球那一档本来就该是 cdn2，不许跟着报。
     expect(
       find.byKey(const ValueKey('update-server-cdn-mismatch-international')),
       findsNothing,

@@ -4,7 +4,7 @@ import android.content.Context
 import android.util.Log
 
 /**
- * Webhook 推送文案国际化
+ * Webhook 推送文案多语言
  *
  * 解决问题：WebhookPayloadBuilder 与 SmsReceiver/PhoneCallReceiver 中所有标签硬编码中文，
  * 英文模式下推送仍为中文。

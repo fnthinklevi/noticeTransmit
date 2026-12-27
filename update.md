@@ -617,7 +617,7 @@ Everyone is very welcome to join the project and share support and improvement s
 
 🧩 **更新与连接**：
 - 在线更新界面更紧凑：完整更新日志可折叠，服务器选择页压缩留白
-- 大陆站与海外站各用各的 CDN：大陆 `cdn.fnthink.com`、海外 `cdn2.fnthink.top`
+- 中国站与全球站各用各的 CDN：中国 `cdn.fnthink.com`、全球 `cdn2.fnthink.top`
 - 当所选更新档位与实际下载主机不一致时，界面会给出提示
 
 ⚠️ **升级注意**：
@@ -1511,7 +1511,7 @@ Everyone is very welcome to join the project and share support and improvement s
 - 新增 8 个单元测试覆盖提取与防误提取边界（含英文短信用例）。
 
 🔧 **构建工具链**
-- 修复 `gradlew` 无法启动（`ClassNotFoundException: GradleWrapperMain`）：wrapper jar 实为 2015 年 Gradle 2.x 产物（class 版本 Java 5），与声明的 Gradle 9.5.0 不匹配，已重新生成配套 wrapper 并保留国内镜像源。
+- 修复 `gradlew` 无法启动（`ClassNotFoundException: GradleWrapperMain`）：wrapper jar 实为 2015 年 Gradle 2.x 产物（class 版本 Java 5），与声明的 Gradle 9.5.0 不匹配，已重新生成配套 wrapper 并保留中国镜像源。
 
 ### v1.5.60+95 - 2026-08-23
 
@@ -1572,7 +1572,7 @@ Everyone is very welcome to join the project and share support and improvement s
 
 ### v1.5.58 - 2026-08-15
 
-**隐私政策全面重写 + 更新下载三源回退 + 界面国际化补全**
+**隐私政策全面重写 + 更新下载三源回退 + 界面多语言补全**
 
 🔒 **隐私政策全面重写**：
 - 应用内隐私政策页扩展为 11 个章节：新增「信息共享与披露」「儿童隐私」「您的权利」「联系我们」等，全部按当前功能（规则引擎 / 定时延迟推送 / 电池监控 / 应用过滤 / 桌面小部件）实际数据收集情况撰写。
@@ -1580,11 +1580,11 @@ Everyone is very welcome to join the project and share support and improvement s
 - 首次启动隐私弹窗文案同步更新，双语（中/英）一致；更新日期标注 2026年8月15日。
 
 ⬇️ **更新下载三源回退 + 失败诊断**：
-- 下载源调整为三个（按设备 ABI 自动匹配）：CDN（cdn2.fnthink.top）→ GitHub 国内加速镜像（xget.fnthink.top）→ GitHub 官方直链（github.com），任一失败自动切换下一源，消除「概率 404」。
+- 下载源调整为三个（按设备 ABI 自动匹配）：CDN（cdn2.fnthink.top）→ GitHub 中国加速镜像（xget.fnthink.top）→ GitHub 官方直链（github.com），任一失败自动切换下一源，消除「概率 404」。
 - 下载失败时输出完整诊断日志：HTTP 状态码、content-type、content-length、重定向 location、server 头、系统下载器失败码（reason 可读文案）。
 
-🌐 **界面国际化补全 + iOS 主题风格统一**：
-- 规则管理页 / 规则编辑页 / 关键词过滤页全部文案接入中英文国际化（此前仅部分页面双语）。
+🌐 **界面多语言补全 + iOS 主题风格统一**：
+- 规则管理页 / 规则编辑页 / 关键词过滤页全部文案接入中英文双语（此前仅部分页面双语）。
 - 规则编辑页下拉菜单（优先级 / 条件类型 / 逻辑运算符 / 动作类型）改为 iOS 主题风格选择器，深色模式适配；排查并统一全库其他下拉菜单（历史页清除记录菜单同步改造）。
 
 🐛 **修复**：
@@ -1617,15 +1617,15 @@ Everyone is very welcome to join the project and share support and improvement s
 
 🔔 **通知优先级分级**：原生通知链路接入规则引擎（RuleEngine），提取系统通知优先级（高/中/低），支持按「通知优先级」条件匹配规则；规则动作真正生效——静默忽略 / 仅记录 / 延迟推送 / 立即推送按命中规则执行（此前仅 UI 配置、原生未执行）。
 ⏰ **定时/延迟推送**：新增 DelayedPushManager（SharedPreferences 持久化队列 + AlarmManager 定时唤醒，进程被杀/重启自动恢复）；规则编辑器为「延迟推送」动作新增参数配置（延迟秒数 / 定时时间 HH:mm），到点后自动补推 webhook 与邮件，历史记录先显示待送达、到点后更新为已送达。
-🏷️ **渠道类型英文翻译**：Webhook 设置页渠道类型名称、选择弹窗、签名提示、消息格式标签全部接入国际化，英文界面不再显示中文。
+🏷️ **渠道类型英文翻译**：Webhook 设置页渠道类型名称、选择弹窗、签名提示、消息格式标签全部接入多语言，英文界面不再显示中文。
 🖥️ **最近任务页语言同步修复**：语言切换（含跟随系统弹窗）完整同步原生桌面应用名，App 中文界面时最近任务页正确显示「通知推送助手」而非旧英文名。
 
 ### v1.5.55 - 2026-08-14
 
 **Server酱 / PushPlus 渠道 + 桌面小部件一键启停推送**
 
-🔗 **Server酱 / PushPlus 渠道**：新增两个国内推送平台。Server酱走 POST form 提交（`application/x-www-form-urlencoded`，title/desp 放请求体，避免含验证码/短信正文的内容进入 URL 被代理或日志留存），PushPlus 从 URL query 提取 token 注入 body 后 POST JSON；host 精确匹配自动识别（sctapi.ftqq.com / www.pushplus.plus、pushplus.plus），与 Telegram/Bark 相同使用平台自身鉴权（SendKey/Token），无需签名密钥；响应按平台返回码判定成功（Server酱 code==0、PushPlus code==200）。
-🪟 **桌面小部件「推送开关」**：桌面一键开启/暂停推送服务（2×2 格），复用 PushToggleManager 启停机制，点击整卡切换状态并同步刷新前台通知按钮；更多页新增引导入口，按国内外各品牌（小米/华为/OPPO/vivo/三星/原生等）提供手动添加路径说明。
+🔗 **Server酱 / PushPlus 渠道**：新增两个中国常用推送平台。Server酱走 POST form 提交（`application/x-www-form-urlencoded`，title/desp 放请求体，避免含验证码/短信正文的内容进入 URL 被代理或日志留存），PushPlus 从 URL query 提取 token 注入 body 后 POST JSON；host 精确匹配自动识别（sctapi.ftqq.com / www.pushplus.plus、pushplus.plus），与 Telegram/Bark 相同使用平台自身鉴权（SendKey/Token），无需签名密钥；响应按平台返回码判定成功（Server酱 code==0、PushPlus code==200）。
+🪟 **桌面小部件「推送开关」**：桌面一键开启/暂停推送服务（2×2 格），复用 PushToggleManager 启停机制，点击整卡切换状态并同步刷新前台通知按钮；更多页新增引导入口，按中国与全球各品牌（小米/华为/OPPO/vivo/三星/原生等）提供手动添加路径说明。
 
 ### v1.5.54 - 2026-08-14
 
@@ -1673,7 +1673,7 @@ Everyone is very welcome to join the project and share support and improvement s
 📝 **推送模板引擎**：新增 `TemplateEngine.kt`，支持 text/markdown/json/xml 四种消息格式，变量占位符（`%appName%` `%title%` `%content%` 等 14 个）自动替换；企微/钉钉/飞书按平台原生 msgtype 包裹 payload，通用 webhook 直接发送渲染后 body 并自动设置 Content-Type；JSON/XML 模板自动转义。每个通道独立配置格式与模板，数据库升级至 v6 新增 `message_format` / `message_template` 字段。
 ⏸️ **前台通知一键暂停/恢复推送**：新增 `PushToggleManager`（三级状态机 RUNNING/PAUSED/STOPPED + SharedPreferences 持久化）与 `PushToggleActionReceiver`；前台通知显示「暂停推送」/「恢复推送」Action 按钮，点击切换状态后通过 `ACTION_REFRESH_FOREGROUND` 刷新通知文案与按钮；`NetworkClient` 发送前检查 `isPushActive()`，暂停期间监听继续、通知仍记录历史但跳过 webhook 发送。
 🎯 **Webhook 平台类型 host 精确匹配**：`WebhookPayloadBuilder.detectType` 由 `url.contains()` 子串匹配改为 `extractHost()` 提取小写 host 后精确相等比较（`qyapi.weixin.qq.com` / `oapi.dingtalk.com` / `open.feishu.cn` / `open.larksuite.com`），消除 `weixin.qq.com` 等误判；Dart 端 `WebhookChannel.detectTypeFromUrl` 同步对齐，与 DB `channel_type` 优先级配合。
-🌐 **前台通知国际化**：前台服务通知文案（标题/监听状态/暂停状态/Action 按钮）接入 `I18n` 中英双语，英文模式下状态栏通知不再显示中文。
+🌐 **前台通知多语言**：前台服务通知文案（标题/监听状态/暂停状态/Action 按钮）接入 `I18n` 中英双语，英文模式下状态栏通知不再显示中文。
 
 ### v1.5.49 - 2026-07-29
 
@@ -1688,9 +1688,9 @@ Everyone is very welcome to join the project and share support and improvement s
 
 ### v1.5.48 - 2026-07-27
 
-**多语言国际化 + 单架构纯净包 + Flutter 规范落定**
+**多语言支持 + 单架构纯净包 + Flutter 规范落定**
 
-🌐 **多语言国际化**：全应用 120+ 处硬编码中文字符串全部迁移至 `AppLocalizations` l10n 体系（中/英双语）；底部 Tab、首页推送通道、更多页栏目、应用图标修改页、应用筛选页、推送统计页、隐私政策页全部完成；平台品牌名统一使用英文（WeCom / DingTalk / Feishu）；新增 `locale_service.dart` 语言持久化与 `LocaleProvider` 状态管理。
+🌐 **多语言支持**：全应用 120+ 处硬编码中文字符串全部迁移至 `AppLocalizations` l10n 体系（中/英双语）；底部 Tab、首页推送通道、更多页栏目、应用图标修改页、应用筛选页、推送统计页、隐私政策页全部完成；平台品牌名统一使用英文（WeCom / DingTalk / Feishu）；新增 `locale_service.dart` 语言持久化与 `LocaleProvider` 状态管理。
 📦 **单架构 APK 纯净**：修复 `build.gradle.kts` ndk abiFilters 检测逻辑，单架构包只含一种 `.so`（arm64 → 25.2 MB / arm32 → 21.3 MB / x86_64 → 27.1 MB），不再混入其他架构的第三方库，体积更小、分发更精准。
 📐 **Flutter 规范落定**：全项目 `dart format` 通过，`flutter analyze` zero errors（仅 info 级提示）；标准发版流程新增步骤 2.1（format 验证）+ 步骤 6.1–6.4（构建阶段必须设置 `FLUTTER_TARGET_PLATFORM` 环境变量）。
 

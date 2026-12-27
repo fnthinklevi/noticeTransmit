@@ -18,7 +18,7 @@ import 'fnthink_identity_service.dart';
 import 'pinned_http_client.dart';
 import 'secure_storage_service.dart';
 
-/// 账号站点：`.com` 国内站与 `.top` 国际站物理隔离，两站账号与 Cookie 互不通用。
+/// 账号站点：`.com` 中国站与 `.top` 全球站物理隔离，两站账号与 Cookie 互不通用。
 enum FnthinkAccountSite { cn, global }
 
 extension FnthinkAccountSiteX on FnthinkAccountSite {

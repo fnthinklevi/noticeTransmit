@@ -211,7 +211,7 @@ class NotificationMonitorService : NotificationListenerService() {
 
         monitoringEnabled = readMonitoringEnabled()
 
-        // 初始化国际化（从 SharedPreferences 读取 locale 注入 I18n）
+        // 初始化多语言（从 SharedPreferences 读取 locale 注入 I18n）
         I18n.init(this)
         // 初始化推送启停状态（从 SharedPreferences 恢复，前台通知一键暂停/恢复）
         PushToggleManager.init(this)

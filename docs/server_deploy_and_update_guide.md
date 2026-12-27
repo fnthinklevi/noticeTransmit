@@ -82,7 +82,7 @@ ADMIN_TOKEN_HASH=<bcrypt 哈希>
 ENCRYPTION_KEY=<64 位十六进制>
 TRUST_PROXY=1                  # 单层 Nginx；Nginx + CDN 按实际跳数（通常 2）
 DATA_DIR=/opt/update-server/data
-# UPDATE_REGION=global         # 可选：不设默认 global；面向中国大陆可设为 cn
+# UPDATE_REGION=global         # 可选：不设默认 global；面向中国可设为 cn
 ```
 
 说明：
@@ -367,7 +367,7 @@ server {
 
 | 配置 | 读取文件 | 说明 |
 | --- | --- | --- |
-| `UPDATE_REGION=cn` | `$ROOT/data/version.cn.json` | 面向中国大陆的实例可设 |
+| `UPDATE_REGION=cn` | `$ROOT/data/version.cn.json` | 面向中国的实例可设 |
 | `UPDATE_REGION=global`（或不设） | `$ROOT/data/version.global.json` | 默认 |
 | 旧文件 | `$ROOT/data/version.json`（仅在站点文件缺失时只读兜底） | 管理面不再写它 |
 

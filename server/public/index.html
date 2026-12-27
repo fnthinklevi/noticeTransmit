@@ -572,7 +572,7 @@
         <div class="scenario-card"><h4>② 只用本软件转发通知</h4><p>同样不经过项目方服务器，通知由你的设备直连接收端。我们不收集通知内容，应用列表与规则配置也仅留在本机。</p></div>
         <div class="scenario-card"><h4>③ 使用「幻念推送」</h4><p>消息经你选定的服务器中转，需你在应用内一次性显式同意。未送达正文在服务端加密暂存、最长保留 7 天，送达或到期即删；配对口令与身份私钥不上传，审计只保存元数据（不含正文）。</p></div>
         <div class="scenario-card"><h4>④ 旁路唤醒与远程控制</h4><p>旁路唤醒（默认关）只在本机比对关键词，命中后静默消除通知并叫醒取件，不转发、不写历史、不存正文。远程控制 L1 配对即有，L2/L3 与定位、拍照等读取默认关、逐项授权，L3 需过可撤销窗口并携带凭据。</p></div>
-        <div class="scenario-card"><h4>⑤ 官方实例与自行部署</h4><p>官方实例 push.fnthink.top（中国大陆 push.fnthink.com）由项目方运营；自行部署由你掌控，项目方既不运营也不接触，但没有官方侧的限流与风控兜底。两种形态共用同一协议，服务器不落明文正文。</p></div>
+        <div class="scenario-card"><h4>⑤ 官方实例与自行部署</h4><p>官方实例 push.fnthink.top（中国站 push.fnthink.com）由项目方运营；自行部署由你掌控，项目方既不运营也不接触，但没有官方侧的限流与风控兜底。两种形态共用同一协议，服务器不落明文正文。</p></div>
         <div class="scenario-card"><h4>⑥ 可选账号体系（默认不启用）与网页只读收信</h4><p>注册绑定后，可通过可选账号与个人中心管理设备与查看网页只读收信。归档采用 AES-256-GCM 静态加密（服务端可解密、非端到端加密），卸载应用不等于注销账号。</p><details class="card-more"><summary>查看存储与注销边界<span class="plus-sm" aria-hidden="true"></span></summary><div class="more-body"><p>账号库保存用户名、邮箱、scrypt 密码哈希、会话 Cookie 与设备绑定等数据。网页只读收信归档由服务端持有解密子钥，默认保留 7 天、每账号最多 200 条（实例可配 1–90 天 / 1–1000 条）；事务邮件经站点 SMTP 发送，人机验证可能使用 Cap / Cloudflare Turnstile / hCaptcha，敏感操作支持可信设备确认，支持数据导出与自助注销。</p></div></details></div>
       </div>
     </div>

@@ -2,7 +2,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// 更新服务器的两档地区地址与「自动 / 手动」偏好（T95）。
 ///
-/// 需求口径（维护者 2026-10-06）：检测更新的服务器也分国内外两台，用户可选；第一次进入
+/// 需求口径（维护者 2026-10-06）：检测更新的服务器也分中国与全球两台，用户可选；第一次进入
 /// 按用户网络自动选；除后缀与 CDN 外其余链接完全一致。
 ///
 /// ⚠ **两档之间只差主机名**：协议、路径、查询参数、安装包文件名逐字一致。
@@ -17,10 +17,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 ///   部署配置背书，而改部署的人不会想起去改契约 —— 那份陈述会静默变成假话。
 ///   （`update_download_urls.dart` 里 `releaseTagFor` 为什么不进契约，同一个理由。）
 enum UpdateServerRegion {
-  /// 大陆这一档：入口 `notice.fnthink.com`，它下发的安装包地址落在 `cdn.fnthink.com`。
+  /// 中国这一档：入口 `notice.fnthink.com`，它下发的安装包地址落在 `cdn.fnthink.com`。
   mainland(apiHost: 'notice.fnthink.com', cdnHost: 'cdn.fnthink.com'),
 
-  /// 国际这一档：入口 `notice.fnthink.top`，它下发的安装包地址落在 `cdn2.fnthink.top`。
+  /// 全球这一档：入口 `notice.fnthink.top`，它下发的安装包地址落在 `cdn2.fnthink.top`。
   /// 这一档同时是 [defaultRegion]（= 本改动之前代码里唯一的那台）。
   international(apiHost: 'notice.fnthink.top', cdnHost: 'cdn2.fnthink.top');
 
@@ -36,7 +36,7 @@ enum UpdateServerRegion {
 
   String get apiBase => 'https://$apiHost';
 
-  /// 界面上从上到下的顺序（大陆在前：多数用户是第一眼看到这一条的那批人）。
+  /// 界面上从上到下的顺序（中国在前：多数用户是第一眼看到这一条的那批人）。
   static const List<UpdateServerRegion> ordered = [mainland, international];
 
   /// 两台都没测出结果时用的那一档 = **今天的行为**。
@@ -60,7 +60,7 @@ enum UpdateServerRegion {
 
 /// 国家码 → 档位（T96 片2）。
 ///
-/// `CN` ⇒ 大陆档；其它**认得出的**两位码 ⇒ 国际档；空/拿不到 ⇒ `null`（交给调用方回落时延实测）。
+/// `CN` ⇒ 中国档；其它**认得出的**两位码 ⇒ 全球档；空/拿不到 ⇒ `null`（交给调用方回落时延实测）。
 /// ⚠ 「拿不到」与「不是 CN」是两件事：前者不许猜（猜了就替用户做了他没做过的选择），
 ///   后者是**读到了的事实**（服务端按来访 IP 判的国家码，我们自己的服务器，不是第三个
 ///   GeoIP 服务）。这正是 T96 片1b 那条 fail-closed 的客户端一半：没声明信任 ⇒ 服务端回
@@ -253,7 +253,7 @@ UpdateServerRegion resolveUpdateRegion({
 /// ⚠ 都没探通 ⇒ 回 null，**不是**默认那一台。"没测出来"与"测出来就是它"是两句话，
 ///   混成一句会让一个凭空来的结论在界面上看起来像实测结果
 ///   （[UpdateServerSettings.autoUnprobed] 就是为了把这两句分开说）。
-/// ⚠ 平手按 [preferredOrder]（大陆在前）：时延相同说明这一次测量分不出先后，
+/// ⚠ 平手按 [preferredOrder]（中国在前）：时延相同说明这一次测量分不出先后，
 ///   随机挑会让同一台设备两次开机走到不同档，而徽标与"最新版"数字看着都像服务器换了。
 UpdateServerRegion? pickAutoRegion(
   Map<UpdateServerRegion, UpdateServerProbe> probes, {

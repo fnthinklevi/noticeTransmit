@@ -45,7 +45,7 @@ void main() {
       expect(b.length, 3);
       expect(a[1], 'fnthink');
       expect(b[1], 'fnthink');
-      expect(a[0], 'cdn', reason: '大陆那档的 CDN 标签必须是 cdn，不是 cdn2');
+      expect(a[0], 'cdn', reason: '中国那档的 CDN 标签必须是 cdn，不是 cdn2');
       expect(b[0], 'cdn2');
       expect(a.last, 'com');
       expect(b.last, 'top');
@@ -125,7 +125,7 @@ void main() {
       expect(s.region, UpdateServerRegion.defaultRegion);
     });
 
-    test('钉住大陆 ⇒ 用大陆；切回自动 ⇒ 回到上一次实测那档，而不是退回默认', () async {
+    test('钉住中国 ⇒ 用中国；切回自动 ⇒ 回到上一次实测那档，而不是退回默认', () async {
       var s = await UpdateServerSettings.load();
       await s.recordAutoProbe(UpdateServerRegion.mainland);
       s = await UpdateServerSettings.load();
@@ -242,7 +242,7 @@ void main() {
       );
     });
 
-    test('时延相同 ⇒ 按摆列顺序（大陆在前），不让同一台设备两次开机落到不同档', () {
+    test('时延相同 ⇒ 按摆列顺序（中国在前），不让同一台设备两次开机落到不同档', () {
       expect(
         pickAutoRegion({
           UpdateServerRegion.international: probe(
@@ -280,7 +280,7 @@ void main() {
       );
     });
 
-    test('大陆站下发 .top 的 CDN ⇒ 报出实际主机', () {
+    test('中国站下发 .top 的 CDN ⇒ 报出实际主机', () {
       expect(
         updateDownloadHostMismatch(
           UpdateServerRegion.mainland,

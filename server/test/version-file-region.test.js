@@ -4,7 +4,7 @@
  * 钉三件事：
  *  ① 选中哪一份由 UPDATE_REGION 决定（cn → version.cn.json / global 与不设 → version.global.json）；
  *  ② 写成别的值不猜：进程直接报错退出（写错站点会把用户送去另一站的 CDN）；
- *  ③ 两份数据文件的下载主机各自正确（大陆 cdn.fnthink.com / 海外 cdn2.fnthink.top），
+ *  ③ 两份数据文件的下载主机各自正确（中国 cdn.fnthink.com / 全球 cdn2.fnthink.top），
  *     不再出现「.com 站把用户送去 .top 的 CDN」。
  */
 const fs = require('fs');
@@ -59,7 +59,7 @@ test('UPDATE_REGION 写成别的值 → 启动即失败且点名这个变量', (
   expect(result.stderr).toContain('UPDATE_REGION');
 });
 
-test('大陆那份的 downloads 全在 cdn.fnthink.com', () => {
+test('中国那份的 downloads 全在 cdn.fnthink.com', () => {
   const data = JSON.parse(
     fs.readFileSync(path.join(SERVER_DIR, 'data', 'version.cn.json'), 'utf8'),
   );
@@ -68,7 +68,7 @@ test('大陆那份的 downloads 全在 cdn.fnthink.com', () => {
   }
 });
 
-test('海外那份的 downloads 全在 cdn2.fnthink.top', () => {
+test('全球那份的 downloads 全在 cdn2.fnthink.top', () => {
   const data = JSON.parse(
     fs.readFileSync(path.join(SERVER_DIR, 'data', 'version.global.json'), 'utf8'),
   );

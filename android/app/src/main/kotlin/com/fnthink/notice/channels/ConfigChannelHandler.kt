@@ -33,7 +33,7 @@ internal class ConfigChannelHandler(activity: MainActivity) : ChannelHandler(act
             "setLocaleLabel" -> {
                 val locale = call.arguments as? String ?: "zh"
                 activity.prefs.edit().putString("flutter.locale", locale).apply()
-                // 同步给 Webhook 推送国际化模块
+                // 同步给 Webhook 推送多语言模块
                 I18n.setLocale(locale)
                 activity.switchLocaleAlias()
                 activity.updateAppLabel()

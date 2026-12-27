@@ -9,7 +9,7 @@
   D['请依次检查：① 通知访问权限与监听运行状态；② 是否忽略电池优化并已放行厂商自启动；③ Webhook / 自建应用 / 邮件 / 幻念推送对应通道地址与凭据是否正确（通道页可测试）；④ 是否被应用筛选、关键词或规则约束拦截。'] = 'Check in order: (1) notification access and listener status; (2) battery optimization exemption and OEM auto-start permission; (3) whether your Webhook, self-built app, email or Fnthink Push address and credentials are correct (test them on the channel page); (4) whether app filters, keywords or rule constraints blocked it.';
   D['L1 是只读基础状态查询，配对即有、无需凭据；L2 是应用动作，默认关闭、逐项勾选；L3 是系统设置，默认全关、逐项开启且必须携带高级密钥或 TOTP，并经过可撤销窗口。读取本机数据的动作还需额外打开对应的本机开关与系统权限。'] = 'L1 covers read-only status queries granted by pairing; L2 covers app actions, off by default and granted per item; L3 covers system settings, off by default, requiring an advanced key or TOTP and a cancellable window on every run. Actions reading local data also need their own on-device switches and system permissions.';
   D['读取通话、短信、通讯录、定位或拍照需在 L2 逐项授权，并开启对应的本机独立开关与系统权限（拍照需应用前台可见，短信直查需开启短信监听）。回传内容作为普通消息进入收件箱并附回执，照片超过 32 KiB 时仅回文字说明。'] = 'Reading call logs, SMS, contacts, location or camera requires per-item L2 grants plus its own local switch and system permission (camera needs the app visible in foreground; direct SMS lookup needs SMS listening on). Returned content arrives as an ordinary inbox message with receipts; photos over 32 KiB fall back to a text note.';
-  D['官方实例 push.fnthink.top（中国大陆 push.fnthink.com）由项目方运营；自行部署由你掌控，项目方既不运营也不接触，但没有官方侧的限流与风控兜底。两种形态共用同一协议，服务器不落明文正文。'] = 'push.fnthink.top (mainland China: push.fnthink.com) is operated by us. Self-hosted instances are run by you — neither operated nor accessed by us, with no official rate limiting or risk-control fallback — and in both forms the server never stores plaintext bodies.';
+  D['官方实例 push.fnthink.top（中国站 push.fnthink.com）由项目方运营；自行部署由你掌控，项目方既不运营也不接触，但没有官方侧的限流与风控兜底。两种形态共用同一协议，服务器不落明文正文。'] = 'push.fnthink.top (China site: push.fnthink.com) is operated by us. Self-hosted instances are run by you — neither operated nor accessed by us, with no official rate limiting or risk-control fallback — and in both forms the server never stores plaintext bodies.';
   D['身份私钥证明设备身份，高级密钥或 TOTP 授权单条指令，两者不是同一把。L3 落法分 grant（跳系统设置页由你确认）、toggle（本机开关）与 execute（快捷回复通知）三种，没有静默改系统设置。'] = 'The identity private key proves device identity, while an advanced key or TOTP authorizes a single instruction — they are not the same key. L3 lands in one of three ways: grant (opens a system page for your confirmation), toggle (flips a local switch) or execute (quick-replies to a notification). There is no silent system-setting change.';
   D['Android 通知监听与推送工具。开源免费、默认本地处理，支持 Webhook / 自建应用 / SMTP 邮件 / 幻念推送多通道，另有默认不启用的可选账号。由 幻念团队 fnthinklevi 打造。'] = 'An Android notification listener and forwarder — free, open source and local-first, supporting Webhook, self-built app, SMTP email and Fnthink Push channels plus an optional account system off by default. Built by the Fnthink team (fnthinklevi).';
   D['旁路唤醒（默认关）只在本机比对关键词，命中后静默消除通知并叫醒取件，不转发、不写历史、不存正文。远程控制 L1 配对即有，L2/L3 与定位、拍照等读取默认关、逐项授权，L3 需过可撤销窗口并携带凭据。'] = 'Bypass Wake (off by default) matches keywords locally and silently dismisses alerts to trigger a fetch — never forwarded or stored. Remote L1 comes with pairing; L2/L3 and location or camera reads are granted per item; L3 adds a cancellable window and credentials.';
@@ -161,7 +161,7 @@
   D['Server酱'] = 'ServerChan';
   D['SMTP 邮件'] = 'SMTP Email';
   D['抵达每个平台'] = 'on every platform.';
-  D['多语言国际化'] = 'Multi-language i18n';
+  D['多语言支持'] = 'Multi-language support';
   D['飞书自建应用'] = 'Feishu App (self-built)';
   D['关键词白名单'] = 'Keyword Whitelist';
   D['关键词黑名单'] = 'Keyword Blacklist';
@@ -280,7 +280,7 @@
 
   // ── 当前语言 ──
   // 默认语言按**域名**定（早先按 navigator.languages，浏览器 locale 说了算）：
-  //   .top → 英文（面向国际访客）；.com → 中文；其余后缀与无 host → 中文（缺省）。
+  //   .top → 英文（面向全球访客）；.com → 中文；其余后缀与无 host → 中文（缺省）。
   // 两个域名都可用右上角按钮切换，选择记进 localStorage 且**优先于**域名规则 ——
   // 域名只决定"第一次来看到什么"，不该盖掉用户自己选过的语言。
   function domainLang(host) {

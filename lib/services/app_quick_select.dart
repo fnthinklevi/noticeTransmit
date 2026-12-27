@@ -51,7 +51,7 @@ const Map<AppQuickGroup, List<String>> appQuickPackages = {
   ],
   // 第三方即时通讯/社交/办公类（顺序即展示顺序）。
   AppQuickGroup.comm: [
-    // 国内即时通讯/办公
+    // 中国即时通讯/办公
     'com.tencent.mm', // 微信
     'com.tencent.mobileqq', // QQ
     'com.tencent.tim', // TIM
@@ -59,7 +59,7 @@ const Map<AppQuickGroup, List<String>> appQuickPackages = {
     'com.ss.android.lark', // 飞书
     'com.larksuite.suite', // Lark
     'com.alibaba.android.rimet', // 钉钉
-    // 国际即时通讯/社交
+    // 全球即时通讯/社交
     'org.telegram.messenger', // Telegram
     'org.telegram.messenger.web', // Telegram X
     'com.twitter.android', // X

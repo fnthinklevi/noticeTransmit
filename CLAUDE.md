@@ -18,7 +18,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 | 位置 | 职责 |
 |---|---|
-| `lib/`（Dart） | 页面（`pages/`）、应用侧服务（`services/`）、模型、SQLite 访问（`database/`，`DatabaseHelper`）、国际化（`l10n/arb` → `flutter gen-l10n`）、更新器（`update_manager.dart` / `update_service.dart`）、幻念收件循环与远程执行的 Dart 半边。依赖注入统一走 `get_it`（`lib/di/service_locator.dart`）。 |
+| `lib/`（Dart） | 页面（`pages/`）、应用侧服务（`services/`）、模型、SQLite 访问（`database/`，`DatabaseHelper`）、多语言（`l10n/arb` → `flutter gen-l10n`）、更新器（`update_manager.dart` / `update_service.dart`）、幻念收件循环与远程执行的 Dart 半边。依赖注入统一走 `get_it`（`lib/di/service_locator.dart`）。 |
 | `android/app/src/main/kotlin/com/fnthink/notice/` | 真正的后台引擎：`NotificationMonitorService`（监听前台服务 + 保活）、提取/过滤/规则求值（`NotificationProcessor` / `FilterEngine` / `RuleEngine` / `NotificationEngine`）、所有出站发送器与失败重试队列、短信/电话/电量/温度监听、桌面部件与开机广播、幻念原生 Worker 与常驻引擎（`Fnthink*Worker` / `FnthinkServiceEngine`）、`channels/` 下的 MethodChannel Handler。 |
 | `packages/fnthink_push/` | 幻念协议的共享 Dart 包（send/receive kernel、contract、crypto），根包通过 path 依赖；它是独立 CI 闸门（`dart analyze --fatal-infos` + `dart test`）。 |
 | `server/` | Express 5：版本更新分发 + 幻念中继 + 管理后台/官网静态页。`server.js` 只管进程生命周期；`lib/app.js` 挂路由；业务在 `lib/routes/*` 与 `lib/fnthink/*`；状态是进程内 Map + `server/data/*.json` 落盘，有单实例锁（多副本会让长轮询/SSE 分散、消息到设备不醒）。 |

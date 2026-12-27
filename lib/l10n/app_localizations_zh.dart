@@ -3875,10 +3875,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fnthinkHostProbing => '正在测量延迟…';
 
   @override
-  String get fnthinkHostRegionInternational => '海外（洛杉矶）';
+  String get fnthinkHostRegionInternational => '全球（洛杉矶）';
 
   @override
-  String get fnthinkHostRegionMainland => '大陆（成都）';
+  String get fnthinkHostRegionMainland => '中国（成都）';
 
   @override
   String get fnthinkHostNoCandidates => '协议契约未声明可选的服务地址';
@@ -5235,7 +5235,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateServerTitle => '更新服务器';
 
   @override
-  String get updateServerEntryDesc => '选择检查更新所使用的服务器（大陆或海外）';
+  String get updateServerEntryDesc => '选择检查更新所使用的服务器（中国或全球）';
 
   @override
   String get updateServerShort => '检查更新与下载安装包所使用的服务器由本页决定，不影响幻念推送的服务地址。';
@@ -5245,7 +5245,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get updateServerHelpBody =>
-      '软件在两台服务器上发布更新：大陆服务器为 notice.fnthink.com，海外服务器为 notice.fnthink.top；除域名后缀与 CDN 主机名外，两台的链接逐字一致。首次进入时按网络实测时延选择一台；此后每次打开本页都会分别探测两台。也可切换为手动模式固定某一台，固定后不会自动更改。「自动」表示跟随最近一次实测结果：若不打开本页，仍沿用上次测得的那一台。安装包的实际下载地址由所选服务器自行下发；两台的版本信息分别维护，可能短暂不一致。此时本页会分别列出两台报告的最新版本，供用户判断应切换至哪一台。';
+      '软件在两台服务器上发布更新：中国服务器为 notice.fnthink.com，全球服务器为 notice.fnthink.top；除域名后缀与 CDN 主机名外，两台的链接逐字一致。首次进入时按网络实测时延选择一台；此后每次打开本页都会分别探测两台。也可切换为手动模式固定某一台，固定后不会自动更改。「自动」表示跟随最近一次实测结果：若不打开本页，仍沿用上次测得的那一台。安装包的实际下载地址由所选服务器自行下发；两台的版本信息分别维护，可能短暂不一致。此时本页会分别列出两台报告的最新版本，供用户判断应切换至哪一台。';
 
   @override
   String get updateServerModeSection => '选择方式';
@@ -5260,10 +5260,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateServerListSection => '两台服务器';
 
   @override
-  String get updateRegionMainland => '大陆';
+  String get updateRegionMainland => '中国';
 
   @override
-  String get updateRegionInternational => '海外';
+  String get updateRegionInternational => '全球';
 
   @override
   String get updateServerInUse => '当前用这一台';
@@ -7211,10 +7211,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get accountSiteTitle => '账号站点';
 
   @override
-  String get accountSiteCn => '国内站 notice.fnthink.com';
+  String get accountSiteCn => '中国站 notice.fnthink.com';
 
   @override
-  String get accountSiteGlobal => '国际站 notice.fnthink.top';
+  String get accountSiteGlobal => '全球站 notice.fnthink.top';
 
   @override
   String get accountSiteHint => '两站账号与绑定互不通用；不登录也能继续使用推送、配对与远程控制。';

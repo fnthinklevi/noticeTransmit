@@ -134,7 +134,7 @@ class NotificationProcessor(private val context: Context) {
         // B3 星号兜底：锁屏脱敏时正文显示为 ******，直接转发无价值，
         // 改为发送提示（验证码等敏感内容需解锁后查看）
         if (isMaskedContent(content)) {
-            // 文案唯一作者在 I18n：英文系统下不能弹出一句中文（P0：原生国际化缺口）。
+            // 文案唯一作者在 I18n：英文系统下不能弹出一句中文（P0：原生多语言缺口）。
             content = I18n.notificationContentMasked(content.trim())
             Log.d(TAG, "Notification content masked, replaced with hint: $packageName")
         }

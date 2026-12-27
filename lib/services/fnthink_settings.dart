@@ -9,8 +9,8 @@ import 'fnthink_endpoint_probe.dart';
 /// ① 接收总开关**默认关**。这台设备从没同意过"通知内容经服务器中转"（T56 的隐私三分要求
 ///    用幻念 ⇒ 需一次性同意），默认开着等于替用户点了同意 —— 而"升级/新功能不许悄悄做让用户
 ///    意外的事"是路线图顶部四条不变量之一。
-/// ② 服务地址默认取契约 `transport.endpoints.default`（国际那台），大陆切换由 T44 那条
-///    "检测到大陆网络时提示"来做 —— 提示可以自动，**改设置不行**。
+/// ② 服务地址默认取契约 `transport.endpoints.default`（全球那台），中国切换由 T44 那条
+///    "检测到中国网络时提示"来做 —— 提示可以自动，**改设置不行**。
 class FnthinkSettings {
   FnthinkSettings({required this.contract});
 

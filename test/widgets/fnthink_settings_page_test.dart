@@ -1306,8 +1306,8 @@ void main() {
 
         // ⚠ **两台都必须还在候选里**：探测不通该显示"不可用"，而不是把那一档从候选拿走
         //   —— 拿走之后用户就没有回去的路（§6 的口径）。
-        expect(find.text(intl), findsWidgets, reason: '国际那台不见了');
-        expect(find.text(mland), findsWidgets, reason: '大陆那台不见了');
+        expect(find.text(intl), findsWidgets, reason: '全球那台不见了');
+        expect(find.text(mland), findsWidgets, reason: '中国那台不见了');
         // T95 片5 之后选项描述是「地区 · 这一台能不能用」一句合成的，所以按包含断言。
         expect(
           find.textContaining(l10n.fnthinkHostRegionMainland),
@@ -1327,7 +1327,7 @@ void main() {
               .data,
           mland,
           reason:
-              '选完大陆那台，界面上"当前连的是哪台"必须跟着换 ——'
+              '选完中国那台，界面上"当前连的是哪台"必须跟着换 ——'
               '不换的话用户以为切了，实际请求还发往旧那台',
         );
         // 换完这一格仍然要能手动填（自部署要填契约里没有的第三个地址）

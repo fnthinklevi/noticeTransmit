@@ -577,7 +577,7 @@ This app includes sensitive permissions such as `RECEIVE_SMS` / `READ_SMS` / `RE
 6. Is the notification filtered by app filter / keyword filter
 
 ### Fnthink Push will not connect?
-1. Is the service address selected on the More page reachable from the current network (mainland / overseas)
+1. Is the service address selected on the More page reachable from the current network (China / Global)
 2. Did device self-registration succeed (the Fnthink page can show its own identity)
 3. Is the peer in your **pairing list**, and is forwarding checked for it
 4. Are the certificate and system time correct (signatures are time-sensitive)

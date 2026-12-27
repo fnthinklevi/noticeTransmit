@@ -39,7 +39,7 @@ final _updateHttpClient = PinnedHttpClient.create(
 enum UpdateFailureKind { serverMessage, cdnBlocked, httpStatus, network }
 
 class AppUpdateManager {
-  /// 更新服务器分大陆／国际两档（T95，档位表见 `services/update_server_regions.dart`）。
+  /// 更新服务器分中国／全球两档（T95，档位表见 `services/update_server_regions.dart`）。
   ///
   /// ⚠ 这里存的是**本次正在用的那一档**，不是"缓存优化"：安装包地址是那一次检查从某一台
   ///   取回来的，随后的相对地址补全与镜像合成必须用**同一台**的 apiBase ——
@@ -511,7 +511,7 @@ class AppUpdateManager {
   ///
   /// 下载源按优先级依次尝试（共三个）：
   /// 1. CDN（cdn2.fnthink.top，主源）
-  /// 2. GitHub 国内加速镜像（xget.fnthink.top）
+  /// 2. GitHub 中国加速镜像（xget.fnthink.top）
   /// 3. GitHub 官方直链（github.com）
   /// 后两个均按设备 ABI 取对应安装包。备用地址先做 HEAD 探测，
   /// 可用才交给系统下载器；主地址失败或中途失败自动切换下一个。
@@ -635,7 +635,7 @@ class AppUpdateManager {
 
   /// 构建下载候选 URL 列表（按优先级排序，共三个下载源）：
   /// 1. CDN 主地址（cdn2.fnthink.top，version.json 下发，已按 ABI 匹配）
-  /// 2. GitHub 国内加速镜像（xget.fnthink.top，按设备 ABI 取包）
+  /// 2. GitHub 中国加速镜像（xget.fnthink.top，按设备 ABI 取包）
   /// 3. GitHub 官方直链（github.com，按设备 ABI 取包）
   List<String> _buildCandidateUrls(
     String downloadUrl,
@@ -667,8 +667,8 @@ class AppUpdateManager {
   /// 读服务端那条地理回读（T96 片2，`GET /api/version/region`）。
   ///
   /// **fail-closed**：非 200 / 业务码不是 0 / 没有 `country` 字段 —— 一律回 `null`（=「不知道」）。
-  /// 拿到 null 的调用方要**回落**另一套判据（时延实测），不许拿「没读到」当「读到国际档」：
-  /// 那一下会把一台大陆设备钉在默认那一台上，而界面上看不出它其实是被猜的。
+  /// 拿到 null 的调用方要**回落**另一套判据（时延实测），不许拿「没读到」当「读到全球档」：
+  /// 那一下会把一台中国设备钉在默认那一台上，而界面上看不出它其实是被猜的。
   ///
   /// 问的是默认那一档那台（片1b 之后服务端只在部署声明了信任时才回国家码，
   /// 而两台各自部署、各自声明 —— 问哪台都行，问默认那台少一次可能的跨洋请求）。

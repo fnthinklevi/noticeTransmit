@@ -294,7 +294,7 @@ void main() {
     });
 
     test('双域名都在 fnthink 的注册域下（钉的是"归属"，不是整串主机名）', () {
-      // 为什么这样钉：大陆那条曾经写成 `pushfnthink.com`（少一个点，是**另一个域**），
+      // 为什么这样钉：中国那条曾经写成 `pushfnthink.com`（少一个点，是**另一个域**），
       // 而契约里这行此前没人读也没人校验，错串就一直挂着。断言 endsWith('.fnthink.<tld>')
       // 既能抓住这种"少一个点"的写法（它落到了别人的注册域上），又不必把 push 这个
       // 子域标签写死 —— 换子域是实现细节，换注册域是新买了一个域名。
@@ -304,12 +304,12 @@ void main() {
       expect(
         endpoints['international'].toString().endsWith('.fnthink.top'),
         isTrue,
-        reason: '国际域名必须挂在 fnthink.top 下，实际 ${endpoints['international']}',
+        reason: '全球域名必须挂在 fnthink.top 下，实际 ${endpoints['international']}',
       );
       expect(
         endpoints['mainland'].toString().endsWith('.fnthink.com'),
         isTrue,
-        reason: '大陆域名必须挂在 fnthink.com 下，实际 ${endpoints['mainland']}',
+        reason: '中国域名必须挂在 fnthink.com 下，实际 ${endpoints['mainland']}',
       );
     });
   });
@@ -1468,7 +1468,7 @@ void main() {
           'mainland': 'push.fnthink.top',
         };
       });
-      expectProblem(broken, '双域名必须不同', '同域就没有"大陆/国际可达性不同"这回事，T57 落空');
+      expectProblem(broken, '双域名必须不同', '同域就没有"中国/全球可达性不同"这回事，T57 落空');
     });
 
     test('poll 的事件类型改用 notice ⇒ 报（一次 poll 的签名就能冒充一条已授权通知）', () {
