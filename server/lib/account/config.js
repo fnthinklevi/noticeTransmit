@@ -1,7 +1,7 @@
 /* @fnthink-file
  * @file        server/lib/account/config.js
  * @fileVersion 6
- * @version     v1.6.13
+ * @version     v1.6.14
  * @author      fnthinklevi
  * @modifier    fnthinklevi
  * @date        2026-12-27

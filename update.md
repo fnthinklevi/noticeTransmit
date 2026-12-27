@@ -2,6 +2,60 @@
 
 > 每个版本条目均为中英双版：先完整中文版，分隔线后为逐条对应的英文翻译。
 
+### v1.6.14+234 - 2026-12-27
+
+**可选账号与官网个人中心、头像与网页归档，多语言与界面体验提升（1.6.14 build 234）**
+
+👤 可选账号与官网个人中心（默认不启用）
+- 新增可选账号体系：支持邮箱注册/登录、人机验证、找回密码、TOTP 二步验证与恢复码（可用当前动态码找回并重发 8 枚新恢复码，旧码同时作废）、修改密码、邮箱换绑、数据导出与自助注销
+- 官网个人中心支持绑定与管理设备、查看设备最新状态，并可自定义上报频率（30–3600 秒）与「立即刷新」
+- 网页只读收信归档支持 5 分钟–24 小时解锁有效期、剩余有效期倒计时、到期自动锁定与立即刷新；修复 App 退出后到达的通知重新打开后不同步到网页归档的问题
+- 账号页支持中国站 / 全球站与自定义 HTTPS 站点；绑定设备新增「填入本机地址码」；账号事务邮件支持站点级中英切换
+
+🖼️ 更多页与头像
+- 「更多」页顶部新增账号主卡，头像在上、账号名在下；外观设置分组下移
+- App 与官网个人中心均支持更换头像或恢复默认：选图后先在本机压缩（不超过 256×256、64KB）再上传，服务端完整解码校验并统一裁剪重编码为 256×256 JPEG
+
+📮 通知、幻念与历史
+- 幻念端点回执轮询覆盖短信、来电、Webhook 与重试队列等全部出口；对端已送达/已展示状态不再被后到的中间状态覆盖
+- 通道状态页「最近一次失败」按具体通道分别统计，同一类型多个通道不再互相串用失败摘要
+- 修复历史记录页顶栏计数不随当前分档与删除即时更新；主页三个标签页支持左右滑动切页，历史记录三档切换改为平滑横滑
+
+🌐 官网与体验
+- 官网首页与个人中心视觉和响应式排版升级；修复首页 English 语言切换按钮无响应；个人中心「最新状态」改为本地化标签与易读数值，不再显示英文键名与原始值
+- 修复更新内容、模块引导、隐私政策同意弹层等长文弹层比例过高的问题，正文固定高度并可在框内滚动
+- 区域称谓统一为「中国 / 全球」（英文 China / Global）
+
+现在非常欢迎各位来参与项目给我支持和改进建议！
+
+---
+
+**Optional accounts, web account center, avatars, and web archive, with localization and UI improvements (1.6.14 build 234)**
+
+👤 Optional accounts and web account center (off by default)
+- Added an optional account system: email registration/login, captcha verification, password recovery, TOTP two-factor authentication with recovery codes (regenerate 8 new codes with a current TOTP code; old codes are revoked), password change, email change, data export and self-service account deletion
+- The web account center supports binding and managing devices, viewing the latest device status, custom status report intervals (30–3600 seconds) and "Refresh now"
+- Web read-only notification archive now supports unlock durations from 5 minutes to 24 hours, a remaining-time countdown, auto-lock on expiry and refresh; fixed notifications arriving after the app exits not being synced to the web archive after reopening
+- Account page supports China / Global sites and custom HTTPS sites; device binding adds a "Fill local address code" button; account emails support per-site Chinese/English switching
+
+🖼️ More page and avatars
+- Added an account card at the top of the More page with the avatar above the account name; moved the Appearance settings group down
+- Change or reset your avatar in the app and the web account center: images are compressed on-device first (within 256×256, 64KB), then fully decoded, validated, center-cropped and re-encoded to 256×256 JPEG on the server
+
+📮 Notifications, Fnthink Push and history
+- Fnthink endpoint receipt polling now covers SMS, calls, webhooks and the retry queue; a peer's delivered/displayed state is no longer overwritten by later intermediate states
+- "Last failure" on the channel status page is now tracked per individual channel, so multiple channels of the same type no longer share failure summaries
+- Fixed the history page header count not updating with the current tab or after deletion; the three home tabs can be switched by swiping, and the three history tabs slide smoothly
+
+🌐 Website and polish
+- Refreshed the website home page and account center layout with responsive improvements; fixed the English language toggle not responding on the home page; the account center's latest status now uses localized labels and readable values instead of raw English keys and values
+- Fixed oversized long-text sheets (what's new, module guides, privacy consent) by giving the content a fixed height with inner scrolling
+- Unified region labels as China / Global
+
+Everyone is very welcome to join the project and share support and improvement suggestions!
+
+---
+
 ### v1.6.13+224 - 2026-12-20
 
 **远程控制三档与旁路唤醒，通知转发稳定性提升（1.6.13 build 224）**

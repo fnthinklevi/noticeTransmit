@@ -1,7 +1,7 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/business_metrics.js
  * @fileVersion 1
- * @version     v1.6.13
+ * @version     v1.6.14
  * @author      levi fnthink
  * @modifier    levi fnthink
  * @date        2026-11-01

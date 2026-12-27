@@ -1,7 +1,7 @@
 /* @fnthink-file
  * @file        server/lib/fnthink/table.js
  * @fileVersion 4
- * @version     v1.6.13
+ * @version     v1.6.14
  * @author      fnthinklevi
  * @modifier    fnthinklevi
  * @date        2026-12-13

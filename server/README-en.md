@@ -1973,7 +1973,7 @@ If your own egress IP got blocked and a restart is inconvenient, set `DISABLE_IP
 - ✅ Added `/api/account/*`: separate SQLite account DB, generic SMTP transactional mail (registration verification, password reset, email change, deletion notice, archive unlock codes, login notices), Cap / Turnstile / hCaptcha (fail closed in production), invite-mode registration, login risk control with escalating captcha, TOTP/recovery codes, email change, device-signed bindings and status snapshots, data export, and self-service deletion.
 - ✅ Phase 3 adds read-only web archive receiving (AES-256-GCM at rest, default 7 days / 200 records per account, unlock via email code or TOTP), same-account quick message / quick L1 request queue (executed by the sender device), and trusted-device confirmation (428 approval for sensitive actions, 5-minute one-time confirmation).
 - ✅ Website adds `account.html` / `account.js` / `account.css` personal center (archive, quick requests, trusted confirmation UI) and `captcha.html` / `captcha.js` native WebView captcha pages; zh/EN copy synchronized.
-- ✅ Tests: `server/test/` all green (security headers, admin surface, fnthink surface and optional account phases 1–3); `server-manifest.json` 48 files consistent at v1.6.13.
+- ✅ Tests: `server/test/` all green (security headers, admin surface, fnthink surface and optional account phases 1–3); `server-manifest.json` 48 files consistent at v1.6.14.
 
 ### Server v1.1.1 (synchronized with app v1.5.33)
 

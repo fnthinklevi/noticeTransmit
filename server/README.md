@@ -1927,7 +1927,7 @@ pm2 restart update-server
 - ✅ 新增可选账号模块 `/api/account/*`：独立 SQLite 账号库、通用 SMTP 事务邮件（注册验证 / 找回 / 换绑 / 注销 / 归档解锁验证码 / 登录提醒）、Cap / Turnstile / hCaptcha 人机验证（生产 fail closed）、邀请制注册、登录风控与升级验证码、TOTP/恢复码、邮箱换绑、设备签名绑定与状态上报、数据导出与自助注销。
 - ✅ 第三期新增网页只读收信归档（AES-256-GCM 静态加密，默认保留 7 天 / 每账号 200 条，邮箱验证码或 TOTP 解锁只读查看）、同账号快捷消息 / 快捷 L1 请求队列（发送端设备签名执行）、可信设备确认（敏感操作 428 审批，5 分钟一次性确认）。
 - ✅ 官网新增 `account.html` / `account.js` / `account.css` 个人中心（含归档、快捷请求、可信确认界面）与 `captcha.html` / `captcha.js` 原生 WebView 验证码页；中英词条同步。
-- ✅ 测试：`server/test/` 全部通过（覆盖安全头、管理面、幻念协议面与可选账号一至三期）；`server-manifest.json` 48 个文件头块与清单一致（v1.6.13）。
+- ✅ 测试：`server/test/` 全部通过（覆盖安全头、管理面、幻念协议面与可选账号一至三期）；`server-manifest.json` 48 个文件头块与清单一致（v1.6.14）。
 
 ### 服务端版本：1.1.1（v1.5.33 同步）
 

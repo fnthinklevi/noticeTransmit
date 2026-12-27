@@ -429,11 +429,11 @@ void main() {
 
       expect(
         await manager.readWhatsNewChangelog(locale: zh),
-        '新增 L1/L2/L3 远程控制与旁路唤醒，并修复通知转发稳定性问题；升级后请将位置开关关闭再重新打开，完成「始终允许」后台定位授权。',
+        '新增可选账号、官网个人中心与账号头像，更多页顶部改为账号主卡；修复网页归档同步、幻念回执与官网显示问题。',
       );
       expect(
         await manager.readWhatsNewChangelog(locale: en),
-        'Added L1/L2/L3 remote control and bypass wake, with notification forwarding stability fixes; after upgrading, toggle Location off and on again to grant background location ("Allow all the time").',
+        'Added optional accounts, the web account center, account avatars, and a new account card on the More page; fixed web archive sync, Fnthink receipts, and website display issues.',
       );
       expect(await manager.readWhatsNewEntry(locale: zh), '完整中文更新内容');
       expect(

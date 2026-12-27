@@ -58,8 +58,8 @@ class AppUpdateManager {
 
   /// 回退版本号：仅当 native getAppVersion 调用失败时使用。
   /// 发版时同步更新为当前版本号。
-  static const String _fallbackVersion = '1.6.13';
-  static const int _fallbackBuild = 233;
+  static const String _fallbackVersion = '1.6.14';
+  static const int _fallbackBuild = 234;
 
   static const String _defaultDownloadDir =
       '/storage/emulated/0/Download/FnthinkNotice';
@@ -1315,9 +1315,9 @@ String whatsNewIdentity(String version, int build) {
 /// 只影响首启弹窗这一处；「更多 → 更新内容」仍读完整的 `update.md` 条目。
 /// 两项都留空 = 弹窗直接展示完整日志的默认摘要（与旧版一致）。
 const String kWhatsNewBriefZh =
-    '新增 L1/L2/L3 远程控制与旁路唤醒，并修复通知转发稳定性问题；升级后请将位置开关关闭再重新打开，完成「始终允许」后台定位授权。';
+    '新增可选账号、官网个人中心与账号头像，更多页顶部改为账号主卡；修复网页归档同步、幻念回执与官网显示问题。';
 const String kWhatsNewBriefEn =
-    'Added L1/L2/L3 remote control and bypass wake, with notification forwarding stability fixes; after upgrading, toggle Location off and on again to grant background location ("Allow all the time").';
+    'Added optional accounts, the web account center, account avatars, and a new account card on the More page; fixed web archive sync, Fnthink receipts, and website display issues.';
 
 /// 本版是否在升级后首启**主动**弹「这次更新带来了什么」。
 ///
