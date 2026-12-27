@@ -83,7 +83,9 @@ jobs:
       - name: Run Android unit tests
         run: |
           cd android
-          ./gradlew testDebugUnitTest > android_test_output.log 2>&1
+          # 只跑本仓库 :app 的单测，与 analyze.yml 同口径；根任务 testDebugUnitTest 会连带跑
+          # 第三方插件模块（如 android_file_picker）自己的 JVM 测试，平台相关、不属于本仓库门禁。
+          ./gradlew :app:testDebugUnitTest --console=plain > android_test_output.log 2>&1
           EXIT_CODE=$?
           cat android_test_output.log
           if [ $EXIT_CODE -ne 0 ]; then
