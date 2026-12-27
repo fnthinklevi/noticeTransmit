@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/account/config.js
- * @fileVersion 3
+ * @fileVersion 5
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-12-26
+ * @date        2026-12-27
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -62,10 +62,26 @@ function accountDataDir() {
   return path.dirname(accountDbPath());
 }
 
+/// 账号事务邮件语言：ACCOUNT_MAIL_LOCALE=zh|en（也接受 zh-CN / en-US 等带地区后缀写法）。
+/// 缺省或非法值按 zh，保持既有中文邮件行为，避免部署漏配时语言突变。
+function normalizeMailLocale(value) {
+  const raw = String(value == null ? '' : value)
+    .trim()
+    .toLowerCase();
+  if (raw === 'en' || raw.startsWith('en-') || raw.startsWith('en_')) return 'en';
+  if (raw === 'zh' || raw.startsWith('zh-') || raw.startsWith('zh_')) return 'zh';
+  return null;
+}
+
+function mailLocale(value) {
+  if (value !== undefined) return normalizeMailLocale(value) || 'zh';
+  return normalizeMailLocale(envTrim('ACCOUNT_MAIL_LOCALE')) || 'zh';
+}
+
 /// 通用 SMTP 七变量（不绑定任何邮箱服务商）：
 /// SMTP_HOST / SMTP_PORT / SMTP_SECURE / SMTP_USER / SMTP_PASSWORD / SMTP_FROM / SMTP_FROM_NAME。
 /// host、port、user、password、from 缺一即 mailConfigured=false（fail closed）。
-function smtpConfig() {
+function smtpConfig(locale) {
   const host = envTrim('SMTP_HOST');
   const portRaw = envTrim('SMTP_PORT') || '465';
   const port = Number(portRaw);
@@ -75,7 +91,8 @@ function smtpConfig() {
   const user = envTrim('SMTP_USER');
   const pass = process.env.SMTP_PASSWORD || '';
   const from = envTrim('SMTP_FROM');
-  const fromName = envTrim('SMTP_FROM_NAME') || '通知推送助手';
+  const fromName =
+    envTrim('SMTP_FROM_NAME') || (mailLocale(locale) === 'en' ? 'NoticeTransmit' : '通知推送助手');
   const configured = Boolean(host && portOk && user && pass && from);
   return { host, port: portOk ? port : null, secure, user, pass, from, fromName, configured };
 }
@@ -184,6 +201,8 @@ module.exports = {
   archiveRetentionDays,
   archiveMaxRecords,
   smtpConfig,
+  normalizeMailLocale,
+  mailLocale,
   registrationMode,
   inviteCode,
   captchaConfig,

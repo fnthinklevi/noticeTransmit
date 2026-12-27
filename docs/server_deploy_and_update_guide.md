@@ -230,6 +230,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST https://push.example.com/api/fn
 | `ACCOUNT_SITE_URL` | 账号开启时 | `https://notice.example.com` | 邮件验证/重置/换绑链接的站点根，末尾不带斜杠 |
 | `ACCOUNT_REGISTRATION_MODE` | 否 | `invite` | `open` 公开 / `invite` 邀请制 / `closed` 关闭 |
 | `ACCOUNT_INVITE_CODE` | `invite` 模式必填 | `<高熵随机串>` | 本实例独立配置；未填 fail closed |
+| `ACCOUNT_MAIL_LOCALE` | 否 | `zh` | 账号事务邮件语言：`zh` 中文 / `en` 英文（也接受 `zh-CN` / `en-US` 等地区后缀）；非法值按 `zh`；站点级配置，与域名/请求头/账号资料无关，改后重启生效 |
 | `ACCOUNT_DATA_DIR` | 否 | `<DATA_DIR>/account` | 账号库目录；不要与其他实例共享 |
 | `ACCOUNT_DB_FILE` | 否 | `account.sqlite` | 账号库文件名/路径覆盖 |
 | `ACCOUNT_ARCHIVE_RETENTION_DAYS` | 否 | `7` | 网页收信归档保留天数 1–90 |
@@ -240,13 +241,15 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST https://push.example.com/api/fn
 | `SMTP_USER` | 账号开启时 | `<登录用户名>` | SMTP 用户名（完整邮箱或授权码账号） |
 | `SMTP_PASSWORD` | 账号开启时 | `<授权码/API Key>` | 不绑定服务商，填服务商提供的授权码/应用专用密码 |
 | `SMTP_FROM` | 账号开启时 | `<已验证发件地址>` | 发件地址，需在服务商配置 SPF/DKIM/DMARC |
-| `SMTP_FROM_NAME` | 否 | `通知推送助手` | 发件人显示名 |
+| `SMTP_FROM_NAME` | 否 | 按 `ACCOUNT_MAIL_LOCALE`：`zh`→`通知推送助手`，`en`→`NoticeTransmit` | 发件人显示名；显式设置则优先 |
 | `CAPTCHA_PROVIDER` | 生产必填 | `cap` / `turnstile` / `hcaptcha` 三选一 | `off` 仅限本地开发；`NODE_ENV=production` 下 `off`/缺省 fail closed（`503 captcha_misconfigured`） |
 | `CAPTCHA_SECRET` | 生产必填 | `<随机串>` | Cap 至少 32 字节随机串；Turnstile/hCaptcha 用对应 secret |
 | `CAPTCHA_SITE_KEY` | 视 provider | Turnstile/hCaptcha 站点公钥 | Cap 不需要，留空 |
 | `CAPTCHA_VERIFY_URL` | 否 | 空 | 留空用官方地址，仅测试/私有代理覆盖 |
 
 账号配置要点：
+
+- `ACCOUNT_MAIL_LOCALE` 是站点级邮件语言开关（`zh` / `en`，缺省或非法值按 `zh`）：部署到英文站点（如 `.top`）时改为 `en` 并重启，账号验证、找回密码、换绑确认/通知、注销通知、登录提醒、网页归档验证码全部切换为英文；不改则由 `SMTP_FROM_NAME` 显式设置，留空按语言取默认发件人名。该变量不按域名或用户请求头自动推断。
 
 - `ENCRYPTION_KEY` 必须沿用该实例已有值并离线备份；账号 TOTP 子钥与归档加密子钥由它派生，丢失/更换会导致已启用 TOTP 无法解密、已归档正文无法解锁。
 - 人机验证在 `cap` / `turnstile` / `hcaptcha` 中任选一个可用方案：选 `cap` 需提供至少 32 字节的 `CAPTCHA_SECRET`（不需要站点公钥）；选 `turnstile` / `hcaptcha` 需同时提供对应服务的 `CAPTCHA_SITE_KEY` 与 `CAPTCHA_SECRET`。

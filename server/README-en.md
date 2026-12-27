@@ -312,8 +312,9 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 | `ACCOUNT_SITE_URL` | Public site origin used for email links (verify / reset / email change) | Falls back to request origin; no trailing `/` |
 | `ACCOUNT_REGISTRATION_MODE` | `open` / `invite` / `closed` | Default `invite`; invalid values behave as `closed` |
 | `ACCOUNT_INVITE_CODE` | Shared invite code for `invite` mode | Unset rejects registration in invite mode; never commit the real value |
+| `ACCOUNT_MAIL_LOCALE` | Account transactional email language: `zh` Chinese / `en` English (also accepts region suffixes such as `zh-CN` / `en-US`) | Unset or invalid falls back to `zh`; site-level setting independent of domain, request headers or account profile; restart to apply; covers verification, reset, email-change confirm/notice, deletion notice, sign-in notice and archive access code |
 | `ACCOUNT_DATA_DIR` / `ACCOUNT_DB_FILE` | Override the account SQLite directory or file (WAL) | `<DATA_DIR>/account/account.sqlite` |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASSWORD` / `SMTP_FROM` / `SMTP_FROM_NAME` | Generic standard SMTP variables (verification, password reset, email change confirm/notice, deletion notice, archive unlock codes, login notices) | Any missing credential makes `mailConfigured=false` (fail closed); port `465`, `SMTP_SECURE` defaults `true`, sender name defaults「通知推送助手」 |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASSWORD` / `SMTP_FROM` / `SMTP_FROM_NAME` | Generic standard SMTP variables (verification, password reset, email change confirm/notice, deletion notice, archive unlock codes, login notices) | Any missing credential makes `mailConfigured=false` (fail closed); port `465`, `SMTP_SECURE` defaults `true`; when `SMTP_FROM_NAME` is unset it defaults by mail language (`zh` →「通知推送助手」, `en` → `NoticeTransmit`) |
 | `CAPTCHA_PROVIDER` | `off` / `cap` / `turnstile` / `hcaptcha` | In production `off` or unset is treated as misconfigured (fail closed `503 captcha_misconfigured`); `off` only for local dev/tests |
 | `CAPTCHA_SECRET` / `CAPTCHA_SITE_KEY` / `CAPTCHA_VERIFY_URL` | Cap secret (≥32 bytes) or Turnstile/hCaptcha secret; site key (not used by Cap); optional siteverify URL override (private proxy/tests) | empty; Turnstile/hCaptcha need both secret + site key |
 | `ACCOUNT_ARCHIVE_RETENTION_DAYS` | Read-only web archive retention in days (1–90) | `7`; invalid values fall back to default |
@@ -1582,6 +1583,9 @@ ACCOUNT_SITE_URL=https://notice.example.com
 ACCOUNT_REGISTRATION_MODE=invite
 ACCOUNT_INVITE_CODE=<high-entropy random invite code>
 
+# Account transactional email language: zh Chinese (default) / en English; site-level, restart to apply
+ACCOUNT_MAIL_LOCALE=zh
+
 # Generic SMTP
 SMTP_HOST=<SMTP host>
 SMTP_PORT=465
@@ -1589,7 +1593,8 @@ SMTP_SECURE=true
 SMTP_USER=<SMTP username>
 SMTP_PASSWORD=<SMTP password or app password>
 SMTP_FROM=<sender address>
-SMTP_FROM_NAME=通知推送助手
+# Sender display name; leave empty to default by ACCOUNT_MAIL_LOCALE (zh -> 通知推送助手, en -> NoticeTransmit)
+SMTP_FROM_NAME=
 
 # Captcha: choose one; cap shown here, turnstile/hcaptcha also need CAPTCHA_SITE_KEY
 CAPTCHA_PROVIDER=cap

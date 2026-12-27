@@ -255,8 +255,9 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 | `ACCOUNT_SITE_URL` | 站点对外地址（邮件里的验证 / 重置 / 换绑链接） | 未设时退回当前请求来源；末尾不要带 `/` |
 | `ACCOUNT_REGISTRATION_MODE` | 注册模式：`open` 公开 / `invite` 邀请制 / `closed` 关闭 | 缺省 `invite`；非法值按 `closed` |
 | `ACCOUNT_INVITE_CODE` | `invite` 模式共享邀请码 | 未设则该模式拒绝注册；不要提交真实值 |
+| `ACCOUNT_MAIL_LOCALE` | 账号事务邮件语言：`zh` 中文 / `en` 英文（也接受 `zh-CN` / `en-US` 等地区后缀） | 缺省或非法值按 `zh`；站点级配置，与域名、请求头、账号资料无关；改后重启生效，覆盖验证/重置/换绑确认与通知/注销通知/登录提醒/归档验证码全部邮件 |
 | `ACCOUNT_DATA_DIR` / `ACCOUNT_DB_FILE` | 账号库目录或文件覆盖（独立 SQLite，WAL） | `<DATA_DIR>/account/account.sqlite` |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASSWORD` / `SMTP_FROM` / `SMTP_FROM_NAME` | 通用标准 SMTP 七变量（注册验证、找回密码、换绑确认/通知、注销通知、归档解锁验证码、登录提醒） | 缺任一凭据即 `mailConfigured=false` fail closed；端口 `465`、`SMTP_SECURE` 默认 `true`、发件人名默认「通知推送助手」 |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASSWORD` / `SMTP_FROM` / `SMTP_FROM_NAME` | 通用标准 SMTP 七变量（注册验证、找回密码、换绑确认/通知、注销通知、归档解锁验证码、登录提醒） | 缺任一凭据即 `mailConfigured=false` fail closed；端口 `465`、`SMTP_SECURE` 默认 `true`；`SMTP_FROM_NAME` 未设时按邮件语言取默认（`zh` →「通知推送助手」，`en` → `NoticeTransmit`） |
 | `CAPTCHA_PROVIDER` | `off` / `cap` / `turnstile` / `hcaptcha` | 生产环境 `off` 或缺省按未配置 fail closed（`503 captcha_misconfigured`），仅本地开发/测试可 `off` |
 | `CAPTCHA_SECRET` / `CAPTCHA_SITE_KEY` / `CAPTCHA_VERIFY_URL` | Cap secret（≥32 字节）或 Turnstile/hCaptcha secret；站点公钥（Cap 不用）；siteverify 地址覆盖（私有代理/测试） | 空；Turnstile/hCaptcha 需 secret + siteKey |
 | `ACCOUNT_ARCHIVE_RETENTION_DAYS` | 第三期网页只读收信归档保留天数（1–90） | `7`；非法值回落默认 |
@@ -1522,6 +1523,9 @@ ACCOUNT_SITE_URL=https://notice.example.com
 ACCOUNT_REGISTRATION_MODE=invite
 ACCOUNT_INVITE_CODE=<高熵随机邀请码>
 
+# 账号事务邮件语言：zh 中文（默认）/ en 英文；站点级配置，改后重启生效
+ACCOUNT_MAIL_LOCALE=zh
+
 # 通用 SMTP
 SMTP_HOST=<SMTP 主机>
 SMTP_PORT=465
@@ -1529,7 +1533,8 @@ SMTP_SECURE=true
 SMTP_USER=<SMTP 用户名>
 SMTP_PASSWORD=<SMTP 授权码或应用密码>
 SMTP_FROM=<发件地址>
-SMTP_FROM_NAME=通知推送助手
+# 发件人显示名；留空按 ACCOUNT_MAIL_LOCALE 取默认（zh → 通知推送助手，en → NoticeTransmit）
+SMTP_FROM_NAME=
 
 # 人机验证：三选一；下面以 cap 为例，turnstile/hcaptcha 需另填 CAPTCHA_SITE_KEY
 CAPTCHA_PROVIDER=cap
