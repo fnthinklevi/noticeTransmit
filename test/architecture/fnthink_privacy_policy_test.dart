@@ -319,8 +319,8 @@ void main() {
     expect(enGate, contains('L1 basic status queries'));
     expect(enGate, contains('recent notification text'));
     expect(enGate, contains('Bypass wake'));
-    expect(zh['lastUpdate'], '最后更新：2026年12月26日');
-    expect(en['lastUpdate'], 'Last updated: December 26, 2026');
+    expect(zh['lastUpdate'], '最后更新：2026年12月27日');
+    expect(en['lastUpdate'], 'Last updated: December 27, 2026');
   });
 
   test('可选账号体系与网页归档的披露在说明页、同意门与隐私政策页两语言同步', () {

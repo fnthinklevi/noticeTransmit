@@ -1,13 +1,17 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:get_it/get_it.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
+import '../services/avatar_image_processor.dart';
 import '../services/fnthink_account_phase3.dart';
 import '../services/fnthink_account_service.dart';
 import '../theme/app_colors.dart';
+import '../widgets/account_avatar.dart';
 import '../widgets/app_glass.dart';
 import '../widgets/app_info_note_box.dart';
 import '../widgets/app_page_route.dart';
@@ -27,9 +31,13 @@ class AccountPage extends StatefulWidget {
     this.service,
     this.captchaOpener,
     this.scanOpener,
+    this.avatarPicker,
   });
 
   final FnthinkAccountService? service;
+
+  /// 测试注入：返回用户选择的头像原图字节；生产走系统文件选择器。
+  final Future<Uint8List?> Function()? avatarPicker;
 
   /// 测试注入：打开人机验证并返回 token；生产走 [FnthinkAccountCaptchaPage]。
   final Future<String?> Function(BuildContext context, String baseUrl)?
@@ -57,10 +65,12 @@ class _AccountPageState extends State<AccountPage> {
 
   bool _bootstrapped = false;
   bool _busy = false;
+  bool _avatarBusy = false;
   _AccountView _view = _AccountView.login;
   String? _error;
   String? _info;
   String? _accountError;
+  String? _avatarInfo;
   String? _bindError;
   String? _bindInfo;
   String? _captchaToken;
@@ -405,6 +415,81 @@ class _AccountPageState extends State<AccountPage> {
     }
   }
 
+  Future<Uint8List?> _pickAvatarBytes() async {
+    final file = await FilePicker.pickFile(type: FileType.image);
+    if (file == null) return null;
+    return file.readAsBytes();
+  }
+
+  Future<void> _changeAvatar() async {
+    if (_busy || _avatarBusy) return;
+    final l10n = AppLocalizations.of(context);
+    Uint8List? raw;
+    try {
+      raw = await (widget.avatarPicker ?? _pickAvatarBytes)();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _accountError = l10n.accountAvatarReadFailed;
+        _avatarInfo = null;
+      });
+      return;
+    }
+    if (!mounted || raw == null) return;
+    setState(() {
+      _avatarBusy = true;
+      _accountError = null;
+      _avatarInfo = null;
+    });
+    try {
+      final processed = await processAvatarImage(raw);
+      await _service.uploadAvatar(processed.bytes, processed.mime);
+      if (!mounted) return;
+      setState(() {
+        _avatarBusy = false;
+        _avatarInfo = l10n.accountAvatarUpdated;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _avatarBusy = false;
+        _accountError = _errorText(l10n, e);
+      });
+    }
+  }
+
+  Future<void> _resetAvatar() async {
+    if (_busy || _avatarBusy) return;
+    final l10n = AppLocalizations.of(context);
+    final ok = await IosDialogActions.askConfirm(
+      context,
+      title: l10n.accountAvatarResetConfirmTitle,
+      message: l10n.accountAvatarResetConfirmBody,
+      confirmText: l10n.accountAvatarReset,
+      cancelText: l10n.cancel,
+    );
+    if (!ok || !mounted) return;
+    setState(() {
+      _avatarBusy = true;
+      _accountError = null;
+      _avatarInfo = null;
+    });
+    try {
+      await _service.resetAvatar();
+      if (!mounted) return;
+      setState(() {
+        _avatarBusy = false;
+        _avatarInfo = l10n.accountAvatarResetDone;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _avatarBusy = false;
+        _accountError = _errorText(l10n, e);
+      });
+    }
+  }
+
   Future<void> _logout() async {
     if (_busy) return;
     final l10n = AppLocalizations.of(context);
@@ -424,6 +509,8 @@ class _AccountPageState extends State<AccountPage> {
     if (!mounted) return;
     setState(() {
       _busy = false;
+      _avatarBusy = false;
+      _avatarInfo = null;
       _view = _AccountView.login;
       _error = null;
       _info = null;
@@ -756,6 +843,9 @@ class _AccountPageState extends State<AccountPage> {
         l10n.accountErrorTrustGrantNeedsPassword,
       'trust_revoke_requires_password' =>
         l10n.accountErrorTrustRevokeNeedsPassword,
+      'invalid_avatar' => l10n.accountAvatarInvalid,
+      'avatar_too_large' => l10n.accountAvatarTooLarge,
+      'avatar_not_set' => l10n.accountAvatarNotSet,
       _ => l10n.accountErrorGeneric(code),
     };
   }
@@ -1185,30 +1275,86 @@ class _AccountPageState extends State<AccountPage> {
     return FnthinkCard(
       title: l10n.accountMeTitle,
       children: [
-        FnthinkStatusRow(
-          keyName: 'account-me-status',
-          dot: true,
-          text: l10n.accountLoggedInAs(account.username),
-        ),
-        FnthinkNote(
-          keyName: 'account-me-email',
-          text: l10n.accountEmail(account.email),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            AccountAvatar(
+              key: const ValueKey('account-avatar'),
+              service: _service,
+              username: account.username,
+              size: 72,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FnthinkStatusRow(
+                    keyName: 'account-me-status',
+                    dot: true,
+                    text: l10n.accountLoggedInAs(account.username),
+                  ),
+                  const SizedBox(height: 4),
+                  FnthinkNote(
+                    keyName: 'account-me-email',
+                    text: l10n.accountEmail(account.email),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
         FnthinkNote(
           keyName: 'account-me-totp',
           text: account.totpEnabled ? l10n.accountTotpOn : l10n.accountTotpOff,
         ),
-        if (_accountError != null) ...[
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: FnthinkNote(
+            keyName: 'account-avatar-hint',
+            text: l10n.accountAvatarHint,
+          ),
+        ),
+        if (_accountError != null || _avatarInfo != null) ...[
           const SizedBox(height: 8),
-          _feedback(keyPrefix: 'account-me', error: _accountError),
+          _feedback(
+            keyPrefix: 'account-me',
+            error: _accountError,
+            info: _avatarInfo,
+          ),
         ],
         const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            FnthinkInlineAction(
+              key: const ValueKey('account-avatar-change'),
+              label: _avatarBusy
+                  ? l10n.accountAvatarBusy
+                  : l10n.accountAvatarChange,
+              onPressed: _busy || _avatarBusy
+                  ? null
+                  : () => unawaited(_changeAvatar()),
+            ),
+            if (account.hasAvatar)
+              FnthinkInlineAction(
+                key: const ValueKey('account-avatar-reset'),
+                label: l10n.accountAvatarReset,
+                tone: FnthinkActionTone.destructive,
+                onPressed: _busy || _avatarBusy
+                    ? null
+                    : () => unawaited(_resetAvatar()),
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
         Row(
           children: [
             FnthinkInlineAction(
               key: const ValueKey('account-refresh-button'),
               label: l10n.accountRefresh,
-              onPressed: _busy
+              onPressed: _busy || _avatarBusy
                   ? null
                   : () => unawaited(_refreshAccountAndDevices()),
             ),
@@ -1217,7 +1363,9 @@ class _AccountPageState extends State<AccountPage> {
               key: const ValueKey('account-logout-button'),
               label: l10n.accountLogout,
               tone: FnthinkActionTone.destructive,
-              onPressed: _busy ? null : () => unawaited(_logout()),
+              onPressed: _busy || _avatarBusy
+                  ? null
+                  : () => unawaited(_logout()),
             ),
           ],
         ),

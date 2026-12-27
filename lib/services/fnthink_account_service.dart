@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show SocketException;
+import 'dart:io' show Directory, File, Platform, SocketException;
 import 'dart:math';
 
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/foundation.dart';
 import 'package:fnthink_push/fnthink_push.dart';
 import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart'
+    show getApplicationDocumentsDirectory;
 
 import '../models/device_snapshot.dart';
 import 'fnthink_account_phase3.dart';
@@ -69,6 +71,8 @@ class FnthinkAccountInfo {
     this.emailVerifiedAt,
     this.createdAt,
     this.updatedAt,
+    this.avatarVersion = 0,
+    this.hasAvatar = false,
   });
 
   /// 服务端 `accounts.id` 是 UUID 字符串（`server/lib/account/security.js`
@@ -82,16 +86,42 @@ class FnthinkAccountInfo {
   final int? createdAt;
   final int? updatedAt;
 
-  factory FnthinkAccountInfo.fromJson(Map<String, Object?> json) =>
+  /// 头像版本号：服务端每次上传/恢复默认都会递增；用于定位本机缓存文件与刷新显示。
+  final int avatarVersion;
+
+  /// 当前是否设置了自定义头像（恢复默认后版本号仍递增，因此不能只看版本号）。
+  final bool hasAvatar;
+
+  factory FnthinkAccountInfo.fromJson(Map<String, Object?> json) {
+    final avatarVersion = (json['avatarVersion'] as num?)?.toInt() ?? 0;
+    return FnthinkAccountInfo(
+      // 兼容早期测试包可能落盘的整型 id：统一转字符串，不抛类型异常。
+      id: json['id']?.toString() ?? '',
+      username: json['username'] as String? ?? '',
+      email: json['email'] as String? ?? '',
+      totpEnabled: json['totpEnabled'] == true,
+      emailVerifiedAt: (json['emailVerifiedAt'] as num?)?.toInt(),
+      createdAt: (json['createdAt'] as num?)?.toInt(),
+      updatedAt: (json['updatedAt'] as num?)?.toInt(),
+      avatarVersion: avatarVersion,
+      // 兼容旧会话 JSON（没有 hasAvatar）：版本号 > 0 视为有头像。
+      hasAvatar: json['hasAvatar'] is bool
+          ? json['hasAvatar'] == true
+          : avatarVersion > 0,
+    );
+  }
+
+  FnthinkAccountInfo copyWith({int? avatarVersion, bool? hasAvatar}) =>
       FnthinkAccountInfo(
-        // 兼容早期测试包可能落盘的整型 id：统一转字符串，不抛类型异常。
-        id: json['id']?.toString() ?? '',
-        username: json['username'] as String? ?? '',
-        email: json['email'] as String? ?? '',
-        totpEnabled: json['totpEnabled'] == true,
-        emailVerifiedAt: (json['emailVerifiedAt'] as num?)?.toInt(),
-        createdAt: (json['createdAt'] as num?)?.toInt(),
-        updatedAt: (json['updatedAt'] as num?)?.toInt(),
+        id: id,
+        username: username,
+        email: email,
+        totpEnabled: totpEnabled,
+        emailVerifiedAt: emailVerifiedAt,
+        createdAt: createdAt,
+        updatedAt: updatedAt,
+        avatarVersion: avatarVersion ?? this.avatarVersion,
+        hasAvatar: hasAvatar ?? this.hasAvatar,
       );
 
   Map<String, Object?> toJson() => {
@@ -102,6 +132,8 @@ class FnthinkAccountInfo {
     'emailVerifiedAt': emailVerifiedAt,
     'createdAt': createdAt,
     'updatedAt': updatedAt,
+    'avatarVersion': avatarVersion,
+    'hasAvatar': hasAvatar,
   };
 }
 
@@ -467,6 +499,13 @@ class _ApiResponse {
   final String rawText;
 }
 
+class _BinaryResponse {
+  const _BinaryResponse(this.statusCode, this.headers, this.bodyBytes);
+  final int statusCode;
+  final Map<String, String> headers;
+  final Uint8List bodyBytes;
+}
+
 /// 账号服务：按站点登录/2FA/找回密码、会话安全存储、设备绑定与状态上报。
 ///
 /// 和 `FnthinkReceiveCoordinator` 的推送链路完全独立：不登录时本服务不启动任何循环，
@@ -484,6 +523,7 @@ class FnthinkAccountService extends ChangeNotifier {
     DateTime Function()? now,
     String Function()? nonceGenerator,
     Map<FnthinkAccountSite, String>? baseUrlOverrides,
+    Future<Directory> Function()? avatarDirectoryBuilder,
   }) : _client = client ?? PinnedHttpClient.create(),
        _store = store ?? FnthinkSecureAccountStore(),
        _contracts = contracts ?? FnthinkContractLoader(),
@@ -497,7 +537,9 @@ class FnthinkAccountService extends ChangeNotifier {
        _requestExecutor = requestExecutor,
        _now = now ?? DateTime.now,
        _nonceGenerator = nonceGenerator ?? _randomNonce,
-       _baseUrlOverrides = baseUrlOverrides ?? const {} {
+       _baseUrlOverrides = baseUrlOverrides ?? const {},
+       _avatarDirectoryBuilder =
+           avatarDirectoryBuilder ?? getApplicationDocumentsDirectory {
     _baseUrls = {
       for (final site in FnthinkAccountSite.values)
         site: _baseUrlOverrides[site] ?? site.baseUrl,
@@ -524,9 +566,12 @@ class FnthinkAccountService extends ChangeNotifier {
   final DateTime Function() _now;
   final String Function() _nonceGenerator;
   final Map<FnthinkAccountSite, String> _baseUrlOverrides;
+  final Future<Directory> Function() _avatarDirectoryBuilder;
   late final Map<FnthinkAccountSite, String> _baseUrls;
 
   bool _initialized = false;
+  Directory? _avatarDir;
+  Future<void>? _avatarFetchFuture;
   FnthinkAccountSite _site = FnthinkAccountSite.cn;
   final Map<FnthinkAccountSite, FnthinkAccountSession> _sessions = {};
   FnthinkAccountBinding? _binding;
@@ -598,6 +643,235 @@ class FnthinkAccountService extends ChangeNotifier {
   String? get lastConfirmationError => _lastConfirmationError;
   DateTime? get lastArchiveSentAt => _lastArchiveSentAt;
 
+  String _safeAvatarSegment(String raw) =>
+      raw.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+
+  String _avatarAccountPrefix(FnthinkAccountSite site, String accountId) =>
+      '${site.name}_${_safeAvatarSegment(accountId)}_';
+
+  String _avatarFileName(FnthinkAccountSite site, FnthinkAccountInfo account) =>
+      '${_avatarAccountPrefix(site, account.id)}v${account.avatarVersion}.img';
+
+  String _avatarFilePath(
+    Directory dir,
+    FnthinkAccountSite site,
+    FnthinkAccountInfo account,
+  ) => '${dir.path}${Platform.pathSeparator}${_avatarFileName(site, account)}';
+
+  /// 当前账号头像的本机缓存文件（同步读，仅当缓存目录已解析且文件存在时非空）。
+  File? get cachedAvatarFile {
+    final current = session;
+    final dir = _avatarDir;
+    if (current == null || dir == null || !current.account.hasAvatar) {
+      return null;
+    }
+    final file = File(_avatarFilePath(dir, current.site, current.account));
+    return file.existsSync() ? file : null;
+  }
+
+  Future<Directory?> _ensureAvatarDir() async {
+    final existing = _avatarDir;
+    if (existing != null) return existing;
+    try {
+      final base = await _avatarDirectoryBuilder();
+      final dir = Directory(
+        '${base.path}${Platform.pathSeparator}account_avatars',
+      );
+      await dir.create(recursive: true);
+      _avatarDir = dir;
+      return dir;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _deleteAvatarFilesFor(
+    FnthinkAccountSite site,
+    String accountId, {
+    String? keepPath,
+  }) async {
+    try {
+      final dir = await _ensureAvatarDir();
+      if (dir == null || !await dir.exists()) return;
+      final prefix = _avatarAccountPrefix(site, accountId);
+      await for (final entity in dir.list(followLinks: false)) {
+        if (entity is! File) continue;
+        final name = entity.path.split(Platform.pathSeparator).last;
+        if (!name.startsWith(prefix)) continue;
+        if (keepPath != null && entity.path == keepPath) continue;
+        try {
+          await entity.delete();
+        } catch (_) {
+          // 清理失败不影响主流程，下次写入/退出会再尝试。
+        }
+      }
+    } catch (_) {
+      // 缓存目录不可用时视为没有本机缓存。
+    }
+  }
+
+  /// 取当前账号头像的本地缓存：命中当前版本文件直接返回；缺失则静默下载；
+  /// 弱网/离线返回 null（界面保留首字母头像）。`avatar_not_set` 会清旧缓存。
+  Future<File?> loadCachedAvatarFile() async {
+    final current = session;
+    if (current == null || !current.account.hasAvatar) return null;
+    final dir = await _ensureAvatarDir();
+    if (dir == null) return null;
+    final target = File(_avatarFilePath(dir, current.site, current.account));
+    if (await target.exists()) return target;
+    await fetchAvatarIfNeeded();
+    final updated = session;
+    if (updated == null ||
+        !updated.account.hasAvatar ||
+        updated.site != current.site ||
+        updated.account.id != current.account.id) {
+      return null;
+    }
+    final next = File(_avatarFilePath(dir, updated.site, updated.account));
+    return (await next.exists()) ? next : null;
+  }
+
+  /// 按当前会话的 `avatarVersion` 下载并落盘头像；弱网/离线静默失败。
+  Future<void> fetchAvatarIfNeeded({bool force = false}) async {
+    final current = session;
+    if (current == null || !current.account.hasAvatar) return;
+    final inFlight = _avatarFetchFuture;
+    if (inFlight != null) {
+      await inFlight;
+      return;
+    }
+    final dir = await _ensureAvatarDir();
+    if (dir == null) return;
+    final target = File(_avatarFilePath(dir, current.site, current.account));
+    if (!force && await target.exists()) return;
+    final future = _downloadAvatar(current, dir, target);
+    _avatarFetchFuture = future;
+    try {
+      await future;
+    } finally {
+      if (identical(_avatarFetchFuture, future)) _avatarFetchFuture = null;
+    }
+  }
+
+  Future<void> _downloadAvatar(
+    FnthinkAccountSession current,
+    Directory dir,
+    File target,
+  ) async {
+    _BinaryResponse response;
+    try {
+      response = await _requestBytes(current.site, 'GET', '/me/avatar');
+    } on FnthinkAccountException catch (e) {
+      if (e.code == 'avatar_not_set') {
+        await _deleteAvatarFilesFor(current.site, current.account.id);
+        final latest = _sessions[current.site];
+        if (latest != null &&
+            latest.account.id == current.account.id &&
+            latest.account.hasAvatar) {
+          await _saveSession(
+            latest.copyWith(account: latest.account.copyWith(hasAvatar: false)),
+          );
+          notifyListeners();
+        }
+      }
+      return;
+    } catch (_) {
+      return;
+    }
+    if (response.bodyBytes.isEmpty) return;
+    try {
+      final tmp = File('${target.path}.tmp');
+      await tmp.writeAsBytes(response.bodyBytes, flush: true);
+      if (await target.exists()) await target.delete();
+      await tmp.rename(target.path);
+      await _deleteAvatarFilesFor(
+        current.site,
+        current.account.id,
+        keepPath: target.path,
+      );
+      notifyListeners();
+    } catch (_) {
+      // 落盘失败不影响账号其他能力，下次打开再重试。
+    }
+  }
+
+  /// 登录态下先刷新 `/me`，有自定义头像时按新版本拉取；整体静默，弱网保留旧缓存。
+  Future<void> refreshAccountAndAvatar() async {
+    if (!isLoggedIn) return;
+    try {
+      final account = await refreshAccount();
+      if (account == null || !account.hasAvatar) return;
+      await fetchAvatarIfNeeded();
+    } catch (_) {
+      // 弱网/离线保留旧缓存或首字母头像，不把错误抛给更多页。
+    }
+  }
+
+  /// 上传已在本机压缩好的头像字节（PNG/JPEG），并用响应版本号更新会话与本地缓存。
+  Future<void> uploadAvatar(Uint8List bytes, String mime) async {
+    final current = session;
+    if (current == null) {
+      throw const FnthinkAccountException('unauthorized');
+    }
+    final response = await _request(
+      current.site,
+      'POST',
+      '/me/avatar',
+      body: {'imageBase64': base64Encode(bytes), 'mime': mime},
+    );
+    final version = (response.json['avatarVersion'] as num?)?.toInt();
+    if (version == null || version <= 0) {
+      throw const FnthinkAccountException('invalid_response');
+    }
+    final latest = _sessions[current.site] ?? current;
+    final updated = latest.copyWith(
+      account: latest.account.copyWith(avatarVersion: version, hasAvatar: true),
+    );
+    await _saveSession(updated);
+    final dir = await _ensureAvatarDir();
+    if (dir != null) {
+      final target = File(_avatarFilePath(dir, updated.site, updated.account));
+      try {
+        final tmp = File('${target.path}.tmp');
+        await tmp.writeAsBytes(bytes, flush: true);
+        if (await target.exists()) await target.delete();
+        await tmp.rename(target.path);
+        await _deleteAvatarFilesFor(
+          updated.site,
+          updated.account.id,
+          keepPath: target.path,
+        );
+      } catch (_) {
+        // 本机缓存写失败不回滚上传；界面仍可回退首字母或下次重新下载。
+      }
+    }
+    notifyListeners();
+  }
+
+  /// 恢复默认头像：服务端递增版本并删除图片，本机同步删掉该账号所有头像缓存。
+  Future<void> resetAvatar() async {
+    final current = session;
+    if (current == null) {
+      throw const FnthinkAccountException('unauthorized');
+    }
+    final response = await _request(current.site, 'DELETE', '/me/avatar');
+    final version = (response.json['avatarVersion'] as num?)?.toInt();
+    if (version == null) {
+      throw const FnthinkAccountException('invalid_response');
+    }
+    final latest = _sessions[current.site] ?? current;
+    await _saveSession(
+      latest.copyWith(
+        account: latest.account.copyWith(
+          avatarVersion: version,
+          hasAvatar: false,
+        ),
+      ),
+    );
+    await _deleteAvatarFilesFor(current.site, latest.account.id);
+    notifyListeners();
+  }
+
   String _sessionKey(FnthinkAccountSite site) => '$_sessionKeyPrefix${site.id}';
 
   /// 从安全存储加载站点、两站各自会话与本地绑定。不发网络请求。
@@ -664,8 +938,11 @@ class FnthinkAccountService extends ChangeNotifier {
   }
 
   Future<void> _clearSession(FnthinkAccountSite site) async {
-    _sessions.remove(site);
+    final removed = _sessions.remove(site);
     await _store.delete(_sessionKey(site));
+    if (removed != null) {
+      await _deleteAvatarFilesFor(site, removed.account.id);
+    }
     _pendingTrustConfirmationId = null;
     _pendingTrustConfirmationAddress = null;
     final b = _binding;
@@ -706,7 +983,7 @@ class FnthinkAccountService extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<_ApiResponse> _request(
+  Future<http.Response> _sendRequest(
     FnthinkAccountSite site,
     String method,
     String path, {
@@ -729,12 +1006,11 @@ class FnthinkAccountService extends ChangeNotifier {
       }
     }
 
-    http.Response response;
     try {
       final streamed = await _client
           .send(request)
           .timeout(const Duration(seconds: 15));
-      response = await http.Response.fromStream(streamed);
+      return await http.Response.fromStream(streamed);
     } on TimeoutException {
       throw const FnthinkAccountException('network_timeout', message: '请求超时');
     } on SocketException {
@@ -744,35 +1020,33 @@ class FnthinkAccountService extends ChangeNotifier {
     } catch (_) {
       throw const FnthinkAccountException('network_error', message: '网络请求失败');
     }
+  }
 
-    String text;
-    try {
-      text = utf8.decode(response.bodyBytes);
-    } on FormatException {
-      // 2xx 的响应体必须严格 UTF-8；非 2xx 的网关错误页只按状态码报错。
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        throw const FnthinkAccountException('invalid_response');
-      }
-      text = '';
-    }
-    Map<String, Object?> decoded = const {};
-    if (text.trim().isNotEmpty) {
-      try {
-        final raw = jsonDecode(text);
-        if (raw is Map) decoded = raw.cast<String, Object?>();
-      } catch (_) {
-        // 非 JSON 响应（网关错误页等）下面按 HTTP 状态报错。
-      }
-    }
+  Map<String, String> _lowerHeaders(http.Response response) {
     final headers = <String, String>{};
     response.headers.forEach(
       (key, value) => headers[key.toLowerCase()] = value,
     );
+    return headers;
+  }
 
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      return _ApiResponse(response.statusCode, headers, decoded, text);
+  Map<String, Object?> _decodeJsonObject(String text) {
+    if (text.trim().isEmpty) return const {};
+    try {
+      final raw = jsonDecode(text);
+      if (raw is Map) return raw.cast<String, Object?>();
+    } catch (_) {
+      // 非 JSON 响应（网关错误页等）按 HTTP 状态报错。
     }
+    return const {};
+  }
 
+  Future<Never> _raiseResponseError(
+    FnthinkAccountSite site,
+    http.Response response, {
+    required bool auth,
+    required Map<String, Object?> decoded,
+  }) async {
     final code = decoded['error'] as String? ?? 'http_${response.statusCode}';
     final extra = <String, Object?>{};
     for (final entry in decoded.entries) {
@@ -791,6 +1065,59 @@ class FnthinkAccountService extends ChangeNotifier {
       statusCode: response.statusCode,
       extra: extra,
     );
+  }
+
+  Future<_ApiResponse> _request(
+    FnthinkAccountSite site,
+    String method,
+    String path, {
+    Map<String, Object?>? body,
+    bool auth = true,
+  }) async {
+    final response = await _sendRequest(
+      site,
+      method,
+      path,
+      body: body,
+      auth: auth,
+    );
+    String text;
+    try {
+      text = utf8.decode(response.bodyBytes);
+    } on FormatException {
+      // 2xx 的响应体必须严格 UTF-8；非 2xx 的网关错误页只按状态码报错。
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        throw const FnthinkAccountException('invalid_response');
+      }
+      text = '';
+    }
+    final decoded = _decodeJsonObject(text);
+    final headers = _lowerHeaders(response);
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return _ApiResponse(response.statusCode, headers, decoded, text);
+    }
+    return _raiseResponseError(site, response, auth: auth, decoded: decoded);
+  }
+
+  Future<_BinaryResponse> _requestBytes(
+    FnthinkAccountSite site,
+    String method,
+    String path, {
+    bool auth = true,
+  }) async {
+    final response = await _sendRequest(site, method, path, auth: auth);
+    final headers = _lowerHeaders(response);
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return _BinaryResponse(response.statusCode, headers, response.bodyBytes);
+    }
+    String text;
+    try {
+      text = utf8.decode(response.bodyBytes);
+    } on FormatException {
+      text = '';
+    }
+    final decoded = _decodeJsonObject(text);
+    return _raiseResponseError(site, response, auth: auth, decoded: decoded);
   }
 
   String? _extractSessionCookie(_ApiResponse response) {

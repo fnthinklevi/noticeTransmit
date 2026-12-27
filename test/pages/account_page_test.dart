@@ -1,12 +1,16 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fnthink_push/fnthink_push.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:notice_transmit/l10n/app_localizations.dart';
 import 'package:notice_transmit/models/device_snapshot.dart';
 import 'package:notice_transmit/pages/account_page.dart';
 import 'package:notice_transmit/services/fnthink_account_service.dart';
@@ -55,6 +59,8 @@ Map<String, Object?> _accountJson({
   String username = 'alice',
   String email = 'alice@example.test',
   bool totpEnabled = false,
+  int avatarVersion = 0,
+  bool hasAvatar = false,
 }) => {
   'id': id,
   'username': username,
@@ -63,7 +69,24 @@ Map<String, Object?> _accountJson({
   'totpEnabled': totpEnabled,
   'createdAt': 1700000000000,
   'updatedAt': 1700000000000,
+  'avatarVersion': avatarVersion,
+  'hasAvatar': hasAvatar,
 };
+
+Future<Uint8List> _avatarPng() async {
+  final recorder = ui.PictureRecorder();
+  final canvas = ui.Canvas(recorder);
+  canvas.drawRect(
+    const ui.Rect.fromLTWH(0, 0, 64, 48),
+    ui.Paint()..color = const ui.Color(0xFF3366FF),
+  );
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(64, 48);
+  final data = await image.toByteData(format: ui.ImageByteFormat.png);
+  image.dispose();
+  picture.dispose();
+  return data!.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+}
 
 DeviceSnapshot _snapshot() => const DeviceSnapshot(
   model: 'Pixel 9',
@@ -93,6 +116,7 @@ void main() {
     FnthinkAccountService service, {
     Future<String?> Function(BuildContext, String)? captchaOpener,
     Future<String?> Function(BuildContext, FnthinkAccountService)? scanOpener,
+    Future<Uint8List?> Function()? avatarPicker,
   }) async {
     tester.view.physicalSize = const Size(1080, 4000);
     tester.view.devicePixelRatio = 2.0;
@@ -106,9 +130,24 @@ void main() {
           service: service,
           captchaOpener: captchaOpener,
           scanOpener: scanOpener,
+          avatarPicker: avatarPicker,
         ),
       ),
     );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> waitForWidgetWithIo(
+    WidgetTester tester,
+    Finder finder, {
+    int tries = 80,
+  }) async {
+    for (var i = 0; i < tries && finder.evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pump();
+    }
     await tester.pumpAndSettle();
   }
 
@@ -523,5 +562,216 @@ void main() {
     await tester.pumpAndSettle();
     expect(bindBodies, hasLength(1));
     expect(bindBodies.single['addressCode'], generated.value);
+  });
+
+  testWidgets('账号页头像：本机压缩上传后提示成功、显示恢复默认按钮', (tester) async {
+    final store = _MemoryStore();
+    store.data[FnthinkAccountService.siteStoreKey] = 'cn';
+    store.data['fnthink.account.session.cn'] = jsonEncode({
+      'site': 'cn',
+      'cookie': 'cookie-avatar',
+      'account': _accountJson(),
+    });
+    final tempDir = Directory.systemTemp.createTempSync('account_page_avatar_');
+    addTearDown(() {
+      try {
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+      } on FileSystemException {
+        // Windows 上图片句柄可能延后释放。
+      }
+    });
+    final uploadBodies = <Map<String, Object?>>[];
+    final service = FnthinkAccountService(
+      client: MockClient((req) async {
+        final path = req.url.path;
+        if (path == '/api/account/me') {
+          return _json({'ok': true, 'account': _accountJson()});
+        }
+        if (path == '/api/account/devices') {
+          return _json({'ok': true, 'devices': <Object>[]});
+        }
+        if (path == '/api/account/me/avatar' && req.method == 'POST') {
+          uploadBodies.add(
+            (jsonDecode(req.body) as Map).cast<String, Object?>(),
+          );
+          return _json({
+            'ok': true,
+            'avatarVersion': 1,
+            'mime': 'image/png',
+            'size': 100,
+          });
+        }
+        return _json({'ok': false, 'error': 'not_found'}, status: 404);
+      }),
+      store: store,
+      contracts: loader,
+      credentialsBuilder: () async => _FakeCredentials(contract),
+      avatarDirectoryBuilder: () async => tempDir,
+    );
+    addTearDown(service.dispose);
+    final png = await tester.runAsync(_avatarPng);
+    await pumpAccount(tester, service, avatarPicker: () async => png);
+
+    expect(find.byKey(const ValueKey('account-avatar')), findsOneWidget);
+    expect(find.byKey(const ValueKey('account-avatar-hint')), findsOneWidget);
+    expect(find.byKey(const ValueKey('account-avatar-change')), findsOneWidget);
+    expect(find.byKey(const ValueKey('account-avatar-reset')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('account-avatar-change')));
+    await tester.pump();
+    await waitForWidgetWithIo(
+      tester,
+      find.byKey(const ValueKey('account-me-info')),
+    );
+    expect(uploadBodies, hasLength(1));
+    final body = uploadBodies.single;
+    expect(body['mime'], 'image/png');
+    final encoded = body['imageBase64'] as String?;
+    expect(encoded, isNotEmpty);
+    expect(base64Decode(encoded!).length, lessThanOrEqualTo(65536));
+    expect(service.account?.avatarVersion, 1);
+    expect(service.account?.hasAvatar, isTrue);
+    final l10n = AppLocalizations.of(tester.element(find.byType(AccountPage)));
+    expect(find.byKey(const ValueKey('account-me-info')), findsOneWidget);
+    expect(find.text(l10n.accountAvatarUpdated), findsOneWidget);
+    expect(find.byKey(const ValueKey('account-avatar-reset')), findsOneWidget);
+  });
+
+  testWidgets('账号页恢复默认头像：二次确认，取消不发请求，确认后隐藏按钮并提示', (tester) async {
+    final store = _MemoryStore();
+    store.data[FnthinkAccountService.siteStoreKey] = 'cn';
+    store.data['fnthink.account.session.cn'] = jsonEncode({
+      'site': 'cn',
+      'cookie': 'cookie-avatar',
+      'account': _accountJson(avatarVersion: 1, hasAvatar: true),
+    });
+    final tempDir = Directory.systemTemp.createTempSync('account_page_reset_');
+    addTearDown(() {
+      try {
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+      } on FileSystemException {
+        // Windows 上图片句柄可能延后释放。
+      }
+    });
+    final png = await tester.runAsync(_avatarPng);
+    var deleteCalls = 0;
+    final service = FnthinkAccountService(
+      client: MockClient((req) async {
+        final path = req.url.path;
+        if (path == '/api/account/me') {
+          return _json({
+            'ok': true,
+            'account': _accountJson(avatarVersion: 1, hasAvatar: true),
+          });
+        }
+        if (path == '/api/account/devices') {
+          return _json({'ok': true, 'devices': <Object>[]});
+        }
+        if (path == '/api/account/me/avatar') {
+          if (req.method == 'DELETE') {
+            deleteCalls++;
+            return _json({'ok': true, 'avatarVersion': 2});
+          }
+          return http.Response.bytes(
+            png!,
+            200,
+            headers: {'content-type': 'image/png'},
+          );
+        }
+        return _json({'ok': false, 'error': 'not_found'}, status: 404);
+      }),
+      store: store,
+      contracts: loader,
+      credentialsBuilder: () async => _FakeCredentials(contract),
+      avatarDirectoryBuilder: () async => tempDir,
+    );
+    addTearDown(service.dispose);
+    await pumpAccount(tester, service);
+    expect(find.byKey(const ValueKey('account-avatar-reset')), findsOneWidget);
+
+    final l10n = AppLocalizations.of(tester.element(find.byType(AccountPage)));
+    await tester.tap(find.byKey(const ValueKey('account-avatar-reset')));
+    await tester.pumpAndSettle();
+    expect(find.byType(CupertinoAlertDialog), findsOneWidget);
+    expect(find.text(l10n.accountAvatarResetConfirmTitle), findsOneWidget);
+    expect(find.text(l10n.accountAvatarResetConfirmBody), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(CupertinoAlertDialog),
+        matching: find.text(l10n.cancel),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(deleteCalls, 0);
+    expect(find.byKey(const ValueKey('account-avatar-reset')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('account-avatar-reset')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(CupertinoAlertDialog),
+        matching: find.text(l10n.accountAvatarReset),
+      ),
+    );
+    await tester.pump();
+    await waitForWidgetWithIo(
+      tester,
+      find.byKey(const ValueKey('account-me-info')),
+    );
+    expect(deleteCalls, 1);
+    expect(service.account?.avatarVersion, 2);
+    expect(service.account?.hasAvatar, isFalse);
+    expect(find.byKey(const ValueKey('account-me-info')), findsOneWidget);
+    expect(find.text(l10n.accountAvatarResetDone), findsOneWidget);
+    expect(find.byKey(const ValueKey('account-avatar-reset')), findsNothing);
+  });
+
+  testWidgets('账号页头像：选图失败与坏图分别显示读取失败与无效图片提示', (tester) async {
+    final store = _MemoryStore();
+    store.data[FnthinkAccountService.siteStoreKey] = 'cn';
+    store.data['fnthink.account.session.cn'] = jsonEncode({
+      'site': 'cn',
+      'cookie': 'cookie-avatar',
+      'account': _accountJson(),
+    });
+    final service = FnthinkAccountService(
+      client: MockClient((req) async {
+        if (req.url.path == '/api/account/me') {
+          return _json({'ok': true, 'account': _accountJson()});
+        }
+        if (req.url.path == '/api/account/devices') {
+          return _json({'ok': true, 'devices': <Object>[]});
+        }
+        return _json({'ok': false, 'error': 'not_found'}, status: 404);
+      }),
+      store: store,
+      contracts: loader,
+      credentialsBuilder: () async => _FakeCredentials(contract),
+    );
+    addTearDown(service.dispose);
+    await pumpAccount(
+      tester,
+      service,
+      avatarPicker: () async => throw StateError('read failed'),
+    );
+    final l10n = AppLocalizations.of(tester.element(find.byType(AccountPage)));
+    await tester.tap(find.byKey(const ValueKey('account-avatar-change')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('account-me-error')), findsOneWidget);
+    expect(find.text(l10n.accountAvatarReadFailed), findsOneWidget);
+
+    await pumpAccount(
+      tester,
+      service,
+      avatarPicker: () async => Uint8List.fromList([1, 2, 3]),
+    );
+    await tester.tap(find.byKey(const ValueKey('account-avatar-change')));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('account-me-error')), findsOneWidget);
+    expect(find.text(l10n.accountAvatarInvalid), findsOneWidget);
   });
 }

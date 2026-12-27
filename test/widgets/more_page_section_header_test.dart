@@ -124,4 +124,37 @@ void main() {
       );
     }
   });
+
+  testWidgets('更多页分组顺序：账号主卡 → 推送通道 → 过滤转发 → 外观 → 设备 → 关于更新', (tester) async {
+    await pumpMore(tester);
+    final orderedKeys = <String>[
+      'more-account-hero',
+      'more-section-push-channels',
+      'more-section-filter-rules',
+      'more-section-appearance',
+      'more-section-device',
+      'more-section-about-update',
+    ];
+    var previousTop = double.negativeInfinity;
+    for (final key in orderedKeys) {
+      final finder = find.byKey(ValueKey(key));
+      expect(finder, findsOneWidget, reason: '缺少 $key');
+      final top = tester.getTopLeft(finder).dy;
+      expect(
+        top,
+        greaterThan(previousTop),
+        reason: '$key 应排在上一项下方，实际 top=$top，上一项 top=$previousTop',
+      );
+      previousTop = top;
+    }
+  });
+
+  testWidgets('设备分组已移除旧账号行，账号入口只在顶部主卡', (tester) async {
+    await pumpMore(tester);
+    expect(find.byIcon(Icons.account_circle_outlined), findsNothing);
+    expect(find.text('账号与设备'), findsNothing);
+    expect(find.text('可选 · 登录账号、绑定本机并查看设备状态'), findsNothing);
+    expect(find.byKey(const ValueKey('more-account-hero')), findsOneWidget);
+    expect(find.byKey(const ValueKey('more-section-device')), findsOneWidget);
+  });
 }

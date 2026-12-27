@@ -480,7 +480,7 @@ scrape_configs:
 | 同账号快捷请求 | `POST /requests`、`GET /requests`、`POST /devices/requests/poll`、`POST /devices/requests/:id/result` | 网页只创建 `message` / `l1` 待执行请求（10 分钟过期）；真正发送由发送端设备签名走 `/api/fnthink/*`。`message` 与 `l1` 均要求目标已在幻念配对中授权发送端（`grantsBy`）；`l1` 另需目标开启 `sameAccountL1` 附加开关（不豁免配对）；仅纯文本与只读 L1，不支持 L2/L3 |
 | 可信设备确认 | `POST /devices/trust`、`POST /devices/:addressCode/trust`、`POST /devices/confirmations/poll`、`POST /devices/confirmations/:id/decide`、`GET /confirmations/:id` | **授予禁止仅凭本机签名自提权**：网页 `POST /devices/:addressCode/trust` 须当前密码（及已启用的 TOTP/恢复码），账号已有其他可信设备时还需 428 由另一台可信设备批准；首台授予只能走该网页路径（手机自签返回 403 `trust_grant_requires_password`）。手机自签开启可信在已有其他可信设备时只挂起确认单（428，5 分钟一次性，`summary` 绑定目标地址码、签批人须为另一台当前有效可信设备，不可自批或挪用），凭他机批准带 `confirmationId` 重试后原子消费生效。取消可信：网页非末台取消需密码+TOTP/恢复码并经 428 他机批准；手机自签取消仅在仍有其他可信设备时允许直接降权，最后一台取消须网页密码+TOTP/恢复码（否则 403 `trust_revoke_requires_password`，防止 428 总闸被静默关闭）。改密 / 换邮箱申请 / 关闭 TOTP / 导出 / 注销在存在有效 trusted 设备时同样返回 `428 trusted_confirmation_required`（5 分钟一次性确认），可信设备批准后带 `confirmationId` 重试并原子消费 |
 
-**数据与隐私边界**：账号体系默认不启用，设备间主键仍是设备地址码与 Ed25519 身份，账号会话不能调用 `/api/fnthink/*`。账号库保存用户名、邮箱、scrypt 密码哈希、会话（Cookie `fn_account_sid` 7 天，服务端仅存令牌哈希）、可选 TOTP 密文与恢复码哈希、设备绑定与状态快照、登录风控与最多 90 天安全审计（事件 / 时间 / IP / UA / 摘要，不含密码或令牌明文）；网页只读收信归档仅在设备显式开启后上传通知标题 / 正文 / 应用 / 包名 / 时间，以 `ENCRYPTION_KEY` 派生子钥做 AES-256-GCM 静态加密（服务端可解密，**非端到端加密**），默认保留 7 天 / 每账号 200 条（实例可配 1–90 天 / 1–1000 条），解锁后网页只读。事务邮件经实例配置的 SMTP 服务发送；人机验证使用 Cap（自托管）/ Cloudflare Turnstile / hCaptcha，第三方组件可能处理 IP、浏览器环境与交互数据。个人中心支持导出（账号信息、有效绑定、解密归档、最近 100 条安全审计不含 IP/UA；已设置头像时包含原始图片）与自助注销（事务清理账号、会话、绑定、状态快照、头像与归档等，仅保留最多 90 天安全审计）；卸载 App 不等于注销账号。可选头像以原始 PNG/JPEG 字节存于独立 `account_avatars` 表（≤64KB，仅本人登录态可读），注销或恢复默认时清理。完整披露以应用内隐私政策为准。
+**数据与隐私边界**：账号体系默认不启用，设备间主键仍是设备地址码与 Ed25519 身份，账号会话不能调用 `/api/fnthink/*`。账号库保存用户名、邮箱、scrypt 密码哈希、会话（Cookie `fn_account_sid` 7 天，服务端仅存令牌哈希）、可选 TOTP 密文与恢复码哈希、设备绑定与状态快照、登录风控与最多 90 天安全审计（事件 / 时间 / IP / UA / 摘要，不含密码或令牌明文）；网页只读收信归档仅在设备显式开启后上传通知标题 / 正文 / 应用 / 包名 / 时间，以 `ENCRYPTION_KEY` 派生子钥做 AES-256-GCM 静态加密（服务端可解密，**非端到端加密**），默认保留 7 天 / 每账号 200 条（实例可配 1–90 天 / 1–1000 条），解锁后网页只读。事务邮件经实例配置的 SMTP 服务发送；人机验证使用 Cap（自托管）/ Cloudflare Turnstile / hCaptcha，第三方组件可能处理 IP、浏览器环境与交互数据。个人中心支持导出（账号信息、有效绑定、解密归档、最近 100 条安全审计不含 IP/UA；已设置头像时包含原始图片）与自助注销（事务清理账号、会话、绑定、状态快照、头像与归档等，仅保留最多 90 天安全审计）；卸载 App 不等于注销账号。头像属于可选功能：默认使用本机生成的首字母头像、不上传任何数据；只有用户主动选择图片更换头像时，图片才会先在设备或当前浏览器本地压缩（不超过 256×256、64KB），随后上传并静态保存在当前所选站点的服务端账号数据库（独立 `account_avatars` 表，原始 PNG/JPEG 字节 ≤64KB，仅本人登录态可读，**非端到端加密**），用于本人在该站点账号下多端展示；不同站点之间不互通；更换头像、恢复默认头像、退出登录（清理本机缓存）或注销账号时，服务端图片与本机缓存按对应规则删除，数据导出包含头像。完整披露以应用内隐私政策为准。
 
 **说明**：账号接口错误码（非管理面 `code` 风格）使用 `{ok:false,error:<code>,...}`，常见 `invalid_credentials` / `email_not_verified` / `too_many_attempts` / `captcha_required` / `captcha_invalid` / `captcha_misconfigured` / `mail_not_configured` / `invalid_archive` / `archive_locked` / `archive_not_enabled` / `target_not_authorized` / `request_already_finished` / `trusted_confirmation_required` / `trusted_confirmation_rejected` / `trusted_confirmation_expired` / `trusted_device_required` / `trust_grant_requires_password` / `trust_revoke_requires_password` / `invalid_avatar` / `avatar_too_large` / `avatar_not_set`；账号页与会话失效时客户端返回 401 自动清登录态。
 
@@ -1615,6 +1615,20 @@ curl -sI https://notice.example.com/captcha.html | grep -i -E 'content-security-
 
 # 5) 仅 CAPTCHA_PROVIDER=cap 时需要检查 WASM（其他 provider 可跳过）
 curl -sI https://notice.example.com/cap-wasm/cap_wasm_bg.wasm | head -n 5   # 200 + application/wasm
+
+# 6) 头像接口：未登录应为 401 且 no-store；已登录未设置头像时 GET 返回 404 avatar_not_set
+curl -s -o /dev/null -w '%{http_code}\n' https://notice.example.com/api/account/me/avatar
+curl -sI https://notice.example.com/api/account/me/avatar | grep -i cache-control
+
+# 已登录（把 <sid> 换成浏览器/客户端当前会话 Cookie）时的上传 / 读取 / 恢复默认示例：
+# 上传：mime 只接受 image/png / image/jpeg，解码后 1–65536 字节，超限返回 400 avatar_too_large
+curl -s -X POST https://notice.example.com/api/account/me/avatar \
+  -H 'Content-Type: application/json' -H 'Cookie: fn_account_sid=<sid>' \
+  -d '{"mime":"image/png","imageBase64":"<不超过 64KB 的 PNG/JPEG 图片 base64>"}'
+curl -s -D - -o avatar.bin https://notice.example.com/api/account/me/avatar \
+  -H 'Cookie: fn_account_sid=<sid>'   # 200 + image/* + ETag + Cache-Control: no-store
+curl -s -X DELETE https://notice.example.com/api/account/me/avatar \
+  -H 'Cookie: fn_account_sid=<sid>'   # {"ok":true,"avatarVersion":N}；再次 GET 回到 404 avatar_not_set
 ```
 
 再手工走一遍完整闭环：
@@ -1625,6 +1639,7 @@ curl -sI https://notice.example.com/cap-wasm/cap_wasm_bg.wasm | head -n 5   # 20
 4. 绑定一台设备，确认设备状态上报开关、可信设备开关、网页收信归档开关正常。
 5. 确认登录成功后能收到登录提醒邮件（SMTP 未配置或发送失败不应阻塞登录）。
 6. 负向检查：错邀请码返回 `403 invite_invalid`；缺/错验证码返回 `400 captcha_required` / `captcha_invalid`；生产环境 `CAPTCHA_PROVIDER` 留空或为 `off` 返回 `503 captcha_misconfigured`；SMTP 未配置时 `mailConfigured=false`。
+7. 头像闭环：在 `/account.html` 个人中心选择一张大图更换头像，确认先在本机压缩后显示新头像、强制刷新仍在；用另一台同站点已登录设备/App 进入「更多」页或「账号与设备」刷新可见；点「恢复默认」后两端回到首字母头像。未登录 `GET /api/account/me/avatar` 返回 `401`，已登录未设置头像返回 `404 avatar_not_set`，超限返回 `400 avatar_too_large`，非 PNG/JPEG 或坏图返回 `400 invalid_avatar`；头像响应带 `Cache-Control: no-store`，CDN/反代不得跨用户缓存。
 
 ### 第 8 步：回滚与常见问题
 

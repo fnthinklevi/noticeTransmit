@@ -14,6 +14,7 @@ import '../l10n/app_localizations.dart';
 import '../models/email_channel.dart';
 import '../models/fnthink_channel.dart';
 import '../widgets/app_card_style.dart';
+import '../widgets/more_account_card.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_glass.dart';
 import '../widgets/channel_visuals.dart';
@@ -155,17 +156,19 @@ class MorePage extends StatelessWidget {
         // 顶部再加 topInset（玻璃顶栏高度 + 状态栏），否则第一张组标题被顶栏盖住。
         padding: EdgeInsets.fromLTRB(16, 8 + topInset, 16, 126),
         children: [
-          _buildSectionHeader(
-            l10n.appearance,
-            keyName: 'more-section-appearance',
+          MoreAccountCard(
+            onOpenAccount: () async {
+              final custom = onOpenAccount;
+              if (custom != null) {
+                custom();
+                return;
+              }
+              await Navigator.push(
+                context,
+                AppPageRoute(builder: (context) => const AccountPage()),
+              );
+            },
           ),
-          _buildGroup([
-            _buildThemeTile(context),
-            _buildDivider(context),
-            _buildLanguageTile(context),
-            _buildDivider(context),
-            const IconPickerTile(),
-          ], context),
           const SizedBox(height: 24),
           _buildSectionHeader(
             l10n.pushChannels,
@@ -264,6 +267,18 @@ class MorePage extends StatelessWidget {
             ),
           ], context),
           const SizedBox(height: 24),
+          _buildSectionHeader(
+            l10n.appearance,
+            keyName: 'more-section-appearance',
+          ),
+          _buildGroup([
+            _buildThemeTile(context),
+            _buildDivider(context),
+            _buildLanguageTile(context),
+            _buildDivider(context),
+            const IconPickerTile(),
+          ], context),
+          const SizedBox(height: 24),
           _buildSectionHeader(l10n.device, keyName: 'more-section-device'),
           _buildGroup([
             _buildNavTile(
@@ -285,20 +300,6 @@ class MorePage extends StatelessWidget {
                 context,
                 AppPageRoute(builder: (context) => const DeviceSnapshotPage()),
               ),
-              context: context,
-            ),
-            _buildDivider(context),
-            _buildNavTile(
-              icon: Icons.account_circle_outlined,
-              iconColor: AppColors.purple,
-              title: l10n.moreAccountTitle,
-              subtitle: l10n.moreAccountSubtitle,
-              onTap:
-                  onOpenAccount ??
-                  () => Navigator.push(
-                    context,
-                    AppPageRoute(builder: (context) => const AccountPage()),
-                  ),
               context: context,
             ),
             _buildDivider(context),
