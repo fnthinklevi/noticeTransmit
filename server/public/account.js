@@ -576,6 +576,9 @@
       confirmation_not_found: '确认请求不存在',
       confirmation_not_pending: '确认请求已处理',
       invalid_decision: '确认结果不合法',
+      invalid_avatar: '头像图片格式无效或已损坏',
+      avatar_too_large: '头像图片不能超过 64KB，请压缩后再试',
+      avatar_not_set: '尚未设置头像',
     },
     en: {
       invalid_request: 'The request is incomplete or malformed',
@@ -641,6 +644,9 @@
       confirmation_not_found: 'Confirmation request not found',
       confirmation_not_pending: 'Confirmation request already handled',
       invalid_decision: 'Invalid decision',
+      invalid_avatar: 'Invalid or corrupted avatar image',
+      avatar_too_large: 'Avatar image must be 64KB or smaller',
+      avatar_not_set: 'No avatar has been set',
     },
   };
 

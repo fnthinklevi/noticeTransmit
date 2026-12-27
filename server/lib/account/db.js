@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/account/db.js
- * @fileVersion 3
+ * @fileVersion 4
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-12-26
+ * @date        2026-12-27
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -36,7 +36,18 @@ CREATE TABLE IF NOT EXISTS accounts (
   totp_pending_enc TEXT,
   totp_enabled_at INTEGER,
   created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
+  updated_at INTEGER NOT NULL,
+  avatar_version INTEGER NOT NULL DEFAULT 0
+);
+
+-- 可选头像（仅本人会话可读；图片字节独立成表，避免 currentSession JOIN accounts 时反复带出大字段）
+CREATE TABLE IF NOT EXISTS account_avatars (
+  account_id TEXT PRIMARY KEY,
+  mime TEXT NOT NULL CHECK (mime IN ('image/png', 'image/jpeg')),
+  data BLOB NOT NULL,
+  version INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS email_tokens (
@@ -231,6 +242,11 @@ function getDb() {
   db.exec('PRAGMA busy_timeout = 5000;');
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec(SCHEMA);
+  // 老库增量补列（只向前兼容，不重建表、不动历史行）。
+  const accountColumns = db.prepare('PRAGMA table_info(accounts)').all();
+  if (!accountColumns.some((column) => column.name === 'avatar_version')) {
+    db.exec('ALTER TABLE accounts ADD COLUMN avatar_version INTEGER NOT NULL DEFAULT 0');
+  }
   return db;
 }
 

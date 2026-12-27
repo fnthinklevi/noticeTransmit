@@ -72,12 +72,12 @@
     "date": "2026-10-31"
   },
   "lib/routes/account.js": {
-    "fileVersion": 9,
-    "hash": "64cbe10f95dd224ccf8cb2f5347cabc6db8196099a8b9c89f713b8739750b545",
+    "fileVersion": 11,
+    "hash": "385dd55a4a7b7386cb958bc3fd0d5196ca0725b446e72b625791bebb11719118",
     "version": "v1.6.13",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-12-26"
+    "date": "2026-12-27"
   },
   "lib/routes/alerts.js": {
     "fileVersion": 1,
@@ -136,12 +136,12 @@
     "date": "2026-12-26"
   },
   "lib/account/db.js": {
-    "fileVersion": 3,
-    "hash": "ea9aa55911b52b779b30167655dc34926b6050ddc001e096ba5a22ba24d3afa2",
+    "fileVersion": 4,
+    "hash": "4532b2ed1cd5c7b79bbee36e1b7761b90aeae32a9b31df7248550eb84f65c4c2",
     "version": "v1.6.13",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-12-26"
+    "date": "2026-12-27"
   },
   "lib/account/mailer.js": {
     "fileVersion": 4,
@@ -152,12 +152,12 @@
     "date": "2026-12-26"
   },
   "lib/account/security.js": {
-    "fileVersion": 3,
-    "hash": "ad14c4ee370f6913945c649eece60ed3c9fd6211a54ae24e905c025403443830",
+    "fileVersion": 4,
+    "hash": "ebc3b2080ec62305c1d41ef95109535946f0670d1d13932f0aa9166886e72a49",
     "version": "v1.6.13",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
-    "date": "2026-12-26"
+    "date": "2026-12-27"
   },
   "lib/fnthink/anomaly.js": {
     "fileVersion": 1,

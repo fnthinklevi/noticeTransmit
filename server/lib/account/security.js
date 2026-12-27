@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/account/security.js
- * @fileVersion 3
+ * @fileVersion 4
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-12-26
+ * @date        2026-12-27
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -360,6 +360,7 @@ function publicAccount(row) {
     totpEnabled: Boolean(row.totp_enabled_at && row.totp_secret_enc),
     emailVerifiedAt: row.email_verified_at || null,
     totpEnabledAt: row.totp_enabled_at || null,
+    avatarVersion: Number(row.avatar_version || 0),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

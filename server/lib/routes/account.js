@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/routes/account.js
- * @fileVersion 9
+ * @fileVersion 11
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-12-26
+ * @date        2026-12-27
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。
@@ -102,6 +102,9 @@ const MESSAGES = {
   totp_not_setup: '请先开始设置二步验证',
   totp_not_enabled: '二步验证尚未启用',
   fnthink_unavailable: '设备服务暂时不可用',
+  invalid_avatar: '头像图片格式无效或已损坏',
+  avatar_too_large: '头像图片不能超过 64KB，请压缩后再试',
+  avatar_not_set: '尚未设置头像',
 };
 
 function fail(res, status, error, extra = {}, message = null) {
@@ -127,7 +130,7 @@ function captchaFailure(res, result) {
 
 const rateBuckets = new Map();
 
-function rateLimit(name, max, windowMs) {
+function rateLimit(name, max, windowMs, errorCode = 'rate_limited') {
   let lastSweep = 0;
   return (req, res, next) => {
     const now = Date.now();
@@ -150,7 +153,7 @@ function rateLimit(name, max, windowMs) {
         Math.ceil((windowMs - (now - entry.windowStart)) / 1000),
       );
       res.setHeader('Retry-After', String(retryAfterSeconds));
-      return fail(res, 429, 'rate_limited', { retryAfterSeconds });
+      return fail(res, 429, errorCode, { retryAfterSeconds });
     }
     next();
   };
@@ -159,6 +162,7 @@ function rateLimit(name, max, windowMs) {
 const authLimiter = rateLimit('account-auth', 30, 60 * 1000);
 const captchaLimiter = rateLimit('account-captcha', 60, 60 * 1000);
 const deviceLimiter = rateLimit('account-device', 120, 60 * 1000);
+const avatarLimiter = rateLimit('account-avatar', 10, 10 * 60 * 1000, 'too_many_attempts');
 
 // ---------- 通用中间件 ----------
 
@@ -206,7 +210,7 @@ function currentSession(req) {
       `SELECT s.id AS session_id, s.token_hash AS session_hash,
               a.id, a.username, a.email, a.password_hash, a.status,
               a.email_verified_at, a.totp_secret_enc, a.totp_pending_enc,
-              a.totp_enabled_at, a.created_at, a.updated_at
+              a.totp_enabled_at, a.avatar_version, a.created_at, a.updated_at
          FROM sessions s
          JOIN accounts a ON a.id = s.account_id
         WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ? AND a.status = 'active'`,
@@ -1291,6 +1295,152 @@ router.get(
   asyncHandler(async (req, res) => ok(res, 200, { account: security.publicAccount(req.account) })),
 );
 
+// ---------- 可选头像（仅本人会话可读写，纯 base64 JSON，≤64KB） ----------
+
+const AVATAR_MAX_BYTES = 65536;
+const AVATAR_MAX_BASE64_LENGTH = 98304;
+const AVATAR_MIMES = new Set(['image/png', 'image/jpeg']);
+
+function sniffAvatarMime(buf) {
+  if (
+    buf.length >= 8 &&
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47 &&
+    buf[4] === 0x0d &&
+    buf[5] === 0x0a &&
+    buf[6] === 0x1a &&
+    buf[7] === 0x0a
+  ) {
+    return 'image/png';
+  }
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return 'image/jpeg';
+  }
+  return null;
+}
+
+router.post(
+  '/me/avatar',
+  avatarLimiter,
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const body = req.body || {};
+    if (typeof body.imageBase64 !== 'string' || typeof body.mime !== 'string') {
+      return fail(res, 400, 'invalid_request');
+    }
+    const imageBase64 = body.imageBase64.trim();
+    const mime = body.mime.trim().toLowerCase();
+    if (!imageBase64 || !AVATAR_MIMES.has(mime)) return fail(res, 400, 'invalid_avatar');
+    if (imageBase64.length > AVATAR_MAX_BASE64_LENGTH) {
+      return fail(res, 400, 'avatar_too_large');
+    }
+    if (imageBase64.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(imageBase64)) {
+      return fail(res, 400, 'invalid_avatar');
+    }
+    const data = Buffer.from(imageBase64, 'base64');
+    if (data.length === 0) return fail(res, 400, 'invalid_avatar');
+    if (data.length > AVATAR_MAX_BYTES) return fail(res, 400, 'avatar_too_large');
+    if (sniffAvatarMime(data) !== mime) return fail(res, 400, 'invalid_avatar');
+
+    const db = getDb();
+    const account = getAccountById(req.account.id);
+    if (!account) return fail(res, 401, 'unauthorized');
+    const now = Date.now();
+    const nextVersion = Number(account.avatar_version || 0) + 1;
+
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.prepare(
+        `INSERT INTO account_avatars (account_id, mime, data, version, updated_at)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(account_id) DO UPDATE SET
+           mime = excluded.mime,
+           data = excluded.data,
+           version = excluded.version,
+           updated_at = excluded.updated_at`,
+      ).run(account.id, mime, data, nextVersion, now);
+      db.prepare('UPDATE accounts SET avatar_version = ?, updated_at = ? WHERE id = ?').run(
+        nextVersion,
+        now,
+        account.id,
+      );
+      security.audit(db, {
+        accountId: account.id,
+        event: 'avatar_updated',
+        ip: security.clientIp(req),
+        userAgent: req.headers['user-agent'],
+        detail: { mime, size: data.length },
+      });
+      db.exec('COMMIT');
+    } catch (e) {
+      try {
+        db.exec('ROLLBACK');
+      } catch (_) {
+        // 忽略回滚失败
+      }
+      throw e;
+    }
+    return ok(res, 200, { avatarVersion: nextVersion, mime, size: data.length });
+  }),
+);
+
+router.get(
+  '/me/avatar',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const row = getDb()
+      .prepare('SELECT mime, data, version FROM account_avatars WHERE account_id = ?')
+      .get(req.account.id);
+    if (!row) return fail(res, 404, 'avatar_not_set');
+    const bytes = Buffer.from(row.data);
+    res.status(200);
+    res.setHeader('Content-Type', row.mime);
+    res.setHeader('Content-Length', String(bytes.length));
+    res.setHeader('ETag', `"${row.version}"`);
+    return res.send(bytes);
+  }),
+);
+
+router.delete(
+  '/me/avatar',
+  avatarLimiter,
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const db = getDb();
+    const account = getAccountById(req.account.id);
+    if (!account) return fail(res, 401, 'unauthorized');
+    const now = Date.now();
+    const nextVersion = Number(account.avatar_version || 0) + 1;
+
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.prepare('DELETE FROM account_avatars WHERE account_id = ?').run(account.id);
+      db.prepare('UPDATE accounts SET avatar_version = ?, updated_at = ? WHERE id = ?').run(
+        nextVersion,
+        now,
+        account.id,
+      );
+      security.audit(db, {
+        accountId: account.id,
+        event: 'avatar_reset',
+        ip: security.clientIp(req),
+        userAgent: req.headers['user-agent'],
+      });
+      db.exec('COMMIT');
+    } catch (e) {
+      try {
+        db.exec('ROLLBACK');
+      } catch (_) {
+        // 忽略回滚失败
+      }
+      throw e;
+    }
+    return ok(res, 200, { avatarVersion: nextVersion });
+  }),
+);
+
 // ---------- 密码找回 / 重置 / 修改 ----------
 
 router.post(
@@ -2097,6 +2247,10 @@ router.post(
       });
     }
 
+    const avatarRow = db
+      .prepare('SELECT mime, data FROM account_avatars WHERE account_id = ?')
+      .get(account.id);
+
     const stamp = new Date(now).toISOString().slice(0, 10).replace(/-/g, '');
     res.setHeader(
       'Content-Disposition',
@@ -2110,6 +2264,13 @@ router.post(
         email: account.email,
         emailVerifiedAt: account.email_verified_at || null,
         totpEnabled: Boolean(account.totp_enabled_at && account.totp_secret_enc),
+        avatarVersion: Number(account.avatar_version || 0),
+        avatar: avatarRow
+          ? {
+              mime: avatarRow.mime,
+              dataBase64: Buffer.from(avatarRow.data).toString('base64'),
+            }
+          : null,
         createdAt: account.created_at,
         updatedAt: account.updated_at,
       },
@@ -2181,7 +2342,8 @@ router.post(
       db.prepare('DELETE FROM device_status_latest WHERE account_id = ?').run(account.id);
       // 第三期新表显式清理；外键 ON DELETE CASCADE 同时兜底 sessions、email_tokens、
       // login_challenges、recovery_codes、account_devices、archive_access、device_archives、
-      // archive_code_guards、same_account_requests、trusted_confirmations。
+      // archive_code_guards、same_account_requests、trusted_confirmations、account_avatars。
+      db.prepare('DELETE FROM account_avatars WHERE account_id = ?').run(account.id);
       db.prepare('DELETE FROM device_archives WHERE account_id = ?').run(account.id);
       db.prepare('DELETE FROM archive_access WHERE account_id = ?').run(account.id);
       db.prepare('DELETE FROM archive_code_guards WHERE account_id = ?').run(account.id);
