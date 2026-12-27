@@ -405,7 +405,7 @@ noticeTransmit/
 ├── docs/                                 # server_deploy_and_update_guide.md · cert_rotation_runbook.md · release_regression_matrix.md (internal ledgers stay out of the repo)
 ├── .github/                              # workflows/ (CI) and scripts/ (format, version consistency, local release)
 ├── assets/                               # Resource files
-├── pubspec.yaml                          # Flutter configuration (version: 1.6.13+232)
+├── pubspec.yaml                          # Flutter configuration (version: 1.6.13+233)
 └── README.md
 ```
 
