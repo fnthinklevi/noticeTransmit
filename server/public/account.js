@@ -120,6 +120,11 @@
       copied: '已复制',
       savedCodes: '我已保存，关闭',
       disableTotpHint: '输入当前密码以关闭二步验证。',
+      recoveryRecoverTitle: '找回恢复码',
+      recoveryRecoverHint: '输入认证器当前 6 位动态码；验证通过后旧恢复码全部作废，并重新生成 8 枚新恢复码（仅显示一次）。',
+      totpRecoverCodeLabel: '认证器动态码（6 位）',
+      recoveryRecoverBtn: '找回恢复码',
+      recoveryCodesRegeneratedDone: '恢复码已重新生成，请立即保存。',
       confirmDisable: '关闭二步验证',
       totpDisabledDone: '二步验证已关闭。',
       changeEmail: '更换邮箱',
@@ -405,6 +410,11 @@
       copied: 'Copied',
       savedCodes: 'I have saved them',
       disableTotpHint: 'Enter your current password to disable two-factor authentication.',
+      recoveryRecoverTitle: 'Recover recovery codes',
+      recoveryRecoverHint: 'Enter the current 6-digit code from your authenticator. After verification, all old recovery codes are invalidated and 8 new codes are generated (shown only once).',
+      totpRecoverCodeLabel: 'Authenticator code (6 digits)',
+      recoveryRecoverBtn: 'Recover recovery codes',
+      recoveryCodesRegeneratedDone: 'Recovery codes regenerated. Save them now.',
       confirmDisable: 'Disable two-factor auth',
       totpDisabledDone: 'Two-factor authentication disabled.',
       changeEmail: 'Change email',
@@ -3291,9 +3301,39 @@
           if (disableBtn.isConnected) setBusy(disableBtn, false, t('confirmDisable'), t('submitting'));
         }
       });
+      const recoverCode = textInput('totpRecoveryCode', 'text', 'one-time-code', '');
+      const recoverError = h('div', { class: 'form-error notice error', hidden: true });
+      const recoverBtn = h('button', { class: 'btn small primary', type: 'submit', text: t('recoveryRecoverBtn') });
+      const recoverForm = h('form', { class: 'totp-recover-form', novalidate: true },
+        field(t('totpRecoverCodeLabel'), recoverCode, t('recoveryRecoverHint')),
+        recoverError,
+        h('div', { class: 'actions end' }, recoverBtn),
+      );
+      recoverForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        clearError(recoverError);
+        setBusy(recoverBtn, true, t('recoveryRecoverBtn'), t('submitting'));
+        try {
+          const data = await api('/totp/recovery-codes/regenerate', {
+            method: 'POST',
+            body: { code: recoverCode.value },
+          });
+          state.recoveryCodes = data.recoveryCodes || [];
+          state.dashboardNotice = t('recoveryCodesRegeneratedDone');
+          render();
+        } catch (err) {
+          if (handleAuthFailure(err)) return;
+          showError(recoverError, err);
+          if (recoverBtn.isConnected) setBusy(recoverBtn, false, t('recoveryRecoverBtn'), t('submitting'));
+        }
+      });
       totpBlock.append(
         h('p', { class: 'section-sub' }, h('span', { class: 'badge ok', text: t('enabled') })),
         disableForm,
+        h('div', { class: 'totp-recover' },
+          h('h4', { text: t('recoveryRecoverTitle') }),
+          recoverForm,
+        ),
       );
     }
 

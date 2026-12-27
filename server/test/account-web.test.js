@@ -186,6 +186,7 @@ async function bootDashboard({
   initialArchive,
   onArchiveStatus,
   onRefreshArchive,
+  onRecoverCodes,
 } = {}) {
   const app = new FakeElement('div');
   app.id = 'app';
@@ -369,6 +370,16 @@ async function bootDashboard({
         ? await onConfirmationPoll(url)
         : { ok: true, confirmation: { id: 'conf-default', status: 'approved' } };
       return { ok: true, status: 200, json: async () => data };
+    } else if (url.startsWith('/api/account/totp/recovery-codes/regenerate') && method === 'POST') {
+      const parsed = opts.body ? JSON.parse(opts.body) : {};
+      const res = onRecoverCodes
+        ? await onRecoverCodes(parsed)
+        : { status: 200, body: { ok: true, recoveryCodes: [] } };
+      return {
+        ok: res.status >= 200 && res.status < 300,
+        status: res.status,
+        json: async () => res.body,
+      };
     } else if (url.startsWith('/api/account/totp/setup') && onTotpSetup) {
       const res = await onTotpSetup();
       body = { ok: true, ...(res || {}) };
@@ -2067,5 +2078,87 @@ describe('网页只读收信：解锁有效期可调、剩余有效期/到期时
     expect(intervals[0].cleared).toBe(true);
     expect(findAll(body, (el) => el.className === 'archive-ttl-input').length).toBe(1);
     expect(findAll(body, (el) => el.className === 'archive-remaining').length).toBe(0);
+  });
+});
+
+describe('官网个人中心二步验证·找回恢复码', () => {
+  const newCodes = [
+    'AAAAA-BBBBB',
+    'CCCCC-DDDDD',
+    'EEEEE-FFFFF',
+    'GGGGG-HHHHH',
+    'IIIII-JJJJJ',
+    'KKKKK-LLLLL',
+    'MMMMM-NNNNN',
+    'OOOOO-PPPPP',
+  ];
+
+  test('已开启 TOTP 时提供找回恢复码表单：用当前 6 位动态码重发 8 枚并展示一次性恢复码框，错误动态码本地化报错，英文标签同步', async () => {
+    let seen = null;
+    let fail = false;
+    const { body, fetchCalls, langToggle } = await bootDashboard({
+      initialRequests: [],
+      totpEnabled: true,
+      onRecoverCodes: async (parsed) => {
+        seen = parsed;
+        if (fail) return { status: 400, body: { ok: false, error: 'invalid_2fa_code' } };
+        return { status: 200, body: { ok: true, recoveryCodes: newCodes } };
+      },
+    });
+    const recoverForm = findAll(body, (el) => el.className === 'totp-recover-form')[0];
+    expect(recoverForm).toBeTruthy();
+    const recoverInput = findAll(body, (el) => el.name === 'totpRecoveryCode')[0];
+    expect(recoverInput).toBeTruthy();
+    expect(body.textContent).toContain('找回恢复码');
+    expect(body.textContent).toContain('重新生成 8 枚新恢复码');
+    // 原有关闭二步验证表单仍在
+    expect(findAll(body, (el) => el.localName === 'button' && el.textContent === '关闭二步验证').length).toBe(1);
+
+    // 错误动态码：服务端拒绝并显示本地化错误，不出现恢复码框
+    fail = true;
+    recoverInput.value = '000000';
+    await recoverForm.listeners.submit[0]({ preventDefault: () => {} });
+    expect(seen).toEqual({ code: '000000' });
+    expect(
+      findAll(
+        body,
+        (el) =>
+          el.className === 'form-error notice error' &&
+          !el.hidden &&
+          el.textContent.includes('不正确'),
+      )[0],
+    ).toBeTruthy();
+    expect(findAll(body, (el) => el.className === 'recovery-box')).toHaveLength(0);
+
+    // 正确动态码：重发 8 枚恢复码，顶部出现一次性恢复码框与复制/已保存按钮
+    fail = false;
+    recoverInput.value = '123456';
+    await recoverForm.listeners.submit[0]({ preventDefault: () => {} });
+    await waitFor(
+      () => findAll(body, (el) => el.className === 'recovery-box').length === 1,
+      'recovery box after regenerate',
+    );
+    expect(seen).toEqual({ code: '123456' });
+    const box = findAll(body, (el) => el.className === 'recovery-box')[0];
+    const codeEls = findAll(box, (el) => el.localName === 'code');
+    expect(codeEls).toHaveLength(8);
+    expect(codeEls[0].textContent).toBe(newCodes[0]);
+    expect(box.textContent).toContain('请立即保存恢复码');
+    expect(body.textContent).toContain('恢复码已重新生成，请立即保存。');
+    expect(findAll(body, (el) => el.name === 'totpRecoveryCode')).toHaveLength(1);
+    expect(
+      fetchCalls.filter((c) => c.url.startsWith('/api/account/totp/recovery-codes/regenerate')),
+    ).toHaveLength(2);
+
+    // 切英文后表单标签与提示同步
+    await langToggle.listeners.click[0]();
+    await waitFor(
+      () => findAll(body, (el) => el.textContent === 'Recover recovery codes').length > 0,
+      'en recovery form',
+    );
+    expect(body.textContent).toContain('Authenticator code (6 digits)');
+    expect(
+      findAll(body, (el) => el.localName === 'button' && el.textContent === 'Recover recovery codes').length,
+    ).toBe(1);
   });
 });

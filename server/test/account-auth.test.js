@@ -1518,4 +1518,88 @@ describe('TOTP 二步验证与恢复码', () => {
     expect(res.status).toBe(503);
     expect(res.body.error).toBe('encryption_key_missing');
   });
+
+  test('找回恢复码：用当前 6 位动态码验证通过后重发 8 枚并作废旧恢复码', async () => {
+    const user = await registerAndVerify({ prefix: 'totprc' });
+
+    // 未启用 TOTP 时不可找回
+    let res = await user.agent
+      .post('/api/account/totp/recovery-codes/regenerate')
+      .set('X-Forwarded-For', newIp())
+      .send({ code: '123456' });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('totp_not_enabled');
+
+    const setup = await user.agent
+      .post('/api/account/totp/setup')
+      .set('X-Forwarded-For', newIp())
+      .send({});
+    const secret = setup.body.secret;
+    const enable = await user.agent
+      .post('/api/account/totp/enable')
+      .set('X-Forwarded-For', newIp())
+      .send({ code: totpCode(secret) });
+    expect(enable.status).toBe(200);
+    const oldCodes = enable.body.recoveryCodes;
+    expect(oldCodes).toHaveLength(8);
+
+    // 未登录 401
+    res = await post('/api/account/totp/recovery-codes/regenerate', { code: totpCode(secret) });
+    expect(res.status).toBe(401);
+
+    // 空值 / 非 6 位 / 错误动态码 / 拿旧恢复码冒充动态码均拒绝
+    for (const bad of ['', '12345', 'abcdef', '000000', oldCodes[0]]) {
+      res = await user.agent
+        .post('/api/account/totp/recovery-codes/regenerate')
+        .set('X-Forwarded-For', newIp())
+        .send({ code: bad });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('invalid_2fa_code');
+    }
+
+    // 正确动态码：返回 8 枚格式正确的新恢复码，且与旧码无重合
+    res = await user.agent
+      .post('/api/account/totp/recovery-codes/regenerate')
+      .set('X-Forwarded-For', newIp())
+      .send({ code: totpCode(secret) });
+    expect(res.status).toBe(200);
+    const newCodes = res.body.recoveryCodes;
+    expect(Array.isArray(newCodes)).toBe(true);
+    expect(newCodes).toHaveLength(8);
+    expect(new Set(newCodes).size).toBe(8);
+    for (const code of newCodes) {
+      expect(code).toMatch(/^[0-9A-F]{5}-[0-9A-F]{5}$/);
+      expect(oldCodes.includes(code)).toBe(false);
+    }
+
+    // 数据库只保留 8 枚新恢复码的 scrypt 哈希
+    const db = require('../lib/account/db').getDb();
+    const rows = db
+      .prepare('SELECT code_hash FROM recovery_codes WHERE account_id = ?')
+      .all(user.account.id);
+    expect(rows).toHaveLength(8);
+    for (const row of rows) expect(row.code_hash).toMatch(/^scrypt\$/);
+
+    // 旧恢复码已作废，新恢复码可正常用于二次验证登录
+    const startOld = await post('/api/account/login', {
+      identifier: user.email,
+      password: user.password,
+    });
+    res = await post('/api/account/login/2fa', {
+      challengeToken: startOld.body.challengeToken,
+      code: oldCodes[0],
+    });
+    expect(res.status).toBe(401);
+    expect(res.body.error).toBe('invalid_2fa_code');
+
+    const startNew = await post('/api/account/login', {
+      identifier: user.email,
+      password: user.password,
+    });
+    res = await post('/api/account/login/2fa', {
+      challengeToken: startNew.body.challengeToken,
+      code: newCodes[0],
+    });
+    expect(res.status).toBe(200);
+  }, 30000);
 });

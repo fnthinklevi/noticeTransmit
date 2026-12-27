@@ -72,8 +72,8 @@
     "date": "2026-10-31"
   },
   "lib/routes/account.js": {
-    "fileVersion": 16,
-    "hash": "a2ad6782984471ced0692095f154456ba6d885f1addc548b09d7207d6c0202ac",
+    "fileVersion": 17,
+    "hash": "8e3483cf72574674f166eb54767ce5b8d819ca2c3b2895baa2f72244d668576e",
     "version": "v1.6.13",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",

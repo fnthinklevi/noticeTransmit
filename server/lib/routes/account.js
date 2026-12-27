@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/routes/account.js
- * @fileVersion 16
+ * @fileVersion 17
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -1917,6 +1917,58 @@ router.post(
       userAgent: req.headers['user-agent'],
     });
     return ok(res, 200);
+  }),
+);
+
+// 恢复码找回：用认证器当前 6 位 TOTP 动态码重新验证；通过后作废旧恢复码并重发 8 枚新恢复码（仅本次响应返回明文）。
+router.post(
+  '/totp/recovery-codes/regenerate',
+  authLimiter,
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const key = config.encryptionKey();
+    if (!key) return fail(res, 503, 'encryption_key_missing');
+    const db = getDb();
+    const account = getAccountById(req.account.id);
+    if (!account) return fail(res, 401, 'unauthorized');
+    if (!account.totp_enabled_at || !account.totp_secret_enc) {
+      return fail(res, 400, 'totp_not_enabled');
+    }
+    const secret = security.decryptTotpSecret(account.totp_secret_enc, key);
+    if (!secret) return fail(res, 503, 'encryption_key_missing');
+    const rawCode = (req.body || {}).code;
+    const code = typeof rawCode === 'string' ? rawCode.replace(/\s+/g, '') : '';
+    if (!/^\d{6}$/.test(code)) return fail(res, 400, 'invalid_2fa_code');
+    let valid = false;
+    try {
+      valid = await verifyOtp(secret, code);
+    } catch (_) {
+      valid = false;
+    }
+    if (!valid) return fail(res, 400, 'invalid_2fa_code');
+
+    const recoveryCodes = generateRecoveryCodesPlain();
+    const hashes = await hashRecoveryCodes(recoveryCodes);
+    const now = Date.now();
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.prepare('DELETE FROM recovery_codes WHERE account_id = ?').run(account.id);
+      const stmt = db.prepare(
+        'INSERT INTO recovery_codes (account_id, code_hash, created_at) VALUES (?, ?, ?)',
+      );
+      for (const hash of hashes) stmt.run(account.id, hash, now);
+      db.exec('COMMIT');
+    } catch (e) {
+      db.exec('ROLLBACK');
+      throw e;
+    }
+    security.audit(db, {
+      accountId: account.id,
+      event: 'recovery_codes_regenerated',
+      ip: security.clientIp(req),
+      userAgent: req.headers['user-agent'],
+    });
+    return ok(res, 200, { recoveryCodes });
   }),
 );
 

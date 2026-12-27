@@ -493,3 +493,7 @@ textarea { resize: vertical; min-height: 78px; }
   .archive-ttl-bar input.archive-ttl-input { flex: 1 1 64px; width: auto; min-width: 0; }
   .archive-ttl-bar select.archive-ttl-unit { flex-shrink: 0; min-width: 62px; }
 }
+
+/* 二步验证·找回恢复码：用当前动态码重发 8 枚一次性恢复码 */
+.totp-recover { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.totp-recover h4 { margin: 0 0 8px; font-size: 14px; }
