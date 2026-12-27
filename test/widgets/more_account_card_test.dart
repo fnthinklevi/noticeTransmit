@@ -207,4 +207,40 @@ void main() {
     expect(find.text('alice'), findsOne);
     expect(find.byKey(const ValueKey('more-account-bound-pill')), findsNothing);
   });
+  testWidgets('PageView 保活下切回「更多」tab（tabActive false→true）刷新账号与头像，停留不重复刷', (
+    tester,
+  ) async {
+    final store = _MemoryStore();
+    seedSession(store);
+    final paths = <String>[];
+    final service = buildService(store, paths: paths);
+    addTearDown(service.dispose);
+
+    Widget wrap(bool active) => AppRoot(
+      locale: const Locale('zh'),
+      dark: false,
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: MoreAccountCard(accountService: service, tabActive: active),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(wrap(false));
+    await tester.pumpAndSettle();
+    final initialMe = paths.where((p) => p == '/api/account/me').length;
+
+    await tester.pumpWidget(wrap(false));
+    await tester.pumpAndSettle();
+    expect(paths.where((p) => p == '/api/account/me').length, initialMe);
+
+    await tester.pumpWidget(wrap(true));
+    await tester.pumpAndSettle();
+    final afterSwitch = paths.where((p) => p == '/api/account/me').length;
+    expect(afterSwitch, greaterThan(initialMe));
+
+    await tester.pumpWidget(wrap(true));
+    await tester.pumpAndSettle();
+    expect(paths.where((p) => p == '/api/account/me').length, afterSwitch);
+  });
 }

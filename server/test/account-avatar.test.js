@@ -201,6 +201,14 @@ describe('账号头像 API', () => {
     expect(mismatch.status).toBe(400);
     expect(mismatch.body.error).toBe('invalid_avatar');
 
+    const upperMime = await upload(user.agent, PNG_BASE64, 'IMAGE/PNG');
+    expect(upperMime.status).toBe(400);
+    expect(upperMime.body.error).toBe('invalid_avatar');
+
+    const paddedMime = await upload(user.agent, PNG_BASE64, ' image/png ');
+    expect(paddedMime.status).toBe(400);
+    expect(paddedMime.body.error).toBe('invalid_avatar');
+
     const svgBase64 = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>').toString(
       'base64',
     );

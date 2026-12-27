@@ -191,6 +191,8 @@ class _AccountPageState extends State<AccountPage> {
   Future<void> _refreshAccountAndDevices() async {
     try {
       await _service.refreshAccount();
+      // 头像版本未变但本地缓存缺失（如首轮弱网拉取失败）时也补拉一次；已落盘则零网络开销。
+      unawaited(_service.fetchAvatarIfNeeded());
       await _service.refreshDevices();
       if (mounted) setState(() => _accountError = null);
     } on FnthinkAccountException catch (e) {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -415,5 +416,151 @@ void main() {
     expect(await current.exists(), isFalse);
     expect(await otherAccount.exists(), isTrue);
     expect(await otherSite.exists(), isTrue);
+  });
+
+  test('登出途中头像下载才返回时不得把缓存文件重新写回磁盘', () async {
+    final store = _MemoryStore();
+    final getStarted = Completer<void>();
+    final releaseGet = Completer<http.Response>();
+    final service = buildService(
+      store: store,
+      handler: loginHandler(
+        avatarVersion: 1,
+        hasAvatar: true,
+        avatarHandler: (req) async {
+          if (req.method == 'GET') {
+            if (!getStarted.isCompleted) getStarted.complete();
+            return releaseGet.future;
+          }
+          return _json({'ok': false, 'error': 'not_found'}, status: 404);
+        },
+        extra: (req) async {
+          if (req.url.path == '/api/account/logout') {
+            return _json({'ok': true});
+          }
+          return _json({'ok': false, 'error': 'not_found'}, status: 404);
+        },
+      ),
+    );
+    addTearDown(service.dispose);
+    await service.init();
+    await service.login(identifier: 'alice', password: 'pw');
+
+    final pending = service.fetchAvatarIfNeeded();
+    await getStarted.future;
+    await service.logout();
+    expect(service.isLoggedIn, isFalse);
+
+    releaseGet.complete(http.Response.bytes(const [1, 2, 3], 200));
+    await pending;
+
+    final dir = Directory(
+      '${tempDir.path}${Platform.pathSeparator}account_avatars',
+    );
+    final leftovers = await dir.exists()
+        ? await dir
+              .list()
+              .where((e) => e.path.contains('cn_${_uuidCn}_'))
+              .toList()
+        : <FileSystemEntity>[];
+    expect(leftovers, isEmpty, reason: '登出后迟到的头像响应不得把缓存文件重新写回磁盘');
+    expect(service.cachedAvatarFile, isNull);
+  });
+
+  test('旧版本下载途中本机上传新版本后，迟到旧响应不得删新版本缓存', () async {
+    final store = _MemoryStore();
+    final getStarted = Completer<void>();
+    final releaseGet = Completer<http.Response>();
+    final service = buildService(
+      store: store,
+      handler: loginHandler(
+        avatarVersion: 1,
+        hasAvatar: true,
+        avatarHandler: (req) async {
+          if (req.method == 'POST') {
+            return _json({
+              'ok': true,
+              'avatarVersion': 2,
+              'mime': 'image/png',
+              'size': 4,
+            });
+          }
+          if (!getStarted.isCompleted) getStarted.complete();
+          return releaseGet.future;
+        },
+      ),
+    );
+    addTearDown(service.dispose);
+    await service.init();
+    await service.login(identifier: 'alice', password: 'pw');
+
+    final oldFetch = service.fetchAvatarIfNeeded();
+    await getStarted.future;
+    await service.uploadAvatar(
+      Uint8List.fromList(const [9, 9, 9, 9]),
+      'image/png',
+    );
+    expect(service.account?.avatarVersion, 2);
+
+    releaseGet.complete(http.Response.bytes(const [1, 1], 200));
+    await oldFetch;
+
+    final v2 = File(
+      '${tempDir.path}${Platform.pathSeparator}account_avatars${Platform.pathSeparator}cn_${_uuidCn}_v2.img',
+    );
+    expect(await v2.exists(), isTrue, reason: '新版本缓存不应被迟到的旧下载清掉');
+    expect(await v2.readAsBytes(), const [9, 9, 9, 9]);
+    expect(service.cachedAvatarFile?.path, v2.path);
+  });
+
+  test('在途下载为旧版本时，refreshAccountAndAvatar 仍会继续拉最新版本落盘', () async {
+    final store = _MemoryStore();
+    final getStarted = Completer<void>();
+    final releaseGet1 = Completer<http.Response>();
+    var currentVersion = 1;
+    var getCount = 0;
+    final service = buildService(
+      store: store,
+      handler: loginHandler(
+        avatarVersion: 1,
+        hasAvatar: true,
+        avatarHandler: (req) async {
+          getCount++;
+          if (getCount == 1) {
+            if (!getStarted.isCompleted) getStarted.complete();
+            return releaseGet1.future;
+          }
+          return http.Response.bytes(const [2, 2], 200);
+        },
+        extra: (req) async {
+          if (req.url.path == '/api/account/me') {
+            return _json({
+              'ok': true,
+              'account': _accountJson(
+                avatarVersion: currentVersion,
+                hasAvatar: true,
+              ),
+            });
+          }
+          return _json({'ok': false, 'error': 'not_found'}, status: 404);
+        },
+      ),
+    );
+    addTearDown(service.dispose);
+    await service.init();
+    await service.login(identifier: 'alice', password: 'pw');
+
+    final f1 = service.fetchAvatarIfNeeded();
+    await getStarted.future;
+    currentVersion = 2;
+    final f2 = service.refreshAccountAndAvatar();
+    releaseGet1.complete(http.Response.bytes(const [1, 1], 200));
+    await Future.wait([f1, f2]);
+
+    expect(service.account?.avatarVersion, 2);
+    final cached = service.cachedAvatarFile;
+    expect(cached, isNotNull);
+    expect(cached!.path, endsWith('cn_${_uuidCn}_v2.img'));
+    expect(await cached.readAsBytes(), const [2, 2]);
   });
 }

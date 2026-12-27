@@ -774,4 +774,86 @@ void main() {
     expect(find.byKey(const ValueKey('account-me-error')), findsOneWidget);
     expect(find.text(l10n.accountAvatarInvalid), findsOneWidget);
   });
+  testWidgets('账号页手动刷新：首轮头像拉取失败后点击刷新会重试拉取并显示头像', (tester) async {
+    final store = _MemoryStore();
+    store.data[FnthinkAccountService.siteStoreKey] = 'cn';
+    store.data['fnthink.account.session.cn'] = jsonEncode({
+      'site': 'cn',
+      'cookie': 'cookie-avatar',
+      'account': _accountJson(avatarVersion: 1, hasAvatar: true),
+    });
+    final tempDir = Directory.systemTemp.createTempSync(
+      'account_page_refresh_avatar_',
+    );
+    addTearDown(() {
+      try {
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+      } on FileSystemException {
+        // Windows 上图片句柄可能延后释放，不阻塞测试结束。
+      }
+    });
+    var avatarGetCount = 0;
+    final service = FnthinkAccountService(
+      client: MockClient((req) async {
+        final path = req.url.path;
+        if (path == '/api/account/me') {
+          return _json({
+            'ok': true,
+            'account': _accountJson(avatarVersion: 1, hasAvatar: true),
+          });
+        }
+        if (path == '/api/account/devices') {
+          return _json({'ok': true, 'devices': <Object>[]});
+        }
+        if (path == '/api/account/me/avatar' && req.method == 'GET') {
+          avatarGetCount++;
+          if (avatarGetCount == 1) {
+            return _json({
+              'ok': false,
+              'error': 'too_many_attempts',
+            }, status: 429);
+          }
+          return http.Response.bytes(
+            const [9, 8, 7],
+            200,
+            headers: {'content-type': 'image/png'},
+          );
+        }
+        return _json({'ok': false, 'error': 'not_found'}, status: 404);
+      }),
+      store: store,
+      contracts: loader,
+      credentialsBuilder: () async => _FakeCredentials(contract),
+      avatarDirectoryBuilder: () async => tempDir,
+    );
+    addTearDown(service.dispose);
+    await pumpAccount(tester, service);
+    await waitForWidgetWithIo(
+      tester,
+      find.byKey(const ValueKey('account-avatar')),
+    );
+    for (var i = 0; i < 80 && avatarGetCount == 0; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    expect(avatarGetCount, 1);
+    expect(service.cachedAvatarFile, isNull);
+
+    final refreshBtn = find.byKey(const ValueKey('account-refresh-button'));
+    await tester.ensureVisible(refreshBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(refreshBtn);
+    for (var i = 0; i < 80 && service.cachedAvatarFile == null; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+
+    expect(avatarGetCount, greaterThanOrEqualTo(2));
+    expect(service.cachedAvatarFile, isNotNull);
+  });
 }

@@ -279,6 +279,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
       ),
       MorePage(
         key: ValueKey('more_${_themeService.themeMode.index}'),
+        tabActive: _currentIndex == 2,
         webhookChannels: _webhookService.channels,
         appChannels: GetIt.instance<AppChannelService>().channels,
         // 另外两族也报同一个数（T103）：邮件读的是服务里那份内存列表（装配链里已 load 过），

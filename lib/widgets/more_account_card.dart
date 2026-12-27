@@ -15,13 +15,22 @@ import 'app_page_route.dart';
 ///
 /// 只局部监听 [FnthinkAccountService]；未注册服务（如部分单页测试）时按未登录态渲染。
 class MoreAccountCard extends StatefulWidget {
-  const MoreAccountCard({super.key, this.accountService, this.onOpenAccount});
+  const MoreAccountCard({
+    super.key,
+    this.accountService,
+    this.onOpenAccount,
+    this.tabActive = true,
+  });
 
   /// 测试注入；生产从 GetIt 解析（可缺省）。
   final FnthinkAccountService? accountService;
 
   /// 打开账号页的动作；返回后主卡会刷新一次账号与头像。
   final Future<void> Function()? onOpenAccount;
+
+  /// 当前「更多」tab 是否处于选中可见态。主页 PageView 开了 KeepAlive，
+  /// 切到其他 tab 再切回来时组件不会重建，靠 `false → true` 补一次账号与头像刷新。
+  final bool tabActive;
 
   @override
   State<MoreAccountCard> createState() => _MoreAccountCardState();
@@ -43,6 +52,8 @@ class _MoreAccountCardState extends State<MoreAccountCard> {
     if (oldWidget.accountService != widget.accountService) {
       _service?.removeListener(_onServiceChanged);
       _attachService();
+      unawaited(_bootstrap());
+    } else if (!oldWidget.tabActive && widget.tabActive) {
       unawaited(_bootstrap());
     }
   }

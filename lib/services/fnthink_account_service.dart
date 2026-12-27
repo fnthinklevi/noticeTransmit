@@ -606,6 +606,7 @@ class FnthinkAccountService extends ChangeNotifier {
   bool _initialized = false;
   Directory? _avatarDir;
   Future<void>? _avatarFetchFuture;
+  String? _avatarFetchKey;
   FnthinkAccountSite _site = FnthinkAccountSite.cn;
   final Map<FnthinkAccountSite, FnthinkAccountSession> _sessions = {};
   FnthinkAccountBinding? _binding;
@@ -711,10 +712,7 @@ class FnthinkAccountService extends ChangeNotifier {
     final existing = _avatarDir;
     if (existing != null) return existing;
     try {
-      final base = await _avatarDirectoryBuilder();
-      final dir = Directory(
-        '${base.path}${Platform.pathSeparator}account_avatars',
-      );
+      final dir = await _resolveAvatarDirPath();
       await dir.create(recursive: true);
       _avatarDir = dir;
       return dir;
@@ -723,14 +721,19 @@ class FnthinkAccountService extends ChangeNotifier {
     }
   }
 
+  Future<Directory> _resolveAvatarDirPath() async {
+    final base = await _avatarDirectoryBuilder();
+    return Directory('${base.path}${Platform.pathSeparator}account_avatars');
+  }
+
   Future<void> _deleteAvatarFilesFor(
     FnthinkAccountSite site,
     String accountId, {
     String? keepPath,
   }) async {
     try {
-      final dir = await _ensureAvatarDir();
-      if (dir == null || !await dir.exists()) return;
+      final dir = _avatarDir ?? await _resolveAvatarDirPath();
+      if (!await dir.exists()) return;
       final prefix = _avatarAccountPrefix(site, accountId);
       await for (final entity in dir.list(followLinks: false)) {
         if (entity is! File) continue;
@@ -770,24 +773,48 @@ class FnthinkAccountService extends ChangeNotifier {
   }
 
   /// 按当前会话的 `avatarVersion` 下载并落盘头像；弱网/离线静默失败。
+  String _avatarVersionKeyOf(FnthinkAccountSession current) =>
+      '${current.site.id}|${current.account.id}|${current.account.avatarVersion}';
+
+  bool _sessionStillWantsAvatar(FnthinkAccountSession current) {
+    final latest = _sessions[current.site];
+    return latest != null &&
+        latest.account.id == current.account.id &&
+        latest.account.hasAvatar &&
+        latest.account.avatarVersion == current.account.avatarVersion;
+  }
+
   Future<void> fetchAvatarIfNeeded({bool force = false}) async {
-    final current = session;
-    if (current == null || !current.account.hasAvatar) return;
-    final inFlight = _avatarFetchFuture;
-    if (inFlight != null) {
-      await inFlight;
-      return;
-    }
     final dir = await _ensureAvatarDir();
     if (dir == null) return;
-    final target = File(_avatarFilePath(dir, current.site, current.account));
-    if (!force && await target.exists()) return;
-    final future = _downloadAvatar(current, dir, target);
-    _avatarFetchFuture = future;
-    try {
-      await future;
-    } finally {
-      if (identical(_avatarFetchFuture, future)) _avatarFetchFuture = null;
+    // 同一次调用已尝试过但仍未落盘的版本不重试（防弱网死循环）；
+    // 若下载途中版本号推进了（本机上传/远端新头像），下一轮会继续拉新版本。
+    final attempted = <String>{};
+    while (true) {
+      final current = session;
+      if (current == null || !current.account.hasAvatar) return;
+      final target = File(_avatarFilePath(dir, current.site, current.account));
+      if (!force && await target.exists()) return;
+      final versionKey = _avatarVersionKeyOf(current);
+      if (attempted.contains(versionKey)) return;
+      attempted.add(versionKey);
+
+      final inFlight = _avatarFetchFuture;
+      if (inFlight != null && _avatarFetchKey == versionKey) {
+        await inFlight;
+      } else {
+        final future = _downloadAvatar(current, dir, target);
+        _avatarFetchKey = versionKey;
+        _avatarFetchFuture = future;
+        try {
+          await future;
+        } finally {
+          if (identical(_avatarFetchFuture, future)) {
+            _avatarFetchFuture = null;
+            _avatarFetchKey = null;
+          }
+        }
+      }
     }
   }
 
@@ -801,11 +828,12 @@ class FnthinkAccountService extends ChangeNotifier {
       response = await _requestBytes(current.site, 'GET', '/me/avatar');
     } on FnthinkAccountException catch (e) {
       if (e.code == 'avatar_not_set') {
-        await _deleteAvatarFilesFor(current.site, current.account.id);
         final latest = _sessions[current.site];
         if (latest != null &&
             latest.account.id == current.account.id &&
+            latest.account.avatarVersion == current.account.avatarVersion &&
             latest.account.hasAvatar) {
+          await _deleteAvatarFilesFor(current.site, current.account.id);
           await _saveSession(
             latest.copyWith(account: latest.account.copyWith(hasAvatar: false)),
           );
@@ -817,11 +845,29 @@ class FnthinkAccountService extends ChangeNotifier {
       return;
     }
     if (response.bodyBytes.isEmpty) return;
+    // 下载途中用户登出、切换账号或本机已上传新版本：迟到旧响应直接丢弃，不写盘也不删新缓存。
+    if (!_sessionStillWantsAvatar(current)) return;
     try {
       final tmp = File('${target.path}.tmp');
       await tmp.writeAsBytes(response.bodyBytes, flush: true);
+      if (!_sessionStillWantsAvatar(current)) {
+        try {
+          if (await tmp.exists()) await tmp.delete();
+        } catch (_) {
+          // 临时文件清理失败不掩盖「会话已失效/已换版本」的丢弃语义。
+        }
+        return;
+      }
       if (await target.exists()) await target.delete();
       await tmp.rename(target.path);
+      if (!_sessionStillWantsAvatar(current)) {
+        try {
+          if (await target.exists()) await target.delete();
+        } catch (_) {
+          // 临时文件清理失败不掩盖「会话已失效/已换版本」的丢弃语义。
+        }
+        return;
+      }
       await _deleteAvatarFilesFor(
         current.site,
         current.account.id,

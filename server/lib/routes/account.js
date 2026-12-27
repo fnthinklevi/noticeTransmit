@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/routes/account.js
- * @fileVersion 13
+ * @fileVersion 14
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -1362,7 +1362,7 @@ router.post(
       return fail(res, 400, 'invalid_request');
     }
     const imageBase64 = body.imageBase64.trim();
-    const mime = body.mime.trim().toLowerCase();
+    const mime = body.mime;
     if (!imageBase64 || !AVATAR_MIMES.has(mime)) return fail(res, 400, 'invalid_avatar');
     if (imageBase64.length > AVATAR_MAX_BASE64_LENGTH) {
       return fail(res, 400, 'avatar_too_large');

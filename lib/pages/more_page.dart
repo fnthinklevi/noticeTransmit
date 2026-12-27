@@ -87,6 +87,9 @@ class MorePage extends StatelessWidget {
   /// 可选账号入口；不传时跳到内置 [AccountPage]（账号是可选能力，不登录也能用推送）。
   final VoidCallback? onOpenAccount;
 
+  /// 当前「更多」tab 是否可见（透传给顶部账号主卡做切回刷新）。
+  final bool tabActive;
+
   const MorePage({
     super.key,
     required this.webhookChannels,
@@ -118,6 +121,7 @@ class MorePage extends StatelessWidget {
     required this.onOpenPrivacyPolicy,
     required this.onChangeLanguage,
     this.onOpenAccount,
+    this.tabActive = true,
   });
 
   @override
@@ -157,6 +161,7 @@ class MorePage extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(16, 8 + topInset, 16, 126),
         children: [
           MoreAccountCard(
+            tabActive: tabActive,
             onOpenAccount: () async {
               final custom = onOpenAccount;
               if (custom != null) {

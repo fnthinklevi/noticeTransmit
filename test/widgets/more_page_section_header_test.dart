@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -11,6 +13,7 @@ import 'package:notice_transmit/services/locale_service.dart';
 import 'package:notice_transmit/services/update_service.dart';
 import 'package:notice_transmit/widgets/app_root.dart';
 import 'package:notice_transmit/widgets/fnthink_card.dart';
+import 'package:notice_transmit/widgets/more_account_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// T146 片4 的页面级证据：「更多」页那五张组标题由公共件画出来。
@@ -39,7 +42,7 @@ void main() {
     await GetIt.instance.reset();
   });
 
-  Future<void> pumpMore(WidgetTester tester) async {
+  Future<void> pumpMore(WidgetTester tester, {bool tabActive = true}) async {
     tester.view.physicalSize = const Size(1080, 7200);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -49,6 +52,7 @@ void main() {
         locale: const Locale('zh'),
         dark: false,
         home: MorePage(
+          tabActive: tabActive,
           webhookChannels: const [],
           appChannels: const [],
           emailChannels: const <EmailChannel>[],
@@ -156,5 +160,29 @@ void main() {
     expect(find.text('可选 · 登录账号、绑定本机并查看设备状态'), findsNothing);
     expect(find.byKey(const ValueKey('more-account-hero')), findsOneWidget);
     expect(find.byKey(const ValueKey('more-section-device')), findsOneWidget);
+  });
+  testWidgets('MorePage 把 tabActive 透传给顶部账号主卡，且 MainPage 传入当前 tab 下标', (
+    tester,
+  ) async {
+    await pumpMore(tester, tabActive: false);
+    expect(
+      tester.widget<MoreAccountCard>(find.byType(MoreAccountCard)).tabActive,
+      isFalse,
+    );
+
+    await pumpMore(tester, tabActive: true);
+    expect(
+      tester.widget<MoreAccountCard>(find.byType(MoreAccountCard)).tabActive,
+      isTrue,
+    );
+
+    final mainSource = File('lib/pages/main_page.dart').readAsStringSync();
+    final moreStart = mainSource.indexOf('      MorePage(\n');
+    expect(moreStart, greaterThanOrEqualTo(0));
+    final moreBlock = mainSource.substring(
+      moreStart,
+      mainSource.indexOf('\n      ),', moreStart),
+    );
+    expect(moreBlock, contains('tabActive: _currentIndex == 2'));
   });
 }
