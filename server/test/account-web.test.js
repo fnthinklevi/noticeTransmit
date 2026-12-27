@@ -183,6 +183,9 @@ async function bootDashboard({
   extraGlobals,
   onUpdateInterval,
   onRefreshDevices,
+  initialArchive,
+  onArchiveStatus,
+  onRefreshArchive,
 } = {}) {
   const app = new FakeElement('div');
   app.id = 'app';
@@ -263,6 +266,16 @@ async function bootDashboard({
     ],
     avatarVersion: Number(initialAvatarVersion) || 0,
     avatarPresent: Boolean(initialHasAvatar),
+  };
+  const archiveState = {
+    unlocked: Boolean(initialArchive && initialArchive.unlocked),
+    expiresAt: (initialArchive && initialArchive.expiresAt) || null,
+    total:
+      initialArchive && typeof initialArchive.total === 'number' ? initialArchive.total : undefined,
+    items: Array.isArray(initialArchive && initialArchive.items) ? initialArchive.items.slice() : [],
+    totpEnabled: Boolean(initialArchive && initialArchive.totpEnabled),
+    serverTime: initialArchive && initialArchive.serverTime,
+    lastTtlMinutes: null,
   };
   const fetchCalls = [];
   const fakeFetch = async (url, opts = {}) => {
@@ -381,13 +394,70 @@ async function bootDashboard({
       if (onRefreshDevices) await onRefreshDevices(serverState);
       body = { ok: true, devices: serverState.devices, serverTime: Date.now() };
     } else if (url.startsWith('/api/account/archive/status')) {
+      if (onArchiveStatus) await onArchiveStatus(archiveState);
       body = {
         ok: true,
-        unlocked: false,
-        total: 0,
+        unlocked: archiveState.unlocked,
+        expiresAt: archiveState.unlocked ? archiveState.expiresAt : null,
+        total:
+          typeof archiveState.total === 'number' ? archiveState.total : archiveState.items.length,
         mailConfigured: true,
+        totpEnabled: Boolean(archiveState.totpEnabled),
         retentionDays: 7,
         maxRecords: 200,
+        serverTime: typeof archiveState.serverTime === 'number' ? archiveState.serverTime : Date.now(),
+        minTtlMinutes: 5,
+        maxTtlMinutes: 1440,
+        defaultTtlMinutes: 15,
+      };
+    } else if (url.startsWith('/api/account/archive/unlock') && method === 'POST') {
+      const parsed = opts.body ? JSON.parse(opts.body) : {};
+      if (parsed.method === 'email' && !parsed.code) {
+        body = { ok: true, sent: true, cooldownSeconds: 60, expiresInSeconds: 600 };
+      } else if (parsed.code === '000000') {
+        return {
+          ok: false,
+          status: 400,
+          json: async () => ({ ok: false, error: 'invalid_archive_code' }),
+        };
+      } else {
+        const ttl = parsed.ttlMinutes === undefined ? 15 : parsed.ttlMinutes;
+        if (!Number.isInteger(ttl) || ttl < 5 || ttl > 1440) {
+          return {
+            ok: false,
+            status: 400,
+            json: async () => ({ ok: false, error: 'invalid_archive_ttl' }),
+          };
+        }
+        archiveState.unlocked = true;
+        archiveState.expiresAt = Date.now() + ttl * 60000;
+        archiveState.lastTtlMinutes = ttl;
+        body = {
+          ok: true,
+          unlocked: true,
+          expiresAt: archiveState.expiresAt,
+          ttlMinutes: ttl,
+          serverTime: Date.now(),
+        };
+      }
+    } else if (url.startsWith('/api/account/archive/lock') && method === 'POST') {
+      archiveState.unlocked = false;
+      archiveState.expiresAt = null;
+      body = { ok: true };
+    } else if (url.startsWith('/api/account/archive?') || url.endsWith('/api/account/archive')) {
+      if (!archiveState.unlocked) {
+        return {
+          ok: false,
+          status: 403,
+          json: async () => ({ ok: false, error: 'archive_locked' }),
+        };
+      }
+      if (onRefreshArchive) await onRefreshArchive(archiveState);
+      body = {
+        ok: true,
+        items: archiveState.items,
+        hasMore: false,
+        accessExpiresAt: archiveState.expiresAt,
       };
     } else if (url.startsWith('/api/account/requests')) {
       body = { ok: true, requests: serverState.requests };
@@ -445,7 +515,17 @@ async function bootDashboard({
   const pwInput = () => findAll(app, (el) => el.name === 'currentPassword')[0];
   await waitFor(() => Boolean(pwInput()), 'dashboard password input rendered');
 
-  return { app, body, timers, serverState, fetchCalls, pwInput, langToggle: byId.langToggle };
+  return {
+    app,
+    body,
+    timers,
+    serverState,
+    archiveState,
+    storage: sandbox.localStorage,
+    fetchCalls,
+    pwInput,
+    langToggle: byId.langToggle,
+  };
 }
 
 describe('官网个人中心 account.js 快捷请求轮询与表单草稿保护', () => {
@@ -1736,5 +1816,256 @@ describe('设备状态上报频率自定义与立即刷新（网页个人中心�
     expect(
       fetchCalls.filter((c) => c.method === 'PATCH' && c.url.endsWith('/report-interval')),
     ).toHaveLength(2);
+  });
+});
+
+describe('网页只读收信：解锁有效期可调、剩余有效期/到期时间与立即刷新', () => {
+  const archiveItem = (id, title) => ({
+    id,
+    archiveId: id,
+    title,
+    body: '正文-' + id,
+    appName: '微信',
+    packageName: 'com.tencent.mm',
+    deviceName: '手机A',
+    postedAt: 1798300000000,
+    receivedAt: 1798300000000,
+  });
+
+  test('纯函数：解锁有效期限定 5 分钟–24 小时、剩余有效期格式与中英文案齐全', () => {
+    const src = fs.readFileSync(ACCOUNT_JS, 'utf8');
+    const parts = [
+      'const ARCHIVE_TTL_MIN_MINUTES = 5;',
+      'const ARCHIVE_TTL_MAX_MINUTES = 24 * 60;',
+      extractFunctionSource(src, 'archiveTtlToMinutes'),
+      extractFunctionSource(src, 'formatArchiveRemaining'),
+      '({ archiveTtlToMinutes, formatArchiveRemaining })',
+    ];
+    const { archiveTtlToMinutes, formatArchiveRemaining } = vm.runInNewContext(parts.join('\n'));
+    expect(archiveTtlToMinutes('5', 'min')).toBe(5);
+    expect(archiveTtlToMinutes('15', 'min')).toBe(15);
+    expect(archiveTtlToMinutes('1440', 'min')).toBe(1440);
+    expect(archiveTtlToMinutes('24', 'hour')).toBe(1440);
+    expect(archiveTtlToMinutes('2', 'hour')).toBe(120);
+    expect(archiveTtlToMinutes('4', 'min')).toBeNull();
+    expect(archiveTtlToMinutes('1441', 'min')).toBeNull();
+    expect(archiveTtlToMinutes('25', 'hour')).toBeNull();
+    expect(archiveTtlToMinutes('1.5', 'hour')).toBeNull();
+    expect(archiveTtlToMinutes('', 'min')).toBeNull();
+    expect(archiveTtlToMinutes('abc', 'min')).toBeNull();
+    expect(formatArchiveRemaining(15 * 60 * 1000)).toBe('15:00');
+    expect(formatArchiveRemaining(59 * 60 * 1000 + 59000)).toBe('59:59');
+    expect(formatArchiveRemaining(60 * 60 * 1000)).toBe('1:00:00');
+    expect(formatArchiveRemaining(24 * 60 * 60 * 1000 - 1000)).toBe('23:59:59');
+    expect(formatArchiveRemaining(-5)).toBe('00:00');
+
+    const i18n = vm.runInNewContext('(' + extractBalancedLiteral(src, 'const I18N =') + ')');
+    expect(Object.keys(i18n.en).sort()).toEqual(Object.keys(i18n.zh).sort());
+    for (const key of [
+      'archiveTimeLeftLabel',
+      'archiveExpiresAtLabel',
+      'archiveUnlockedNotice',
+      'archiveUnlockExpired',
+      'archiveTtlLabel',
+      'archiveTtlHint',
+      'archiveRefreshedCount',
+      'archiveRefreshedEmpty',
+      'archiveTtlUnitMin',
+      'archiveTtlUnitHour',
+    ]) {
+      expect(i18n.zh[key]).toBeTruthy();
+      expect(i18n.en[key]).toBeTruthy();
+    }
+    expect(i18n.zh.archiveLockedHint).toContain('5 分钟至 24 小时');
+    expect(i18n.zh.archiveLockedHint).not.toContain('15 分钟');
+    expect(i18n.en.archiveLockedHint).not.toContain('15 minutes');
+    expect(i18n.zh.archiveUnlocked).toBe('已解锁');
+    expect(i18n.en.archiveUnlocked).toBe('Unlocked');
+  });
+
+  test('未解锁时默认有效期 15 分钟：越界本地拦截不发请求；选择 2 小时提交 ttlMinutes=120 并记住偏好，解锁后显示剩余有效期与到期时间', async () => {
+    const { body, fetchCalls, storage } = await bootDashboard({
+      initialRequests: [],
+      totpEnabled: true,
+    });
+    const ttlInput = findAll(body, (el) => el.className === 'archive-ttl-input')[0];
+    const ttlUnit = findAll(body, (el) => el.className === 'archive-ttl-unit')[0];
+    expect(ttlInput.value).toBe('15');
+    expect(ttlUnit.value).toBe('min');
+    expect(body.textContent).toContain('5 分钟至 24 小时');
+
+    // 4 分钟低于下限 → 本地拦截，不发解锁请求
+    ttlInput.value = '4';
+    ttlInput.listeners.input[0]();
+    const emailCode = findAll(body, (el) => el.name === 'archiveEmailCode')[0];
+    emailCode.value = '123456';
+    const emailForm = findAll(body, (el) => el.className === 'archive-email-form')[0];
+    await emailForm.listeners.submit[0]({ preventDefault: () => {} });
+    expect(fetchCalls.filter((c) => c.url.startsWith('/api/account/archive/unlock'))).toHaveLength(0);
+    expect(
+      findAll(
+        body,
+        (el) =>
+          el.className === 'form-error notice error' &&
+          !el.hidden &&
+          el.textContent.includes('5 到 1440'),
+      )[0],
+    ).toBeTruthy();
+
+    // 改成 2 小时 → 解锁请求带 ttlMinutes=120
+    ttlInput.value = '2';
+    ttlUnit.value = 'hour';
+    ttlUnit.listeners.change[0]();
+    await emailForm.listeners.submit[0]({ preventDefault: () => {} });
+    await waitFor(
+      () => findAll(body, (el) => el.className === 'badge ok' && el.textContent === '已解锁')[0],
+      'unlocked archive card',
+    );
+    const unlockCalls = fetchCalls.filter((c) => c.url.startsWith('/api/account/archive/unlock'));
+    expect(unlockCalls).toHaveLength(1);
+    expect(JSON.parse(unlockCalls[0].body)).toEqual({
+      method: 'email',
+      code: '123456',
+      ttlMinutes: 120,
+    });
+    expect(storage.getItem('fn_archive_unlock_ttl')).toBe('{"value":"2","unit":"hour"}');
+    const remaining = findAll(body, (el) => el.className === 'archive-remaining')[0];
+    expect(remaining.textContent).toMatch(/^(2:00:00|1:59:5\d)$/);
+    const expiresEl = findAll(body, (el) => el.className === 'archive-expires-at')[0];
+    expect(expiresEl.textContent).not.toBe('—');
+    expect(expiresEl.textContent).toMatch(/\d{1,2}:\d{2}/);
+    const refreshBtn = findAll(body, (el) => el.dataset && el.dataset.action === 'refresh-archive')[0];
+    expect(refreshBtn.textContent).toBe('立即刷新');
+
+    // 重新锁定后回到解锁表单，并沿用记住的 2 小时
+    const lockBtn = findAll(body, (el) => el.type === 'button' && el.textContent === '重新锁定')[0];
+    await lockBtn.listeners.click[0]();
+    await waitFor(
+      () => findAll(body, (el) => el.className === 'archive-ttl-input').length > 0,
+      'locked again',
+    );
+    expect(findAll(body, (el) => el.className === 'archive-ttl-input')[0].value).toBe('2');
+    expect(findAll(body, (el) => el.className === 'archive-ttl-unit')[0].value).toBe('hour');
+  });
+
+  test('已解锁卡片展示剩余有效期、到期时间与立即刷新：刷新原地更新列表不清空草稿，英文界面标签同步', async () => {
+    let bump = false;
+    const expiresAt = Date.now() + 15 * 60 * 1000;
+    const { body, fetchCalls, langToggle } = await bootDashboard({
+      initialRequests: [],
+      initialArchive: { unlocked: true, expiresAt, items: [] },
+      onRefreshArchive: async (st) => {
+        if (bump) st.items = [archiveItem('a-new', '新归档')];
+      },
+    });
+    const remaining = findAll(body, (el) => el.className === 'archive-remaining')[0];
+    expect(remaining.textContent).toBe('15:00');
+    expect(body.textContent).toContain('暂无归档记录。');
+    expect(body.textContent).toContain('剩余解锁有效期');
+    expect(body.textContent).toContain('到期时间');
+    const expiresEl = findAll(body, (el) => el.className === 'archive-expires-at')[0];
+    expect(expiresEl.textContent).not.toBe('—');
+
+    // 在改密框留下草稿，立即刷新不得整页 render 清空它
+    const pwdInputs = findAll(body, (el) => el.localName === 'input' && el.type === 'password');
+    const draftPw = pwdInputs[1];
+    draftPw.value = 'DraftPass123';
+
+    bump = true;
+    const refreshBtn = findAll(body, (el) => el.dataset && el.dataset.action === 'refresh-archive')[0];
+    await refreshBtn.listeners.click[0]();
+    await waitFor(
+      () => findAll(body, (el) => el.className === 'notice ok archive-feedback')[0].hidden === false,
+      'archive refreshed',
+    );
+    const feedback = findAll(body, (el) => el.className === 'notice ok archive-feedback')[0];
+    expect(feedback.textContent).toBe('已刷新，共 1 条归档。');
+    expect(body.textContent).toContain('新归档');
+    expect(draftPw.value).toBe('DraftPass123');
+    expect(findAll(body, (el) => el.className === 'archive-item')).toHaveLength(1);
+    expect(
+      fetchCalls.filter((c) => c.url.startsWith('/api/account/archive/status')).length,
+    ).toBeGreaterThanOrEqual(2);
+    expect(
+      fetchCalls.filter((c) => c.url.startsWith('/api/account/archive?limit=50')).length,
+    ).toBeGreaterThanOrEqual(2);
+
+    // 切英文界面验证英文标签与按钮
+    await langToggle.listeners.click[0]();
+    await waitFor(
+      () =>
+        findAll(body, (el) => el.dataset && el.dataset.action === 'refresh-archive').length > 0 &&
+        findAll(body, (el) => el.dataset.action === 'refresh-archive')[0].textContent ===
+          'Refresh now',
+      'en archive controls',
+    );
+    expect(body.textContent).toContain('Unlock time left');
+    expect(body.textContent).toContain('Expires at');
+    let archiveCard = findAll(body, (el) => el.className === 'archive-remaining')[0].parentNode;
+    while (archiveCard && archiveCard.className !== 'card') archiveCard = archiveCard.parentNode;
+    expect(archiveCard).toBeTruthy();
+    expect(findAll(archiveCard, (el) => el.className === 'badge ok')[0].textContent).toBe(
+      'Unlocked',
+    );
+  });
+
+  test('剩余解锁有效期每秒递减；到期后自动重拉状态回到锁定态并提示重新解锁', async () => {
+    const intervals = [];
+    let fakeNow = 1800000000000;
+    let expireNow = false;
+    class FakeDate extends Date {
+      constructor(...args) {
+        if (args.length === 0) super(fakeNow);
+        else super(...args);
+      }
+      static now() {
+        return fakeNow;
+      }
+    }
+    const { body } = await bootDashboard({
+      initialRequests: [],
+      initialArchive: {
+        unlocked: true,
+        expiresAt: fakeNow + 65 * 1000,
+        items: [],
+        serverTime: fakeNow,
+      },
+      onArchiveStatus: async (st) => {
+        if (expireNow) {
+          st.unlocked = false;
+          st.expiresAt = null;
+        }
+      },
+      extraGlobals: {
+        Date: FakeDate,
+        setInterval: (fn, ms) => {
+          const t = { fn, ms, cleared: false };
+          intervals.push(t);
+          return t;
+        },
+        clearInterval: (t) => {
+          if (t && typeof t === 'object') t.cleared = true;
+        },
+      },
+    });
+    const remaining = () => findAll(body, (el) => el.className === 'archive-remaining')[0];
+    expect(remaining().textContent).toBe('01:05');
+    expect(intervals).toHaveLength(1);
+    expect(intervals[0].ms).toBe(1000);
+
+    fakeNow += 2000;
+    intervals[0].fn();
+    expect(remaining().textContent).toBe('01:03');
+
+    fakeNow += 64 * 1000;
+    expireNow = true;
+    intervals[0].fn();
+    await waitFor(
+      () => body.textContent.includes('解锁已过期，请重新验证解锁。'),
+      'archive expired notice',
+    );
+    expect(intervals[0].cleared).toBe(true);
+    expect(findAll(body, (el) => el.className === 'archive-ttl-input').length).toBe(1);
+    expect(findAll(body, (el) => el.className === 'archive-remaining').length).toBe(0);
   });
 });

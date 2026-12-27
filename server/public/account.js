@@ -231,12 +231,22 @@
       archiveTitle: '网页只读收信（托管归档）',
       archivePrivacyHint: '归档由服务端加密存储并可解密读取（不是设备端到端加密），仅保留 {days} 天；网页只读，不能回复或远程控制。',
       archiveEmpty: '暂无归档记录。',
-      archiveLockedHint: '完成邮箱验证码或二步验证后，15 分钟内可只读查看归档。',
+      archiveLockedHint: '完成邮箱验证码或二步验证后可只读查看归档；解锁有效期可选 5 分钟至 24 小时。',
       archiveUnlock: '解锁查看',
       archiveSendCode: '发送邮箱验证码',
       archiveCode: '邮箱验证码',
       archiveCodeSent: '验证码已发送，请查收邮箱（10 分钟内有效）。',
-      archiveUnlocked: '已解锁，15 分钟内有效。',
+      archiveUnlocked: '已解锁',
+      archiveUnlockedNotice: '已解锁，可只读查看归档。',
+      archiveUnlockExpired: '解锁已过期，请重新验证解锁。',
+      archiveTimeLeftLabel: '剩余解锁有效期',
+      archiveExpiresAtLabel: '到期时间',
+      archiveRefreshedCount: '已刷新，共 {count} 条归档。',
+      archiveRefreshedEmpty: '已刷新，暂无归档记录。',
+      archiveTtlLabel: '解锁有效期',
+      archiveTtlUnitMin: '分钟',
+      archiveTtlUnitHour: '小时',
+      archiveTtlHint: '解锁有效期可设 5 分钟至 24 小时（最长 1440 分钟）；到期后需重新验证解锁。',
       archiveLock: '重新锁定',
       archiveDelete: '删除',
       archiveDeleteConfirm: '确定删除这条归档吗？删除后不可恢复。',
@@ -506,12 +516,22 @@
       archiveTitle: 'Read-only web inbox (hosted archive)',
       archivePrivacyHint: 'Archives are encrypted at rest but decryptable by the server (not end-to-end encrypted) and kept for {days} days. The website is read-only: no replies or remote control.',
       archiveEmpty: 'No archived notifications yet.',
-      archiveLockedHint: 'Unlock with an email code or two-factor code to view archives read-only for 15 minutes.',
+      archiveLockedHint: 'Unlock with an email code or two-factor code to view archives read-only; choose an unlock duration from 5 minutes to 24 hours.',
       archiveUnlock: 'Unlock',
       archiveSendCode: 'Send email code',
       archiveCode: 'Email code',
       archiveCodeSent: 'Code sent. Check your email (valid for 10 minutes).',
-      archiveUnlocked: 'Unlocked for 15 minutes.',
+      archiveUnlocked: 'Unlocked',
+      archiveUnlockedNotice: 'Unlocked. You can now view archives read-only.',
+      archiveUnlockExpired: 'Unlock expired. Please verify again.',
+      archiveTimeLeftLabel: 'Unlock time left',
+      archiveExpiresAtLabel: 'Expires at',
+      archiveRefreshedCount: 'Refreshed: {count} archive items.',
+      archiveRefreshedEmpty: 'Refreshed: no archive records yet.',
+      archiveTtlLabel: 'Unlock duration',
+      archiveTtlUnitMin: 'min',
+      archiveTtlUnitHour: 'hours',
+      archiveTtlHint: 'Choose an unlock duration from 5 minutes to 24 hours (1440 minutes max); you will need to verify again after it expires.',
       archiveLock: 'Lock again',
       archiveDelete: 'Delete',
       archiveDeleteConfirm: 'Delete this archive item? This cannot be undone.',
@@ -604,6 +624,7 @@
       invalid_archive: '归档内容或标识格式不正确',
       invalid_report_interval: '上报间隔需为 30 到 3600 秒之间的整数',
       invalid_archive_code: '邮箱验证码不正确或已过期',
+      invalid_archive_ttl: '解锁有效期需为 5 到 1440 分钟之间的整数',
       invalid_request_type: '请求类型不支持',
       invalid_request_payload: '请求内容格式不正确',
       request_not_found: '请求不存在或已过期',
@@ -673,6 +694,7 @@
       invalid_archive: 'Invalid archive item identifier or payload',
       invalid_report_interval: 'Report interval must be an integer between 30 and 3600 seconds',
       invalid_archive_code: 'Incorrect or expired email code',
+      invalid_archive_ttl: 'Unlock duration must be a whole number of minutes between 5 and 1440',
       invalid_request_type: 'Unsupported request type',
       invalid_request_payload: 'Invalid request payload',
       request_not_found: 'Request was not found or has expired',
@@ -734,10 +756,14 @@
     archiveItems: null,
     archiveLoadError: null,
     archiveCooldownUntil: 0,
+    archiveTtlValue: null,
+    archiveTtlUnit: 'min',
+    archiveClockOffsetMs: 0,
     requests: [],
     requestsError: null,
   };
   let requestsTimer = null;
+  let archiveTicker = null;
   let quickRequestsListEl = null;
   let topAvatarBtn = null;
 
@@ -1918,6 +1944,10 @@
     try {
       const data = await api('/archive/status');
       state.archiveStatus = data;
+      // 用服务端时间校准剩余有效期倒计时，避免本机时钟偏差导致剩余时间/到期判断跳变。
+      if (typeof data.serverTime === 'number') {
+        state.archiveClockOffsetMs = data.serverTime - Date.now();
+      }
       state.archiveLoadError = null;
       if (data.unlocked) await loadArchiveItems();
       else state.archiveItems = null;
@@ -1926,6 +1956,105 @@
       state.archiveLoadError = err;
       state.archiveStatus = null;
     }
+  }
+
+  // ===== 网页只读收信：解锁有效期（5 分钟–24 小时可调，默认 15 分钟）与剩余有效期 =====
+  const ARCHIVE_TTL_MIN_MINUTES = 5;
+  const ARCHIVE_TTL_MAX_MINUTES = 24 * 60;
+  const ARCHIVE_TTL_DEFAULT_MINUTES = 15;
+  const ARCHIVE_TTL_STORAGE_KEY = 'fn_archive_unlock_ttl';
+
+  /// 把「数值 + 单位」解析为分钟数；非法或越界（5–1440 分钟）返回 null。
+  function archiveTtlToMinutes(rawValue, unit) {
+    const text = String(rawValue == null ? '' : rawValue).trim();
+    if (!/^\d+$/.test(text)) return null;
+    const n = Number(text);
+    const minutes = unit === 'hour' ? n * 60 : n;
+    if (minutes < ARCHIVE_TTL_MIN_MINUTES || minutes > ARCHIVE_TTL_MAX_MINUTES) return null;
+    return minutes;
+  }
+
+  /// 剩余解锁有效期格式：不足 1 小时显示 MM:SS，1 小时及以上显示 H:MM:SS。
+  function formatArchiveRemaining(ms) {
+    const totalSec = Math.max(0, Math.ceil((Number(ms) || 0) / 1000));
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    const pad = (n) => String(n).padStart(2, '0');
+    return h > 0 ? h + ':' + pad(m) + ':' + pad(s) : pad(m) + ':' + pad(s);
+  }
+
+  function readSavedArchiveTtl() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(ARCHIVE_TTL_STORAGE_KEY) || 'null');
+      if (saved && archiveTtlToMinutes(saved.value, saved.unit) !== null) {
+        return { value: String(saved.value), unit: saved.unit === 'hour' ? 'hour' : 'min' };
+      }
+    } catch (_) {
+      /* 忽略本地偏好损坏 */
+    }
+    return { value: String(ARCHIVE_TTL_DEFAULT_MINUTES), unit: 'min' };
+  }
+
+  function rememberArchiveTtl(rawValue, unit) {
+    try {
+      localStorage.setItem(
+        ARCHIVE_TTL_STORAGE_KEY,
+        JSON.stringify({ value: String(rawValue).trim(), unit: unit === 'hour' ? 'hour' : 'min' }),
+      );
+    } catch (_) {
+      /* 忽略本地存储不可用 */
+    }
+  }
+
+  function archiveNowMs() {
+    return Date.now() + (Number(state.archiveClockOffsetMs) || 0);
+  }
+
+  function stopArchiveTicker() {
+    if (archiveTicker) {
+      clearInterval(archiveTicker);
+      archiveTicker = null;
+    }
+  }
+
+  /// 启动剩余有效期倒计时：每秒原地更新文本；到 0 后重拉状态并整页渲染回锁定态。
+  function startArchiveTicker(remainingEl) {
+    stopArchiveTicker();
+    const expiresAt = Number(state.archiveStatus && state.archiveStatus.expiresAt) || 0;
+    if (!expiresAt) {
+      remainingEl.textContent = '—';
+      return;
+    }
+    const paint = () => {
+      const left = expiresAt - archiveNowMs();
+      remainingEl.textContent = formatArchiveRemaining(left);
+      return left;
+    };
+    paint();
+    archiveTicker = setInterval(() => {
+      if (!remainingEl.isConnected) {
+        stopArchiveTicker();
+        return;
+      }
+      if (paint() > 0) return;
+      stopArchiveTicker();
+      if (state.view !== 'dashboard') return;
+      loadArchiveStatus().then(() => {
+        if (state.view !== 'dashboard') return;
+        if (state.archiveLoadError || !state.archiveStatus) {
+          render();
+          return;
+        }
+        if (state.archiveStatus.unlocked) {
+          // 别的标签页延长了有效期：按新到期时间重画并继续倒计时。
+          render();
+          return;
+        }
+        state.dashboardNotice = t('archiveUnlockExpired');
+        render();
+      });
+    }, 1000);
   }
 
   async function loadRequests() {
@@ -2474,6 +2603,49 @@
       if (!st.total) card.append(notice(t('archiveDeviceOff'), 'warn'));
       const errBox = h('div', { class: 'form-error notice error', hidden: true });
 
+      // 解锁有效期：5 分钟–24 小时可调（默认 15 分钟），只在本轮验证解锁时生效，选过的值记在本机。
+      if (state.archiveTtlValue === null) {
+        const savedTtl = readSavedArchiveTtl();
+        state.archiveTtlValue = savedTtl.value;
+        state.archiveTtlUnit = savedTtl.unit;
+      }
+      const ttlInput = h('input', {
+        id: uid('in'),
+        name: 'archiveTtlValue',
+        type: 'number',
+        inputmode: 'numeric',
+        min: String(ARCHIVE_TTL_MIN_MINUTES),
+        max: String(ARCHIVE_TTL_MAX_MINUTES),
+        step: '1',
+        class: 'archive-ttl-input',
+        value: state.archiveTtlValue,
+      });
+      const ttlUnit = h('select', { class: 'archive-ttl-unit', name: 'archiveTtlUnit' },
+        h('option', { value: 'min', text: t('archiveTtlUnitMin') }),
+        h('option', { value: 'hour', text: t('archiveTtlUnitHour') }),
+      );
+      ttlUnit.value = state.archiveTtlUnit;
+      ttlInput.addEventListener('input', () => { state.archiveTtlValue = String(ttlInput.value); });
+      ttlUnit.addEventListener('change', () => { state.archiveTtlUnit = ttlUnit.value; });
+      const readTtlMinutes = () => {
+        const minutes = archiveTtlToMinutes(ttlInput.value, ttlUnit.value);
+        if (minutes === null) {
+          const invalid = new Error('invalid_archive_ttl');
+          invalid.code = 'invalid_archive_ttl';
+          showError(errBox, invalid);
+          return null;
+        }
+        return minutes;
+      };
+      card.append(
+        h('div', { class: 'archive-ttl-bar' },
+          h('label', { class: 'archive-ttl-label', for: ttlInput.id, text: t('archiveTtlLabel') }),
+          ttlInput,
+          ttlUnit,
+        ),
+        h('p', { class: 'muted archive-ttl-hint', text: t('archiveTtlHint') }),
+      );
+
       // 邮箱验证码方式
       if (st.mailConfigured) {
         const codeInput = textInput('archiveEmailCode', 'text', 'one-time-code', t('archiveEmailCodePlaceholder'));
@@ -2494,7 +2666,7 @@
           }
         });
         const unlockBtn = h('button', { class: 'btn small primary', type: 'submit', text: t('archiveUnlock') });
-        const emailForm = h('form', { novalidate: true },
+        const emailForm = h('form', { class: 'archive-email-form', novalidate: true },
           h('div', { class: 'actions' }, sendBtn),
           field(t('archiveCode'), codeInput),
           h('div', { class: 'actions end' }, unlockBtn),
@@ -2502,14 +2674,17 @@
         emailForm.addEventListener('submit', async (event) => {
           event.preventDefault();
           clearError(errBox);
+          const ttlMinutes = readTtlMinutes();
+          if (ttlMinutes === null) return;
           setBusy(unlockBtn, true, t('archiveUnlock'), t('submitting'));
           try {
             await api('/archive/unlock', {
               method: 'POST',
-              body: { method: 'email', code: codeInput.value.trim() },
+              body: { method: 'email', code: codeInput.value.trim(), ttlMinutes },
             });
+            rememberArchiveTtl(ttlInput.value, ttlUnit.value);
             await loadArchiveStatus();
-            state.dashboardNotice = t('archiveUnlocked');
+            state.dashboardNotice = t('archiveUnlockedNotice');
             render();
           } catch (err) {
             if (handleAuthFailure(err)) return;
@@ -2527,21 +2702,24 @@
       if (st.totpEnabled) {
         const totpInput = textInput('archiveTotpCode', 'text', 'one-time-code', t('archiveTotpCodePlaceholder'));
         const totpBtn = h('button', { class: 'btn small primary', type: 'submit', text: t('archiveTotpUnlock') });
-        const totpForm = h('form', { novalidate: true },
+        const totpForm = h('form', { class: 'archive-totp-form', novalidate: true },
           field(t('twofaCode'), totpInput),
           h('div', { class: 'actions end' }, totpBtn),
         );
         totpForm.addEventListener('submit', async (event) => {
           event.preventDefault();
           clearError(errBox);
+          const ttlMinutes = readTtlMinutes();
+          if (ttlMinutes === null) return;
           setBusy(totpBtn, true, t('archiveTotpUnlock'), t('submitting'));
           try {
             await api('/archive/unlock', {
               method: 'POST',
-              body: { method: 'totp', code: totpInput.value.trim() },
+              body: { method: 'totp', code: totpInput.value.trim(), ttlMinutes },
             });
+            rememberArchiveTtl(ttlInput.value, ttlUnit.value);
             await loadArchiveStatus();
-            state.dashboardNotice = t('archiveUnlocked');
+            state.dashboardNotice = t('archiveUnlockedNotice');
             render();
           } catch (err) {
             if (handleAuthFailure(err)) return;
@@ -2566,54 +2744,126 @@
       }
       state.archiveItems = null;
       await loadArchiveStatus();
+      // 重新锁定后回到解锁表单：清掉本次输入态，让表单按记住的偏好（localStorage）回填
+      state.archiveTtlValue = null;
+      state.archiveTtlUnit = 'min';
       render();
     });
-    card.append(
-      h('div', { class: 'actions' },
-        h('span', { class: 'badge ok', text: t('archiveUnlocked') }),
-        lockBtn,
-      ),
-    );
-    const items = state.archiveItems;
-    if (!items || items.length === 0) {
-      card.append(h('div', { class: 'empty', text: st.total ? t('loading') : t('archiveEmpty') }));
-      return card;
-    }
+    const refreshBtn = h('button', {
+      class: 'btn small archive-refresh-btn',
+      type: 'button',
+      dataset: { action: 'refresh-archive' },
+      text: t('refreshNow'),
+    });
+    const remainingEl = h('span', { class: 'archive-remaining' });
+    const expiresEl = h('span', { class: 'archive-expires-at' });
+    const feedback = h('div', { class: 'notice ok archive-feedback', hidden: true });
+    const refreshError = h('div', { class: 'form-error notice error', hidden: true });
     const deleteError = h('div', { class: 'form-error notice error', hidden: true });
-    const list = h('div', { class: 'archive-list' });
-    for (const it of items) {
-      const delBtn = h('button', { class: 'btn danger small', type: 'button', text: t('archiveDelete') });
-      delBtn.addEventListener('click', async () => {
-        if (!window.confirm(t('archiveDeleteConfirm'))) return;
-        delBtn.disabled = true;
-        clearError(deleteError);
-        try {
-          await api('/archive/' + encodeURIComponent(String(it.id)), { method: 'DELETE' });
-          await loadArchiveStatus();
-          state.dashboardNotice = t('archiveDeleted');
-          render();
-        } catch (err) {
-          if (handleAuthFailure(err)) return;
-          showError(deleteError, err);
-          if (delBtn.isConnected) delBtn.disabled = false;
-        }
-      });
-      list.append(h('article', { class: 'archive-item' },
-        h('div', { class: 'device-top' },
-          h('div', {},
-            h('h3', { class: 'device-name', text: it.title || it.appName || t('archiveBodyEmpty') }),
-            h('p', { class: 'device-meta', text: t('archiveDeviceMeta', {
-              app: it.appName || it.packageName || '—',
-              device: it.deviceName || it.addressCode,
-              time: fmtDate(it.postedAt || it.receivedAt),
-            }) }),
+    const listHost = h('div', { class: 'archive-list-host' });
+
+    const paintArchiveStatus = () => {
+      const cur = state.archiveStatus || {};
+      expiresEl.textContent = fmtDate(cur.expiresAt);
+      startArchiveTicker(remainingEl);
+    };
+    const paintArchiveList = () => {
+      const items = state.archiveItems || [];
+      listHost.textContent = '';
+      if (items.length === 0) {
+        listHost.append(h('div', { class: 'empty', text: t('archiveEmpty') }));
+        return;
+      }
+      const list = h('div', { class: 'archive-list' });
+      for (const it of items) {
+        const delBtn = h('button', { class: 'btn danger small', type: 'button', text: t('archiveDelete') });
+        delBtn.addEventListener('click', async () => {
+          if (!window.confirm(t('archiveDeleteConfirm'))) return;
+          delBtn.disabled = true;
+          clearError(deleteError);
+          try {
+            await api('/archive/' + encodeURIComponent(String(it.id)), { method: 'DELETE' });
+            await loadArchiveStatus();
+            state.dashboardNotice = t('archiveDeleted');
+            render();
+          } catch (err) {
+            if (handleAuthFailure(err)) return;
+            showError(deleteError, err);
+            if (delBtn.isConnected) delBtn.disabled = false;
+          }
+        });
+        list.append(h('article', { class: 'archive-item' },
+          h('div', { class: 'device-top' },
+            h('div', {},
+              h('h3', { class: 'device-name', text: it.title || it.appName || t('archiveBodyEmpty') }),
+              h('p', { class: 'device-meta', text: t('archiveDeviceMeta', {
+                app: it.appName || it.packageName || '—',
+                device: it.deviceName || it.addressCode,
+                time: fmtDate(it.postedAt || it.receivedAt),
+              }) }),
+            ),
+            delBtn,
           ),
-          delBtn,
+          h('div', { class: 'archive-body', text: it.body || t('archiveBodyEmpty') }),
+        ));
+      }
+      listHost.append(list);
+    };
+    refreshBtn.addEventListener('click', async () => {
+      clearError(refreshError);
+      deleteError.hidden = true;
+      feedback.hidden = true;
+      setBusy(refreshBtn, true, t('refreshNow'), t('refreshing'));
+      try {
+        await loadArchiveStatus();
+        if (state.view !== 'dashboard') return;
+        if (state.archiveLoadError || !state.archiveStatus) {
+          render();
+          return;
+        }
+        if (!state.archiveStatus.unlocked) {
+          state.dashboardNotice = t('archiveUnlockExpired');
+          render();
+          return;
+        }
+        paintArchiveStatus();
+        paintArchiveList();
+        const count = (state.archiveItems || []).length;
+        feedback.textContent = count
+          ? t('archiveRefreshedCount', { count })
+          : t('archiveRefreshedEmpty');
+        feedback.hidden = false;
+      } catch (err) {
+        if (handleAuthFailure(err)) return;
+        showError(refreshError, err);
+      } finally {
+        if (refreshBtn.isConnected) setBusy(refreshBtn, false, t('refreshNow'), t('refreshing'));
+      }
+    });
+    card.append(
+      h('div', { class: 'archive-status-bar' },
+        h('div', { class: 'archive-status-main' },
+          h('span', { class: 'badge ok', text: t('archiveUnlocked') }),
+          h('span', { class: 'archive-validity' },
+            h('span', { class: 'archive-validity-item' },
+              h('span', { class: 'archive-validity-label', text: t('archiveTimeLeftLabel') }),
+              remainingEl,
+            ),
+            h('span', { class: 'archive-validity-item' },
+              h('span', { class: 'archive-validity-label', text: t('archiveExpiresAtLabel') }),
+              expiresEl,
+            ),
+          ),
         ),
-        h('div', { class: 'archive-body', text: it.body || t('archiveBodyEmpty') }),
-      ));
-    }
-    card.append(deleteError, list);
+        h('div', { class: 'archive-status-actions' }, refreshBtn, lockBtn),
+      ),
+      feedback,
+      refreshError,
+      deleteError,
+      listHost,
+    );
+    paintArchiveStatus();
+    paintArchiveList();
     return card;
   }
 
@@ -3254,6 +3504,7 @@
       clearTimeout(requestsTimer);
       requestsTimer = null;
     }
+    stopArchiveTicker();
     renderStatic();
     state.captchaToken = null;
     state.captchaReset = null;

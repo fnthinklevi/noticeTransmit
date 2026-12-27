@@ -1,10 +1,10 @@
 /* @fnthink-file
  * @file        server/lib/routes/version.js
- * @fileVersion 6
+ * @fileVersion 7
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
- * @date        2026-12-13
+ * @date        2026-12-27
  *
  * 本文件属于服务端版本清单（server/tools/server_file_set.json）。头块由
  * `npm run server:stamp` 维护：正文改动会 +1 fileVersion，作者/修改人/日期取 git 记录。

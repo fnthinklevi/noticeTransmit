@@ -456,3 +456,40 @@ textarea { resize: vertical; min-height: 78px; }
   .snapshot-report-bar select.snapshot-report-unit { flex-shrink: 0; min-width: 58px; padding: 6px 6px; }
   .snapshot-report-bar > .btn { flex-shrink: 0; padding: 6px 10px; }
 }
+
+/* 网页只读收信：解锁有效期自定义（5 分钟–24 小时）、剩余有效期/到期时间与立即刷新 */
+.archive-ttl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 6px; }
+.archive-ttl-bar .archive-ttl-label { font-size: 13px; color: var(--ink-dim); white-space: nowrap; }
+.archive-ttl-bar input.archive-ttl-input,
+.archive-ttl-bar select.archive-ttl-unit {
+  font-size: 13px;
+  color: var(--ink);
+  background: rgba(4, 8, 18, 0.55);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  outline: none;
+  padding: 6px 10px;
+  min-height: 32px;
+  font-family: inherit;
+}
+.archive-ttl-bar input.archive-ttl-input { width: 92px; }
+.archive-ttl-bar select.archive-ttl-unit { width: auto; min-width: 74px; color-scheme: dark; }
+.archive-ttl-bar input.archive-ttl-input:focus,
+.archive-ttl-bar select.archive-ttl-unit:focus { border-color: var(--brand); }
+.archive-ttl-hint { margin: 0 0 14px; font-size: 12px; line-height: 1.5; }
+.archive-status-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; }
+.archive-status-main { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.archive-validity { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 13px; color: var(--ink-dim); }
+.archive-validity-item { display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+.archive-validity-label { color: var(--ink-dim); font-size: 12.5px; }
+.archive-remaining, .archive-expires-at { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.archive-status-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.archive-refresh-btn { flex-shrink: 0; }
+.archive-feedback { margin: 10px 0 0; font-size: 12.5px; }
+.archive-list-host { min-width: 0; }
+.archive-list-host > .empty { margin-top: 14px; }
+@media (max-width: 520px) {
+  .archive-status-bar { align-items: flex-start; }
+  .archive-ttl-bar input.archive-ttl-input { flex: 1 1 64px; width: auto; min-width: 0; }
+  .archive-ttl-bar select.archive-ttl-unit { flex-shrink: 0; min-width: 62px; }
+}

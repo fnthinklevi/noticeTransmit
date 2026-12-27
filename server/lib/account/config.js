@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/account/config.js
- * @fileVersion 5
+ * @fileVersion 6
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -36,6 +36,9 @@ const ARCHIVE_CODE_COOLDOWN_MS = 60 * 1000;
 const ARCHIVE_CODE_MAX_FAILURES = 5;
 const ARCHIVE_CODE_LOCK_MS = 15 * 60 * 1000;
 const ARCHIVE_ACCESS_TTL_MS = 15 * 60 * 1000;
+// 网页归档解锁有效期允许按次调整的范围（最短 5 分钟、最长 24 小时），缺省仍为上面的 15 分钟。
+const ARCHIVE_ACCESS_TTL_MIN_MS = 5 * 60 * 1000;
+const ARCHIVE_ACCESS_TTL_MAX_MS = 24 * 60 * 60 * 1000;
 const SAME_ACCOUNT_REQUEST_TTL_MS = 10 * 60 * 1000;
 const TRUSTED_CONFIRMATION_TTL_MS = 5 * 60 * 1000;
 const SESSION_COOKIE = 'fn_account_sid';
@@ -192,6 +195,8 @@ module.exports = {
   ARCHIVE_CODE_MAX_FAILURES,
   ARCHIVE_CODE_LOCK_MS,
   ARCHIVE_ACCESS_TTL_MS,
+  ARCHIVE_ACCESS_TTL_MIN_MS,
+  ARCHIVE_ACCESS_TTL_MAX_MS,
   SAME_ACCOUNT_REQUEST_TTL_MS,
   TRUSTED_CONFIRMATION_TTL_MS,
   SESSION_COOKIE,

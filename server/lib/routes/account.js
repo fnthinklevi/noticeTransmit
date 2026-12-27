@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/routes/account.js
- * @fileVersion 14
+ * @fileVersion 16
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -79,6 +79,7 @@ const MESSAGES = {
   archive_not_enabled: '该设备未开启通知归档上报',
   archive_not_found: '归档记录不存在或已过期删除',
   invalid_archive_code: '邮箱验证码不正确或已过期',
+  invalid_archive_ttl: '解锁有效期需为 5 到 1440 分钟之间的整数',
   invalid_request_type: '请求类型不支持',
   invalid_request_payload: '请求内容格式不正确',
   request_not_found: '请求不存在或已过期',
@@ -677,7 +678,7 @@ function decryptArchiveRow(row, masterKey) {
   }
 }
 
-/// 归档解锁校验：当前会话的 archive_access 仍在 15 分钟窗口内。
+/// 归档解锁校验：当前会话的 archive_access 未过期（有效期在解锁时选定：5 分钟–24 小时，默认 15 分钟）。
 function requireArchiveUnlocked(req, res, next) {
   const db = getDb();
   const now = Date.now();
@@ -1327,6 +1328,8 @@ router.get(
 );
 
 // ---------- 可选头像（仅本人会话可读写，纯 base64 JSON，≤64KB） ----------
+// 服务端不保存客户端原始字节：完整解码并限制输入尺寸后，统一居中裁成 256×256 JPEG
+// 重新编码入库（丢弃 EXIF / 尾随拼接数据，防畸形图与压缩炸弹）。
 
 const AVATAR_MAX_BYTES = 65536;
 const AVATAR_MAX_BASE64_LENGTH = 98304;
@@ -2641,6 +2644,10 @@ router.get(
       mailConfigured: mailer.isConfigured(),
       retentionDays: config.archiveRetentionDays(),
       maxRecords: config.archiveMaxRecords(),
+      serverTime: now,
+      minTtlMinutes: Math.floor(config.ARCHIVE_ACCESS_TTL_MIN_MS / 60000),
+      maxTtlMinutes: Math.floor(config.ARCHIVE_ACCESS_TTL_MAX_MS / 60000),
+      defaultTtlMinutes: Math.floor(config.ARCHIVE_ACCESS_TTL_MS / 60000),
       total,
       devicesWithArchive: deviceRows.map((row) => ({
         addressCode: row.address_code,
@@ -2661,8 +2668,22 @@ router.post(
     const account = getAccountById(req.account.id);
     if (!account) return fail(res, 401, 'unauthorized');
     const now = Date.now();
+    if (method !== 'totp' && method !== 'email') return fail(res, 400, 'invalid_request');
+    // 解锁有效期按次可调：缺省 15 分钟；ttlMinutes 必须是 5–1440 的整数（最短 5 分钟、最长 24 小时）。
+    let ttlMs = config.ARCHIVE_ACCESS_TTL_MS;
+    if (body.ttlMinutes !== undefined && body.ttlMinutes !== null && body.ttlMinutes !== '') {
+      const requested =
+        typeof body.ttlMinutes === 'number' ? body.ttlMinutes : Number(body.ttlMinutes);
+      const outOfRange =
+        !Number.isInteger(requested) ||
+        requested * 60000 < config.ARCHIVE_ACCESS_TTL_MIN_MS ||
+        requested * 60000 > config.ARCHIVE_ACCESS_TTL_MAX_MS;
+      if (outOfRange) return fail(res, 400, 'invalid_archive_ttl');
+      ttlMs = requested * 60000;
+    }
+    const ttlMinutes = Math.round(ttlMs / 60000);
     const grantAccess = () => {
-      const expiresAt = now + config.ARCHIVE_ACCESS_TTL_MS;
+      const expiresAt = now + ttlMs;
       db.prepare(
         `INSERT INTO archive_access (session_id, account_id, expires_at)
          VALUES (?, ?, ?)
@@ -2706,9 +2727,9 @@ router.post(
         event: 'archive_unlocked',
         ip: security.clientIp(req),
         userAgent: req.headers['user-agent'],
-        detail: { method: 'totp' },
+        detail: { method: 'totp', ttlMinutes },
       });
-      return ok(res, 200, { unlocked: true, expiresAt });
+      return ok(res, 200, { unlocked: true, expiresAt, ttlMinutes, serverTime: now });
     }
 
     if (method !== 'email') return fail(res, 400, 'invalid_request');
@@ -2819,9 +2840,9 @@ router.post(
       event: 'archive_unlocked',
       ip: security.clientIp(req),
       userAgent: req.headers['user-agent'],
-      detail: { method: 'email' },
+      detail: { method: 'email', ttlMinutes },
     });
-    return ok(res, 200, { unlocked: true, expiresAt });
+    return ok(res, 200, { unlocked: true, expiresAt, ttlMinutes, serverTime: now });
   }),
 );
 

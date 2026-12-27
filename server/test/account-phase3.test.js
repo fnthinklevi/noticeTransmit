@@ -571,6 +571,89 @@ describe('网页只读收信（归档）', () => {
     ).toBe(404);
   });
 
+  test('归档解锁有效期可调：ttlMinutes 5–1440 生效并回传到期信息，越界/非整数返回 400 invalid_archive_ttl', async () => {
+    const user = await registerAccount('archttl');
+    const { secret } = await enableTotp(user.agent);
+
+    const status0 = await user.agent
+      .get('/api/account/archive/status')
+      .set('X-Forwarded-For', newIp());
+    expect(status0.status).toBe(200);
+    expect(status0.body.unlocked).toBe(false);
+    expect(status0.body).toMatchObject({
+      minTtlMinutes: 5,
+      maxTtlMinutes: 1440,
+      defaultTtlMinutes: 15,
+    });
+    expect(typeof status0.body.serverTime).toBe('number');
+
+    for (const badTtl of [4, 1441, 7.5, 0, -5, 'abc']) {
+      const bad = await postAgent(user.agent, '/api/account/archive/unlock', {
+        method: 'totp',
+        code: totpCode(secret),
+        ttlMinutes: badTtl,
+      });
+      expect(bad.status).toBe(400);
+      expect(bad.body.error).toBe('invalid_archive_ttl');
+    }
+
+    // 最短 5 分钟
+    const beforeMin = Date.now();
+    const min = await postAgent(user.agent, '/api/account/archive/unlock', {
+      method: 'totp',
+      code: totpCode(secret),
+      ttlMinutes: 5,
+    });
+    expect(min.status).toBe(200);
+    expect(min.body).toMatchObject({ unlocked: true, ttlMinutes: 5 });
+    expect(min.body.expiresAt - beforeMin).toBeGreaterThanOrEqual(5 * 60 * 1000);
+    expect(min.body.expiresAt - beforeMin).toBeLessThan(5 * 60 * 1000 + 5000);
+    expect(typeof min.body.serverTime).toBe('number');
+    const statusMin = await user.agent
+      .get('/api/account/archive/status')
+      .set('X-Forwarded-For', newIp());
+    expect(statusMin.body.unlocked).toBe(true);
+    expect(statusMin.body.expiresAt).toBe(min.body.expiresAt);
+    // 解锁窗口内仍可正常读归档列表（返回当前到期时间）
+    const list = await user.agent.get('/api/account/archive').set('X-Forwarded-For', newIp());
+    expect(list.status).toBe(200);
+    expect(list.body.accessExpiresAt).toBe(min.body.expiresAt);
+
+    // 最长 24 小时
+    const beforeMax = Date.now();
+    const max = await postAgent(user.agent, '/api/account/archive/unlock', {
+      method: 'totp',
+      code: totpCode(secret),
+      ttlMinutes: 1440,
+    });
+    expect(max.status).toBe(200);
+    expect(max.body).toMatchObject({ unlocked: true, ttlMinutes: 1440 });
+    expect(max.body.expiresAt - beforeMax).toBeGreaterThanOrEqual(24 * 60 * 60 * 1000);
+    expect(max.body.expiresAt - beforeMax).toBeLessThan(24 * 60 * 60 * 1000 + 5000);
+
+    // 不传 ttlMinutes 时保持默认 15 分钟
+    const beforeDefault = Date.now();
+    const def = await postAgent(user.agent, '/api/account/archive/unlock', {
+      method: 'totp',
+      code: totpCode(secret),
+    });
+    expect(def.status).toBe(200);
+    expect(def.body.ttlMinutes).toBe(15);
+    expect(def.body.expiresAt - beforeDefault).toBeGreaterThanOrEqual(15 * 60 * 1000);
+    expect(def.body.expiresAt - beforeDefault).toBeLessThan(15 * 60 * 1000 + 5000);
+
+    // 邮箱验证码路径同样接受 ttlMinutes
+    const sent = await postAgent(user.agent, '/api/account/archive/unlock', { method: 'email' });
+    expect(sent.status).toBe(200);
+    const emailUnlock = await postAgent(user.agent, '/api/account/archive/unlock', {
+      method: 'email',
+      code: codeFromMail(outbox[outbox.length - 1]),
+      ttlMinutes: 30,
+    });
+    expect(emailUnlock.status).toBe(200);
+    expect(emailUnlock.body.ttlMinutes).toBe(30);
+  });
+
   test('TOTP 解锁归档；未启用 TOTP 时明确报错；导出包含归档，注销清理全部三期表', async () => {
     const user = await registerAccount('totparch');
     const device = registerDevice('TOTP 机');

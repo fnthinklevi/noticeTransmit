@@ -1,6 +1,6 @@
 /* @fnthink-file
  * @file        server/lib/account/db.js
- * @fileVersion 6
+ * @fileVersion 7
  * @version     v1.6.13
  * @author      fnthinklevi
  * @modifier    fnthinklevi
@@ -179,7 +179,7 @@ CREATE TABLE IF NOT EXISTS device_archives (
 CREATE INDEX IF NOT EXISTS idx_device_archives_account ON device_archives(account_id, id DESC);
 CREATE INDEX IF NOT EXISTS idx_device_archives_expires ON device_archives(expires_at);
 
--- 归档只读解锁（按会话 15 分钟有效）
+-- 归档只读解锁（按会话限时有效：5 分钟–24 小时可调，默认 15 分钟）
 CREATE TABLE IF NOT EXISTS archive_access (
   session_id INTEGER PRIMARY KEY,
   account_id TEXT NOT NULL,
