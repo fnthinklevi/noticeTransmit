@@ -273,7 +273,9 @@ async function bootDashboard({
     expiresAt: (initialArchive && initialArchive.expiresAt) || null,
     total:
       initialArchive && typeof initialArchive.total === 'number' ? initialArchive.total : undefined,
-    items: Array.isArray(initialArchive && initialArchive.items) ? initialArchive.items.slice() : [],
+    items: Array.isArray(initialArchive && initialArchive.items)
+      ? initialArchive.items.slice()
+      : [],
     totpEnabled: Boolean(initialArchive && initialArchive.totpEnabled),
     serverTime: initialArchive && initialArchive.serverTime,
     lastTtlMinutes: null,
@@ -416,7 +418,8 @@ async function bootDashboard({
         totpEnabled: Boolean(archiveState.totpEnabled),
         retentionDays: 7,
         maxRecords: 200,
-        serverTime: typeof archiveState.serverTime === 'number' ? archiveState.serverTime : Date.now(),
+        serverTime:
+          typeof archiveState.serverTime === 'number' ? archiveState.serverTime : Date.now(),
         minTtlMinutes: 5,
         maxTtlMinutes: 1440,
         defaultTtlMinutes: 15,
@@ -1912,7 +1915,9 @@ describe('网页只读收信：解锁有效期可调、剩余有效期/到期时
     emailCode.value = '123456';
     const emailForm = findAll(body, (el) => el.className === 'archive-email-form')[0];
     await emailForm.listeners.submit[0]({ preventDefault: () => {} });
-    expect(fetchCalls.filter((c) => c.url.startsWith('/api/account/archive/unlock'))).toHaveLength(0);
+    expect(fetchCalls.filter((c) => c.url.startsWith('/api/account/archive/unlock'))).toHaveLength(
+      0,
+    );
     expect(
       findAll(
         body,
@@ -1945,7 +1950,10 @@ describe('网页只读收信：解锁有效期可调、剩余有效期/到期时
     const expiresEl = findAll(body, (el) => el.className === 'archive-expires-at')[0];
     expect(expiresEl.textContent).not.toBe('—');
     expect(expiresEl.textContent).toMatch(/\d{1,2}:\d{2}/);
-    const refreshBtn = findAll(body, (el) => el.dataset && el.dataset.action === 'refresh-archive')[0];
+    const refreshBtn = findAll(
+      body,
+      (el) => el.dataset && el.dataset.action === 'refresh-archive',
+    )[0];
     expect(refreshBtn.textContent).toBe('立即刷新');
 
     // 重新锁定后回到解锁表单，并沿用记住的 2 小时
@@ -1983,10 +1991,14 @@ describe('网页只读收信：解锁有效期可调、剩余有效期/到期时
     draftPw.value = 'DraftPass123';
 
     bump = true;
-    const refreshBtn = findAll(body, (el) => el.dataset && el.dataset.action === 'refresh-archive')[0];
+    const refreshBtn = findAll(
+      body,
+      (el) => el.dataset && el.dataset.action === 'refresh-archive',
+    )[0];
     await refreshBtn.listeners.click[0]();
     await waitFor(
-      () => findAll(body, (el) => el.className === 'notice ok archive-feedback')[0].hidden === false,
+      () =>
+        findAll(body, (el) => el.className === 'notice ok archive-feedback')[0].hidden === false,
       'archive refreshed',
     );
     const feedback = findAll(body, (el) => el.className === 'notice ok archive-feedback')[0];
@@ -2112,7 +2124,9 @@ describe('官网个人中心二步验证·找回恢复码', () => {
     expect(body.textContent).toContain('找回恢复码');
     expect(body.textContent).toContain('重新生成 8 枚新恢复码');
     // 原有关闭二步验证表单仍在
-    expect(findAll(body, (el) => el.localName === 'button' && el.textContent === '关闭二步验证').length).toBe(1);
+    expect(
+      findAll(body, (el) => el.localName === 'button' && el.textContent === '关闭二步验证').length,
+    ).toBe(1);
 
     // 错误动态码：服务端拒绝并显示本地化错误，不出现恢复码框
     fail = true;
@@ -2158,7 +2172,10 @@ describe('官网个人中心二步验证·找回恢复码', () => {
     );
     expect(body.textContent).toContain('Authenticator code (6 digits)');
     expect(
-      findAll(body, (el) => el.localName === 'button' && el.textContent === 'Recover recovery codes').length,
+      findAll(
+        body,
+        (el) => el.localName === 'button' && el.textContent === 'Recover recovery codes',
+      ).length,
     ).toBe(1);
   });
 });
