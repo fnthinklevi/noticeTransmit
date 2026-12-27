@@ -55,12 +55,12 @@ The Pages site is published by `.github/workflows/deploy-pages.yml` (workflow na
 
 | Aspect | Implementation |
 | --- | --- |
-| Trigger | `push` to `main` touching `server/data/version.json` or `server/public/**`; also manual via **Actions → Deploy to GitHub Pages → Run workflow** (`workflow_dispatch`) |
-| Runner | `ubuntu-24.04`, 7 steps (`actions/checkout@v7` + `configure-pages@v5` + `upload-pages-artifact@v3` + `deploy-pages@v4`) |
+| Trigger | `push` to `main` touching `server/data/version.json`, `server/public/**`, or `server/github-pages/**`; also manual via **Actions → Deploy to GitHub Pages → Run workflow** (`workflow_dispatch`) |
+| Runner | `ubuntu-24.04`, 5 steps (`actions/checkout@v7` + `configure-pages@v6` + `upload-pages-artifact@v5` + `deploy-pages@v5`) |
 | Permissions | `contents: read`, `pages: write`, `id-token: write` |
 | Concurrency | `group: pages` with `cancel-in-progress: true` (a newer push cancels the running deploy) |
-| Artifact assembly | `mkdir -p _pages/api` → `cp -r server/public/* _pages/` → `cp server/data/version.json _pages/api/version.json` → `touch _pages/.nojekyll` (keeps Jekyll from mangling the JSON) |
-| Upload / deploy | `upload-pages-artifact@v3` with `path: _pages`, then `deploy-pages@v4` (`enablement: true`, using `GITHUB_TOKEN`) |
+| Artifact assembly | `mkdir -p _pages/api` → `cp -r server/public/* _pages/` → `cp server/github-pages/account.html _pages/account.html` → `rm -f _pages/account.js` → `cp server/data/version.json _pages/api/version.json` → `touch _pages/.nojekyll` (keeps Jekyll from mangling the JSON). `account.html` is replaced by a Pages-only static site picker, and `account.js` is removed from the Pages artifact |
+| Upload / deploy | `upload-pages-artifact@v5` with `path: _pages`, then `deploy-pages@v5` (`enablement: true`, using `GITHUB_TOKEN`) |
 
 > ⚠️ **The artifact contains no APKs**: `server/public/apks/` is git-ignored, so it is empty in a CI checkout. APKs must live on a CDN or in GitHub Releases (see "Notes").
 
@@ -74,11 +74,11 @@ The Pages site is published by `.github/workflows/deploy-pages.yml` (workflow na
 4. The workflow `.github/workflows/deploy-pages.yml` will be automatically recognized
 
 > ⚠️ **One-time setup only.** Thereafter, GitHub Actions auto-deploys on every relevant push.
-> Pushes that only touch `README`, `docs/`, etc. do **not** trigger a deployment — the `paths` filter watches only `server/data/version.json` and `server/public/**`.
+> Pushes that only touch `README`, `docs/`, etc. do **not** trigger a deployment — the `paths` filter watches only `server/data/version.json`, `server/public/**`, and `server/github-pages/**`.
 
 ### 2. Push to Deploy
 
-Changes to `server/data/version.json` or files under `server/public/**` pushed to the `main` branch trigger automatic deployment.
+Changes to `server/data/version.json`, files under `server/public/**`, or files under `server/github-pages/**` pushed to the `main` branch trigger automatic deployment.
 
 Manual trigger: **Actions** → **Deploy to GitHub Pages** → **Run workflow**.
 
@@ -100,6 +100,9 @@ The `_pages/` directory assembled by the workflow (i.e. the Pages site root):
 ```
 /
 ├── index.html              ← homepage (copied from server/public/)
+├── account.html            ← Pages-only static site picker (overridden from server/github-pages/account.html; no account API calls)
+├── account.css             ← account / site picker styles
+├── account-entry.js        ← homepage account entry (skips /api/account/me on Pages)
 ├── admin.html              ← admin panel page (static; no API behind it)
 ├── admin.js                ← console script (external file, required by the CSP)
 ├── i18n.js                 ← zh/EN dictionary for the homepage
@@ -109,6 +112,7 @@ The `_pages/` directory assembled by the workflow (i.e. the Pages site root):
     └── version.json        ← version config (copied from server/data/version.json)
 ```
 
+> On Pages, `account.html` is not a login page and `account.js` is not shipped: the page only shows two choices, China site and Global site, linking to `https://notice.fnthink.com/account.html` and `https://notice.fnthink.top/account.html`. GitHub Pages has no account backend, so sign-in, registration and the personal center are not available there.
 > Note that `api/version.json` is a **synthesized path**: in the repository the file lives at `server/data/version.json`, and on Pages it appears under `/api/`.
 > ⚠ Its reader today is the **landing page** (the first of its four-tier data fallback, see `public/index.html`), **not the app** — it used to match the client's static fallback request, and that request was deleted in commit `cbec666` (the server has no such route). The path stays because the website still uses it; do not dismiss it as dead weight.
 > Anything you add to `server/public/` ends up in the artifact automatically; files in `server/data/` other than `version.json` (`totp.json`, `sessions.json`, … runtime state) are **never** published.
@@ -153,12 +157,12 @@ So:
 | Website shows the latest version / manual download entry | ✅ | ✅ |
 | **In-app update check** | ❌ **does not work**: the app only requests `/api/version/check`, it never reads the static JSON | ✅ |
 | fnthink Push (`/api/fnthink/*`) | ❌ **does not exist at all** | ✅ available once the contract is installed |
-| Optional account system / web personal center (`account.html`, `/api/account/*`) | ❌ **unavailable**: purely static, no account backend; every API returns 404 | ✅ the same Node process serves the account page and API once account environment variables are configured |
+| Optional account system / web personal center (`account.html`, `/api/account/*`) | ❌ **no sign-in on Pages**: purely static with no account backend; `account.html` is a site picker leading to the China or Global site, and `/api/account/*` does not exist | ✅ the same Node process serves the account page and API once account environment variables are configured |
 
 ⚠ **Pages has neither a "lite" fnthink Push nor a degraded update channel.** It has static files: that `/api/version.json`
 is read by the landing page (the app does not read it), and there is not even a `/health`. If you want the app to receive
 new versions, or want push, you have to run the Node.js copy yourself (see the README's "installing the fnthink Push
-public surface" and the comparison table above). Pages likewise cannot provide the optional account system, personal center, registration / sign-in or the read-only web inbox archive: `account.html` is served as a static file, but `/api/account/*` all return 404.
+public surface" and the comparison table above). Pages likewise cannot provide the optional account system, personal center, registration / sign-in or the read-only web inbox archive; on Pages, `account.html` is replaced with a purely static site picker that only links to the real account pages on the China or Global site and never calls `/api/account/*`.
 
 ### Boundary statement (same as the README section)
 
@@ -175,7 +179,7 @@ Only the **App and the official instance** are guaranteed to upgrade together. T
 1. **GitHub Pages has a 1 GB storage limit and 100 GB/month bandwidth**, and is not suited to large files — APK download URLs must point to a CDN or GitHub Releases
 2. **JSON updates may have a 1–2 minute CDN cache delay**; after a release, fetch `https://<site>/api/version.json` to confirm it refreshed, then **reload the website**
    (⚠ the reader to check is the website, not the app: the app never reads this file. Its path goes through the server's `/api/version/check`, which answers `Cache-Control: no-cache` ⇒ every call revalidates with the origin, so "Pages refreshed, so the app will see it" is not a thing)
-3. **The admin panel (`admin.html`) and account page (`account.html`) open on GitHub Pages but every `/api/admin/*` and `/api/account/*` request 404s** (the front end builds URLs from `window.location.origin`): login, version editing and 2FA, registration / sign-in, the personal center and the read-only web inbox are all unusable there
+3. **The admin panel (`admin.html`) opens on GitHub Pages, but every `/api/admin/*` request 404s** (the front end builds URLs from `window.location.origin`), so login, version editing and 2FA are unusable; `account.html` on Pages is replaced by a static site picker and does not call `/api/account/*` — use the China or Global site for sign-in, registration, the personal center and the read-only web inbox
 4. **The static file on Pages gets no server-side validation at all**: a bad `version.json` (non-integer `latestBuild`, uppercase `sha256`, `http://` in `downloads`) is parsed with whatever tolerance the **landing page** has ⇒ the symptom is "the page shows a wrong version / size / link".
    ⚠ Do not confuse that with "reaches every user": today that sentence only holds for the **server's copy** (the app reads `/api/version/check`). But both copies come from one place — the file you `rsync` from the repo *is* the server's — so **always run `check_version_consistency.sh` before releasing**. (The admin API `POST /api/admin/version` does validate and project onto a whitelist; editing the file directly does not.)
 5. **Runtime state under `server/data/` is never published**, and Pages obviously has no 2FA, sessions, IP blocking or rate limiting — those exist only in the Node.js server

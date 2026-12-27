@@ -50,12 +50,12 @@ Pages 站由 `.github/workflows/deploy-pages.yml`（workflow 名 `Deploy to GitH
 
 | 环节 | 实现 |
 |---|---|
-| 触发 | `push` 到 `main` 且改动命中 `server/data/version.json` 或 `server/public/**`；也可手动 **Actions → Deploy to GitHub Pages → Run workflow**（`workflow_dispatch`） |
-| 运行器 | `ubuntu-24.04`（7 步；`actions/checkout@v7` + `configure-pages@v5` + `upload-pages-artifact@v3` + `deploy-pages@v4`） |
+| 触发 | `push` 到 `main` 且改动命中 `server/data/version.json`、`server/public/**` 或 `server/github-pages/**`；也可手动 **Actions → Deploy to GitHub Pages → Run workflow**（`workflow_dispatch`） |
+| 运行器 | `ubuntu-24.04`（5 步；`actions/checkout@v7` + `configure-pages@v6` + `upload-pages-artifact@v5` + `deploy-pages@v5`） |
 | 权限 | `contents: read`、`pages: write`、`id-token: write` |
 | 并发 | `group: pages`，`cancel-in-progress: true`（后一次推送会取消上一次进行中的部署） |
-| 产物组装 | `mkdir -p _pages/api` → `cp -r server/public/* _pages/` → `cp server/data/version.json _pages/api/version.json` → `touch _pages/.nojekyll`（防 Jekyll 破坏 JSON） |
-| 上传/发布 | `upload-pages-artifact@v3` 上传 `path: _pages`，`deploy-pages@v4` 发布（`enablement: true`，用 `GITHUB_TOKEN`） |
+| 产物组装 | `mkdir -p _pages/api` → `cp -r server/public/* _pages/` → `cp server/github-pages/account.html _pages/account.html` → `rm -f _pages/account.js` → `cp server/data/version.json _pages/api/version.json` → `touch _pages/.nojekyll`（防 Jekyll 破坏 JSON）。其中 `account.html` 被替换为 Pages 专用的纯静态站点选择页，`account.js` 不再进入 Pages 产物 |
+| 上传/发布 | `upload-pages-artifact@v5` 上传 `path: _pages`，`deploy-pages@v5` 发布（`enablement: true`，用 `GITHUB_TOKEN`） |
 
 > ⚠️ 产物里**没有 APK**：`server/public/apks/` 被 `.gitignore` 忽略，CI 检出时该目录是空的。APK 必须放 CDN / GitHub Releases（见下文「注意事项」）。
 
@@ -69,11 +69,11 @@ Pages 站由 `.github/workflows/deploy-pages.yml`（workflow 名 `Deploy to GitH
 4. 仓库根目录的 `.github/workflows/deploy-pages.yml` 会自动被识别
 
 > ⚠️ **仅需设置一次**。此后每次推送符合条件的文件，GitHub Actions 自动部署，无需再次手动操作。
-> 只改 `README`、`docs/` 等文件**不会**触发部署（`paths` 过滤只看 `server/data/version.json` 与 `server/public/**`）。
+> 只改 `README`、`docs/` 等文件**不会**触发部署（`paths` 过滤只看 `server/data/version.json`、`server/public/**` 与 `server/github-pages/**`）。
 
 ### 2. 推送触发部署
 
-当 `server/data/version.json` 或 `server/public/` 下的文件发生变更并推送到 `main` 分支时，GitHub Actions 会自动部署。
+当 `server/data/version.json`、`server/public/` 或 `server/github-pages/` 下的文件发生变更并推送到 `main` 分支时，GitHub Actions 会自动部署。
 
 也可以手动触发：**Actions** → **Deploy to GitHub Pages** → **Run workflow**。
 
@@ -97,6 +97,9 @@ Pages 站点根**含仓库名前缀**（`https://your-org.github.io/noticeTransm
 ```
 /
 ├── index.html              ← 官网首页（复制自 server/public/）
+├── account.html            ← Pages 专用静态站点选择页（覆盖自 server/github-pages/account.html，不请求账号 API）
+├── account.css             ← 账号页 / 站点选择页样式
+├── account-entry.js        ← 首页账号入口（Pages 上不探测 /api/account/me）
 ├── admin.html              ← 管理后台页面（静态，API 不存在）
 ├── admin.js                ← 后台脚本（admin.html 外链，CSP 要求无内联脚本）
 ├── i18n.js                 ← 官网中/英字典
@@ -106,6 +109,7 @@ Pages 站点根**含仓库名前缀**（`https://your-org.github.io/noticeTransm
     └── version.json        ← 版本配置（复制自 server/data/version.json）
 ```
 
+> `account.html` 在 Pages 产物里不是登录页，也不包含 `account.js`：页面只展示「中国站 / 全球站」两个入口，分别跳转到 `https://notice.fnthink.com/account.html` 和 `https://notice.fnthink.top/account.html`。GitHub Pages 本身没有账号后端，不提供登录、注册或个人中心。
 > 注意 `api/version.json` 是**人为拼出来的路径**：仓库里它位于 `server/data/version.json`，Pages 上它出现在 `/api/` 前缀下。
 > ⚠ 现在读它的是**官网首页**（站内四级数据源降级的第一级，见 `public/index.html`），**不是 App** —— 它以前配合的是
 > 客户端那条静态回退请求，那条已在提交 `cbec666` 删除（服务端没有那个路由）。路径留着是因为官网还在用，别当废话删掉。
@@ -151,11 +155,11 @@ GitHub Pages 是**纯静态**的：它只能发 JSON 文件，不能跑逻辑。
 | 官网展示最新版本 / 手动下载入口 | ✅ | ✅ |
 | **App 内检查更新** | ❌ **走不通**：App 只请求 `/api/version/check`，不读静态 JSON | ✅ |
 | 幻念推送（`/api/fnthink/*`） | ❌ **完全不存在** | ✅ 装上契约后可用 |
-| 可选账号体系 / 官网个人中心（`account.html`、`/api/account/*`） | ❌ **不可用**：纯静态无账号后端，所有接口均 404 | ✅ 同一 Node 进程提供账号页与 API，需配置账号环境变量 |
+| 可选账号体系 / 官网个人中心（`account.html`、`/api/account/*`） | ❌ **不提供登录**：纯静态无账号后端，`account.html` 是站点选择页，引导到中国站或全球站；`/api/account/*` 不存在 | ✅ 同一 Node 进程提供账号页与 API，需配置账号环境变量 |
 
 ⚠ **Pages 上既没有"简化版幻念推送"，也没有"降级版更新通道"。** 它只有静态文件 —— `/api/version.json` 那一条是给
 官网首页读的（App 不读它，`/health` 也不存在）。想要 App 能收到新版本、或想要推送，都只能跑 Node.js 那一份
-（见 README 的「加装幻念推送公网面」与上面的对比表）。Pages 同样不能提供可选账号体系、个人中心、注册登录或网页只读收信归档：`account.html` 静态页虽在，但 `/api/account/*` 全部 404。
+（见 README 的「加装幻念推送公网面」与上面的对比表）。Pages 同样不能提供可选账号体系、个人中心、注册登录或网页只读收信归档；Pages 上的 `account.html` 已被替换为纯静态的站点选择页，只负责跳转到中国站或全球站的真实账号页，不会请求 `/api/account/*`。
 
 ### 边界声明（与 README 那节一致）
 
@@ -173,7 +177,7 @@ GitHub Pages 是**纯静态**的：它只能发 JSON 文件，不能跑逻辑。
 2. **JSON 文件更新可能有 1-2 分钟 CDN 缓存延迟**；发版后先直接访问 `https://<站点>/api/version.json` 确认已刷新，再**刷新官网页面**看
    （⚠ 看的是官网，不是 App：App 不读这份文件。App 那一路走的是服务端 `/api/version/check`，实测回
    `Cache-Control: no-cache` ⇒ 每次都会回源，不存在"Pages 刷新了 App 就看到了"这回事）
-3. **管理后台 `admin.html` 与账号页 `account.html` 在 GitHub Pages 上可以打开，但所有 `/api/admin/*`、`/api/account/*` 请求都会 404**（前端用 `window.location.origin` 拼接口地址），登录/改版本/二步验证、注册登录/个人中心/网页只读收信全部不可用
+3. **管理后台 `admin.html` 在 GitHub Pages 上可以打开，但所有 `/api/admin/*` 请求都会 404**（前端用 `window.location.origin` 拼接口地址），登录/改版本/二步验证不可用；`account.html` 在 Pages 上会被替换为静态站点选择页，不会发起 `/api/account/*`，登录/注册/个人中心/网页只读收信需前往中国站或全球站完成
 4. **Pages 那份静态文件没有任何服务端校验**：`version.json` 写错（例如 `latestBuild` 非整数、`sha256` 大写、`downloads` 用了 `http://`）时，读它的**官网**会按各自的容错逻辑解析 ⇒ 现象是"页面上版本号/大小/链接不对"。
    ⚠ 别把它与"直达全部用户"混为一谈：那一句在今天只对**服务端那一份**成立（App 读的是 `/api/version/check`）。
    但两份是同一个来源 —— 你从仓库 `rsync` 上去的就是服务端那份，所以**发版前一律先过 `check_version_consistency.sh`**（服务端的管理接口 `POST /api/admin/version` 另有字段校验与白名单投影，直接编辑文件那条路径没有）

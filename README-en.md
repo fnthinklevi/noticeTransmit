@@ -397,7 +397,8 @@ noticeTransmit/
 │   │   ├── lib/routes/account.js        # /api/account/* routes (register / login / devices / archive / quick requests / trusted confirm)
 │   │   └── lib/fnthink/                  # Fnthink surface (pairing / delivery / capabilities / endpoints / ops)
 │   ├── test/                             # jest + supertest contract tests
-│   ├── public/                           # Official site and GitHub Pages static site (incl. account entry, personal center, CAPTCHA pages)
+│   ├── public/                           # Official site assets (account page, personal center, CAPTCHA pages; also used by GitHub Pages)
+│   ├── github-pages/account.html         # Pages-only account site picker (overrides _pages/account.html on deploy)
 │   ├── data/version.json                 # Version info (version/build/sha256/per-ABI download URLs)
 │   └── README.md · GITHUB_PAGES.md       # Deployment docs (zh + en each)
 ├── test/                                 # Dart tests

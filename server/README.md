@@ -193,6 +193,7 @@ server/
 │   ├── failed_attempts.json # 2FA 失败计数（10 分钟窗口）
 │   ├── rate_limit.json    # 限流计数（仅当前窗口内的记录）
 │   └── account/           # 可选账号独立 SQLite 库（默认 account.sqlite；运行期产物，不可入库/覆盖）
+├── github-pages/          # GitHub Pages 专用模板（account.html 静态站点选择页，由 deploy-pages.yml 覆盖到 _pages/，不随 Node 站点发布）
 └── public/                # 静态资源（随仓库入库，服务不自动创建）
     ├── index.html         # 官网首页
     ├── admin.html         # 管理后台页面

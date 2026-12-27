@@ -12,6 +12,7 @@ on:
     paths:
       - 'server/data/version.json'
       - 'server/public/**'
+      - 'server/github-pages/**'
   workflow_dispatch:
 
 permissions:
@@ -37,6 +38,10 @@ jobs:
           mkdir -p _pages/api
           # 官网静态文件
           cp -r server/public/* _pages/
+          # GitHub Pages 没有账号后端：用纯静态的站点选择页替换账号登录页，
+          # 并移除只供 Node 服务端使用的账号脚本，避免点击后请求 /api/account/* 报 404。
+          cp server/github-pages/account.html _pages/account.html
+          rm -f _pages/account.js
           # 版本配置（静态 JSON，客户端回退模式使用）
           cp server/data/version.json _pages/api/version.json
           # 防止 Jekyll 干扰 JSON 文件

@@ -401,7 +401,8 @@ noticeTransmit/
 │   ├── lib/routes/account.js            # /api/account/* 账号路由（注册登录/设备/归档/快捷请求/可信确认）
 │   ├── lib/fnthink/                     # 幻念协议面（配对 / 投递 / 能力 / 端点 / 运维 …）
 │   ├── test/                            # jest + supertest 契约测试
-│   ├── public/                          # 官网与 GitHub Pages 静态站点（含账号入口、个人中心、人机验证页）
+│   ├── public/                          # 官网静态资源（含账号页、个人中心、人机验证页；GitHub Pages 复用）
+│   ├── github-pages/account.html        # GitHub Pages 专用账号站点选择页（部署时覆盖 _pages/account.html）
 │   ├── data/version.json                # 版本信息（版本/构建号/sha256/多架构下载地址）
 │   └── README.md · GITHUB_PAGES.md       # 部署文档（中英各一份）
 ├── test/                                # Dart 测试

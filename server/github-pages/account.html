@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#070b16" />
+  <meta name="robots" content="noindex,nofollow" />
+  <title>通知推送助手 · 选择登录站点</title>
+  <link rel="icon" type="image/png" href="app_icon.png" sizes="any" />
+  <link rel="shortcut icon" href="favicon.ico" />
+  <link rel="stylesheet" href="account.css" />
+  <style>
+    .picker-card { max-width: 780px; margin: 26px auto 18px; }
+    .picker-head { text-align: center; margin-bottom: 22px; }
+    .picker-head .page-title { margin-bottom: 8px; }
+    .picker-head .page-sub { margin-bottom: 0; }
+    .site-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .site-option {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 5px;
+      min-width: 0;
+      padding: 20px;
+      color: var(--ink);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.02));
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      transition: transform 0.18s, border-color 0.18s, background 0.18s, box-shadow 0.18s;
+    }
+    .site-option:hover {
+      text-decoration: none;
+      transform: translateY(-2px);
+      border-color: rgba(91, 144, 255, 0.55);
+      background: linear-gradient(180deg, rgba(91, 144, 255, 0.13), rgba(255, 255, 255, 0.03));
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.24);
+    }
+    .site-option:focus-visible { outline: 2px solid var(--brand-hi); outline-offset: 2px; }
+    .site-title-row { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 10px; }
+    .site-title { font-size: 18px; font-weight: 700; line-height: 1.35; }
+    .site-arrow { color: var(--brand-hi); font-size: 18px; line-height: 1; }
+    .site-domain { font-family: var(--mono); font-size: 12.5px; color: var(--ink-dim); overflow-wrap: anywhere; }
+    .site-desc { margin-top: 2px; font-size: 13px; color: var(--ink-dim); }
+    .site-btn { width: 100%; margin-top: 12px; }
+    .picker-note { margin: 18px 0 0; }
+    @media (max-width: 640px) {
+      .picker-card { margin-top: 18px; }
+      .picker-head { text-align: left; margin-bottom: 16px; }
+      .site-grid { grid-template-columns: 1fr; }
+      .site-option { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap bar">
+      <a class="brand" href="index.html">
+        <img src="app_icon.png" alt="" />
+        <span id="brandName" data-i18n="brand">通知推送助手</span>
+      </a>
+      <div class="top-actions">
+        <button type="button" id="langToggle" class="btn ghost small" aria-label="Switch to English">English</button>
+        <a class="btn ghost small" href="index.html" id="homeLink" data-i18n="home">返回首页</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="app" class="wrap main">
+    <section class="card picker-card">
+      <div class="picker-head">
+        <h1 class="page-title" data-i18n="title">选择登录站点</h1>
+        <p class="page-sub" data-i18n="lead">GitHub Pages 仅用于展示官网与版本信息，不提供账号登录服务。请选择你要登录的官方站点。</p>
+      </div>
+
+      <div class="site-grid">
+        <a class="site-option" href="https://notice.fnthink.com/account.html">
+          <span class="site-title-row">
+            <span class="site-title" data-i18n="chinaTitle">中国站</span>
+            <span class="site-arrow" aria-hidden="true">→</span>
+          </span>
+          <span class="site-domain">notice.fnthink.com</span>
+          <span class="site-desc" data-i18n="chinaDesc">官方中国站点账号中心</span>
+          <span class="btn primary site-btn" data-i18n="chinaBtn">前往中国站登录</span>
+        </a>
+
+        <a class="site-option" href="https://notice.fnthink.top/account.html">
+          <span class="site-title-row">
+            <span class="site-title" data-i18n="globalTitle">全球站</span>
+            <span class="site-arrow" aria-hidden="true">→</span>
+          </span>
+          <span class="site-domain">notice.fnthink.top</span>
+          <span class="site-desc" data-i18n="globalDesc">官方全球站点账号中心</span>
+          <span class="btn primary site-btn" data-i18n="globalBtn">前往全球站登录</span>
+        </a>
+      </div>
+
+      <div class="notice warn picker-note" data-i18n="note">
+        中国站与全球站的账号、设备绑定和网页归档数据相互独立、不互通，请按你绑定设备时使用的站点选择。
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap foot" id="footerText" data-i18n="footer">
+    GitHub Pages 仅展示官网内容，不提供账号登录服务。
+  </footer>
+
+  <noscript>
+    <div class="wrap main"><div class="notice warn">此页面需要启用 JavaScript。</div></div>
+  </noscript>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // 只用于 GitHub Pages 静态产物：不请求任何 /api/account/* 接口，
+      // 点击后把用户导流到中国站或全球站的真实账号页。
+      var MESSAGES = {
+        zh: {
+          brand: '通知推送助手',
+          home: '返回首页',
+          pageTitle: '通知推送助手 · 选择登录站点',
+          title: '选择登录站点',
+          lead: 'GitHub Pages 仅用于展示官网与版本信息，不提供账号登录服务。请选择你要登录的官方站点。',
+          chinaTitle: '中国站',
+          chinaDesc: '官方中国站点账号中心',
+          chinaBtn: '前往中国站登录',
+          globalTitle: '全球站',
+          globalDesc: '官方全球站点账号中心',
+          globalBtn: '前往全球站登录',
+          note: '中国站与全球站的账号、设备绑定和网页归档数据相互独立、不互通，请按你绑定设备时使用的站点选择。',
+          footer: 'GitHub Pages 仅展示官网内容，不提供账号登录服务。',
+        },
+        en: {
+          brand: 'NoticeTransmit',
+          home: 'Back to home',
+          pageTitle: 'NoticeTransmit · Choose a sign-in site',
+          title: 'Choose a sign-in site',
+          lead: 'GitHub Pages only mirrors the website and release information and does not provide account sign-in. Choose the official site you want to sign in to.',
+          chinaTitle: 'China site',
+          chinaDesc: 'Official China site account center',
+          chinaBtn: 'Sign in to the China site',
+          globalTitle: 'Global site',
+          globalDesc: 'Official Global site account center',
+          globalBtn: 'Sign in to the Global site',
+          note: 'Accounts, device bindings and web archive data on the China and Global sites are separate and not shared. Choose the site where your device is bound.',
+          footer: 'GitHub Pages only mirrors the website and does not provide account sign-in.',
+        },
+      };
+
+      var langToggle = document.getElementById('langToggle');
+      var lang = 'zh';
+      try {
+        var saved = localStorage.getItem('lang');
+        if (saved === 'en' || saved === 'zh') lang = saved;
+      } catch (_) {
+        /* localStorage 不可用时默认中文 */
+      }
+
+      function apply() {
+        var dict = MESSAGES[lang] || MESSAGES.zh;
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+        document.title = dict.pageTitle;
+        var nodes = document.querySelectorAll('[data-i18n]');
+        for (var i = 0; i < nodes.length; i++) {
+          var key = nodes[i].getAttribute('data-i18n');
+          if (dict[key] !== undefined) nodes[i].textContent = dict[key];
+        }
+        langToggle.textContent = lang === 'zh' ? 'English' : '中文';
+        langToggle.setAttribute('aria-label', lang === 'zh' ? 'Switch to English' : '切换到中文');
+      }
+
+      langToggle.addEventListener('click', function () {
+        lang = lang === 'zh' ? 'en' : 'zh';
+        try {
+          localStorage.setItem('lang', lang);
+        } catch (_) {
+          /* 忽略存储失败，当前页面仍可切换 */
+        }
+        apply();
+      });
+
+      apply();
+    })();
+  </script>
+</body>
+</html>

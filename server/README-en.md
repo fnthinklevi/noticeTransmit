@@ -250,6 +250,7 @@ server/
 │   ├── failed_attempts.json # 2FA failure counters (10-minute window)
 │   ├── rate_limit.json    # Rate-limit counters (only entries inside the current window)
 │   └── account/           # Optional account SQLite DB (account.sqlite by default; runtime state, never commit/overwrite)
+├── github-pages/          # Pages-only template (account.html site picker; copied over _pages/ by deploy-pages.yml for GitHub Pages, not served by the Node site)
 └── public/                # Static assets (tracked in the repo; NOT auto-created)
     ├── index.html         # Marketing site
     ├── admin.html         # Admin console page

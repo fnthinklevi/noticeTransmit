@@ -10,6 +10,9 @@
   if (!navLabel) return;
 
   var loggedIn = false;
+  // GitHub Pages 是纯静态镜像：没有 /api/account/me，账号页也是站点选择页，
+  // 不发起登录态探测，避免首页控制台出现 404。
+  var isGithubPages = /\.github\.io$/i.test(location.hostname);
 
   function currentLang() {
     var saved = null;
@@ -37,17 +40,19 @@
   }
 
   applyLabels();
-  fetch('/api/account/me', {
-    credentials: 'same-origin',
-    headers: { Accept: 'application/json' },
-  })
-    .then(function (res) {
-      if (res.ok) loggedIn = true;
-      applyLabels();
+  if (!isGithubPages) {
+    fetch('/api/account/me', {
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
     })
-    .catch(function () {
-      applyLabels();
-    });
+      .then(function (res) {
+        if (res.ok) loggedIn = true;
+        applyLabels();
+      })
+      .catch(function () {
+        applyLabels();
+      });
+  }
 
   // i18n.js 切换语言时会改 <html lang> 并重写文本节点；等它跑完再校正一次入口文案。
   new MutationObserver(applyLabels).observe(document.documentElement, {
