@@ -102,7 +102,7 @@ cd server; npm run server:stamp; npm run server:manifest; npm run server:verify;
 & "d:\Program Files\Git\bin\bash.exe" .github/scripts/release_local.sh A.B.C
 
 # 失败续跑：生产代码与版本未变时复用已有四包（仍跑阶段 4/5 全量自检与纯净度/版本验证）
-# 只修失败阶段/AVD、不整轮重跑；分层与单项补跑命令见 docs/base/base.md §10.2「失败分类与断点续跑」
+# 只修失败阶段/AVD、不整轮重跑；分层与单项补跑命令见 docs/base/base.md §10.2「失败分类、断点续跑与并行执行」
 # （Git Bash 写法：RELEASE_REUSE_BUILD=1 bash .github/scripts/release_local.sh A.B.C）
 $env:RELEASE_REUSE_BUILD="1"; & "d:\Program Files\Git\bin\bash.exe" .github/scripts/release_local.sh A.B.C; Remove-Item Env:RELEASE_REUSE_BUILD
 ```
@@ -114,7 +114,8 @@ $env:RELEASE_REUSE_BUILD="1"; & "d:\Program Files\Git\bin\bash.exe" .github/scri
 - 服务端只能在本地/CI 跑 stamp / manifest；服务器上没有 `server/tools/` 与 `.git`。
 - 公开文档不写死用例数 / 文件数 / LOC 等易漂移统计数字；需要时以测试或 CI 实际输出为准（原读数校平脚本已移除）。
 - 单架构 APK 必须纯净：`FLUTTER_TARGET_PLATFORM` 与 `--target-platform` 同时给；融合包要先置空变量 + `gradlew --stop` 再显式传三平台。
-- **本地发版模拟器五版本全覆盖**：`release_local.sh` 阶段 6 / 6.2 / 6.5 固定逐台跑 `api24_pixel6`、`api31_pixel6`、`ci_api34_pixel6`、`flutter_emulator`（API 36）、`api37_pixel6`；单跑 `release_emulator.sh` / `release_matrix.sh` / `release_androidtest.sh` 默认 `ci_api34_pixel6`，指定 AVD 不存在直接报错、不回落第一个 AVD。`tools/t22_overlay_upgrade.sh` 启动模拟器后按 `adb emu avd name` 对齐 serial（不再写死 `emulator-5554`）；涉及迁移/配置/密钥改动的发版五台 AVD 全跑，纯业务改动按原约定只在默认 AVD 留档；`tools/t09_stamp.dart` 真实盖章固定 `ci_api34_pixel6` 一次。
+- **本地发版模拟器五版本全覆盖**：`release_local.sh` 阶段 6 / 6.2 / 6.5 固定覆盖 `api24_pixel6`、`api31_pixel6`、`ci_api34_pixel6`、`flutter_emulator`（API 36）、`api37_pixel6`（能并行时必须并行分批跑，见下条）；单跑 `release_emulator.sh` / `release_matrix.sh` / `release_androidtest.sh` 默认 `ci_api34_pixel6`，指定 AVD 不存在直接报错、不回落第一个 AVD。`tools/t22_overlay_upgrade.sh` 启动模拟器后按 `adb emu avd name` 对齐 serial（不再写死 `emulator-5554`）；涉及迁移/配置/密钥改动的发版五台 AVD 全跑，纯业务改动按原约定只在默认 AVD 留档；`tools/t09_stamp.dart` 真实盖章固定 `ci_api34_pixel6` 一次。
+- **能并行的必须并行跑**：发版/测试/检查中互不依赖、不共享可写状态的任务（如五台 AVD 的阶段 6 / 6.2 / 6.5、独立的测试/检查）不再逐台逐项串行；并行时用独立 worktree/构建目录、独立日志与独立模拟器 serial，避免共用构建缓存或产物；受本机 CPU/Gradle 构建能力限制并发度控制在 2–3 路（4 路同时 Gradle 构建易争抢导致单用例 1020s 超时，改为 2 路并行分批）；必须等待并汇总每路退出码/日志，任一失败按失败分类只补失败项/失败 AVD，已绿项不重跑、闸门不可省略；完整口径见 `docs/base/base.md` §10.2「失败分类、断点续跑与并行执行」第 6 条。
 
 ---
 
@@ -162,7 +163,7 @@ $env:RELEASE_REUSE_BUILD="1"; & "d:\Program Files\Git\bin\bash.exe" .github/scri
 1. 版本号/构建号同步（`pubspec.yaml` / `lib/update_manager.dart` / `MainActivity.kt` / 两站清单 `server/data/version.cn.json` + `version.global.json`；构建号取发版前最后一次构建的号，由发版阶段 3 自动回填，旧 `version.json` 只剩兜底身份），README 徽章同批。
 2. 服务端版本统一：`release_local.sh` 阶段 0.5 自动执行 `server:stamp` + `server:manifest` + `server:verify`（版本取根 `pubspec.yaml`，42 个清单文件头块与清单统一为本次发版版本）；手工发版或改了 `server/` 仍跑三连并与代码同批提交。
 3. `check_format.sh` 三路绿、`flutter analyze --fatal-infos` 零问题。
-4. 六套测试/闸门：`flutter test`、`gradlew :app:testDebugUnitTest`、`check_version_consistency.sh`、`npm test`、`server:verify`、模拟器全功能闸门（`release_local.sh` 阶段 6/6.2/6.5 在 5 台 AVD 上逐台跑）。
+4. 六套测试/闸门：`flutter test`、`gradlew :app:testDebugUnitTest`、`check_version_consistency.sh`、`npm test`、`server:verify`、模拟器全功能闸门（`release_local.sh` 阶段 6/6.2/6.5 在 5 台 AVD 上覆盖，能并行的按 2–3 路并行分批跑，不逐台串行）。
 5. APK 纯净度 + `aapt` 版本号逐个核对；两站清单回填真实 fileSize / sha256（旧 `version.json` 同步兜底）。
 6. `update.md` 中英条目（中文在前、`---` 分隔、英文逐条对应）；「更新内容」弹窗的发版前确认（§10.2 步骤 8.1）。
 7. **更新 `docs/base/base.md` 与 `docs/base/base_audit.md`**（§10.2 步骤 12）：主册改版本号/文档版本/技术栈新增项；审计分册追加本批条目 + 索引一行。
