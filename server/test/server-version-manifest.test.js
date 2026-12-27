@@ -30,6 +30,7 @@ const request = require('supertest');
 const app = require('../lib/app');
 const manifest = require('../server-manifest.json');
 const set = require('../tools/server_file_set.json');
+const { discoverRuntimeFiles, runtimeFileSetDrift } = require('../tools/runtime_files.cjs');
 
 const SERVER_ROOT = path.resolve(__dirname, '..');
 
@@ -44,6 +45,35 @@ describe('服务端版本清单（T-SV）', () => {
     }
     expect(typeof manifest.version).toBe('string');
     expect(manifest.version.startsWith('v')).toBe(true);
+  });
+
+  test('名单覆盖全部运行时文件：lib 递归子目录（含 lib/account）漏登/多登都会判红', () => {
+    const discovered = discoverRuntimeFiles(SERVER_ROOT);
+    expect(discovered).toEqual([...set.files].sort());
+    expect(discovered).toEqual(
+      expect.arrayContaining([
+        'server.js',
+        'lib/account/config.js',
+        'lib/account/db.js',
+        'lib/routes/account.js',
+        'package.json',
+        'package-lock.json',
+        'protocol/fnthink-v1.json',
+      ]),
+    );
+
+    // 模拟新增 lib 子目录文件未登记：应被 missing 点出来。
+    const omitted = runtimeFileSetDrift(
+      SERVER_ROOT,
+      set.files.filter((rel) => rel !== 'lib/account/config.js'),
+    );
+    expect(omitted.missing).toEqual(['lib/account/config.js']);
+    expect(omitted.unexpected).toEqual([]);
+
+    // 名单若误把范围外的静态站资源加进来：应被 unexpected 点出来。
+    const outside = runtimeFileSetDrift(SERVER_ROOT, [...set.files, 'public/account.js']);
+    expect(outside.missing).toEqual([]);
+    expect(outside.unexpected).toEqual(['public/account.js']);
   });
 
   test('每个文件自己带着头块，且 `version` 与清单一致（JSON 用 `_file`）', () => {

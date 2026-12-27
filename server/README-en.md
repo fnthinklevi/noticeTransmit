@@ -566,7 +566,7 @@ Mounted at `/api/account/*` (`lib/routes/account.js` + 5 modules in `lib/account
 
 "Which build is this server actually running?" used to depend on memory: `contractVersion` is always 1, and `status:ok` only means the process is alive. It is now **one manifest plus one self-check**:
 
-- **File set**: `tools/server_file_set.json` (the single source of truth, 48 files: `server.js`, `lib/**` including the 5 `lib/account/` modules and `lib/routes/account.js`, `package.json` / `package-lock.json`, and `protocol/fnthink-v1.json`).
+- **File set**: `tools/server_file_set.json` (the single source of truth, 48 files: `server.js`, `lib/**` including the 5 `lib/account/` modules and `lib/routes/account.js`, `package.json` / `package-lock.json`, and `protocol/fnthink-v1.json`). Its scope is recursively verified by `tools/runtime_files.cjs`: `server.js` + `lib/**/*.js` (including subdirectories such as `lib/account/`) + `package*.json` + the `protocol` contract; a missing or extra entry makes `server:manifest` / `server:verify` fail. Static `public/**` assets and `public/apks/` artifacts are intentionally outside this list.
 - **Header block**: every included file starts with a `/* @fnthink-file` block (JSON uses a top-level `_file`) carrying the file version, server release version (from the root `pubspec.yaml`), author, last editor and date. A script maintains it — **do not edit it by hand**.
 - **Manifest**: `server/server-manifest.json` (a build artifact, uploaded together with `server/`), sha256 per file. Hashes are **line-ending normalized** (CRLF→LF) so a Windows checkout and CI cannot disagree.
 

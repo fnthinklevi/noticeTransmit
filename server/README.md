@@ -510,7 +510,7 @@ scrape_configs:
 
 "这台服务器跑的是不是最新那版"以前只能靠人记：`contractVersion` 永远是 1，`status:ok` 只说明进程在。现在改成**一份清单 + 一次自检**：
 
-- **名单**：`tools/server_file_set.json`（唯一真值，48 个文件：`server.js`、`lib/**`（含 `lib/account/` 5 个模块与 `lib/routes/account.js`）、`package.json`/`package-lock.json`，以及 `protocol/fnthink-v1.json`）。
+- **名单**：`tools/server_file_set.json`（唯一真值，48 个文件：`server.js`、`lib/**`（含 `lib/account/` 5 个模块与 `lib/routes/account.js`）、`package.json`/`package-lock.json`，以及 `protocol/fnthink-v1.json`）。范围由 `tools/runtime_files.cjs` 递归扫描校验：`server.js` + `lib/**/*.js`（含 `lib/account/` 等子目录）+ `package*.json` + `protocol` 契约，漏登/多登都会被 `server:manifest` / `server:verify` 判红；`public/**` 静态资源与 `public/apks/` 产物不在名单内。
 - **头注释**：每个被纳入的文件开头都有一块 `/* @fnthink-file`（JSON 用顶层 `_file`），写着文件版本、服务端版本（取根 `pubspec.yaml` 的发版版本）、作者、修改人、日期。这块由脚本维护，**不要手改**。
 - **清单**：`server/server-manifest.json`（构建产物，随 `server/` 一起上传），逐文件 sha256。哈希按**行尾归一化**（CRLF→LF）计算，避免 Windows 工作区与 CI 各算出一个版本。
 

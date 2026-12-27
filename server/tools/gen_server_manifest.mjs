@@ -20,6 +20,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { resolveServerVersion } from './server_version.mjs';
+import runtimeFiles from './runtime_files.cjs';
 
 const SERVER_ROOT = path.resolve(import.meta.dirname, '..');
 const REPO_ROOT = path.resolve(SERVER_ROOT, '..');
@@ -40,6 +41,24 @@ const version = resolveServerVersion();
 const commit = process.env.SERVER_COMMIT || git(['rev-parse', '--short', 'HEAD']) || 'unknown';
 
 const { files } = JSON.parse(fs.readFileSync(SET_FILE, 'utf8'));
+
+// 名单必须覆盖全部运行时文件：递归扫描 lib/**/*.js（含 lib/account 等新增子目录）+
+// server.js + package*.json + protocol/fnthink-v1.json，漏登/多登都在这里判红，
+// 避免新增文件没进清单却让 server:verify 误绿。
+const drift = runtimeFiles.runtimeFileSetDrift(SERVER_ROOT, files);
+if (drift.missing.length || drift.unexpected.length) {
+  console.error('✗ tools/server_file_set.json 与运行时文件范围不一致：');
+  if (drift.missing.length) {
+    console.error('  名单漏列运行时文件（请补进 server_file_set.json 后重跑 server:stamp + server:manifest）：');
+    for (const rel of drift.missing) console.error(`    - ${rel}`);
+  }
+  if (drift.unexpected.length) {
+    console.error('  名单里有不在运行时范围内的文件（若新增了运行时类别，请同步 tools/runtime_files.cjs）：');
+    for (const rel of drift.unexpected) console.error(`    - ${rel}`);
+  }
+  process.exit(2);
+}
+
 const hashes = {};
 const missing = [];
 for (const rel of [...files].sort()) {

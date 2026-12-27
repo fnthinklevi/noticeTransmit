@@ -1,6 +1,6 @@
 {
-  "why": "服务端版本清单的唯一名单（判据只此一处）。stamp 头注释、生成 server/server-manifest.json、/health 的自检，三处都只读这一份。新增/删除运行时文件必须同时改这里，否则 npm run server:verify 会红。路径相对 server/；契约文件在 server/protocol/ 下，故用 protocol/。",
-  "excludeWhy": "不进清单的四类：① 密钥与部署事实（.env、.env.example）—— 每台机器不同，不是版本的一部分；② 运行数据（data/）—— 会变；③ 依赖与产物（node_modules/、public/apks/）；④ 只影响开发/测试/文档（test/、tools/、*.md、Dockerfile、docker-compose.yml、babel.config.js）。",
+  "why": "服务端版本清单的唯一名单（判据只此一处）。stamp 头注释、生成 server/server-manifest.json、/health 的自检，三处都只读这一份。范围＝ server.js + lib/**/*.js（递归所有子目录，含 lib/account/、lib/fnthink/、lib/routes/）+ package.json / package-lock.json + protocol/fnthink-v1.json；tools/runtime_files.cjs 会递归扫描实际文件并由 server:manifest / server:verify 校验名单全覆盖，新增/删除运行时文件（含新增 lib 子目录里的 JS）必须同时改这里，漏登会判红。路径相对 server/。",
+  "excludeWhy": "不进清单的四类：① 密钥与部署事实（.env、.env.example）—— 每台机器不同，不是版本的一部分；② 运行数据（data/）—— 会变；③ 依赖与产物（node_modules/、public/apks/）以及 public/** 静态站资源（不带头块、不走版本哈希自检，由官网部署单独发布）；④ 只影响开发/测试/文档（test/、tools/、*.md、Dockerfile、docker-compose.yml、babel.config.js）。",
   "files": [
     "server.js",
     "lib/app.js",
