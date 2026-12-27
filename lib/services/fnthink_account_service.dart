@@ -958,9 +958,20 @@ class FnthinkAccountService extends ChangeNotifier {
 
   String _sessionKey(FnthinkAccountSite site) => '$_sessionKeyPrefix${site.id}';
 
+  Future<void>? _initFuture;
+
   /// 从安全存储加载站点、两站各自会话与本地绑定。不发网络请求。
-  Future<void> init() async {
-    if (_initialized) return;
+  ///
+  /// single-flight：冷启动恢复（main）/ 更多页卡片 / 首次归档补库可能并发触发，
+  /// 并发重入会把定时器与监听重复挂一遍。
+  Future<void> init() {
+    if (_initialized) return Future<void>.value();
+    return _initFuture ??= _initOnce().whenComplete(() {
+      _initFuture = null;
+    });
+  }
+
+  Future<void> _initOnce() async {
     final siteId = await _store.read(siteStoreKey);
     _site = FnthinkAccountSiteX.fromId(siteId) ?? FnthinkAccountSite.cn;
     for (final site in FnthinkAccountSite.values) {
@@ -1936,7 +1947,16 @@ class FnthinkAccountService extends ChangeNotifier {
   ///
   /// 归档是**额外**能力，失败不回滚也不影响本地历史与通知转发。
   Future<void> archiveNotification(Map<String, dynamic> record) async {
-    if (!_initialized) return;
+    if (!_initialized) {
+      // 冷启动时账号服务在 main.dart 里异步 init；首帧补库（离线缓存合并）的归档回调
+      // 可能先到。这里按需初始化一次，不能因为竞态静默丢掉这条归档。
+      try {
+        await init();
+      } catch (e) {
+        debugPrint('[account] 归档前初始化账号服务失败：$e');
+        return;
+      }
+    }
     final current = session;
     final currentBinding = binding;
     if (current == null ||

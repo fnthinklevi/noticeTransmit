@@ -347,6 +347,35 @@ void main() {
     expect(disabled.archiveQueueLength, 0);
   });
 
+  test('归档：未先 init 时按需初始化，冷启动首帧补库竞态不丢归档', () async {
+    final store = _MemoryStore(seededStore());
+    final requests = <String>[];
+    final service = build(
+      store: store,
+      handler: (req) async {
+        if (req.url.path == '/api/account/devices/archive') {
+          requests.add((jsonDecode(req.body) as Map)['archiveId']! as String);
+          return _json({'ok': true, 'stored': true, 'duplicate': false});
+        }
+        return _json({'ok': false, 'error': 'not_found'}, status: 404);
+      },
+    );
+    addTearDown(service.dispose);
+    expect(service.binding, isNull, reason: '前置：还没 init 过');
+
+    await service.archiveNotification({
+      'id': 'rec-lazy-1',
+      'title': '标题',
+      'content': '正文',
+      'appName': '微信',
+      'packageName': 'com.tencent.mm',
+      'postTime': 1700000000123,
+    });
+    await _waitUntil(() => requests.length == 1);
+    expect(requests.single, 'rec-lazy-1');
+    expect(service.archiveQueueLength, 0);
+  });
+
   test('只读归档：原生含 /、超长、中文或空 id 用确定性 sha256 映射，不静默丢弃', () async {
     final store = _MemoryStore(seededStore(archiveEnabled: true));
     final requests = <Map<String, Object?>>[];

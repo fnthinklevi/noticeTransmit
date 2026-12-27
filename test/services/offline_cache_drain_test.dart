@@ -248,6 +248,58 @@ void main() {
     );
   });
 
+  test('离线补库落库后同样触发 onRecordInserted（Activity 销毁期间到达的通知也要归档）', () async {
+    // 真实场景：用户退出 App（Activity 销毁）或进程被系统回收后到达的通知只落原生
+    // HistoryCache，下次打开才由 drainOfflineCache → _mergeOfflineBatch 补库。
+    // 这条路径若不触发 onRecordInserted，网页只读收信就永远收不到这类通知，
+    // 而界面队列还是空闲的（"暂无归档记录"查不出原因）。
+    drainPayload = <String, Object?>{
+      'records': [offlineRecord('off_cb_1'), offlineRecord('off_cb_2')],
+      'dropped': 0,
+    };
+    final inserted = <String>[];
+    final service = NotificationService();
+    service.onRecordInserted = (record) => inserted.add('${record['id']}');
+    await service.hydrateOfflineData();
+
+    expect(inserted, [
+      'off_cb_1',
+      'off_cb_2',
+    ], reason: '同一批补库的记录都要按首次落库回调一次，归档才跟得上');
+    expect(await helper.getAllNotifications(), hasLength(2));
+  });
+
+  test('离线补库：库里已有的重复记录不重复触发 onRecordInserted', () async {
+    await DatabaseHelper().insertNotification(offlineRecord('db_cb_known'));
+    drainPayload = <String, Object?>{
+      'records': [offlineRecord('db_cb_known'), offlineRecord('db_cb_new')],
+      'dropped': 0,
+    };
+    final inserted = <String>[];
+    final service = NotificationService();
+    service.onRecordInserted = (record) => inserted.add('${record['id']}');
+    await service.hydrateOfflineData();
+
+    expect(inserted, ['db_cb_new'], reason: '库里已有的那条不是首次落库，重投再触发会让归档重复入队');
+  });
+
+  test('离线补库：onRecordInserted 抛错不阻断补库与 ack', () async {
+    drainPayload = <String, Object?>{
+      'records': [offlineRecord('off_cb_throw')],
+      'dropped': 0,
+    };
+    final service = NotificationService();
+    service.onRecordInserted = (_) => throw StateError('callback boom');
+    await service.hydrateOfflineData();
+
+    expect(service.records.map((r) => r.id), contains('off_cb_throw'));
+    expect(
+      (drainCallLog.last.arguments as Map)['ack'],
+      contains('off_cb_throw'),
+      reason: '归档旁路抛错不能把已经落库的记录卡在原生队列里',
+    );
+  });
+
   test('T133 量级①：DB 已有而内存没有的那条 ⇒ 跳过，不许用新的 pending 快照覆盖送达状态', () async {
     // 镜像退役后的真场景：设备死了三天，离线批次里躺着的 id 在 DB 里早就有
     // （带着 success 的送达状态），而内存副本里根本没有它。去重必须查 DB ——

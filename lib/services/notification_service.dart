@@ -589,6 +589,10 @@ class NotificationService {
         debugPrint('离线缓存入库失败（留在原生队列，下次再交）: $e');
         return (merged: merged, ackable: ackable, failed: true);
       }
+      // Activity 销毁 / 进程被杀期间到达的通知只落在原生 HistoryCache，
+      // 下次启动由这里补库 —— 它和实时入库一样是「本条首次成功落库」，
+      // 必须触发 onRecordInserted，否则网页归档永远收不到这类通知。
+      _notifyRecordInserted(record.toMap());
       if (id.isNotEmpty) ackable.add(id);
       merged++;
     }
@@ -709,18 +713,24 @@ class NotificationService {
         return true;
       }
       await DatabaseHelper().insertNotification(record);
-      final callback = onRecordInserted;
-      if (callback != null) {
-        try {
-          callback(record);
-        } catch (e) {
-          debugPrint('通知落库回调失败（不影响本地历史）: $e');
-        }
-      }
+      _notifyRecordInserted(record);
       return true;
     } catch (e) {
       debugPrint('保存通知记录到 DB 失败: $e');
       return false;
+    }
+  }
+
+  /// 通知首次成功落库后触发 [onRecordInserted]（实时入库与离线缓存补库共用）。
+  ///
+  /// 回调是旁路能力（网页归档），它抛错不得影响本地历史入库或离线 ack。
+  void _notifyRecordInserted(Map<String, dynamic> record) {
+    final callback = onRecordInserted;
+    if (callback == null) return;
+    try {
+      callback(record);
+    } catch (e) {
+      debugPrint('通知落库回调失败（不影响本地历史）: $e');
     }
   }
 
