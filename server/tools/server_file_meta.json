@@ -368,8 +368,8 @@
     "date": "2026-12-27"
   },
   "package-lock.json": {
-    "fileVersion": 6,
-    "hash": "dae20e82f29369a7bd86fd6cf48c00968d0c06b829c7ebaf3b023d725c287204",
+    "fileVersion": 7,
+    "hash": "06bca2905d3dcbeb9d797d4bc935dbf3aed33dc373b19f7202a4668988cab324",
     "version": "v1.6.14",
     "author": "fnthinklevi",
     "modifier": "fnthinklevi",
